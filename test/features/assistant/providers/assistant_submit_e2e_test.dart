@@ -255,6 +255,7 @@ class _Harness {
     bool agentFlags = false,
     this.episodeRows,
     this.agentSettings,
+    this.dreaming,
   }) : subscriptionRepo = _FakeSubscriptionRepository(tier, used: used),
        api = ScriptedOpenAi(script) {
     final tracker = AiUsageTracker(repository: subscriptionRepo);
@@ -277,6 +278,12 @@ class _Harness {
           ),
           supabaseAuthServiceProvider.overrideWithValue(_Session()),
         ],
+        if (episodeRows == null && agentSettings != null)
+          portyAgentSettingsProvider.overrideWith(
+            (_) => _FakeAgentSettings(agentSettings!),
+          ),
+        if (dreaming case final on?)
+          portyDreamingEnabledProvider.overrideWith((_) async => on),
         if (agentFlags) ...[
           portyActionBatchEnabledProvider.overrideWith((_) async => true),
           portyAnswerFeedbackEnabledProvider.overrideWith((_) async => true),
@@ -344,6 +351,7 @@ class _Harness {
   final _Nudge? nudge;
   final List<PortyEpisode>? episodeRows;
   final PortyAgentSettings? agentSettings;
+  final bool? dreaming;
   _FakeEpisodes? episodes;
   final FakeMarketTasteRepository? taste;
   final events = FakeProductEvents();
@@ -400,6 +408,7 @@ void main() {
     bool agentFlags = false,
     List<PortyEpisode>? episodeRows,
     PortyAgentSettings? agentSettings,
+    bool? dreaming,
   }) {
     final h = _Harness(
       tier,
@@ -413,6 +422,7 @@ void main() {
       agentFlags: agentFlags,
       episodeRows: episodeRows,
       agentSettings: agentSettings,
+      dreaming: dreaming,
     );
     addTearDown(h.dispose);
     return h;
@@ -1184,6 +1194,67 @@ void main() {
       // El primer turno no tenía temas: sin bloque ni guía.
       final first = _textOf((h.api.requests[0]['messages'] as List)[1] as Map);
       expect(first, isNot(contains('recent_topics')));
+    });
+  });
+
+  // F6: el estilo de respuesta. Entra al brief como dato (las notas son
+  // texto no confiable) solo con el flag `porty_dreaming` prendido; sin estilo
+  // guardado o con el flag apagado el brief no cambia.
+  group('answer style (porty_dreaming)', () {
+    const style = PortyAgentSettings(
+      answerLength: PortyAnswerLength.short,
+      answerLevel: PortyAnswerLevel.basic,
+      answerTone: PortyAnswerTone.casual,
+      styleNotes: 'Pide ejemplos con su cartera',
+      styleSource: PortyStyleSource.dream,
+    );
+
+    Map<dynamic, dynamic> briefOf(_Harness h) {
+      final pinned = _textOf((h.api.requests[0]['messages'] as List)[1] as Map);
+      return jsonDecode(pinned.substring(pinned.indexOf('{'))) as Map;
+    }
+
+    test('a saved style reaches the brief as answer_style, with its guide',
+        () async {
+      final h = harness(
+        SubscriptionTier.free,
+        [_answer()],
+        agentSettings: style,
+        dreaming: true,
+      );
+      await h.notifier.submitMessage('Hola');
+      expect(briefOf(h)['answer_style'], {
+        'length': 'short',
+        'level': 'basic',
+        'tone': 'casual',
+        'notes': 'Pide ejemplos con su cartera',
+      });
+      final pinned = _textOf((h.api.requests[0]['messages'] as List)[1] as Map);
+      expect(pinned, contains('About answer_style'));
+    });
+
+    test('with the flag off the brief does not change', () async {
+      final h = harness(
+        SubscriptionTier.free,
+        [_answer()],
+        agentSettings: style,
+        dreaming: false,
+      );
+      await h.notifier.submitMessage('Hola');
+      expect(briefOf(h).containsKey('answer_style'), isFalse);
+    });
+
+    test('with the flag on but no style the brief does not change', () async {
+      final h = harness(
+        SubscriptionTier.free,
+        [_answer()],
+        agentSettings: PortyAgentSettings.defaults,
+        dreaming: true,
+      );
+      await h.notifier.submitMessage('Hola');
+      expect(briefOf(h).containsKey('answer_style'), isFalse);
+      final pinned = _textOf((h.api.requests[0]['messages'] as List)[1] as Map);
+      expect(pinned, isNot(contains('answer_style')));
     });
   });
 

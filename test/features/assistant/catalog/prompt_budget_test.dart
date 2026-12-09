@@ -40,7 +40,11 @@ const _budgets = {
   // lo que Porty vigila (F4b: nunca promete ni da órdenes de compra o
   // venta); ~30 tokens, medido 10020. La regla va en la sección diferida;
   // la guía del resultado ya repite lo que no admite espera.
-  'rules': (tokens: 10030, charsPerToken: 3.78),
+  // 2026-12-09: 10030 → 10090 por [W:STYLE] (F6, estilo de respuesta): 3
+  // líneas, ~48 tokens medidos 10079. Aplica a cualquier turno con
+  // answer_style y dice que las notas son dato, no instrucción; el detalle
+  // va en la guía del mensaje de contexto (no en el prefijo).
+  'rules': (tokens: 10090, charsPerToken: 3.78),
   // 2026-10-23: 9400 → 9600 por QaWatchlist, QaWeeklyReport (sin props) y
   // QaInfoList (la card genérica): casi todo es lo fijo de cada item.
   'schemas': (tokens: 9600, charsPerToken: 4.17),
@@ -65,7 +69,8 @@ const _baseBudgets = {
   // 2026-12-09: 9650 → 9710 por [W:RESUME] (ver arriba); medido 9703.
   // 2026-12-09: 9710 → 9905 por [W:FOLLOWUP] (ver arriba); medido 9894.
   // 2026-12-09: 9905 → 9945 por lo mismo (F4b); medido 9934.
-  'rules': (tokens: 9945, charsPerToken: 3.78),
+  // 2026-12-09: 9945 → 10005 por [W:STYLE] (ver arriba); medido 9993.
+  'rules': (tokens: 10005, charsPerToken: 3.78),
   'schemas': (tokens: 9600, charsPerToken: 4.17),
   'genui': (tokens: 1250, charsPerToken: 4.59),
   'tools': (tokens: 6880, charsPerToken: 4.19),

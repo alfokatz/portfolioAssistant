@@ -147,6 +147,7 @@ class AssistantToolContext {
     this.userQuestion,
     this.recentTopics = const [],
     this.recentEpisodes = const [],
+    this.answerStyle,
     this.loadWeeklyReport,
     this.loadDailyBrief,
     this.turnId,
@@ -255,6 +256,11 @@ class AssistantToolContext {
   /// usuario: viajan como datos no confiables. Vacío con "Recordar mis
   /// charlas" apagado, sin aviso reconocido o con el flag apagado (S3).
   final List<Map<String, Object?>> recentEpisodes;
+
+  /// Cómo le gusta al usuario que le respondan (`AnswerStyle.brief`) para
+  /// `answer_style` del brief (F6). Null sin preferencia. Las notas son texto
+  /// no confiable: van solo como dato (ver `[W:STYLE]`).
+  final Map<String, Object?>? answerStyle;
 
   /// El informe semanal de esta semana tal como lo ve el usuario (`null`
   /// si todavía no está); la función es `null` fuera de la app.

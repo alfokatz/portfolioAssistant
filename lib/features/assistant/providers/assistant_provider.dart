@@ -97,6 +97,7 @@ import 'package:portfolio_assistant/features/daily_brief/data/daily_brief_chat_l
 import 'package:portfolio_assistant/features/daily_brief/domain/daily_brief_claim.dart';
 import 'package:portfolio_assistant/features/assistant/services/episode_recorder.dart';
 import 'package:portfolio_assistant/features/assistant/utils/answer_prose.dart';
+import 'package:portfolio_assistant/features/assistant/utils/answer_style.dart';
 import 'package:portfolio_assistant/features/assistant/utils/recent_episodes.dart';
 import 'package:portfolio_assistant/features/porty_agent/data/porty_agent_repository.dart';
 import 'package:portfolio_assistant/features/porty_agent/domain/porty_schedule.dart';
@@ -276,6 +277,24 @@ class AssistantProvider extends StateNotifier<AssistantState> {
       return brief.entries;
     } catch (_) {
       return const [];
+    }
+  }
+
+  /// `answer_style` de este turno (F6): el estilo guardado en
+  /// `porty_agent_settings`. Null con el flag `porty_dreaming` apagado o sin
+  /// preferencia: el brief no cambia. Nunca tira.
+  Future<Map<String, Object?>?> _answerStyleForTurn() async {
+    try {
+      if (!await ref.read(portyDreamingEnabledProvider.future)) return null;
+      var settings = ref.read(portyAgentSettingsProvider);
+      if (!settings.loaded) {
+        await ref.read(portyAgentSettingsProvider.notifier).load();
+        settings = ref.read(portyAgentSettingsProvider);
+      }
+      if (!settings.loaded || settings.loadFailed) return null;
+      return AnswerStyle.brief(settings.settings);
+    } catch (_) {
+      return null;
     }
   }
 
@@ -831,6 +850,7 @@ class AssistantProvider extends StateNotifier<AssistantState> {
       final goalsF = _goalsForTurn();
       final topicsF = _topicsForTurn();
       final episodesF = _episodesForTurn();
+      final styleF = _answerStyleForTurn();
       final streamingF = _streamingForTurn();
       await Future.wait<Object?>([
         subscription.refresh(),
@@ -903,6 +923,7 @@ class AssistantProvider extends StateNotifier<AssistantState> {
           for (final t in await topicsF) t.toBrief(DateTime.now()),
         ],
         recentEpisodes: await episodesF,
+        answerStyle: await styleF,
       );
 
       // Análisis Gold de cortesía de la semana: se gasta solo si el modelo
