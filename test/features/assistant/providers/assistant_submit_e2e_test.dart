@@ -20,7 +20,9 @@ import 'package:portfolio_assistant/domain/use_cases/get_portfolio_history_use_c
 import 'package:portfolio_assistant/domain/use_cases/get_portfolio_summary_use_case.dart';
 import 'package:portfolio_assistant/features/assistant/areas/area_specs.dart';
 import 'package:portfolio_assistant/features/assistant/data/market_taste/market_taste_repository.dart';
+import 'package:portfolio_assistant/features/assistant/models/action_batch.dart';
 import 'package:portfolio_assistant/features/assistant/models/action_proposal.dart';
+import 'package:portfolio_assistant/features/porty_activity/domain/answer_feedback.dart';
 import 'package:portfolio_assistant/features/product_events/data/product_events.dart';
 import '../../subscription/paywall_test_harness.dart' show FakeProductEvents;
 import 'package:portfolio_assistant/features/assistant/models/portfolio_qa_message.dart';
@@ -202,6 +204,7 @@ class _Harness {
     PromptVariant variant = PromptVariant.classic,
     this.nudge,
     this.taste,
+    bool agentFlags = false,
   }) : subscriptionRepo = _FakeSubscriptionRepository(tier, used: used),
        api = ScriptedOpenAi(script) {
     final tracker = AiUsageTracker(repository: subscriptionRepo);
@@ -214,6 +217,10 @@ class _Harness {
           quotaNudgeClockProvider.overrideWithValue(() => n.now),
         ],
         productEventsProvider.overrideWithValue(events),
+        if (agentFlags) ...[
+          portyActionBatchEnabledProvider.overrideWith((_) async => true),
+          portyAnswerFeedbackEnabledProvider.overrideWith((_) async => true),
+        ],
         if (taste case final t?) marketTasteRepositoryProvider.overrideWithValue(t),
         homeProvider.overrideWith((ref) => _LoadedHome(ref)),
         portyTopicsRepositoryProvider.overrideWithValue(topics),
@@ -307,6 +314,7 @@ void main() {
     PromptVariant variant = PromptVariant.classic,
     _Nudge? nudge,
     FakeMarketTasteRepository? taste,
+    bool agentFlags = false,
   }) {
     final h = _Harness(
       tier,
@@ -316,6 +324,7 @@ void main() {
       variant: variant,
       nudge: nudge,
       taste: taste,
+      agentFlags: agentFlags,
     );
     addTearDown(h.dispose);
     return h;
@@ -1232,6 +1241,46 @@ void main() {
       expect(brief, contains(proposal.id));
     });
 
+    test('flag on: two proposals in one answer become a batch where only '
+        'what the user asked for is checked (S8)', () async {
+      final h = harness(SubscriptionTier.premium, [
+        (_) => toolCallsReply([
+          ('c1', 'propose_buy', {'ticker': 'AAPL', 'shares': 10, 'date': '2026-09-25'}),
+          ('c2', 'propose_watch', {'ticker': 'QQQ'}),
+        ]),
+        answerWithProposals,
+      ], agentFlags: true);
+
+      await h.notifier.submitMessage('Compré 10 de AAPL el 25 de septiembre');
+
+      final batch = h.state.batchOf(h.lastAnswer.surfaceId!)!;
+      expect(batch.items.map((i) => i.proposal.ticker), ['AAPL', 'QQQ']);
+      // La compra la contó el usuario; seguir QQQ lo agregó Porty.
+      expect(batch.items.map((i) => i.line), [BatchLine.requested, BatchLine.idea]);
+      expect(batch.showsBar(h.state.actionProgress), isTrue);
+      // Las dos cards pasan a "Incluida en la hoja".
+      expect(h.state.batchedProposalIds, hasLength(2));
+      // El turno queda atado a la respuesta (une el feedback con el costo).
+      expect(batch.turnId, isNotNull);
+      expect(h.lastAnswer.turnId, batch.turnId);
+      expect(h.events.of(ProductEvent.assistantProposalShown).single, {
+        'n_actions': 2,
+      });
+    });
+
+    test('flag off: no batch is registered', () async {
+      final h = harness(SubscriptionTier.premium, [
+        (_) => toolCallsReply([
+          ('c1', 'propose_buy', {'ticker': 'AAPL', 'shares': 10, 'date': '2026-09-25'}),
+          ('c2', 'propose_watch', {'ticker': 'QQQ'}),
+        ]),
+        answerWithProposals,
+      ]);
+      await h.notifier.submitMessage('Compré 10 de AAPL el 25 de septiembre');
+      expect(h.state.actionBatches, isEmpty);
+      expect(h.state.batchedProposalIds, isEmpty);
+    });
+
     test('free: proposing is in every plan, so the card is prepared and '
         'there is no paywall', () async {
       final h = harness(SubscriptionTier.free, [
@@ -1260,6 +1309,67 @@ void main() {
         h.state.actionProgress(result['proposal_id'] as String).status,
         ActionProposalStatus.pending,
       );
+    });
+  });
+
+  group('rephrase signal (assistant_rephrased)', () {
+    test('asking again within 60 s of an answer logs it once; typed after '
+        'that, or tapped from a suggestion, does not', () async {
+      final h = harness(SubscriptionTier.premium, [
+        _answer('Uno.'),
+        _answer('Dos.'),
+        _answer('Tres.'),
+        _answer('Cuatro.'),
+      ], agentFlags: true);
+      var now = DateTime(2026, 12, 9, 10);
+      h.notifier.clock = () => now;
+
+      await h.notifier.submitMessage('¿Cómo está mi cartera?');
+      final firstTurn = h.lastAnswer.turnId!;
+      now = now.add(const Duration(seconds: 20));
+      await h.notifier.submitMessage('No, decime cómo está mi cartera hoy');
+      await Future<void>.delayed(Duration.zero);
+      expect(h.events.of(ProductEvent.assistantRephrased), [
+        {'turn_id': firstTurn},
+      ]);
+
+      // Un chip tocado no es repreguntar.
+      now = now.add(const Duration(seconds: 5));
+      await h.notifier.submitMessage('¿Y VOO?', suggested: true);
+      await Future<void>.delayed(Duration.zero);
+      expect(h.events.of(ProductEvent.assistantRephrased), hasLength(1));
+
+      // Pasados los 60 s, tampoco.
+      now = now.add(const Duration(seconds: 61));
+      await h.notifier.submitMessage('Otra cosa');
+      await Future<void>.delayed(Duration.zero);
+      expect(h.events.of(ProductEvent.assistantRephrased), hasLength(1));
+    });
+
+    test('with the feedback flag off nothing is logged', () async {
+      final h = harness(SubscriptionTier.premium, [_answer('Uno.'), _answer('Dos.')]);
+      await h.notifier.submitMessage('Hola');
+      await h.notifier.submitMessage('Hola otra vez');
+      await Future<void>.delayed(Duration.zero);
+      expect(h.events.of(ProductEvent.assistantRephrased), isEmpty);
+    });
+
+    test('rateAnswer stores the choice and logs it without any text',
+        () async {
+      final h = harness(SubscriptionTier.premium, [_answer('Uno.')], agentFlags: true);
+      await h.notifier.submitMessage('Hola');
+      final turn = h.lastAnswer.turnId!;
+      h.notifier.rateAnswer(turn, AnswerFeedbackRating.notIt);
+      h.notifier.rateAnswer(
+        turn,
+        AnswerFeedbackRating.notIt,
+        reason: AnswerFeedbackReason.tooLong,
+      );
+      expect(h.state.feedback[turn]!.reason, AnswerFeedbackReason.tooLong);
+      expect(h.events.of(ProductEvent.assistantFeedback), [
+        {'turn_id': turn, 'rating': 'not_it'},
+        {'turn_id': turn, 'rating': 'not_it', 'reason': 'too_long'},
+      ]);
     });
   });
 

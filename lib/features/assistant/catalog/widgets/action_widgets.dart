@@ -486,7 +486,12 @@ class _QaActionProposalCardState extends State<QaActionProposalCard> {
 
   Widget _form(QaActionScope? scope, ActionProposalProgress progress) {
     final saving = progress.status == ActionProposalStatus.saving;
-    final enabled = scope != null && !saving;
+    // En la hoja de varias acciones: se aprueba desde ahí.
+    final inSheet =
+        scope != null &&
+        progress.status == ActionProposalStatus.pending &&
+        scope.isBatched(_p.id);
+    final enabled = scope != null && !saving && !inSheet;
     final failed = progress.status == ActionProposalStatus.failed;
 
     return Column(
@@ -513,6 +518,27 @@ class _QaActionProposalCardState extends State<QaActionProposalCard> {
           ),
         ],
         const SizedBox(height: QaSpace.sectionGap),
+        if (inSheet)
+          Row(
+            key: const Key('action_included_in_sheet'),
+            children: [
+              Icon(
+                Icons.playlist_add_check_rounded,
+                size: 18,
+                color: QaColors.textSecondary,
+              ),
+              const SizedBox(width: QaSpace.gap),
+              Expanded(
+                child: Text(
+                  'batch_sheet_included'.tr(),
+                  style: QaText.bodyStrong.copyWith(
+                    color: QaColors.textSecondary,
+                  ),
+                ),
+              ),
+            ],
+          )
+        else
         PositionPrimaryButton(
           label:
               failed
@@ -532,7 +558,7 @@ class _QaActionProposalCardState extends State<QaActionProposalCard> {
                   ? () => scope.onConfirm(_draft())
                   : null,
         ),
-        if (!saving)
+        if (!saving && !inSheet)
           Center(
             child: TextButton(
               onPressed: scope == null ? null : () => scope.onCancel(_draft()),

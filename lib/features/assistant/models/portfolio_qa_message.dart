@@ -27,6 +27,7 @@ class PortfolioQaMessage {
     this.quotaNudgeRemaining,
     this.marketTasteRemaining,
     this.marketTeaser = false,
+    this.turnId,
   });
 
   final PortfolioQaRole role;
@@ -73,6 +74,11 @@ class PortfolioQaMessage {
   /// app, nunca el modelo.
   final bool marketTeaser;
 
+  /// El id del turno que generó esta respuesta (`ai_turn_usage.turn_id`):
+  /// lo que une el "Útil" / "No era eso" con el costo y el modelo. Lo fija
+  /// la app al cerrar un turno respondido.
+  final String? turnId;
+
   /// `true` cuando [content] es un mensaje de fallback en texto plano
   /// mostrado porque la generación de esta surface falló, pero [surfaceId]
   /// se conserva a propósito (no se limpia): si un reintento tardío
@@ -114,6 +120,7 @@ class PortfolioQaMessage {
     int? quotaNudgeRemaining,
     int? marketTasteRemaining,
     bool? marketTeaser,
+    String? turnId,
   }) {
     return PortfolioQaMessage(
       role: role ?? this.role,
@@ -131,6 +138,7 @@ class PortfolioQaMessage {
       quotaNudgeRemaining: quotaNudgeRemaining ?? this.quotaNudgeRemaining,
       marketTasteRemaining: marketTasteRemaining ?? this.marketTasteRemaining,
       marketTeaser: marketTeaser ?? this.marketTeaser,
+      turnId: turnId ?? this.turnId,
     );
   }
 }

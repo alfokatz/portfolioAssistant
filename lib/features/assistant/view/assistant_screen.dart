@@ -75,6 +75,17 @@ import 'package:portfolio_assistant/features/porty_memory/providers/porty_topics
 import 'package:portfolio_assistant/presentation/shared/widgets/porty_question_pill.dart';
 import 'package:portfolio_assistant/features/assistant/utils/porty_screen_suggestions.dart';
 import 'package:portfolio_assistant/features/assistant/models/porty_screen_context.dart';
+import 'package:portfolio_assistant/features/assistant/models/action_batch.dart';
+import 'package:portfolio_assistant/features/assistant/utils/answer_prose.dart';
+import 'package:portfolio_assistant/features/assistant/utils/pii_scrubber.dart';
+import 'package:portfolio_assistant/features/assistant/view/widgets/action_batch_bar.dart';
+import 'package:portfolio_assistant/features/assistant/view/widgets/action_batch_sheet.dart';
+import 'package:portfolio_assistant/features/assistant/view/widgets/action_receipt.dart';
+import 'package:portfolio_assistant/features/assistant/view/widgets/answer_feedback_bar.dart';
+import 'package:portfolio_assistant/features/porty_activity/domain/answer_feedback.dart';
+import 'package:portfolio_assistant/features/porty_activity/view/sample_consent_sheet.dart';
+import 'package:portfolio_assistant/features/subscription/config/conversion_flags.dart';
+import 'package:portfolio_assistant/config/translate/app_language.dart';
 
 /// `true` una vez que el avatar del header hizo su entrada en esta sesión de
 /// la app: volver al chat no la repite. Global (no autoDispose) a propósito.
@@ -638,7 +649,11 @@ class _AssistantScreenState extends BaseStatefulWidget<AssistantScreen>
   /// dejan de mostrarse).
   bool _askedFromSheet = false;
 
-  Future<void> _submitMessage(AssistantProvider notifier, String text) async {
+  Future<void> _submitMessage(
+    AssistantProvider notifier,
+    String text, {
+    bool suggested = false,
+  }) async {
     final trimmed = text.trim();
     if (trimmed.isEmpty) return;
     if (widget.isSheet) {
@@ -649,7 +664,128 @@ class _AssistantScreenState extends BaseStatefulWidget<AssistantScreen>
     unawaited(ref.read(chatDictationProvider).cancel());
     _textController.clear();
     setState(() => _waitGateOpen = false);
-    await notifier.submitMessage(trimmed);
+    await notifier.submitMessage(trimmed, suggested: suggested);
+  }
+
+  // ------------------------------------------------ hoja de acciones (F2)
+
+  /// Abre la hoja con las propuestas pendientes de [batch] y ejecuta lo que
+  /// el usuario deje marcado.
+  Future<void> _reviewBatch(
+    AssistantProvider notifier,
+    ActionBatch batch,
+  ) async {
+    final progress = ref.read(assistantProvider(_args)).actionProgress;
+    final lines = [
+      for (final item in batch.items)
+        if (item.line != BatchLine.outsideSheet &&
+            progress(item.proposal.id).status == ActionProposalStatus.pending)
+          BatchSheetLine.of(item),
+    ];
+    final drafts = await ActionBatchSheet.show(context, lines: lines);
+    if (drafts == null || drafts.isEmpty || !mounted) return;
+    await notifier.executeBatch(batch.id, drafts);
+    if (!mounted) return;
+    final after = ref.read(assistantProvider(_args));
+    final done = [
+      for (final d in drafts)
+        if (after.actionProgress(d.proposalId).status ==
+            ActionProposalStatus.done)
+          d,
+    ];
+    // El idioma necesita el contexto de la pantalla.
+    for (final d in done) {
+      final language = d.manageTarget.changes[AppSettingKeys.language];
+      if (language is String) {
+        await context.setLocale(
+          language == 'en'
+              ? const Locale('en', 'US')
+              : const Locale('es', 'ES'),
+        );
+      }
+    }
+    if (!mounted || !done.any((d) => d.kind == ActionKind.alert)) return;
+    await PushPermissionSheet.maybeShow(
+      context,
+      ref,
+      reason: PushPromptReason.priceAlert,
+    );
+  }
+
+  // ------------------------------------------- feedback por respuesta (F5a)
+
+  /// "Mandar esta respuesta para mejorar a Porty": la hoja de consentimiento
+  /// con la pregunta y la prosa de la respuesta, ya sin datos personales.
+  /// Solo si el usuario toca "Mandar" se sube.
+  Future<void> _sendSample(
+    AssistantProvider notifier,
+    PortfolioQaMessage message,
+    int index,
+  ) async {
+    final surfaceId = message.surfaceId;
+    final turnId = message.turnId;
+    final service = notifier.service;
+    if (surfaceId == null || turnId == null || service == null) return;
+    final messages = ref.read(assistantProvider(_args)).messages;
+    final asked =
+        index > 0 && messages[index - 1].role == PortfolioQaRole.user
+            ? messages[index - 1].content
+            : '';
+    final answer = PortyPiiScrubber.clean(
+      AnswerProse.of(service.controller.contextFor(surfaceId).definition.value),
+    );
+    if (answer.isEmpty) return;
+    final choice = ref.read(assistantProvider(_args)).feedback[turnId];
+    final sent = await offerSampleToTeam(
+      context,
+      ref,
+      question: PortyPiiScrubber.clean(asked),
+      answer: answer,
+      turnId: turnId,
+      language: AppLanguage.detect(answer),
+      reason: choice?.reason?.wire,
+      tools: [
+        for (final c in service.evidenceListenable(surfaceId).value.turnCalls)
+          {'name': c.name, 'status': c.status},
+      ],
+    );
+    if (sent) notifier.markSampleSent(turnId);
+  }
+
+  /// Lo que va debajo de una respuesta final y no es del catálogo: la barra
+  /// de varias acciones, el recibo y el "Útil" / "No era eso".
+  List<Widget> _answerExtras(
+    AssistantProvider notifier,
+    PortfolioQaMessage message,
+    int index,
+  ) {
+    final surfaceId = message.surfaceId;
+    if (surfaceId == null || !message.hasRevealed) return const [];
+    final state = ref.watch(assistantProvider(_args));
+    final batch = state.batchOf(surfaceId);
+    final turnId = message.turnId;
+    return [
+      if (batch != null && batch.showsBar(state.actionProgress))
+        ActionBatchBar(
+          count: batch.openSheetItems(state.actionProgress).length,
+          onReview: () => _reviewBatch(notifier, batch),
+        ),
+      if (batch != null && batch.outcomes.isNotEmpty)
+        ActionReceipt(batch: batch, progressOf: state.actionProgress),
+      if (turnId != null &&
+          (ref.watch(portyAnswerFeedbackEnabledProvider).valueOrNull ?? false))
+        AnswerFeedbackBar(
+          choice: state.feedback[turnId],
+          onRate: (r) => notifier.rateAnswer(turnId, r),
+          onReason:
+              (reason) => notifier.rateAnswer(
+                turnId,
+                AnswerFeedbackRating.notIt,
+                reason: reason,
+              ),
+          onSendSample: () => _sendSample(notifier, message, index),
+        ),
+    ];
   }
 
   /// "Guardar en Metas" desde la card del plan: directo, sin el modelo.
@@ -767,7 +903,7 @@ class _AssistantScreenState extends BaseStatefulWidget<AssistantScreen>
 
     _autoTypingText = null;
     setState(() => _isAutoTyping = false);
-    await _submitMessage(notifier, suggestion);
+    await _submitMessage(notifier, suggestion, suggested: true);
   }
 
   Future<void> _pulseSendButton() async {
@@ -1232,6 +1368,7 @@ class _AssistantScreenState extends BaseStatefulWidget<AssistantScreen>
               // por el modelo (ver `AssistantProvider.executeAction`).
               child: QaActionScope(
                 proposals: ref.watch(assistantProvider(_args)).actionProposals,
+                batched: ref.watch(assistantProvider(_args)).batchedProposalIds,
                 onConfirm: (draft) async {
                   await notifier.executeAction(draft);
                   // El idioma necesita el contexto de la pantalla.
@@ -1340,10 +1477,12 @@ class _AssistantScreenState extends BaseStatefulWidget<AssistantScreen>
       // cuando la respuesta terminó su reveal, para no cortar la secuencia.
       final quotaLeft = message.quotaNudgeRemaining;
       final hasMarketTaste = AssistantMarketTasteNotice.hasContent(message);
+      final extras = _answerExtras(notifier, message, index);
       content =
           AssistantAdviceFooter.hasContent(message) ||
                   quotaLeft != null ||
-                  hasMarketTaste
+                  hasMarketTaste ||
+                  extras.isNotEmpty
               ? Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -1379,6 +1518,7 @@ class _AssistantScreenState extends BaseStatefulWidget<AssistantScreen>
                               onSeePlans: _openQuotaLowPaywall,
                             ),
                           ),
+                        ...extras,
                       ],
                     ),
                   ),
