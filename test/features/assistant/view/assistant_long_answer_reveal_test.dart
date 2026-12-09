@@ -431,7 +431,7 @@ void main() {
       );
     }
     expect(find.text(
-        'Sugerencia informativa, no asesoramiento financiero personalizado.',
+        'Información, no asesoramiento financiero personalizado.',
       ), findsOneWidget);
     expect(tester.takeException(), isNull);
   });

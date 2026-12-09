@@ -4,6 +4,7 @@ import 'package:portfolio_assistant/domain/subscription/plan_matrix.dart';
 import 'package:portfolio_assistant/features/assistant/models/action_proposal.dart';
 import 'package:portfolio_assistant/features/assistant/models/manage_action.dart';
 import 'package:portfolio_assistant/features/assistant/tools/action_tools.dart';
+import 'package:portfolio_assistant/features/assistant/tools/insight_tools.dart';
 import 'package:portfolio_assistant/features/assistant/utils/action_request_check.dart';
 import 'package:portfolio_assistant/features/genui_core/tool_calling/data_tool.dart';
 import 'package:portfolio_assistant/features/porty_activity/domain/porty_action_record.dart';
@@ -178,6 +179,7 @@ class ActionBatch {
     final items = <BatchItem>[];
     for (final call in calls) {
       if (!ActionTools.proposalTools.contains(call.name)) continue;
+      if (InsightTools.suppressesProposal(calls, call.name)) continue;
       final p = ActionProposal.fromToolResult(call.result);
       if (p == null || !seen.add(p.id)) continue;
       items.add(BatchItem(proposal: p, line: _lineFor(p, userText)));

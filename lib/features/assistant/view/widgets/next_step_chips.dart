@@ -10,6 +10,7 @@ import 'package:portfolio_assistant/features/notifications/nav/notifications_rou
 import 'package:portfolio_assistant/features/notifications/providers/price_alerts_provider.dart';
 import 'package:portfolio_assistant/features/notifications/view/create_price_alert_sheet.dart';
 import 'package:portfolio_assistant/features/porty_opening/domain/next_step.dart';
+import 'package:portfolio_assistant/features/portfolio_simulation/view/simulate_holding_sheet.dart';
 import 'package:portfolio_assistant/features/product_events/data/product_events.dart';
 import 'package:portfolio_assistant/features/subscription/config/paywall_source.dart';
 import 'package:portfolio_assistant/features/subscription/providers/subscription_provider.dart';
@@ -69,8 +70,6 @@ class NextStepChips extends ConsumerStatefulWidget {
     final out = <NextStep>[];
     for (final s in steps) {
       if (!NextStepCatalog.allLabels.contains(s.labelKey)) continue;
-      // `simulate` todavía no tiene hoja nativa a la que abrir.
-      if (s is NextStepSheet && s.sheet == NextStepSheetKind.simulate) continue;
       final ticker = tickerOf(s);
       if (ticker != null && !policy.allows(ticker, labelKey: s.labelKey)) {
         continue;
@@ -172,7 +171,11 @@ class _NextStepChipsState extends ConsumerState<NextStepChips> {
         final id = step.prefill['goal_id'] as String?;
         if (id != null && id.isNotEmpty) GoalsRouter.openDetail(context, id);
       case NextStepSheetKind.simulate:
-        break;
+        // El ticker ya pasó la regla del chip (nombrado por el usuario).
+        await SimulateHoldingSheet.show(
+          context,
+          ticker: step.prefill['ticker'] as String?,
+        );
     }
   }
 

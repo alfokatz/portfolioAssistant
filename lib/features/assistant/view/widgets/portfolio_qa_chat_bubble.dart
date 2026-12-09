@@ -74,9 +74,11 @@ class PortfolioQaChatBubble extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: AppDimens.sp16),
       child: SelectableText(
-        message.content,
+        message.localNote ?? message.content,
         style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-          color: colors.textPrimary,
+          color: message.localNote != null
+              ? colors.textSecondary
+              : colors.textPrimary,
           height: 1.55,
         ),
       ),

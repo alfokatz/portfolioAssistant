@@ -23,6 +23,10 @@ import 'package:portfolio_assistant/features/assistant/data/plan/savings_plan_st
 import 'package:portfolio_assistant/features/assistant/data/web/source_compare_fetcher.dart';
 import 'package:portfolio_assistant/features/assistant/data/web/web_search_client.dart';
 import 'package:portfolio_assistant/features/assistant/tools/answer_guide.dart';
+import 'package:portfolio_assistant/features/assistant/utils/user_named_tickers.dart';
+import 'package:portfolio_assistant/features/dividends/domain/dividend_estimate.dart';
+import 'package:portfolio_assistant/features/portfolio_diagnosis/domain/portfolio_xray.dart';
+import 'package:portfolio_assistant/features/portfolio_simulation/domain/holding_change_simulation.dart';
 import 'package:portfolio_assistant/features/daily_brief/domain/daily_brief_claim.dart';
 import 'package:portfolio_assistant/features/goals/domain/user_goal.dart';
 import 'package:portfolio_assistant/features/porty_agent/domain/porty_watch_item.dart';
@@ -156,6 +160,13 @@ class AssistantToolContext {
     this.loadPortyAgenda,
     this.heartbeatEnabled = false,
     this.loadPortyWatch,
+    this.xrayEnabled = false,
+    this.dividendsEnabled = false,
+    this.simulateEnabled = false,
+    this.chatImportEnabled = false,
+    this.userTexts = const [],
+    List<SymbolSearch>? symbolSearches,
+    this.loadWhyMovedHeadlines,
     this.userMemories = const [],
     this.saveMemory,
     this.deleteMemory,
@@ -165,7 +176,8 @@ class AssistantToolContext {
     this.newsProvider = NewsProvider.legacy,
     String? appLanguage,
     DateTime? now,
-  }) : appLanguage = appLanguage ?? AppLanguage.code,
+  }) : symbolSearches = symbolSearches ?? <SymbolSearch>[],
+       appLanguage = appLanguage ?? AppLanguage.code,
        now = now ?? DateTime.now(),
        heldTickers = {
          for (final v in summary?.valuations ?? const [])
@@ -301,6 +313,47 @@ class AssistantToolContext {
 
   /// Lo que Porty vigila del usuario; `null` fuera de la app.
   final Future<List<PortyWatchItem>> Function()? loadPortyWatch;
+
+  // ----------------------------------------------------- tanda 3a (ola 3)
+
+  /// Los flags `porty_xray`, `porty_dividends`, `porty_simulate` y
+  /// `porty_chat_import` estaban prendidos al abrir la conversación (como
+  /// [followupsEnabled]): recién ahí existen `get_portfolio_xray`,
+  /// `get_dividend_estimate`, `simulate_holding_change` y
+  /// `offer_statement_import`. Apagados, la lista de tools es la de antes.
+  final bool xrayEnabled;
+  final bool dividendsEnabled;
+  final bool simulateEnabled;
+  final bool chatImportEnabled;
+
+  /// Los mensajes que escribió el usuario en esta conversación (incluido el de
+  /// este turno): de acá sale qué tickers nombró él (ver [UserNamedTickers]).
+  final List<String> userTexts;
+
+  /// `search_symbol` resueltos en la conversación (la lista vive en el
+  /// provider y la tool la va llenando). Un ticker que salió de uno cuya
+  /// consulta escribió el usuario también cuenta como nombrado por él.
+  final List<SymbolSearch> symbolSearches;
+
+  /// Si el usuario nombró [ticker] (O3.1): el único camino para simular.
+  bool userNamed(String ticker) => UserNamedTickers.isNamed(ticker, [
+    ...userTexts,
+    if (userQuestion != null) userQuestion!,
+  ], symbolSearches);
+
+  /// Titulares que Porty ya juntó sobre [ticker] en un mensaje `why_moved`
+  /// de las últimas 48 h (B1), ya en el formato de `news` de `get_news`;
+  /// `null` si no hay mensaje o fuera de la app. Lo provee la bandeja
+  /// (`whyMovedHeadlinesProvider`).
+  final Future<List<Map<String, Object?>>?> Function(String ticker)?
+  loadWhyMovedHeadlines;
+
+  /// Lo que calcularon las tools de la tanda 3a en este turno: la app arma
+  /// las tarjetas con estos objetos (ver `AssistantTurnPolicy.dataCardsFor`),
+  /// nunca el modelo. Solo se llenan con un resultado `ok`.
+  PortfolioXray? xrayResult;
+  DividendEstimate? dividendResult;
+  SimResult? simulationResult;
 
   /// El id del turno en curso (`x-porty-turn-id` de las funciones que cuentan
   /// búsquedas por turno); `null` fuera de la app.

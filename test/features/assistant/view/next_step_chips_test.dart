@@ -140,9 +140,14 @@ void main() {
       );
     });
 
-    test('simulate has no native sheet yet: it is not offered', () {
+    test('simulate opens the sheet only for a ticker the user named', () {
       final named = NextStepTickerPolicy(userNamed: const ['TSLA']);
-      expect(NextStepChips.visible([NextSteps.simulate('TSLA')], named), isEmpty);
+      expect(
+        NextStepChips.visible([NextSteps.simulate('TSLA')], named),
+        hasLength(1),
+      );
+      final held = NextStepTickerPolicy(held: const ['TSLA']);
+      expect(NextStepChips.visible([NextSteps.simulate('TSLA')], held), isEmpty);
     });
   });
 

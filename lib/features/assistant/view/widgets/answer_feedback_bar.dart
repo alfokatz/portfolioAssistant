@@ -17,6 +17,7 @@ class AnswerFeedbackBar extends StatelessWidget {
     required this.onRate,
     required this.onReason,
     required this.onSendSample,
+    this.allowSample = true,
   });
 
   final AnswerFeedbackChoice? choice;
@@ -25,6 +26,10 @@ class AnswerFeedbackBar extends StatelessWidget {
 
   /// Abre la hoja de consentimiento (no sube nada por sí mismo).
   final VoidCallback onSendSample;
+
+  /// `false` en el turno de `offer_statement_import`: ahí no se ofrece
+  /// mandar la respuesta como muestra (O4).
+  final bool allowSample;
 
   @override
   Widget build(BuildContext context) {
@@ -113,7 +118,7 @@ class AnswerFeedbackBar extends StatelessWidget {
                 ),
                 child: Text('sample_sent_done'.tr(), style: small),
               )
-            else
+            else if (allowSample)
               TextButton(
                 key: const Key('feedback_send_sample'),
                 onPressed: onSendSample,

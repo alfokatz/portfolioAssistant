@@ -1,11 +1,14 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:portfolio_assistant/domain/subscription/plan_matrix.dart';
 import 'package:portfolio_assistant/features/assistant/view/widgets/next_step_chips.dart';
 import 'package:portfolio_assistant/features/porty_memory/providers/porty_episodes_provider.dart';
 import 'package:portfolio_assistant/features/porty_opening/domain/next_step.dart';
 import 'package:portfolio_assistant/features/porty_opening/domain/porty_opening.dart';
 import 'package:portfolio_assistant/features/porty_opening/providers/porty_opening_provider.dart';
+import 'package:portfolio_assistant/features/subscription/providers/subscription_provider.dart';
+import 'package:portfolio_assistant/features/subscription/ui/subscription_paywall_sheet.dart';
 import 'package:portfolio_assistant/presentation/base/theme/app_dimens.dart';
 import 'package:portfolio_assistant/presentation/base/theme/theme_extension.dart';
 
@@ -72,6 +75,35 @@ class _PortyOpeningCardState extends ConsumerState<PortyOpeningCard> {
     if (mounted) setState(() => _dismissing = false);
   }
 
+  Widget _upsellLink(OpeningUpsell upsell, TextStyle? body) {
+    final colors = context.customColors;
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: TextButton(
+        key: const ValueKey('porty_opening_upsell'),
+        onPressed:
+            () => SubscriptionPaywallSheet.show(
+              context,
+              ref,
+              reason: PaywallReason.heldNews,
+              source: upsell.paywallSource,
+              lockedFeature: PlanFeature.heldNews,
+            ),
+        style: TextButton.styleFrom(
+          foregroundColor: colors.textSecondary,
+          padding: EdgeInsets.zero,
+          minimumSize: const Size(0, AppDimens.touchTarget),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          alignment: Alignment.centerLeft,
+        ),
+        child: Text(
+          upsell.textKey.tr(namedArgs: upsell.args),
+          style: body?.copyWith(color: colors.textSecondary),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final opening = widget.opening;
@@ -105,8 +137,12 @@ class _PortyOpeningCardState extends ConsumerState<PortyOpeningCard> {
             line(
               PortyOpening.quietTextKey.tr(namedArgs: opening.quietArgs),
             ),
-          for (final l in opening.lines.take(PortyOpening.maxLines))
+          for (final l in opening.lines.take(PortyOpening.maxLines)) ...[
             line(l.textKey.tr(namedArgs: l.args)),
+            // O8: Free no tiene el aviso de lo que se publicó; en vez del
+            // chip, un texto sobrio con acceso tranquilo a Premium.
+            if (l.upsell case final upsell?) _upsellLink(upsell, body),
+          ],
           if (loop != null) ...[
             line(OpeningLoop.textKey.tr(namedArgs: loop.args)),
             Align(

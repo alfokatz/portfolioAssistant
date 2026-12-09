@@ -13,6 +13,7 @@ import 'package:portfolio_assistant/features/assistant/catalog/widgets/qa_card_s
 import 'package:portfolio_assistant/features/assistant/models/action_proposal.dart';
 import 'package:portfolio_assistant/features/assistant/models/manage_action.dart';
 import 'package:portfolio_assistant/features/assistant/tools/action_tools.dart';
+import 'package:portfolio_assistant/features/assistant/tools/insight_tools.dart';
 import 'package:portfolio_assistant/features/genui_core/services/openai_genui_service.dart';
 import 'package:portfolio_assistant/features/genui_core/tool_calling/data_tool.dart';
 import 'package:portfolio_assistant/presentation/flows/position/ui/widgets/position_primary_button.dart';
@@ -61,6 +62,8 @@ abstract final class ActionWidgets {
     for (final call in calls.reversed) {
       if (!ActionTools.proposalTools.contains(call.name)) continue;
       if (call.result[ActionProposal.toolResultIdKey] != proposalId) continue;
+      // Tras una simulación no se ofrece registrar la compra o la venta.
+      if (InsightTools.suppressesProposal(calls, call.name)) return null;
       return ActionProposal.fromToolResult(call.result);
     }
     return null;

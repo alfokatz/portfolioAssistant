@@ -124,7 +124,7 @@ abstract final class PortyAreas {
     ),
     PortyAreaSpec(
       area: PortyArea.portfolio,
-      tools: {'get_portfolio_details'},
+      tools: {'get_portfolio_details', 'get_portfolio_xray', 'get_dividend_estimate'},
       widgets: {
         'QaPositionsSnapshot',
         'QaPeriodChange',
@@ -205,11 +205,15 @@ abstract final class PortyAreas {
     ),
     PortyAreaSpec(
       area: PortyArea.invest,
-      tools: {'get_invest_candidates'},
+      tools: {'get_invest_candidates', 'simulate_holding_change'},
       // QaInvestConfirm se queda en el prompt: el usuario confirma en un
       // turno posterior, sin volver a llamar a la tool.
       widgets: {'QaInvestOption', 'QaBudgetSplit', 'QaInvestConfirm'},
-      budgetTokens: 820,
+      // Tanda 3a (2026-12-09): 820 → 1050 por simulate_holding_change (su
+      // definición, medida 217 tokens). Solo existe con `porty_simulate`
+      // prendido: sin el flag el área sigue en 820. Es el esquema de la tool,
+      // no puede diferirse; sus reglas viajan en el `answer_guide`.
+      budgetTokens: 1050,
       deferred: [
         DeferredSpec(
           tool: 'get_invest_candidates',
@@ -253,9 +257,12 @@ abstract final class PortyAreas {
         'get_app_settings',
         'propose_settings_change',
         'propose_broker_action',
+        'offer_statement_import',
       },
       widgets: {'QaActionProposal'},
-      budgetTokens: 1400,
+      // Tanda 3a: 1400 → 1470 por offer_statement_import (solo con
+      // `porty_chat_import`; medido 1452 con todo prendido).
+      budgetTokens: 1470,
     ),
     PortyAreaSpec(
       area: PortyArea.alerts,

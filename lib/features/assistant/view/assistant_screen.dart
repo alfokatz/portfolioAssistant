@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:easy_localization/easy_localization.dart';
+import 'package:portfolio_assistant/features/assistant/models/porty_data_card.dart';
+import 'package:portfolio_assistant/features/assistant/view/widgets/porty_data_card.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -807,6 +809,20 @@ class _AssistantScreenState extends BaseStatefulWidget<AssistantScreen>
     final batch = state.batchOf(surfaceId);
     final turnId = message.turnId;
     return [
+      for (final card in message.dataCards)
+        PortyDataCardView(
+          card: card,
+          onAsk: (q) => _submitMessage(notifier, q, suggested: true),
+          askEnabled: !state.isWaiting,
+          heldTickers: ref.read(goalHoldingsProvider).keys,
+          onImportStarted: notifier.logImportStarted,
+          onImportFinished:
+              (o) => notifier.importFinished(
+                saved: o?.saved ?? 0,
+                capped: o?.capped ?? false,
+                max: o?.max,
+              ),
+        ),
       if (batch != null && batch.showsBar(state.actionProgress))
         ActionBatchBar(
           count: batch.openSheetItems(state.actionProgress).length,
@@ -826,6 +842,7 @@ class _AssistantScreenState extends BaseStatefulWidget<AssistantScreen>
                 reason: reason,
               ),
           onSendSample: () => _sendSample(notifier, message, index),
+          allowSample: !message.dataCards.any((c) => c is ImportOfferCard),
         ),
     ];
   }

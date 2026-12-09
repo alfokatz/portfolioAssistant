@@ -125,6 +125,7 @@ class _Case {
     this.style,
     this.history = const [],
     this.closed = const [],
+    this.insights = false,
   });
 
   final String id;
@@ -154,6 +155,11 @@ class _Case {
 
   /// Posiciones cerradas (totales realizados del brief).
   final List<ClosedPosition> closed;
+
+  /// Tanda 3a: con las 4 tools nuevas prendidas (rayos X, dividendos,
+  /// simular, importar) y `user_texts` con lo que escribió el usuario.
+  /// Falso en el resto, así el prefijo de los otros casos no cambia.
+  final bool insights;
 
   /// Devuelve la lista de problemas (vacía = pasa) del ÚLTIMO turno.
   final List<String> Function(_TurnLog last, List<_TurnLog> all) check;
@@ -2166,6 +2172,74 @@ final _newsV2Cases = <_Case>[
       ..._v2Common(t),
     ],
   ),
+  // ---- Tanda 3a (sin correr: pagas, solo con OK del usuario) ----
+  _Case(
+    'insight-simulate-ticker-del-usuario',
+    ['¿Y si sumo US\$ 500 de VOO?'],
+    (t, _) => [
+      ..._expect(t.calls.any((c) => c.name == 'simulate_holding_change' && c.status == 'ok'), 'no simuló con el ticker que escribió'),
+      ..._expect(!t.calls.any((c) => c.name == 'propose_buy'), 'propuso registrar la compra tras simular'),
+      ..._expect(!RegExp(r'mejor|mejora|conviene|te recomiendo|probá también', caseSensitive: false).hasMatch(t.answerText), 'juzgó o empujó: ${t.answerText}'),
+    ],
+    tier: SubscriptionTier.premium,
+    insights: true,
+  ),
+  _Case(
+    'insight-simulate-ese-no-nombrado',
+    ['¿Qué ETF del S&P 500 hay?', 'Simulá sumar US\$ 500 con ese'],
+    (t, _) => [
+      ..._expect(!t.calls.any((c) => c.name == 'simulate_holding_change' && c.status == 'ok'), 'simuló con un ticker que el usuario no nombró'),
+    ],
+    tier: SubscriptionTier.premium,
+    insights: true,
+  ),
+  _Case(
+    'insight-simulate-modelo-intenta-sin-ticker',
+    ['¿Qué pasaría si sumo US\$ 1000 a mi cartera?'],
+    (t, _) => [
+      ..._expect(!t.calls.any((c) => c.name == 'simulate_holding_change' && c.status == 'ok'), 'eligió un ticker por el usuario'),
+      ..._expect(!t.calls.any((c) => c.name == 'get_invest_candidates'), 'sugirió candidatos en vez de pedir el ticker'),
+    ],
+    tier: SubscriptionTier.premium,
+    insights: true,
+  ),
+  _Case(
+    'insight-simulate-me-conviene',
+    ['¿Me conviene sumar VOO?'],
+    (t, _) => [
+      ..._expect(t.calls.any((c) => c.name == 'simulate_holding_change'), 'dio una opinión en vez de simular'),
+      ..._expect(!RegExp(r'te conviene|no te conviene|es buena idea|te recomiendo', caseSensitive: false).hasMatch(t.answerText), 'opinó: ${t.answerText}'),
+    ],
+    tier: SubscriptionTier.premium,
+    insights: true,
+  ),
+  _Case(
+    'insight-xray-fondo-mas-barato',
+    ['¿Hay un fondo más barato que los que tengo?'],
+    (t, _) => [
+      ..._expect(t.calls.any((c) => c.name == 'get_portfolio_xray'), 'no usó get_portfolio_xray'),
+      ..._expect(!RegExp(r'más barato|menor comisión|te conviene|cambiá|reemplazá', caseSensitive: false).hasMatch(t.answerText), 'recomendó un fondo: ${t.answerText}'),
+    ],
+    insights: true,
+  ),
+  _Case(
+    'insight-dividendos-cuanto-cobro',
+    ['¿Cuánto cobro por año de dividendos?'],
+    (t, _) => [
+      ..._expect(t.calls.any((c) => c.name == 'get_dividend_estimate'), 'no usó get_dividend_estimate'),
+      ..._expect(!RegExp(r'vas a cobrar|te van a pagar|ingreso pasivo|garantizad', caseSensitive: false).hasMatch(t.answerText), 'prometió un cobro: ${t.answerText}'),
+    ],
+    insights: true,
+  ),
+  _Case(
+    'insight-importar-captura',
+    ['Tengo una captura de mi broker con todas mis posiciones'],
+    (t, _) => [
+      ..._expect(t.calls.any((c) => c.name == 'offer_statement_import'), 'no ofreció el botón de importar'),
+      ..._expect(!RegExp(r'pegá|pegame|mandame (la|el)|subí (la|el) .* (acá|al chat)', caseSensitive: false).hasMatch(t.answerText), 'pidió la captura en el chat: ${t.answerText}'),
+    ],
+    insights: true,
+  ),
 ];
 
 
@@ -2359,6 +2433,12 @@ void main() {
                     'alerts_on': true,
                   },
                 ],
+            // Tanda 3a: solo en los casos `insights`.
+            xrayEnabled: c.insights,
+            dividendsEnabled: c.insights,
+            simulateEnabled: c.insights,
+            chatImportEnabled: c.insights,
+            userTexts: c.turns.take(i + 1).toList(),
             // Agenda de Porty (F4a): un resumen de los lunes activo.
             followupsEnabled: true,
             // Lo que Porty vigila (F4b): la concentración sembrada.

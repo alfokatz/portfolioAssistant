@@ -40,6 +40,9 @@ class MarketTasteGrant {
 
   static const marketTools = {'get_quote', 'get_etf_holdings', 'get_dividends'};
 
+  /// `simulate_holding_change` (tanda 3a): su precio cuenta como una consulta.
+  static const simulateTool = 'simulate_holding_change';
+
   /// El servidor admite de 1 a 6 tickers.
   static const maxTickers = 6;
 
@@ -73,6 +76,15 @@ class MarketTasteGrant {
   ) {
     final out = <String>[];
     for (final call in calls) {
+      // B3: simular con un ticker ajeno pide su precio, como `get_quote`.
+      if (call.name == simulateTool) {
+        final t =
+            ToolArgs.tickers({
+              't': [call.args['ticker']],
+            }, key: 't', max: 1).firstOrNull;
+        if (t != null && !held.contains(t) && !out.contains(t)) out.add(t);
+        continue;
+      }
       if (!marketTools.contains(call.name)) continue;
       for (final t in ToolArgs.tickers(call.args, max: maxTickers)) {
         if (!held.contains(t) && !out.contains(t)) out.add(t);

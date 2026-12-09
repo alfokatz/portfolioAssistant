@@ -42,6 +42,11 @@ import 'package:portfolio_assistant/features/assistant/models/action_batch.dart'
 import 'package:portfolio_assistant/features/assistant/models/action_proposal.dart';
 import 'package:portfolio_assistant/features/assistant/models/action_undo.dart';
 import 'package:portfolio_assistant/features/assistant/models/answer_feedback_choice.dart';
+import 'package:portfolio_assistant/features/assistant/models/porty_data_card.dart';
+import 'package:portfolio_assistant/features/porty_inbox/providers/porty_messages_provider.dart';
+import 'package:portfolio_assistant/features/porty_inbox/providers/why_moved_provider.dart';
+import 'package:portfolio_assistant/features/statement_import/domain/statement_import_result.dart';
+import 'package:portfolio_assistant/features/assistant/utils/user_named_tickers.dart';
 import 'package:portfolio_assistant/features/assistant/services/app_settings_gateway.dart';
 import 'package:portfolio_assistant/features/assistant/services/porty_undo_executor.dart';
 import 'package:portfolio_assistant/features/porty_activity/domain/answer_feedback.dart';
@@ -296,6 +301,87 @@ class AssistantProvider extends StateNotifier<AssistantState> {
     } catch (_) {
       return null;
     }
+  }
+
+  /// B1: los titulares que Porty ya juntó en un aviso `why_moved` de las
+  /// últimas 48 h (`null` si no hay aviso de ese ticker: `get_news` busca
+  /// como siempre). Con aviso y sin titulares, lista vacía.
+  Future<List<Map<String, Object?>>?> _whyMovedForTool(String ticker) async {
+    final headlines = ref.read(whyMovedHeadlinesProvider(ticker));
+    final hasMessage = ref
+        .read(portyMessagesProvider)
+        .messages
+        .any(
+          (m) =>
+              m.isWhyMoved &&
+              m.whyMovedTicker?.toUpperCase() == ticker.toUpperCase() &&
+              DateTime.now().difference(m.createdAt) <= whyMovedFreshness,
+        );
+    if (!hasMessage) return null;
+    return [
+      for (final h in headlines)
+        {
+          'ticker': ticker.toUpperCase(),
+          'title': h.title,
+          'source': h.source,
+          'url': h.url.toString(),
+          if (h.publishedAt != null)
+            'published_at': h.publishedAt!.toUtc().toIso8601String(),
+        },
+    ];
+  }
+
+  /// Eventos de las tarjetas de la tanda 3a: sin ticker, monto ni nombre de
+  /// meta (O12).
+  void _logDataCards(List<PortyDataCard> cards, AssistantToolContext ctx) {
+    final events = ref.read(productEventsProvider);
+    for (final card in cards) {
+      switch (card) {
+        case XrayCard():
+          events.log(ProductEvent.xrayOpened, const {});
+        case DividendCard():
+          events.log(ProductEvent.dividendsOpened, const {});
+        case SimulationCard():
+          events.log(ProductEvent.simulateRun, {
+            'side': card.side.wire,
+            'surface': 'chat',
+            'held': ctx.heldTickers.contains(card.ticker.toUpperCase()),
+          });
+        case ImportOfferCard():
+          break;
+      }
+    }
+  }
+
+  void logImportStarted() => ref.read(productEventsProvider).log(
+    ProductEvent.importFromChat,
+    const {'status': 'started', 'capped': false},
+  );
+
+  /// O4: terminó la importación que se ofreció en el chat. Solo una línea
+  /// local en pantalla: NO entra al `ConversationLog`, ni al episodio, ni a
+  /// una muestra, y no lleva texto del archivo ni de las filas. El modelo se
+  /// entera en el turno siguiente por el `PORTFOLIO_BRIEF` (las posiciones
+  /// nuevas), como con cualquier carga. Sin nada guardado, solo el evento.
+  void importFinished({required int saved, bool capped = false, int? max}) {
+    if (!mounted) return;
+    final result = StatementImportResult(saved: saved, capped: capped, max: max);
+    ref.read(productEventsProvider).log(ProductEvent.importFromChat, {
+      'status': result.eventStatus,
+      'capped': capped,
+    });
+    final line = result.chatLine;
+    if (line == null) return;
+    state = state.copyWith(
+      messages: [
+        ...state.messages,
+        PortfolioQaMessage(
+          role: PortfolioQaRole.assistant,
+          localNote: line.key.tr(namedArgs: line.args),
+          hasRevealed: true,
+        ),
+      ],
+    );
   }
 
   /// Anota el turno que terminó con respuesta final para el episodio.
@@ -584,6 +670,11 @@ class AssistantProvider extends StateNotifier<AssistantState> {
     _dailyBriefStatus = await briefStatusF;
     _followupsOn = await followupsF;
     _heartbeatOn = await heartbeatF;
+    _xrayOn = await _flagForConversation(portyXrayEnabledProvider);
+    _dividendsOn = await _flagForConversation(portyDividendsEnabledProvider);
+    _simulateOn = await _flagForConversation(portySimulateEnabledProvider);
+    _chatImportOn = await _flagForConversation(portyChatImportEnabledProvider);
+    _whyMovedOn = await _flagForConversation(portyWhyMovedEnabledProvider);
     // Para ofrecer retomar la última charla en el chat vacío.
     unawaited(ref.read(portyTopicsProvider.notifier).ensureLoaded());
     // La transcripción que quedó sin mandar de una sesión anterior (F1).
@@ -722,6 +813,28 @@ class AssistantProvider extends StateNotifier<AssistantState> {
   /// [_followupsOn] prendido, `propose_followup` suma `watch_add` /
   /// `watch_remove`. Mismo criterio: se decide al abrir el chat.
   bool _heartbeatOn = false;
+
+  /// Flags de la tanda 3a (`porty_xray`, `porty_dividends`,
+  /// `porty_simulate`, `porty_chat_import`): se deciden al abrir el chat y
+  /// no cambian entre turnos. Apagados (o ante una falla), no hay tools.
+  bool _xrayOn = false;
+  bool _dividendsOn = false;
+  bool _simulateOn = false;
+  bool _chatImportOn = false;
+  bool _whyMovedOn = false;
+
+  /// `search_symbol` resueltos en la conversación (ver `UserNamedTickers`).
+  final _symbolSearches = <SymbolSearch>[];
+
+  Future<bool> _flagForConversation(
+    FutureProvider<bool> provider,
+  ) async {
+    try {
+      return await ref.read(provider.future);
+    } catch (_) {
+      return false;
+    }
+  }
 
   Future<bool> _heartbeatForConversation() async {
     try {
@@ -910,6 +1023,17 @@ class AssistantProvider extends StateNotifier<AssistantState> {
         dailyBriefStatus:
             service.dailyBrief ? _dailyBriefStatus : DailyBriefStatus.off,
         followupsEnabled: _followupsOn,
+        xrayEnabled: _xrayOn,
+        dividendsEnabled: _dividendsOn,
+        simulateEnabled: _simulateOn,
+        chatImportEnabled: _chatImportOn,
+        userTexts: [
+          for (final m in state.messages)
+            if (m.role == PortfolioQaRole.user) m.content,
+          trimmed,
+        ],
+        symbolSearches: _symbolSearches,
+        loadWhyMovedHeadlines: _whyMovedOn ? _whyMovedForTool : null,
         loadPortyAgenda: _followupsOn ? _agendaForTool : null,
         heartbeatEnabled: _followupsOn && _heartbeatOn,
         loadPortyWatch: _followupsOn && _heartbeatOn ? _watchForTool : null,
@@ -1011,12 +1135,18 @@ class AssistantProvider extends StateNotifier<AssistantState> {
           rememberedFacts: ctx.rememberedFacts,
         );
         if (notices.profileNudge != null) _profileNudgeShown = true;
+        final dataCards = AssistantTurnPolicy.dataCardsFor(
+          outcome ?? const TurnOutcome([]),
+          ctx,
+        );
+        _logDataCards(dataCards, ctx);
         _closePreview(surfaceId);
         state = state.copyWith(
           messages: AssistantMessageSync.applyTurnReady(
             state.messages,
             surfaceId,
             showsAdviceDisclaimer: notices.showsDisclaimer,
+            dataCards: dataCards,
             profileNudge: notices.profileNudge,
             rememberedFacts: notices.rememberedFacts,
             // Lo que ya muestra la card de noticias no se repite abajo.
