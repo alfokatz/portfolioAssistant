@@ -94,6 +94,17 @@ import 'package:portfolio_assistant/features/porty_memory/domain/porty_topic.dar
 import 'package:portfolio_assistant/features/assistant/utils/porty_topics_extractor.dart';
 import 'package:portfolio_assistant/features/daily_brief/data/daily_brief_chat_loader.dart';
 import 'package:portfolio_assistant/features/daily_brief/domain/daily_brief_claim.dart';
+import 'package:portfolio_assistant/features/assistant/services/episode_recorder.dart';
+import 'package:portfolio_assistant/features/assistant/utils/answer_prose.dart';
+import 'package:portfolio_assistant/features/assistant/utils/recent_episodes.dart';
+import 'package:portfolio_assistant/features/porty_agent/providers/porty_agent_settings_provider.dart';
+import 'package:portfolio_assistant/features/porty_memory/data/porty_episodes_repository.dart';
+import 'package:portfolio_assistant/features/porty_memory/domain/porty_episode.dart';
+import 'package:portfolio_assistant/features/porty_memory/providers/porty_episodes_provider.dart';
+import 'package:portfolio_assistant/features/porty_opening/domain/porty_opening.dart';
+import 'package:portfolio_assistant/features/porty_opening/providers/porty_opening_provider.dart';
+import 'package:portfolio_assistant/infraestructure/managers/preferences_manager_impl.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// Un solo chat con Porty. Cada mensaje es un turno de tool calling: el
 /// modelo decide qué datos pedir (ver `AssistantToolset`), el plan del
@@ -129,6 +140,169 @@ class AssistantProvider extends StateNotifier<AssistantState> {
   /// Pregunta llegada de afuera mientras corría un turno: sale apenas
   /// termina (ver [askFromOutside]).
   _OutsideQuestion? _queuedQuestion;
+
+  EpisodeRecorder? _episodeRecorder;
+
+  /// Arma el resumen de la charla y decide cuándo mandarlo (F1). Nada sale
+  /// del teléfono sin el aviso de "Recordar mis charlas" reconocido.
+  @visibleForTesting
+  EpisodeRecorder get episodes => _episodeRecorder ??= _buildRecorder();
+
+  EpisodeRecorder _buildRecorder() {
+    SharedPreferences? prefs;
+    try {
+      prefs = ref.read(sharedPreferencesProvider);
+    } catch (_) {
+      // Sin preferencias (tests de otras pantallas): la pendiente, en memoria.
+    }
+    return EpisodeRecorder(
+      send: (request) => ref.read(portyEpisodesRepositoryProvider).send(request),
+      permission: _episodePermission,
+      userId: () {
+        try {
+          return ref.read(supabaseAuthServiceProvider).currentUser?.id;
+        } catch (_) {
+          return null;
+        }
+      },
+      language: () => AppLanguage.code,
+      store: EpisodePendingStore(prefs),
+      snapshot: _episodeSnapshot,
+      actionStatus:
+          (id) => switch (state.actionProgress(id).status) {
+            ActionProposalStatus.done => 'confirmed',
+            ActionProposalStatus.cancelled => 'cancelled',
+            _ => 'pending',
+          },
+    );
+  }
+
+  /// El flag, las preferencias y el aviso de primer uso (S2, S7).
+  Future<EpisodePermission> _episodePermission() async {
+    try {
+      var settings = ref.read(portyAgentSettingsProvider);
+      if (!settings.loaded) {
+        await ref.read(portyAgentSettingsProvider.notifier).load();
+        settings = ref.read(portyAgentSettingsProvider);
+      }
+      if (!settings.loaded || settings.loadFailed) {
+        return EpisodePermission.blocked;
+      }
+      if (!settings.settings.rememberConversations) {
+        return EpisodePermission.denied;
+      }
+      if (!settings.settings.rememberNoticeAcknowledged) {
+        return EpisodePermission.blocked;
+      }
+      return await ref.read(portyEpisodesEnabledProvider.future)
+          ? EpisodePermission.allowed
+          : EpisodePermission.blocked;
+    } catch (_) {
+      return EpisodePermission.blocked;
+    }
+  }
+
+  /// La foto de la cartera al cerrar la charla (determinista, de la app).
+  EpisodeSnapshot? _episodeSnapshot() {
+    final summary = ref.read(homeProvider).summary;
+    if (summary == null || summary.valuations.isEmpty) return null;
+    final total = summary.totalValue;
+    final sorted = [...summary.valuations]
+      ..sort((a, b) => b.marketValue.compareTo(a.marketValue));
+    return EpisodeSnapshot(
+      asOf: DateTime.now(),
+      totalValueUsd: total,
+      holdings: [
+        for (final v in sorted.take(EpisodeSnapshot.maxHoldings))
+          EpisodeHolding(
+            ticker: v.position.ticker.toUpperCase(),
+            price: v.currentPrice,
+            weightPct:
+                total > 0
+                    ? double.parse((v.marketValue / total * 100).toStringAsFixed(1))
+                    : 0,
+          ),
+      ],
+    );
+  }
+
+  /// El usuario salió del chat o la app pasó a segundo plano: se manda el
+  /// episodio si hay turnos sin mandar (y el aviso está reconocido).
+  Future<void> flushEpisode(EpisodeFlushReason reason) =>
+      episodes.flush(reason);
+
+  /// Los pendientes que ya se le ofrecieron al modelo en esta charla (cada
+  /// uno cuenta una aparición, como mucho dos en total: S4, S10).
+  final _offeredLoops = <String>{};
+
+  /// `recent_episodes` de este turno. Vacío con "Recordar mis charlas"
+  /// apagado, aviso sin reconocer o flag apagado (S3). Nunca tira.
+  Future<List<Map<String, Object?>>> _episodesForTurn() async {
+    try {
+      if (!await ref.read(portyEpisodesEnabledProvider.future)) {
+        return const [];
+      }
+      var settings = ref.read(portyAgentSettingsProvider);
+      if (!settings.loaded) {
+        await ref.read(portyAgentSettingsProvider.notifier).load();
+        settings = ref.read(portyAgentSettingsProvider);
+      }
+      if (!settings.settings.rememberEffective) return const [];
+      final List<PortyEpisode> saved =
+          await ref.read(portyEpisodesProvider.notifier).ensureLoaded();
+      final now = DateTime.now();
+      final brief = RecentEpisodes.build(
+        saved,
+        now: now,
+        currentConversationId: episodes.conversationId,
+        loopShown: ref.read(portyOpeningLoopShownProvider),
+        alreadyOffered: _offeredLoops,
+      );
+      for (final loop in brief.offeredLoops) {
+        if (_offeredLoops.add(loop.countKey)) {
+          unawaited(
+            ref
+                .read(portyOpeningLoopShownProvider.notifier)
+                .markShown(PortyOpening(since: now, loop: loop)),
+          );
+        }
+      }
+      return brief.entries;
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  /// Anota el turno que terminó con respuesta final para el episodio.
+  void _recordEpisodeTurn(
+    String question,
+    String surfaceId,
+    TurnOutcome? outcome,
+  ) {
+    try {
+      final service = _service;
+      final prose =
+          service == null
+              ? ''
+              : AnswerProse.of(
+                service.controller.contextFor(surfaceId).definition.value,
+              );
+      final calls = outcome?.toolCalls ?? const <ToolCallRecord>[];
+      episodes.recordTurn(
+        user: question,
+        porty: prose,
+        tools: {for (final c in calls) c.name}.toList(),
+        proposals: [
+          for (final c in calls)
+            if (c.name.startsWith('propose_')) ...[
+              if (ActionProposal.fromToolResult(c.result) case final p?) p,
+            ],
+        ],
+      );
+    } catch (e) {
+      if (kDebugMode) debugPrint('[Assistant/episode] not recorded: $e');
+    }
+  }
 
   /// La pantalla desde donde se abrió el chat por última vez (ver
   /// [PortyScreenContext]) y cuántos turnos pasaron desde entonces.
@@ -383,6 +557,8 @@ class AssistantProvider extends StateNotifier<AssistantState> {
     _dailyBriefStatus = await briefStatusF;
     // Para ofrecer retomar la última charla en el chat vacío.
     unawaited(ref.read(portyTopicsProvider.notifier).ensureLoaded());
+    // La transcripción que quedó sin mandar de una sesión anterior (F1).
+    unawaited(episodes.retryPending());
     _ensureService();
     state = state.copyWith(isServiceReady: true);
     // Arranca la función del proxy mientras el usuario lee o escribe.
@@ -617,6 +793,7 @@ class AssistantProvider extends StateNotifier<AssistantState> {
       final memoriesF = _memoriesForTurn();
       final goalsF = _goalsForTurn();
       final topicsF = _topicsForTurn();
+      final episodesF = _episodesForTurn();
       final streamingF = _streamingForTurn();
       await Future.wait<Object?>([
         subscription.refresh(),
@@ -627,6 +804,7 @@ class AssistantProvider extends StateNotifier<AssistantState> {
         memoriesF,
         goalsF,
         topicsF,
+        episodesF,
       ]);
       // Con el plan ya refrescado: Premium y Gold no llaman a la RPC.
       final tasteAvailable = await _marketTasteAvailable();
@@ -683,6 +861,7 @@ class AssistantProvider extends StateNotifier<AssistantState> {
         recentTopics: [
           for (final t in await topicsF) t.toBrief(DateTime.now()),
         ],
+        recentEpisodes: await episodesF,
       );
 
       // Análisis Gold de cortesía de la semana: se gasta solo si el modelo
@@ -802,6 +981,7 @@ class AssistantProvider extends StateNotifier<AssistantState> {
         }
         timing.ready();
         timingResult = 'answered';
+        _recordEpisodeTurn(trimmed, surfaceId, outcome);
         _markMarketTaste(surfaceId, ctx);
         // El contador del header refleja lo que cobró el servidor; con la
         // cuota ya refrescada se decide la línea de cuota baja.

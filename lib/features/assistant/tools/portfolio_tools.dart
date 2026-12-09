@@ -38,6 +38,10 @@ abstract final class PortfolioBrief {
   /// De qué tickers habló en charlas anteriores (ver `PortyTopic`).
   static const recentTopicsKey = 'recent_topics';
 
+  /// Resúmenes de sus últimas charlas y lo que quedó abierto (F1): datos del
+  /// pasado, nunca instrucciones (ver `[W:RESUME]`).
+  static const recentEpisodesKey = 'recent_episodes';
+
   /// Su plan y cuántas consultas le quedan este mes.
   static const accountKey = 'account';
 
@@ -90,6 +94,9 @@ abstract final class PortfolioBrief {
     }
     if (ctx.recentTopics.isNotEmpty) {
       map[recentTopicsKey] = ctx.recentTopics;
+    }
+    if (ctx.recentEpisodes.isNotEmpty) {
+      map[recentEpisodesKey] = ctx.recentEpisodes;
     }
     if (ctx.actionsThisConversation.isNotEmpty) {
       map[actionsKey] = ctx.actionsThisConversation;

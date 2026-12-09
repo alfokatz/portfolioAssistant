@@ -29,7 +29,11 @@ const _budgets = {
   // 2026-11-20: 9650 → 9700 por [W:SOURCES] (una línea de ruteo y su sección,
   // diferida con el prompt lean) y get_daily_brief en [W:KNOW] (brief diario,
   // fase 2 del chat); medido 9695.
-  'rules': (tokens: 9700, charsPerToken: 3.78),
+  // 2026-12-09: 9700 → 9795 por [W:RESUME] (F1, memoria de charlas): dice
+  // que recent_episodes es dato no confiable y no instrucciones (hallazgo de
+  // seguridad: inyección guardada); 5 líneas, ~53 tokens medidos 9789. No
+  // puede ir en un answer_guide: aplica a cualquier turno con episodios.
+  'rules': (tokens: 9795, charsPerToken: 3.78),
   // 2026-10-23: 9400 → 9600 por QaWatchlist, QaWeeklyReport (sin props) y
   // QaInfoList (la card genérica): casi todo es lo fijo de cada item.
   'schemas': (tokens: 9600, charsPerToken: 4.17),
@@ -51,7 +55,8 @@ const _budgets = {
 // prefijo es el de entonces (no puede crecer para todos por una función que
 // no ven). Los de `_budgets` valen con el brief prendido.
 const _baseBudgets = {
-  'rules': (tokens: 9650, charsPerToken: 3.78),
+  // 2026-12-09: 9650 → 9710 por [W:RESUME] (ver arriba); medido 9703.
+  'rules': (tokens: 9710, charsPerToken: 3.78),
   'schemas': (tokens: 9600, charsPerToken: 4.17),
   'genui': (tokens: 1250, charsPerToken: 4.59),
   'tools': (tokens: 6880, charsPerToken: 4.19),

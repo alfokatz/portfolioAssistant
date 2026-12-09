@@ -85,6 +85,12 @@ import 'package:portfolio_assistant/features/assistant/view/widgets/answer_feedb
 import 'package:portfolio_assistant/features/porty_activity/domain/answer_feedback.dart';
 import 'package:portfolio_assistant/features/porty_activity/view/sample_consent_sheet.dart';
 import 'package:portfolio_assistant/features/subscription/config/conversion_flags.dart';
+import 'package:portfolio_assistant/features/assistant/services/episode_recorder.dart';
+import 'package:portfolio_assistant/features/assistant/view/widgets/porty_opening_card.dart';
+import 'package:portfolio_assistant/features/porty_memory/providers/porty_episodes_provider.dart';
+import 'package:portfolio_assistant/features/porty_memory/view/remember_notice_card.dart';
+import 'package:portfolio_assistant/features/porty_opening/providers/porty_opening_provider.dart';
+import 'package:portfolio_assistant/features/product_events/data/product_events.dart';
 import 'package:portfolio_assistant/config/translate/app_language.dart';
 
 /// `true` una vez que el avatar del header hizo su entrada en esta sesión de
@@ -137,10 +143,13 @@ class AssistantScreen extends StatefulHookConsumerWidget {
 }
 
 class _AssistantScreenState extends BaseStatefulWidget<AssistantScreen>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   final _textController = TextEditingController();
   final _scrollController = ScrollController();
   late final AssistantArgs _args;
+
+  /// Para mandar el episodio al cerrar (en `dispose` no se usa `ref`).
+  late final AssistantProvider _episodeNotifier;
   late final AnimationController _pulseController;
   late final Animation<double> _pulseAnimation;
 
@@ -271,6 +280,8 @@ class _AssistantScreenState extends BaseStatefulWidget<AssistantScreen>
     ]).animate(_pulseController);
     _textController.addListener(_handleTextChanged);
     super.initState();
+    _episodeNotifier = ref.read(assistantProvider(_args).notifier);
+    WidgetsBinding.instance.addObserver(this);
     _activity =
         ref.read(assistantProvider(_args).notifier).activity
           ..addListener(_handleActivity);
@@ -296,6 +307,7 @@ class _AssistantScreenState extends BaseStatefulWidget<AssistantScreen>
     runAfterPostFrameCallback(
       () => ref.read(assistantProvider(_args).notifier).bootstrap(),
     );
+    runAfterPostFrameCallback(_logChatOpened);
     if (widget.isSheet) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _openAtLatest());
     }
@@ -359,8 +371,37 @@ class _AssistantScreenState extends BaseStatefulWidget<AssistantScreen>
     });
   }
 
+  /// `chat_opened`: se abrió el chat y si había tarjeta de apertura. Nunca
+  /// frena nada.
+  Future<void> _logChatOpened() async {
+    var hadOpener = false;
+    try {
+      final opening = await ref
+          .read(portyOpeningProvider.future)
+          .timeout(const Duration(seconds: 5));
+      hadOpener = opening != null;
+    } catch (_) {}
+    if (!mounted) return;
+    ref.read(productEventsProvider).log(ProductEvent.chatOpened, {
+      'source': widget.isSheet ? 'sheet' : 'tab',
+      'had_opener': hadOpener,
+    });
+  }
+
+  // La app pasó a segundo plano con el chat abierto: se manda el episodio
+  // (si hay turnos nuevos y el aviso está reconocido).
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused) {
+      unawaited(_episodeNotifier.flushEpisode(EpisodeFlushReason.paused));
+    }
+  }
+
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    // El usuario salió del chat (cerró la hoja o se desmontó la pantalla).
+    unawaited(_episodeNotifier.flushEpisode(EpisodeFlushReason.closed));
     _activity.removeListener(_handleActivity);
     _mood.dispose();
     _finishFollowTimer?.cancel();
@@ -1008,6 +1049,14 @@ class _AssistantScreenState extends BaseStatefulWidget<AssistantScreen>
       }
     });
 
+    // La apertura (F3) reemplaza a "retomar la última charla" cuando hay.
+    final openingAsync = ref.watch(portyOpeningProvider);
+    final opening = openingAsync.valueOrNull;
+    final resume =
+        opening == null && !openingAsync.isLoading
+            ? notifier.resumeTopic(ref.watch(portyTopicsProvider).topics)
+            : null;
+
     final sheetQuestions =
         widget.isSheet && widget.screen != null && !_askedFromSheet
             ? [
@@ -1078,6 +1127,9 @@ class _AssistantScreenState extends BaseStatefulWidget<AssistantScreen>
                         AppDimens.sp8 + _composerInset,
                       ),
                       children: [
+                        // Aviso de primer uso de "Recordar mis charlas": hasta
+                        // que se reconoce, no se manda nada.
+                        const _RememberNoticeSlot(),
                         for (final (i, m) in state.messages.indexed)
                           MessageAppearFade(
                             skipAnimation: m.hasRevealed,
@@ -1104,6 +1156,21 @@ class _AssistantScreenState extends BaseStatefulWidget<AssistantScreen>
                         if (state.messages.length <= 1 &&
                             sheetQuestions.isEmpty) ...[
                           const SizedBox(height: AppDimens.sp8),
+                          if (opening != null) ...[
+                            PortyOpeningCard(
+                              opening: opening,
+                              askEnabled:
+                                  !(state.isWaiting ||
+                                      service == null ||
+                                      _isAutoTyping),
+                              onAsk: (q) => _startAutoType(notifier, q),
+                              beforeNavigate:
+                                  widget.isSheet
+                                      ? () => Navigator.of(context).maybePop()
+                                      : null,
+                            ),
+                            const SizedBox(height: AppDimens.sp12),
+                          ],
                           FadeSlideIn(
                             skipAnimation: state.introRevealed,
                             child: Padding(
@@ -1128,10 +1195,7 @@ class _AssistantScreenState extends BaseStatefulWidget<AssistantScreen>
                               suggestions: [
                                 // La última charla primero, en lugar de la
                                 // última sugerencia fija (siguen siendo 4).
-                                if (notifier.resumeTopic(
-                                      ref.watch(portyTopicsProvider).topics,
-                                    )
-                                    case final topic?) ...[
+                                if (resume case final topic?) ...[
                                   (
                                     label: 'assistant_chip_resume'.tr(
                                       namedArgs: {'ticker': topic.ticker},
@@ -1867,6 +1931,26 @@ class _ReportableAnswer extends ConsumerWidget {
         },
         child: child,
       ),
+    );
+  }
+}
+
+
+/// La tarjeta de primer uso de "Recordar mis charlas" (S7): solo con el flag
+/// `porty_episodes` prendido y mientras el aviso no esté reconocido. Mientras
+/// tanto, el chat no manda nada del resumen (ver `EpisodeRecorder`).
+class _RememberNoticeSlot extends ConsumerWidget {
+  const _RememberNoticeSlot();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final enabled = ref.watch(portyEpisodesEnabledProvider).valueOrNull ?? false;
+    if (!enabled || !ref.watch(rememberNoticePendingProvider)) {
+      return const SizedBox.shrink();
+    }
+    return const Padding(
+      padding: EdgeInsets.only(bottom: AppDimens.sp12),
+      child: RememberNoticeCard(),
     );
   }
 }

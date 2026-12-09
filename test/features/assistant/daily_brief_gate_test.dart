@@ -27,12 +27,14 @@ import 'fakes/assistant_fakes.dart';
 
 const _allowlist = 'supabase/functions/ai-chat/allowed_system_prompts.json';
 
-// Medidos en el commit base 8e7ccf58 (antes del brief diario) con el mismo
-// armado: prompt clásico, prompt lean y las definiciones de tools de Gold.
+// Los prompts con el interruptor apagado (sin brief diario): clásico y lean,
+// más las definiciones de tools de Gold (medidas en el commit base 8e7ccf58).
+// 2026-12-09: los dos hashes cambiaron por [W:RESUME] (F1, memoria de
+// charlas), que va en las reglas base; los viejos siguen en el allowlist.
 const _baseClassic =
-    '0c8907b31f8a5f83ebacb07a7c5151d2441b404e1c224b18c12f5e14d06157c4';
+    '4d06d6a0ee9cf8ed6ab5017546fb4fe34a7ade6f1d6a37c3a75969c53a3be6a8';
 const _baseLean =
-    '4b7e99ce3400adb6580db84a62acfb04919cc0bd2907f41ad814c842be324c65';
+    '5ae7c39dde558fa94efc1ae163b45abc0544648fd073e4cc3aef8a5e400e726f';
 const _baseTools =
     'f232dc97efad09d9ffc71377812492e714387b4b208f15204c8f6abe7781932b';
 

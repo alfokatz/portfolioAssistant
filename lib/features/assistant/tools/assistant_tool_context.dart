@@ -145,6 +145,7 @@ class AssistantToolContext {
     this.screenContext,
     this.userQuestion,
     this.recentTopics = const [],
+    this.recentEpisodes = const [],
     this.loadWeeklyReport,
     this.loadDailyBrief,
     this.turnId,
@@ -243,6 +244,12 @@ class AssistantToolContext {
 
   /// Tickers de los que habló en charlas anteriores (`PortyTopic.toBrief`).
   final List<Map<String, Object?>> recentTopics;
+
+  /// Resúmenes de charlas anteriores para `recent_episodes` del brief
+  /// (`RecentEpisodes.brief`). Son texto derivado de lo que escribió el
+  /// usuario: viajan como datos no confiables. Vacío con "Recordar mis
+  /// charlas" apagado, sin aviso reconocido o con el flag apagado (S3).
+  final List<Map<String, Object?>> recentEpisodes;
 
   /// El informe semanal de esta semana tal como lo ve el usuario (`null`
   /// si todavía no está); la función es `null` fuera de la app.
