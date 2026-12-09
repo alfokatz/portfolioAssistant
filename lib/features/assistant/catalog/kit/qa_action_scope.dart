@@ -16,6 +16,7 @@ class QaActionScope extends InheritedWidget {
     required this.onConfirm,
     required this.onCancel,
     required this.priceOn,
+    this.batched = const {},
     this.formOf,
     this.onFormChanged,
     this.onOpenPosition,
@@ -34,6 +35,10 @@ class QaActionScope extends InheritedWidget {
   /// `AssistantState.actionProposals`: cambia de identidad con cada cambio,
   /// y eso es lo que redibuja las cards.
   final Map<String, ActionProposalProgress> proposals;
+
+  /// Las propuestas que están en la hoja de varias acciones (pendientes):
+  /// su card dice "Incluida en la hoja" en vez de sus botones.
+  final Set<String> batched;
   final Future<void> Function(ActionDraft draft) onConfirm;
 
   /// Con lo que había en la card al cancelar (para mostrarlo resuelto).
@@ -87,12 +92,16 @@ class QaActionScope extends InheritedWidget {
   static QaActionScope? maybeOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<QaActionScope>();
 
+  bool isBatched(String proposalId) => batched.contains(proposalId);
+
   ActionProposalProgress progressOf(String proposalId) =>
       proposals[proposalId] ?? ActionProposalProgress.pending;
 
   @override
   bool updateShouldNotify(QaActionScope oldWidget) =>
       oldWidget.proposals != proposals ||
+      oldWidget.batched.length != batched.length ||
+      !oldWidget.batched.containsAll(batched) ||
       (oldWidget.onOpenPosition == null) != (onOpenPosition == null) ||
       (oldWidget.onOpenClosedPosition == null) !=
           (onOpenClosedPosition == null) ||

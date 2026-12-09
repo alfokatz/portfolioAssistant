@@ -1,4 +1,5 @@
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:portfolio_assistant/features/assistant/services/porty_undo_executor.dart';
 import 'package:portfolio_assistant/features/porty_activity/data/porty_activity_repository.dart';
 import 'package:portfolio_assistant/features/porty_activity/domain/porty_action_record.dart';
 import 'package:portfolio_assistant/features/porty_activity/domain/porty_action_undoer.dart';
@@ -12,7 +13,9 @@ enum PortyUndoSource { receipt, activity }
 /// `portyActionUndoerProvider.overrideWith((ref) => ref.watch(portyUndoProvider))`
 /// en el arranque, o cambiando el cuerpo de este provider. Sin undoer
 /// (`null`), la pantalla no ofrece "Deshacer".
-final portyActionUndoerProvider = Provider<PortyActionUndoer?>((ref) => null);
+final portyActionUndoerProvider = Provider<PortyActionUndoer?>(
+  (ref) => ref.watch(portyUndoProvider),
+);
 
 class PortyActivityState {
   const PortyActivityState({

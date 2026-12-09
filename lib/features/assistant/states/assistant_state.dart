@@ -1,5 +1,7 @@
 import 'package:portfolio_assistant/domain/subscription/plan_matrix.dart';
+import 'package:portfolio_assistant/features/assistant/models/action_batch.dart';
 import 'package:portfolio_assistant/features/assistant/models/action_proposal.dart';
+import 'package:portfolio_assistant/features/assistant/models/answer_feedback_choice.dart';
 import 'package:portfolio_assistant/features/assistant/models/portfolio_qa_message.dart';
 import 'package:portfolio_assistant/features/assistant/models/porty_screen_context.dart';
 import 'package:portfolio_assistant/features/subscription/providers/subscription_provider.dart';
@@ -87,6 +89,13 @@ class AssistantState {
   /// propuesta que no está acá sigue pendiente (ver [actionProgress]).
   final Map<String, ActionProposalProgress> actionProposals;
 
+  /// Las propuestas de cada respuesta, agrupadas por `surfaceId` (hoja de
+  /// varias acciones y recibo). Solo con el flag `porty_action_batch`.
+  final Map<String, ActionBatch> actionBatches;
+
+  /// Lo que contestó el usuario en "Útil" / "No era eso", por `turn_id`.
+  final Map<String, AnswerFeedbackChoice> feedback;
+
   const AssistantState({
     this.messages = const [],
     this.error,
@@ -100,6 +109,8 @@ class AssistantState {
     this.paywallFeature,
     this.introRevealed = false,
     this.actionProposals = const {},
+    this.actionBatches = const {},
+    this.feedback = const {},
   }) : assert(
          paywallReason == null || paywallSource != null,
          'paywallReason sin paywallSource: pasá un PaywallSource',
@@ -107,6 +118,25 @@ class AssistantState {
 
   ActionProposalProgress actionProgress(String proposalId) =>
       actionProposals[proposalId] ?? ActionProposalProgress.pending;
+
+  /// El grupo de propuestas de la respuesta [surfaceId], si lo hay.
+  ActionBatch? batchOf(String surfaceId) => actionBatches[surfaceId];
+
+  /// El grupo al que pertenece la propuesta [proposalId].
+  ActionBatch? batchWithProposal(String proposalId) {
+    for (final b in actionBatches.values) {
+      if (b.contains(proposalId)) return b;
+    }
+    return null;
+  }
+
+  /// Las propuestas que hoy están "en la hoja" (la barra se ofrece y no se
+  /// ejecutó): su card dice "Incluida en la hoja" en vez de sus botones.
+  Set<String> get batchedProposalIds => {
+    for (final b in actionBatches.values)
+      if (b.showsBar(actionProgress))
+        for (final i in b.openSheetItems(actionProgress)) i.proposal.id,
+  };
 
   AssistantState copyWith({
     List<PortfolioQaMessage>? messages,
@@ -121,6 +151,8 @@ class AssistantState {
     PlanFeature? paywallFeature,
     bool? introRevealed,
     Map<String, ActionProposalProgress>? actionProposals,
+    Map<String, ActionBatch>? actionBatches,
+    Map<String, AnswerFeedbackChoice>? feedback,
     bool clearError = false,
     bool clearPaywallReason = false,
   }) {
@@ -148,6 +180,8 @@ class AssistantState {
               : this.paywallFeature,
       introRevealed: introRevealed ?? this.introRevealed,
       actionProposals: actionProposals ?? this.actionProposals,
+      actionBatches: actionBatches ?? this.actionBatches,
+      feedback: feedback ?? this.feedback,
     );
   }
 }
