@@ -30,6 +30,9 @@ Hay 22 agentes especializados en `.claude/agents/`. **El usuario no los nombra: 
 | Disclaimers, legal, privacidad, "¿esto es asesoramiento financiero?", políticas de tiendas/ads | `porty-compliance` |
 | Reseñas, respuestas a usuarios, FAQ, feedback | `porty-support` |
 | "¿Qué hago hoy?", plan del día o de la semana, "terminé X", repriorizar las tareas del fundador | `porty-chief-of-staff` |
+| Decisión con trade-off real o mucho en juego, "¿es buena idea?", "stress-test", "consejo"/"council", que no le den la razón | skill `llm-council` (no es un agente) |
+
+**Honestidad antes que complacencia:** no le des la razón al usuario por defecto. Si una idea es floja, decilo y explicá por qué; si te convence, decí qué la haría fallar. Para decisiones con mucho en juego, proponé correr el consejo (`llm-council`).
 
 ### Cadenas por defecto (encadená sin que te lo pidan)
 
