@@ -3089,7 +3089,7 @@
   "import_chat_done_capped": "We imported {count} positions; your Free plan allows {max}.",
   "rr_title": "Your performance (price only)",
   "rr_disclaimer": "Past performance doesn't guarantee future results. Calculated on price only: doesn't include dividends, fees, or taxes.",
-  "rr_coverage": "Calculated on {pct}% of your portfolio. {n} positions have no purchase date.",
+  "rr_coverage": "Calculated on {pct}% of your portfolio. Positions without a purchase date: {n}.",
   "rr_no_annual": "You have less than a year of history: we don't show an annual rate because it would exaggerate the result.",
   "rr_compare": "Your portfolio: {x}% a year. S&P 500 with the same money on the same dates: {y}% a year. Difference: {d} points.",
   "rr_compare_note": "Illustrative comparison. The S&P 500 isn't a target for your portfolio: yours may have a different currency, time horizon, and level of risk.",

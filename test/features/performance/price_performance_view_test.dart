@@ -130,7 +130,7 @@ void main() {
       // Cobertura visible en la tarjeta cuando es menor al 100 %.
       expect(find.textContaining('Calculado sobre el'), findsOneWidget);
       expect(
-        find.textContaining('1 posiciones no tienen fecha'),
+        find.textContaining('Posiciones sin fecha de compra: 1'),
         findsOneWidget,
       );
       expect(tester.takeException(), isNull);

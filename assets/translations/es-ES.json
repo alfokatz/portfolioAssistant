@@ -3089,7 +3089,7 @@
   "import_chat_done_capped": "Importamos {count} posiciones; tu plan Free permite {max}.",
   "rr_title": "Tu rendimiento (por precio)",
   "rr_disclaimer": "Rendimientos pasados no garantizan resultados futuros. Calculado por precio: no incluye dividendos, comisiones ni impuestos.",
-  "rr_coverage": "Calculado sobre el {pct} % de tu cartera. {n} posiciones no tienen fecha de compra.",
+  "rr_coverage": "Calculado sobre el {pct} % de tu cartera. Posiciones sin fecha de compra: {n}.",
   "rr_no_annual": "Tenés menos de un año de historia: no mostramos tasa anual porque exageraría el resultado.",
   "rr_compare": "Tu cartera: {x} % anual. S&P 500 con la misma plata en las mismas fechas: {y} % anual. Diferencia: {d} puntos.",
   "rr_compare_note": "Comparación ilustrativa. El S&P 500 no es un objetivo para tu cartera: la tuya puede tener otra moneda, otros plazos y otro nivel de riesgo.",
