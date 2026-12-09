@@ -7,6 +7,8 @@ import 'package:portfolio_assistant/features/assistant/view/widgets/porty_avatar
 import 'package:portfolio_assistant/features/porty_agent/data/porty_agent_repository.dart';
 import 'package:portfolio_assistant/features/porty_agent/domain/porty_schedule.dart';
 import 'package:portfolio_assistant/features/porty_agent/providers/porty_agent_provider.dart';
+import 'package:portfolio_assistant/features/porty_agent/view/widgets/porty_watch_section.dart';
+import 'package:portfolio_assistant/features/subscription/config/conversion_flags.dart';
 import 'package:portfolio_assistant/features/subscription/config/paywall_source.dart';
 import 'package:portfolio_assistant/features/subscription/providers/subscription_provider.dart';
 import 'package:portfolio_assistant/features/subscription/ui/subscription_paywall_sheet.dart';
@@ -155,6 +157,8 @@ class _PortyAgentScreenState extends ConsumerState<PortyAgentScreen> {
     final state = ref.watch(portyAgentProvider);
     final notifier = ref.read(portyAgentProvider.notifier);
     final tier = ref.watch(subscriptionProvider.select((s) => s.tier));
+    final watching =
+        ref.watch(portyHeartbeatEnabledProvider).valueOrNull ?? false;
     return Scaffold(
       appBar: AppBar(),
       body: LoadingSwitcher(
@@ -164,6 +168,14 @@ class _PortyAgentScreenState extends ConsumerState<PortyAgentScreen> {
                 Center(child: PortyLoader(message: 'loader_one_moment'.tr())),
         child: (context) {
           if (state.loadFailed && state.schedules.isEmpty) {
+            if (watching) {
+              return _InlineNote(
+                title: 'porty_agenda_error_title'.tr(),
+                body: 'porty_agenda_error_body'.tr(),
+                actionLabel: 'porty_agenda_retry'.tr(),
+                onAction: notifier.load,
+              );
+            }
             return PortyStatusMessage(
               title: 'porty_agenda_error_title'.tr(),
               body: 'porty_agenda_error_body'.tr(),
@@ -172,6 +184,12 @@ class _PortyAgentScreenState extends ConsumerState<PortyAgentScreen> {
             );
           }
           if (state.schedules.isEmpty) {
+            if (watching) {
+              return _InlineNote(
+                title: 'porty_agenda_empty_title'.tr(),
+                body: 'porty_agenda_empty_body'.tr(),
+              );
+            }
             return PortyStatusMessage(
               title: 'porty_agenda_empty_title'.tr(),
               body: 'porty_agenda_empty_body'.tr(),
@@ -187,6 +205,7 @@ class _PortyAgentScreenState extends ConsumerState<PortyAgentScreen> {
             onToggle: _toggle,
             onOpen: _open,
             onUpgrade: _openPaywall,
+            showWatch: watching,
           );
         },
       ),
@@ -206,8 +225,10 @@ class _AgendaList extends StatelessWidget {
     required this.onToggle,
     required this.onOpen,
     required this.onUpgrade,
+    this.showWatch = false,
   });
 
+  final bool showWatch;
   final List<PortySchedule> schedules;
   final Set<String> busy;
   final int activeCount;
@@ -276,6 +297,66 @@ class _AgendaList extends StatelessWidget {
             ),
           ),
         ],
+        if (showWatch) ...[
+          const SizedBox(height: AppDimens.sectionGap),
+          const PortyWatchSection(),
+        ],
+      ],
+    );
+  }
+}
+
+/// Agenda vacía o con error cuando abajo va "Lo que vigilo": un aviso corto
+/// en vez de la pantalla entera.
+class _InlineNote extends StatelessWidget {
+  const _InlineNote({
+    required this.title,
+    required this.body,
+    this.actionLabel,
+    this.onAction,
+  });
+
+  final String title;
+  final String body;
+  final String? actionLabel;
+  final VoidCallback? onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.customColors;
+    final tt = Theme.of(context).textTheme;
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(
+        AppDimens.pageHorizontal,
+        0,
+        AppDimens.pageHorizontal,
+        AppDimens.sp32,
+      ),
+      children: [
+        Text(title, style: tt.titleMedium?.copyWith(color: colors.textPrimary)),
+        const SizedBox(height: AppDimens.sp4),
+        Text(
+          body,
+          style: tt.bodyMedium?.copyWith(
+            color: colors.textSecondary,
+            height: 1.4,
+          ),
+        ),
+        if (actionLabel != null)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton(
+              onPressed: onAction,
+              style: TextButton.styleFrom(
+                foregroundColor: colors.accentBlue,
+                minimumSize: const Size(0, AppDimens.touchTarget),
+                padding: EdgeInsets.zero,
+              ),
+              child: Text(actionLabel!),
+            ),
+          ),
+        const SizedBox(height: AppDimens.sectionGap),
+        const PortyWatchSection(),
       ],
     );
   }

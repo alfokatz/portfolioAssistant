@@ -336,9 +336,12 @@ class _SettingsScreenState extends BaseStatefulWidget<SettingsScreen> {
                         () => context.pushNamed(PortyActivityRouter.routeName),
                   ),
                 ],
-                // Los pedidos agendados: solo con el flag de F4a prendido.
-                if (ref.watch(portyFollowupsEnabledProvider).valueOrNull ??
-                    false) ...[
+                // Los pedidos agendados y lo que Porty vigila: solo con el flag
+                // de F4a o el de F4b prendido.
+                if ((ref.watch(portyFollowupsEnabledProvider).valueOrNull ??
+                        false) ||
+                    (ref.watch(portyHeartbeatEnabledProvider).valueOrNull ??
+                        false)) ...[
                   const SettingsDivider(),
                   SettingsNavRow(
                     icon: Icons.event_repeat_rounded,

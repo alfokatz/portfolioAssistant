@@ -3,6 +3,7 @@
 import 'package:portfolio_assistant/features/porty_agent/data/porty_agent_repository.dart';
 import 'package:portfolio_assistant/features/porty_agent/domain/porty_message.dart';
 import 'package:portfolio_assistant/features/porty_agent/domain/porty_schedule.dart';
+import 'package:portfolio_assistant/features/porty_agent/domain/porty_watch_item.dart';
 
 PortySchedule schedule(
   String id, {
@@ -71,6 +72,38 @@ class FakeAgentRepo extends PortyAgentRepository {
     calls.add('time:$id:$localTime');
   }
 
+  /// Lo que Porty vigila (para los tests de F4b).
+  List<PortyWatchItem> watch = [];
+
+  @override
+  Future<List<PortyWatchItem>> listWatchItems() async {
+    _maybeFail();
+    return watch;
+  }
+
+  @override
+  Future<PortyWatchItem> addWatchItem(PortyWatchDraft draft) async {
+    _maybeFail();
+    calls.add('watch_add:${draft.identity}');
+    return watchItem(
+      'new-${draft.kind.wire}',
+      kind: draft.kind,
+      params: draft.params,
+    );
+  }
+
+  @override
+  Future<void> removeWatchItem(String id) async {
+    _maybeFail();
+    calls.add('watch_remove:$id');
+  }
+
+  @override
+  Future<void> setWatchEnabled(String id, bool enabled) async {
+    _maybeFail();
+    calls.add('watch_enabled:$id:$enabled');
+  }
+
   /// Mensajes de la bandeja (para los tests de `porty_inbox`).
   List<PortyMessage> messages = [];
   final marked = <(String, PortyMessageAction)>[];
@@ -96,3 +129,20 @@ class FakeAgentRepo extends PortyAgentRepository {
     marked.add((id, action));
   }
 }
+
+PortyWatchItem watchItem(
+  String id, {
+  PortyWatchKind kind = PortyWatchKind.concentration,
+  Map<String, Object?> params = const {},
+  bool enabled = true,
+  String? reasonKey,
+  Map<String, String> reasonArgs = const {},
+}) => PortyWatchItem(
+  id: id,
+  kind: kind,
+  params: params,
+  enabled: enabled,
+  reasonKey: reasonKey,
+  reasonArgs: reasonArgs,
+  createdAt: DateTime.utc(2026, 12, 1),
+);

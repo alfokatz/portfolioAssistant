@@ -110,6 +110,9 @@ abstract final class PaywallSource {
   /// Pedidos agendados de Porty: el tope de pedidos activos del plan.
   static const followupLimit = 'followup_limit';
 
+  /// "Lo que vigilo": el heartbeat no está en el plan (Free).
+  static const heartbeat = 'heartbeat';
+
   /// Las constantes fijas (los tests chequean que sean únicas y válidas).
   static const values = <String>[
     settings,
@@ -148,6 +151,7 @@ abstract final class PaywallSource {
     newsCompare,
     chatNextStep,
     followupLimit,
+    heartbeat,
   ];
 
   static final _format = RegExp(r'^[a-z][a-z0-9_]{2,59}$');

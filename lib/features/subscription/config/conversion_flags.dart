@@ -52,6 +52,10 @@ abstract final class ConversionFlags {
   /// Lo decide también el servidor (trigger de alta y runner). Sale apagado
   /// (fila en 0 %).
   static final portyFollowups = PortyRolloutFlag('porty_followups');
+
+  /// Porty agente, F4b: el heartbeat ("lo que vigilo" y los avisos que Porty
+  /// decide solo). Lo decide también el servidor. Sale apagado (fila en 0 %).
+  static final portyHeartbeat = PortyRolloutFlag('porty_heartbeat');
 }
 
 /// false sin sesión, sin red o sin la fila (falla cerrado).
@@ -121,4 +125,9 @@ final portyOpeningEnabledProvider = FutureProvider<bool>(
 /// Los pedidos agendados y la bandeja de mensajes de Porty (F4a).
 final portyFollowupsEnabledProvider = FutureProvider<bool>(
   (ref) => _flagEnabled(ref, ConversionFlags.portyFollowups),
+);
+
+/// "Lo que vigilo" y el heartbeat (F4b).
+final portyHeartbeatEnabledProvider = FutureProvider<bool>(
+  (ref) => _flagEnabled(ref, ConversionFlags.portyHeartbeat),
 );

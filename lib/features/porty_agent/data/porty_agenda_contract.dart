@@ -39,4 +39,22 @@ abstract final class PortyAgendaContract {
   static const maxTickers = 5;
   static const maxTitle = 80;
   static const maxNote = 280;
+
+  /// F4b: "lo que Porty vigila". Lectura, alta, edición y borrado directos;
+  /// `last_signal` y `params_key` no tienen grant (un `select()` a secas da
+  /// 42501).
+  static const watchTable = 'porty_watch_items';
+  static const watchColumns =
+      'id,user_id,check_kind,params,enabled,source,reason_key,reason_args,'
+      'cooldown_days,last_checked_at,last_fired_at,created_at';
+
+  /// Tope fijo de ítems por usuario (sin paywall).
+  static const maxWatchItems = 20;
+
+  static const heartbeatDisabledError = 'porty_heartbeat_disabled';
+  static const watchLimitError = 'porty_watch_limit_reached';
+  static const watchInvalidError = 'porty_watch_invalid';
+
+  /// Violación de unicidad (mismo `check_kind` + `params`).
+  static const uniqueViolationCode = '23505';
 }

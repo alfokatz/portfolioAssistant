@@ -1,8 +1,11 @@
+import 'dart:convert';
+
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:portfolio_assistant/config/supabase/supabase_client_provider.dart';
 import 'package:portfolio_assistant/features/porty_agent/data/porty_agenda_contract.dart';
 import 'package:portfolio_assistant/features/porty_agent/domain/porty_message.dart';
 import 'package:portfolio_assistant/features/porty_agent/domain/porty_schedule.dart';
+import 'package:portfolio_assistant/features/porty_agent/domain/porty_watch_item.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 sealed class PortyAgentFailure implements Exception {
@@ -29,6 +32,38 @@ class PortyAgentLimitReached extends PortyAgentFailure {
 /// (`porty_followups_disabled`).
 class PortyAgentDisabled extends PortyAgentFailure {
   const PortyAgentDisabled();
+}
+
+/// El flag `porty_heartbeat` está apagado para este usuario
+/// (`porty_heartbeat_disabled`).
+class PortyHeartbeatDisabled extends PortyAgentFailure {
+  const PortyHeartbeatDisabled();
+}
+
+/// El plan no incluye el heartbeat (`PlanFeature.portyHeartbeat`): la
+/// pantalla ofrece el paywall (`PaywallSource.heartbeat`).
+class PortyHeartbeatLocked extends PortyAgentFailure {
+  const PortyHeartbeatLocked();
+}
+
+/// Tope fijo de ítems vigilados (`porty_watch_limit_reached`). Sin paywall.
+class PortyWatchLimitReached extends PortyAgentFailure {
+  const PortyWatchLimitReached([
+    this.limit = PortyAgendaContract.maxWatchItems,
+  ]);
+  final int limit;
+}
+
+/// `porty_watch_invalid`: [reason] es la pista del servidor
+/// (`invalid_threshold`, `ticker_required`, `goal_not_found`...).
+class PortyWatchInvalid extends PortyAgentFailure {
+  const PortyWatchInvalid(this.reason);
+  final String? reason;
+}
+
+/// Ya vigila lo mismo (mismo `check_kind` y `params`).
+class PortyWatchAlreadyExists extends PortyAgentFailure {
+  const PortyWatchAlreadyExists();
 }
 
 /// Los pedidos agendados (`porty_schedules`) y los mensajes de Porty
@@ -207,6 +242,99 @@ class PortyAgentRepository {
     } catch (_) {
       throw const PortyAgentRequestFailed();
     }
+  }
+
+  // --- Lo que Porty vigila (F4b) ---
+
+  /// Los ítems, los más viejos primero (los sembrados arriba). Sin sesión,
+  /// nada. Columnas explícitas: `last_signal` y `params_key` no tienen grant.
+  Future<List<PortyWatchItem>> listWatchItems() async {
+    final client = _signedIn;
+    if (client == null) return const [];
+    try {
+      final rows = await client
+          .from(PortyAgendaContract.watchTable)
+          .select(PortyAgendaContract.watchColumns)
+          .order('created_at', ascending: true);
+      return [
+        for (final r in rows)
+          if (PortyWatchItem.fromRow(Map<String, dynamic>.from(r))
+              case final i?)
+            i,
+      ];
+    } catch (_) {
+      throw const PortyAgentRequestFailed();
+    }
+  }
+
+  /// Alta directa. [PortyHeartbeatDisabled], [PortyWatchLimitReached],
+  /// [PortyWatchInvalid] o [PortyWatchAlreadyExists].
+  Future<PortyWatchItem> addWatchItem(PortyWatchDraft draft) async {
+    final client = _signedIn;
+    if (client == null) throw const PortyAgentUnavailable();
+    try {
+      final row =
+          await client
+              .from(PortyAgendaContract.watchTable)
+              .insert(draft.toRow())
+              .select(PortyAgendaContract.watchColumns)
+              .single();
+      final saved = PortyWatchItem.fromRow(Map<String, dynamic>.from(row));
+      if (saved != null) return saved;
+    } on PostgrestException catch (e) {
+      throw _mapWatch(e);
+    } catch (_) {
+      // Falla de red.
+    }
+    throw const PortyAgentRequestFailed();
+  }
+
+  Future<void> removeWatchItem(String id) =>
+      _watchWrite((t) => t.delete().eq('id', id));
+
+  /// Prende o apaga un ítem (solo `enabled` y `cooldown_days` se editan).
+  Future<void> setWatchEnabled(String id, bool enabled) =>
+      _watchWrite((t) => t.update({'enabled': enabled}).eq('id', id));
+
+  Future<void> _watchWrite(
+    Future<void> Function(SupabaseQueryBuilder table) call,
+  ) async {
+    final client = _signedIn;
+    if (client == null) throw const PortyAgentUnavailable();
+    try {
+      await call(client.from(PortyAgendaContract.watchTable));
+    } on PostgrestException catch (e) {
+      throw _mapWatch(e);
+    } catch (_) {
+      throw const PortyAgentRequestFailed();
+    }
+  }
+
+  PortyAgentFailure _mapWatch(PostgrestException e) {
+    final text = '${e.message} ${e.details ?? ''} ${e.hint ?? ''}';
+    if (e.code == PortyAgendaContract.uniqueViolationCode) {
+      return const PortyWatchAlreadyExists();
+    }
+    if (text.contains(PortyAgendaContract.heartbeatDisabledError)) {
+      return const PortyHeartbeatDisabled();
+    }
+    if (text.contains(PortyAgendaContract.watchLimitError)) {
+      return PortyWatchLimitReached(_limitFrom(e.details));
+    }
+    if (text.contains(PortyAgendaContract.watchInvalidError)) {
+      final hint = e.hint?.trim();
+      return PortyWatchInvalid(hint == null || hint.isEmpty ? null : hint);
+    }
+    return const PortyAgentRequestFailed();
+  }
+
+  static int _limitFrom(Object? details) {
+    try {
+      final v = details is String ? jsonDecode(details) : details;
+      final n = v is Map ? v['limit'] : null;
+      if (n is num && n > 0) return n.toInt();
+    } catch (_) {}
+    return PortyAgendaContract.maxWatchItems;
   }
 
   PortyAgentFailure _map(PostgrestException e) {
