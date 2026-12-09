@@ -19,6 +19,7 @@ import 'package:portfolio_assistant/features/porty_agent/nav/porty_agent_router.
 import 'package:portfolio_assistant/features/porty_inbox/nav/porty_message_router.dart';
 import 'package:portfolio_assistant/features/porty_memory/nav/porty_memory_router.dart';
 import 'package:portfolio_assistant/features/goals/nav/goals_router.dart';
+import 'package:portfolio_assistant/features/performance/nav/performance_router.dart';
 import 'package:portfolio_assistant/features/porty_outfit/nav/porty_outfit_router.dart';
 import 'package:portfolio_assistant/features/investor_profile/nav/investor_profile_router.dart';
 import 'package:portfolio_assistant/features/statement_import/nav/statement_import_router.dart';
@@ -138,6 +139,7 @@ class AppRouter {
         PortyMessageRouter.getRoute(),
         SentSamplesRouter.getRoute(),
         GoalsRouter.getDetailRoute(),
+        PerformanceRouter.getRoute(),
         PortyOutfitRouter.getRoute(),
         ...EtoroRouter.getRoutes(),
         StatementImportRouter.getRoute(),

@@ -80,6 +80,19 @@ abstract final class ConversionFlags {
   /// B1: "lo que se publicó sobre lo que se te movió". Lo decide también el
   /// servidor (heartbeat).
   static final portyWhyMoved = PortyRolloutFlag('porty_why_moved');
+
+  /// Tanda 3b. B2: "Tu rendimiento (por precio)" (tool, tarjeta, pantalla y
+  /// entrada en la Home). Sale apagado (fila en 0 %).
+  static final portyPricePerformance = PortyRolloutFlag(
+    'porty_price_performance',
+  );
+
+  /// Tanda 3b. B6: aportes a la meta (hoja, sección en la meta, pregunta de
+  /// la apertura). Lo decide también el servidor (`goal_pace` v2). Sale
+  /// apagado (fila en 0 %).
+  static final portyGoalContributions = PortyRolloutFlag(
+    'porty_goal_contributions',
+  );
 }
 
 /// false sin sesión, sin red o sin la fila (falla cerrado).
@@ -184,4 +197,14 @@ final portyChatImportEnabledProvider = FutureProvider<bool>(
 /// B1: lo que se publicó sobre lo que se movió.
 final portyWhyMovedEnabledProvider = FutureProvider<bool>(
   (ref) => _flagEnabled(ref, ConversionFlags.portyWhyMoved),
+);
+
+/// B2: pantalla, tarjeta y entrada de "Tu rendimiento (por precio)".
+final portyPricePerformanceEnabledProvider = FutureProvider<bool>(
+  (ref) => _flagEnabled(ref, ConversionFlags.portyPricePerformance),
+);
+
+/// B6: aportes a la meta.
+final portyGoalContributionsEnabledProvider = FutureProvider<bool>(
+  (ref) => _flagEnabled(ref, ConversionFlags.portyGoalContributions),
 );

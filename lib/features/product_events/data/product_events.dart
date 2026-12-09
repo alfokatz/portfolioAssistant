@@ -233,7 +233,18 @@ enum ProductEvent {
   importFromChat('import_from_chat'),
 
   /// Props: `surface` (`inbox` | `push`).
-  whyMovedOpened('why_moved_opened');
+  whyMovedOpened('why_moved_opened'),
+
+  /// Tanda 3b. Props: `surface` (`chat` | `screen` | `home`), `annual`
+  /// (`ok` | `locked` | `not_shown`). Sin ticker ni monto.
+  pricePerformanceViewed('price_performance_viewed'),
+
+  /// Props: `source` (`app` | `porty` | `sync`), `kind` (`outside` |
+  /// `invested`). Sin monto ni nombre de meta.
+  goalContribLogged('goal_contrib_logged'),
+
+  /// Props: `answer` (`logged` | `not_contribution`).
+  goalContribAskAnswered('goal_contrib_ask_answered');
 
   const ProductEvent(this.wire, {this.once = false});
 

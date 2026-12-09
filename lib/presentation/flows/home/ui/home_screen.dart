@@ -25,6 +25,7 @@ import 'package:portfolio_assistant/presentation/flows/home/providers/home_greet
 import 'package:portfolio_assistant/presentation/flows/home/providers/home_provider.dart';
 import 'package:portfolio_assistant/presentation/flows/home/providers/home_intraday_provider.dart';
 import 'package:portfolio_assistant/features/display_currency/providers/display_currency_provider.dart';
+import 'package:portfolio_assistant/features/performance/view/widgets/price_performance_entry_card.dart';
 import 'package:portfolio_assistant/presentation/flows/home/ui/widgets/benchmark_comparison_card.dart';
 import 'package:portfolio_assistant/presentation/flows/home/ui/widgets/benchmark_locked_card.dart';
 import 'package:portfolio_assistant/presentation/flows/home/ui/widgets/closed_positions_entry_card.dart';
@@ -323,6 +324,7 @@ class _HomeScreenState extends BaseStatefulWidget<HomeScreen> {
                                 const BenchmarkLockedCard(),
                               if (valuations.isNotEmpty)
                                 PnlDistributionCard(valuations: valuations),
+                              const PricePerformanceEntryCard(),
                               // Al final: es historial, no el estado actual
                               // de la cartera.
                               ClosedPositionsEntryCard(

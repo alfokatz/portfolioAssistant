@@ -10,7 +10,9 @@ enum PlanFeature {
   /// Precios, gráficos y comparaciones de tickers que NO tiene.
   marketData,
 
-  /// Comparación de la cartera contra el S&P 500 (home).
+  /// Comparación de la cartera contra el S&P 500 (home), y en "Tu rendimiento
+  /// (por precio)" la tasa anual ponderada por aportes y su comparación con
+  /// el S&P 500 (el total acumulado es de todos los planes: `ownPortfolio`).
   benchmark,
 
   /// Sin tope de posiciones cargadas.

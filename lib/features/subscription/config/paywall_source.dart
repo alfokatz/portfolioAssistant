@@ -121,6 +121,10 @@ abstract final class PaywallSource {
   /// "Lo que vigilo": el heartbeat no está en el plan (Free).
   static const heartbeat = 'heartbeat';
 
+  /// Rendimiento por precio: el candado de la tasa anual y la comparación con
+  /// el S&P 500 (B2).
+  static const pricePerformance = 'price_performance';
+
   /// Las constantes fijas (los tests chequean que sean únicas y válidas).
   static const values = <String>[
     settings,
@@ -161,6 +165,7 @@ abstract final class PaywallSource {
     followupLimit,
     heartbeat,
     whyMoved,
+    pricePerformance,
     simulate,
   ];
 
