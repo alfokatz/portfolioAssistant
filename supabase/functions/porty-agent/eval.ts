@@ -11,6 +11,7 @@
 import type { Deps } from "../_shared/common.ts";
 import { decide, type GuardReason } from "../_shared/porty_agent/guard.ts";
 import { callJson, LlmError } from "../_shared/porty_agent/llm.ts";
+import { scrubPii } from "../_shared/porty_agent/pii.ts";
 import { JUDGE_MAX_TOKENS, JUDGE_SCHEMA, judgeSystemPrompt, judgeUserPrompt } from "../_shared/porty_agent/prompts.ts";
 import type { AgentStore, EvalGrade, EvalSample } from "./store.ts";
 
@@ -67,7 +68,13 @@ async function judgeOne(store: AgentStore, deps: Pick<Deps, "fetch" | "env">, s:
     const price = await store.price(model);
     const res = await callJson({
       system: judgeSystemPrompt(),
-      user: judgeUserPrompt({ language: s.language, question: s.question, answer: s.answer, tools: s.tools ?? [] }),
+      user: judgeUserPrompt({
+        language: s.language,
+        // Defensa en profundidad: aunque la muestra ya venga tapada, el juez (OpenAI) no ve datos personales (H5.3).
+        question: s.question == null ? s.question : scrubPii(s.question).text,
+        answer: scrubPii(s.answer).text,
+        tools: s.tools ?? [],
+      }),
       schema: JUDGE_SCHEMA,
       maxTokens: JUDGE_MAX_TOKENS,
     }, { fetch: deps.fetch, env: deps.env, price, model });

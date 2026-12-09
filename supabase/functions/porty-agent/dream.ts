@@ -104,7 +104,7 @@ export function buildDreamInput(item: DreamItem): { input: DreamPromptInput; ids
         length: item.style?.length ?? null,
         level: item.style?.level ?? null,
         tone: item.style?.tone ?? null,
-        notes: item.style?.notes ?? null,
+        notes: item.style?.notes == null ? null : scrubPii(item.style.notes).text,
         source: item.style?.source ?? null,
       },
     },

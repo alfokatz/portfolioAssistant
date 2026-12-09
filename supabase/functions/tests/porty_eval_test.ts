@@ -228,3 +228,23 @@ Deno.test("handle: job daily atribuye resultados y una falla ahí no tumba la re
   assertEquals(s.outcomesCalls, 2);
   assertEquals(llmCalls, 0); // atribuir no llama al modelo
 });
+
+Deno.test("runEval: el juez no recibe datos personales (pregunta ni respuesta)", async () => {
+  reset();
+  const bodies: string[] = [];
+  const spyFetch = ((_u: unknown, i: RequestInit) => {
+    bodies.push(String(i?.body));
+    return Promise.resolve(llmReply());
+  }) as unknown as typeof fetch;
+  const s = new EvalStore();
+  s.pending = [{
+    ...sample("pii"),
+    source: "chat_consented",
+    question: "Mi mail es juan.perez@example.com",
+    answer: "Anotado, te escribo a juan.perez@example.com o al +54 9 11 5555-1234.",
+  }];
+  await runEval(s as unknown as AgentStore, { fetch: spyFetch, env });
+  assertEquals(bodies.length, 1);
+  assertEquals(bodies[0].includes("juan.perez"), false);
+  assertEquals(bodies[0].includes("5555-1234"), false);
+});

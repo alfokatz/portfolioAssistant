@@ -458,3 +458,9 @@ Deno.test("handle: job dream prendido procesa la tanda y resume; sin cron secret
   );
   assertEquals(bad.status, 401);
 });
+
+Deno.test("buildDreamInput: style.notes se limpia de datos personales antes del modelo", () => {
+  const item = itemOf({ style: { length: null, level: null, tone: null, notes: "Escribile a juan.perez@example.com", source: "user" } });
+  const notes = buildDreamInput(item).input.style.notes ?? "";
+  assertFalse(notes.includes("juan.perez"));
+});
