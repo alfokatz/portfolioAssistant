@@ -53,3 +53,9 @@
 - Flujos con archivos del usuario (capturas) desde el chat: la tool solo ofrece un botón al flujo existente; al chat vuelve un marcador fuera del `ConversationLog` (O4).
 - Heartbeat: Free sin cadencia y Premium semanal (lunes); toda feature que "reacciona a un movimiento" vía heartbeat llega tarde a Premium: decidirlo explícito.
 - `big_move` no está entre los ítems sembrados por defecto (concentration, goal_pace, plan_drift, alert_near) en F4b.
+- `goal_contributions` NO existe (borrada en 20261011080000); progreso de meta = valor de `linked_tickers` + `external_savings`. Ola 3b la recrea con `kind outside|invested` y escritura solo por RPC.
+- Cálculos sobre datos propios sin datos pagos del servidor (rendimiento, rayos X): builder puro en la app + tool que lo usa + tarjeta fuera del catálogo; sin backend.
+- Cortes de compliance que evitan mostrar algo (O2) se evalúan antes del candado del plan: nunca paywall por algo que el usuario igual no vería.
+- Avisos de "cambio de estado" en heartbeat necesitan señal `silent` (actualiza `last_signal` sin entregar) para no disparar en la primera evaluación.
+- Texto libre del usuario (nombre de meta, notas) nunca en `porty_messages` ni push: el servidor manda ids y la app resuelve el nombre local.
+- Reglas de nombre que compliance pide "en el prompt" van en la descripción de la tool (viaja en todas las requests) + AnswerGuide, para no cambiar el hash; pedir OK de compliance.
