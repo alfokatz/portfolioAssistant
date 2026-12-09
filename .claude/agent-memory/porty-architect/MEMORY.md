@@ -48,3 +48,8 @@
 - YouTube: prohibido vender acceso al contenido audiovisual → videos nunca detrás de un plan; usar `playlistItems.list` (1 unidad) de canales en allowlist, nunca `search.list`; purgar metadata ≤30 días.
 - Tests de hash de prompts nuevos van fuera de `test/security/` (CODEOWNERS) y se mudan en PR aparte con OK.
 - Precio efectivo de ai-chat: gpt-6-luna fast US$0,20/1,00 por M; búsqueda web US$0,01 + tokens de contenido (~US$0,015 por llamada).
+- Tarjetas de datos con rótulos obligatorios (compliance) en el chat: fuera del catálogo vía `AssistantTurnPolicy` → campo del mensaje; cuerpo = vista de la feature de flutter; evita hash/deploy de `ai-chat`.
+- "Ticker nombrado por el usuario" lo garantiza código (`UserNamedTickers`: literal en mensajes `role=user` o `search_symbol` cuya query escribió el usuario), nunca el prompt.
+- Flujos con archivos del usuario (capturas) desde el chat: la tool solo ofrece un botón al flujo existente; al chat vuelve un marcador fuera del `ConversationLog` (O4).
+- Heartbeat: Free sin cadencia y Premium semanal (lunes); toda feature que "reacciona a un movimiento" vía heartbeat llega tarde a Premium: decidirlo explícito.
+- `big_move` no está entre los ítems sembrados por defecto (concentration, goal_pace, plan_drift, alert_near) en F4b.
