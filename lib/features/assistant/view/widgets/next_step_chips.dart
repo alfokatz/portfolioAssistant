@@ -272,8 +272,9 @@ class _Chip extends StatelessWidget {
                     Flexible(
                       child: Text(
                         label,
+                        // Texto en tinta (AA en claro); el acento va en el ícono.
                         style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: colors.onChip,
+                          color: colors.textPrimary,
                           fontWeight: FontWeight.w500,
                           height: 1.3,
                         ),

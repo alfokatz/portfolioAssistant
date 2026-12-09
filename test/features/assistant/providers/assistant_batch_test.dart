@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:portfolio_assistant/config/networking/error/http_error.dart';
 import 'package:portfolio_assistant/config/supabase/supabase_auth_service.dart';
+import 'package:portfolio_assistant/domain/entities/portfolio_summary.dart';
 import 'package:portfolio_assistant/domain/entities/position.dart';
 import 'package:portfolio_assistant/domain/entities/price_candle.dart';
 import 'package:portfolio_assistant/domain/entities/subscription_status.dart';
@@ -23,14 +24,21 @@ import 'package:portfolio_assistant/domain/use_cases/get_portfolio_summary_use_c
 import 'package:portfolio_assistant/features/assistant/models/action_batch.dart';
 import 'package:portfolio_assistant/features/assistant/models/action_proposal.dart';
 import 'package:portfolio_assistant/features/assistant/models/action_undo.dart';
+import 'package:portfolio_assistant/features/assistant/models/manage_action.dart';
 import 'package:portfolio_assistant/features/assistant/providers/assistant_provider.dart';
 import 'package:portfolio_assistant/features/assistant/services/assistant_deps.dart';
 import 'package:portfolio_assistant/features/assistant/states/assistant_state.dart';
+import 'package:portfolio_assistant/features/notifications/data/notifications_repository.dart';
 import 'package:portfolio_assistant/features/notifications/data/price_alerts_repository.dart';
+import 'package:portfolio_assistant/features/notifications/domain/notification_preferences.dart';
+import 'package:portfolio_assistant/infraestructure/managers/preferences_manager_impl.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:portfolio_assistant/features/notifications/domain/price_alert.dart';
 import 'package:portfolio_assistant/features/porty_activity/data/porty_activity_repository.dart';
 import 'package:portfolio_assistant/features/porty_activity/domain/porty_action_record.dart';
 import 'package:portfolio_assistant/features/product_events/data/product_events.dart';
+import 'package:portfolio_assistant/features/snaptrade/data/snaptrade_repository.dart';
+import 'package:portfolio_assistant/features/snaptrade/providers/snaptrade_provider.dart';
 import 'package:portfolio_assistant/features/subscription/config/conversion_flags.dart';
 import 'package:portfolio_assistant/features/subscription/providers/revenue_cat_provider.dart';
 import 'package:portfolio_assistant/features/subscription/providers/subscription_provider.dart';
@@ -103,7 +111,7 @@ class _Session implements SupabaseAuthService {
 }
 
 class _Home extends HomeProvider {
-  _Home(Ref ref)
+  _Home(Ref ref, PortfolioSummary summary)
     : super(
         ref: ref,
         getPortfolioSummaryUseCase: _UnusedSummary(),
@@ -112,7 +120,7 @@ class _Home extends HomeProvider {
         deletePositionsByTickerUseCase: _UnusedDeleteByTicker(),
         getClosedPositionsUseCase: _UnusedClosed(),
       ) {
-    state = HomeState(summary: heldSummary);
+    state = HomeState(summary: summary);
   }
 
   int refreshes = 0;
@@ -166,6 +174,20 @@ class _AlertRepo implements PriceAlertsRepository {
       createdAt: DateTime(2026, 10, 1),
     );
   }
+}
+
+class _NotifRepo implements NotificationsRepository {
+  NotificationPreferences saved = const NotificationPreferences();
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+
+  @override
+  Future<NotificationPreferences> loadPreferences() async => saved;
+
+  @override
+  Future<void> savePreferences(NotificationPreferences prefs) async =>
+      saved = prefs;
 }
 
 class _WatchRepo implements WatchlistRepository {
@@ -237,16 +259,46 @@ class _ActivityRepo implements PortyActivityRepository {
   }
 }
 
+/// SnapTrade que tira al cargar (el gate de `brokerConnect` lo lee).
+class _ThrowingSnaptrade extends SnaptradeNotifier {
+  _ThrowingSnaptrade() : super(_UnusedSnaptradeRepo(), _UnusedLauncher());
+
+  @override
+  Future<void> load() async => throw StateError('boom');
+}
+
+class _UnusedSnaptradeRepo extends _Unused implements SnaptradeRepository {}
+
+class _UnusedLauncher extends _Unused implements SnaptradePortalLauncher {}
+
+/// Cartera con [n] posiciones (T0, T1…).
+PortfolioSummary _summaryWith(int n) => PortfolioSummary(
+  totalValue: 150.0 * n,
+  totalCostBasis: 100.0 * n,
+  totalPnlAbsolute: 50.0 * n,
+  totalPnlPercent: 50,
+  valuations: [for (var i = 0; i < n; i++) valuation('T$i')],
+);
+
 class _Harness {
   _Harness({
     SubscriptionTier tier = SubscriptionTier.premium,
     int watched = 0,
+    int held = 2,
+    bool snaptradeThrows = false,
+    SharedPreferences? prefs,
   }) : watch = _WatchRepo(watched) {
     final subs = _Subscriptions(tier);
     final tracker = AiUsageTracker(repository: subs);
     container = ProviderContainer(
       overrides: [
-        homeProvider.overrideWith((ref) => home = _Home(ref)),
+        homeProvider.overrideWith(
+          (ref) => home = _Home(ref, held == 2 ? heldSummary : _summaryWith(held)),
+        ),
+        notificationsRepositoryProvider.overrideWithValue(notif),
+        if (prefs != null) sharedPreferencesProvider.overrideWithValue(prefs),
+        if (snaptradeThrows)
+          snaptradeProvider.overrideWith((ref) => _ThrowingSnaptrade()),
         aiUsageTrackerProvider.overrideWithValue(tracker),
         revenueCatServiceProvider.overrideWithValue(_UnusedRevenueCat()),
         subscriptionProvider.overrideWith(
@@ -280,6 +332,7 @@ class _Harness {
   static const args = AssistantArgs();
   final add = _Add();
   final alerts = _AlertRepo();
+  final notif = _NotifRepo();
   final _WatchRepo watch;
   final activity = _ActivityRepo();
   final events = FakeProductEvents();
@@ -433,6 +486,144 @@ void main() {
       );
       expect(h.state.batchOf('s1')!.outcomes['p-watch'], isA<ActionNeedsPlan>());
       expect(h.state.paywallReason, PaywallReason.watchlistLimit);
+    });
+
+    test('Free position cap counts the new tickers bought earlier in the same '
+        'sheet (Home only refreshes at the end)', () async {
+      // Free: 10 posiciones. Con 9, solo entra un ticker nuevo.
+      h = _Harness(tier: SubscriptionTier.free, held: 9);
+      h.notifier.registerBatch(
+        ActionBatch(
+          id: 'batch-1',
+          surfaceId: 's1',
+          turnId: 'turn-12345678',
+          items: [
+            for (final t in ['AAA', 'BBB', 'CCC', 'AAA2'])
+              BatchItem(
+                proposal: ActionProposal(
+                  id: 'p-$t',
+                  kind: ActionKind.buy,
+                  ticker: t == 'AAA2' ? 'AAA' : t,
+                ),
+                line: BatchLine.requested,
+              ),
+          ],
+        ),
+      );
+      ActionDraft buy(String id, String ticker) => ActionDraft(
+        proposalId: id,
+        kind: ActionKind.buy,
+        ticker: ticker,
+        shares: 1,
+        price: 10,
+        date: DateTime(2026, 9, 28),
+      );
+
+      await h.notifier.executeBatch('batch-1', [
+        buy('p-AAA', 'AAA'),
+        buy('p-BBB', 'BBB'),
+        buy('p-CCC', 'CCC'),
+        // Más de un ticker que ya compró en la hoja: no es una posición nueva.
+        buy('p-AAA2', 'AAA'),
+      ]);
+
+      expect(_order, ['buy:AAA', 'buy:AAA']);
+      expect(h.state.actionProgress('p-AAA').status, ActionProposalStatus.done);
+      expect(h.state.actionProgress('p-AAA2').status, ActionProposalStatus.done);
+      for (final id in ['p-BBB', 'p-CCC']) {
+        expect(h.state.actionProgress(id).status, ActionProposalStatus.pending);
+        expect(h.state.batchOf('s1')!.outcomes[id], isA<ActionNeedsPlan>());
+      }
+      expect(h.state.paywallReason, PaywallReason.positionLimit);
+    });
+
+    test('an exception in the plan gate fails that line, closes the sheet and '
+        'leaves a receipt', () async {
+      h = _Harness(snaptradeThrows: true);
+      const connect = ActionDraft(
+        proposalId: 'p-conn',
+        kind: ActionKind.manage,
+        ticker: '',
+        manageOp: ManageOp.brokerConnect,
+      );
+      h.notifier.registerBatch(
+        ActionBatch(
+          id: 'batch-1',
+          surfaceId: 's1',
+          turnId: 'turn-12345678',
+          items: [
+            const BatchItem(
+              proposal: ActionProposal(
+                id: 'p-conn',
+                kind: ActionKind.manage,
+                ticker: '',
+                manageOp: ManageOp.brokerConnect,
+              ),
+              line: BatchLine.requested,
+            ),
+            const BatchItem(
+              proposal: ActionProposal(
+                id: 'p-watch',
+                kind: ActionKind.watch,
+                ticker: 'QQQ',
+              ),
+              line: BatchLine.requested,
+            ),
+          ],
+        ),
+      );
+
+      await h.notifier.executeBatch('batch-1', [connect, _watchDraft]);
+
+      final batch = h.state.batchOf('s1')!;
+      expect(batch.running, isFalse);
+      expect(batch.sheetRan, isTrue);
+      expect(batch.outcomes['p-conn'], isA<ActionFailed>());
+      expect(h.state.actionProgress('p-conn').status, ActionProposalStatus.failed);
+      // La hoja siguió con la otra línea.
+      expect(h.state.actionProgress('p-watch').status, ActionProposalStatus.done);
+    });
+
+    test('a settings change leaves an inverse with the old values and the '
+        'new ones as precondition', () async {
+      SharedPreferences.setMockInitialValues({});
+      h = _Harness(prefs: await SharedPreferences.getInstance());
+      h.notifier.registerBatch(
+        ActionBatch(
+          id: 'batch-1',
+          surfaceId: 's1',
+          turnId: 'turn-12345678',
+          items: const [
+            BatchItem(
+              proposal: ActionProposal(
+                id: 'p-set',
+                kind: ActionKind.manage,
+                ticker: '',
+                manageOp: ManageOp.settingsChange,
+              ),
+              line: BatchLine.requested,
+            ),
+          ],
+        ),
+      );
+
+      await h.notifier.executeBatch('batch-1', [
+        const ActionDraft(
+          proposalId: 'p-set',
+          kind: ActionKind.manage,
+          ticker: '',
+          manageOp: ManageOp.settingsChange,
+          params: {
+            'changes': {AppSettingKeys.earnings: false},
+          },
+        ),
+      ]);
+
+      expect(h.state.actionProgress('p-set').status, ActionProposalStatus.done);
+      final undo = h.activity.saved.single.undo!;
+      expect(undo['op'], UndoOp.restoreSettings.wire);
+      expect(undo['changes'], {AppSettingKeys.earnings: true});
+      expect(undo['expect'], {AppSettingKeys.earnings: false});
     });
 
     test('a second tap while it runs does nothing', () async {

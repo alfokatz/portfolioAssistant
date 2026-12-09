@@ -32,6 +32,9 @@ class AnswerFeedbackBar extends StatelessWidget {
     final tt = Theme.of(context).textTheme;
     final c = choice;
     final small = tt.bodySmall?.copyWith(color: colors.textSecondary);
+    // Los botones llevan 12 px de padding: los textos sueltos, el mismo
+    // margen, para que todo arranque en la misma línea.
+    const inset = AppDimens.sp12;
 
     Widget text(String key, {required VoidCallback onTap, required Key k, bool selected = false}) =>
         TextButton(
@@ -74,16 +77,24 @@ class AnswerFeedbackBar extends StatelessWidget {
             )
           else if (c.rating == AnswerFeedbackRating.useful)
             Padding(
-              padding: const EdgeInsets.symmetric(vertical: AppDimens.sp8),
+              padding: const EdgeInsets.symmetric(
+                vertical: AppDimens.sp8,
+                horizontal: inset,
+              ),
               child: Text('answer_feedback_thanks'.tr(), style: small),
             )
           else ...[
             Padding(
-              padding: const EdgeInsets.only(top: AppDimens.sp8),
+              padding: const EdgeInsets.only(
+                top: AppDimens.sp8,
+                left: inset,
+              ),
               child: Text('answer_feedback_reason_title'.tr(), style: small),
             ),
             Wrap(
               spacing: AppDimens.sp4,
+              // Cada botón ya mide 44 px: sin aire extra entre renglones.
+              runSpacing: 0,
               children: [
                 for (final r in AnswerFeedbackReason.values)
                   text(
@@ -96,7 +107,10 @@ class AnswerFeedbackBar extends StatelessWidget {
             ),
             if (c.sampleSent)
               Padding(
-                padding: const EdgeInsets.symmetric(vertical: AppDimens.sp8),
+                padding: const EdgeInsets.symmetric(
+                  vertical: AppDimens.sp8,
+                  horizontal: inset,
+                ),
                 child: Text('sample_sent_done'.tr(), style: small),
               )
             else
@@ -104,16 +118,32 @@ class AnswerFeedbackBar extends StatelessWidget {
                 key: const Key('feedback_send_sample'),
                 onPressed: onSendSample,
                 style: TextButton.styleFrom(
-                  padding: EdgeInsets.zero,
+                  padding: const EdgeInsets.symmetric(horizontal: inset),
                   minimumSize: const Size(AppDimens.touchTarget, 44),
                   alignment: Alignment.centerLeft,
+                  foregroundColor: colors.textPrimary,
+                  iconColor: colors.accentBlue,
                 ),
-                child: Text(
-                  'sample_consent_link'.tr(),
-                  style: tt.labelLarge?.copyWith(
-                    color: colors.accentBlue,
-                    fontWeight: FontWeight.w600,
-                  ),
+                // Texto en tinta (AA en claro); el acento va en el ícono.
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        'sample_consent_link'.tr(),
+                        style: tt.labelLarge?.copyWith(
+                          color: colors.textPrimary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: AppDimens.sp4),
+                    Icon(
+                      Icons.arrow_forward_rounded,
+                      size: 16,
+                      color: colors.accentBlue,
+                    ),
+                  ],
                 ),
               ),
           ],

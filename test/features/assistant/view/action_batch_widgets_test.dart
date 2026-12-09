@@ -15,6 +15,7 @@ import 'package:portfolio_assistant/features/porty_activity/domain/porty_action_
 import 'package:portfolio_assistant/features/porty_activity/domain/porty_action_undoer.dart';
 import 'package:portfolio_assistant/features/porty_activity/providers/porty_activity_provider.dart';
 import 'package:portfolio_assistant/features/product_events/data/product_events.dart';
+import 'package:portfolio_assistant/presentation/base/theme/theme_extension.dart';
 import 'package:portfolio_assistant/presentation/base/theme/theme_data.dart';
 
 import '../../subscription/paywall_test_harness.dart' show FakeProductEvents;
@@ -76,6 +77,14 @@ void main() {
         );
         expect(find.text('3 acciones'), findsOneWidget);
         expect(find.text('Revisar y aprobar'), findsOneWidget);
+        // Texto en tinta (AA en claro); el acento va en el chevron.
+        final colors = tester.element(find.byType(ActionBatchBar)).customColors;
+        final review = tester.widget<Text>(find.text('Revisar y aprobar'));
+        expect(review.style?.color, colors.textPrimary);
+        expect(
+          tester.widget<Icon>(find.byIcon(Icons.chevron_right_rounded)).color,
+          colors.accentBlue,
+        );
         await tester.tap(find.byKey(const Key('action_batch_bar')));
         expect(opened, 1);
         expect(tester.takeException(), isNull);
@@ -250,7 +259,14 @@ void main() {
 
       expect(find.text('Hecho'), findsOneWidget);
       expect(find.textContaining('1 de 2 hechas'), findsOneWidget);
-      expect(find.text('No pude hacer esto: Compra registrada: 3 VOO'), findsOneWidget);
+      // Rótulo neutro: no se contradice con "Compra registrada".
+      expect(find.text('No pude registrar: 3 VOO'), findsOneWidget);
+      expect(find.textContaining('Compra registrada'), findsNothing);
+      final colors = tester.element(find.byType(ActionReceipt)).customColors;
+      expect(
+        tester.widget<Text>(find.text('Deshacer')).style?.color,
+        colors.textPrimary,
+      );
       expect(find.text('Alerta de precio creada: MELI'), findsOneWidget);
       expect(
         find.text('Registrado en Porty. No se envió ninguna orden a tu bróker.'),

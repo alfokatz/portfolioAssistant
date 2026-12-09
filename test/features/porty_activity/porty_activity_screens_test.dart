@@ -320,6 +320,20 @@ void main() {
       await tester.pumpAndSettle();
     }
 
+    testWidgets('buttons stay pinned on screen at 375x667 with large text', (
+      tester,
+    ) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 1.6;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await open(tester, (_) {});
+      await tester.binding.setSurfaceSize(const Size(375, 667));
+      await tester.pumpAndSettle();
+      final send = tester.getRect(find.byKey(const Key('sample_consent_send')));
+      expect(send.bottom, lessThanOrEqualTo(667));
+      expect(send.top, greaterThan(0));
+      expect(find.text('Mandar'), findsOneWidget);
+    });
+
     testWidgets('shows exactly what is sent and two equal buttons', (
       tester,
     ) async {

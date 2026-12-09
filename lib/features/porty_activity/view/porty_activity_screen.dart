@@ -63,7 +63,8 @@ class _PortyActivityScreenState extends ConsumerState<PortyActivityScreen> {
       body: LoadingSwitcher(
         loading: !state.loaded,
         placeholder:
-            (_) => Center(child: PortyLoader(message: 'loader_one_moment'.tr())),
+            (_) =>
+                Center(child: PortyLoader(message: 'loader_one_moment'.tr())),
         child: (context) {
           if (state.loadFailed && state.records.isEmpty) {
             return PortyStatusMessage(
@@ -151,8 +152,7 @@ class _ActivityList extends StatelessWidget {
             ),
           ),
           for (final (i, r) in entry.value.indexed) ...[
-            if (i > 0)
-              Divider(height: 1, thickness: 1, color: colors.border),
+            if (i > 0) Divider(height: 1, thickness: 1, color: colors.border),
             _ActionRow(
               record: r,
               now: now,
@@ -247,15 +247,26 @@ class _ActionRow extends StatelessWidget {
               TextButton(
                 onPressed: busy ? null : onUndo,
                 style: TextButton.styleFrom(
-                  foregroundColor: colors.accentBlue,
+                  foregroundColor: colors.textPrimary,
                   minimumSize: const Size(AppDimens.touchTarget, 44),
                 ),
-                child: Text(
-                  'porty_undo'.tr(),
-                  style: tt.titleSmall?.copyWith(
-                    color: colors.accentBlue,
-                    fontWeight: FontWeight.w700,
-                  ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.undo_rounded,
+                      size: AppDimens.iconMd,
+                      color: colors.accentBlue,
+                    ),
+                    const SizedBox(width: AppDimens.sp4),
+                    Text(
+                      'porty_undo'.tr(),
+                      style: tt.titleSmall?.copyWith(
+                        color: colors.textPrimary,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
                 ),
               ),
           ],

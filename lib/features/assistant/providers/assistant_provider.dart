@@ -1251,6 +1251,7 @@ class AssistantProvider extends StateNotifier<AssistantState> {
 
     _deferPaywall = true;
     _deferredPaywall = null;
+    _batchNewTickers = {};
     final done = <ActionDraft>[];
     try {
       // El plan con el que se propuso pudo cambiar: se mira una vez.
@@ -1259,17 +1260,32 @@ class AssistantProvider extends StateNotifier<AssistantState> {
       } catch (_) {}
       for (final d in ordered) {
         if (!mounted) return;
-        final outcome = await _performAction(
-          d,
-          refreshPlan: false,
-          batchId: batchId,
-        );
+        // Una excepción en una línea (el gate, un notifier) no puede dejar la
+        // hoja `running` ni sin recibo: esa línea falla y sigue la próxima.
+        ActionOutcome outcome;
+        try {
+          outcome = await _performAction(
+            d,
+            refreshPlan: false,
+            batchId: batchId,
+          );
+        } catch (e) {
+          if (kDebugMode) debugPrint('[Assistant/batch] failed: $e');
+          outcome = ActionFailed(_actionFailedMessage);
+        }
         if (!mounted) return;
         _applyOutcome(d, outcome, deferPaywall: true);
-        if (outcome is ActionDone) done.add(d);
+        if (outcome is ActionDone) {
+          done.add(d);
+          // Home todavía no ve esta compra: se cuenta acá para el tope.
+          if (d.kind == ActionKind.buy) {
+            _batchNewTickers?.add(d.ticker.toUpperCase());
+          }
+        }
       }
     } finally {
       _deferPaywall = false;
+      _batchNewTickers = null;
     }
     if (!mounted) return;
     _setBatch((_batchById(batchId) ?? batch).copyWith(running: false, sheetRan: true));
@@ -1314,6 +1330,10 @@ class AssistantProvider extends StateNotifier<AssistantState> {
       actionBatches: {...state.actionBatches, batch.surfaceId: batch},
     );
   }
+
+  // Tickers comprados en la hoja que corre (la Home se refresca recién al
+  // final): suman al tope de posiciones de Free. `null` fuera de una hoja.
+  Set<String>? _batchNewTickers;
 
   // Paywall pedido en el medio de una hoja: se guarda y se abre una vez al
   // terminar.
@@ -1397,7 +1417,15 @@ class AssistantProvider extends StateNotifier<AssistantState> {
     }
     if (!mounted) return const ActionFailed('');
     final tier = ref.read(subscriptionProvider).tier;
-    final needsPlan = await _planGate(draft, tier);
+    ActionNeedsPlan? needsPlan;
+    try {
+      needsPlan = await _planGate(draft, tier);
+    } catch (e) {
+      // El gate lee otros notifiers (p. ej. SnapTrade): si falla, la acción
+      // falla con recibo en vez de quedar colgada.
+      if (kDebugMode) debugPrint('[Assistant/action] gate failed: $e');
+      return ActionFailed(_actionFailedMessage);
+    }
     if (needsPlan != null) return needsPlan;
     if (!mounted) return const ActionFailed('');
 
@@ -1947,21 +1975,30 @@ class AssistantProvider extends StateNotifier<AssistantState> {
           return await _saveAllocation(draft.manageTarget, sink);
         case ManageOp.settingsChange:
           final changes = draft.manageTarget.changes;
+          Map<String, Object?>? previous;
           if (sink != null && !changes.containsKey(AppSettingKeys.language)) {
             // Los valores de antes, de las mismas claves.
             final before = await AppSettingsGateway.read(ref);
-            final previous = {
+            previous = {
               for (final k in changes.keys)
                 if (before.containsKey(k)) k: before[k],
             };
-            if (previous.isNotEmpty) {
-              sink.undo = ActionUndo(
-                op: UndoOp.restoreSettings,
-                args: {'changes': previous},
-              );
-            }
           }
-          return await AppSettingsGateway.apply(ref, changes);
+          final error = await AppSettingsGateway.apply(ref, changes);
+          if (error == null && sink != null && previous?.isNotEmpty == true) {
+            // Los valores nuevos tal como quedaron (normalizados): si al
+            // deshacer ya son otros, el usuario los cambió y no se pisan.
+            final after = await AppSettingsGateway.read(ref);
+            sink.undo = ActionUndo(
+              op: UndoOp.restoreSettings,
+              args: {'changes': previous},
+              expect: {
+                for (final k in previous!.keys)
+                  if (after.containsKey(k)) k: after[k],
+              },
+            );
+          }
+          return error;
         case ManageOp.memoryClear:
           await ref.read(userMemoryProvider.notifier).clear();
           await ref.read(portyTopicsProvider.notifier).clear();
@@ -1992,6 +2029,7 @@ class AssistantProvider extends StateNotifier<AssistantState> {
     final held = {
       for (final v in ref.read(homeProvider).summary?.valuations ?? const [])
         v.position.ticker.toUpperCase(),
+      ...?_batchNewTickers,
     };
     return !held.contains(draft.ticker.toUpperCase()) && held.length >= limit;
   }

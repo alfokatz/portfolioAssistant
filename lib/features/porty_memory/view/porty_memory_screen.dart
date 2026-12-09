@@ -173,7 +173,9 @@ class _PortyMemoryScreenState extends BaseStatefulWidget<PortyMemoryScreen> {
     final topics = ref.watch(portyTopicsProvider).topics;
     final episodes = ref.watch(portyEpisodesProvider).episodes;
     final remember = ref.watch(
-      portyAgentSettingsProvider.select((s) => s.settings.rememberConversations),
+      portyAgentSettingsProvider.select(
+        (s) => s.settings.rememberConversations,
+      ),
     );
     // El interruptor aparece con el flag prendido o si ya hay resúmenes que
     // el usuario tiene que poder ver y borrar.
@@ -250,7 +252,10 @@ class _PortyMemoryScreenState extends BaseStatefulWidget<PortyMemoryScreen> {
                     const SizedBox(height: AppDimens.sp16),
                   ],
                   if (showRemember) ...[
-                    _RememberSwitch(value: remember, onChanged: _toggleRemember),
+                    _RememberSwitch(
+                      value: remember,
+                      onChanged: _toggleRemember,
+                    ),
                     const SizedBox(height: AppDimens.sp16),
                   ],
                   if (episodes.isNotEmpty) ...[
@@ -324,7 +329,7 @@ class _CategoryCard extends StatelessWidget {
             bottom: AppDimens.sp8,
           ),
           child: Text(
-            'porty_memory_category_${category.storageValue}'.tr().toUpperCase(),
+            'porty_memory_category_${category.storageValue}'.tr(),
             style: tt.labelSmall?.copyWith(
               color: colors.textSecondary,
               fontWeight: FontWeight.w700,
@@ -570,10 +575,7 @@ class _EpisodesSection extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: const EdgeInsets.only(
-            left: AppDimens.sp4,
-            bottom: AppDimens.sp8,
-          ),
+          padding: const EdgeInsets.only(bottom: AppDimens.sp4),
           child: Semantics(
             header: true,
             child: Text(
@@ -585,113 +587,93 @@ class _EpisodesSection extends StatelessWidget {
             ),
           ),
         ),
-        Container(
-          clipBehavior: Clip.antiAlias,
-          decoration: BoxDecoration(
-            color: colors.surfaceCard,
-            borderRadius: BorderRadius.circular(AppDimens.radiusLg),
-            border: Border.all(color: colors.border),
-          ),
-          child: Column(
-            children: [
-              for (final (i, episode) in shown.indexed) ...[
-                if (i > 0)
-                  Divider(
-                    height: 1,
-                    thickness: 1,
-                    indent: AppDimens.cardPadding,
-                    endIndent: AppDimens.cardPadding,
-                    color: colors.border,
-                  ),
-                Padding(
-                  padding: const EdgeInsets.only(
-                    left: AppDimens.cardPadding,
-                    top: AppDimens.sp8,
-                    bottom: AppDimens.sp8,
-                  ),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
+        Column(
+          children: [
+            for (final (i, episode) in shown.indexed) ...[
+              if (i > 0) Divider(height: 1, thickness: 1, color: colors.border),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: AppDimens.sp12),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            DateFormat.MMMd(
+                              locale,
+                            ).format(episode.endedAt.toLocal()),
+                            style: tt.bodyMedium?.copyWith(
+                              color: colors.textPrimary,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            episode.summary,
+                            style: tt.bodySmall?.copyWith(
+                              color: colors.textSecondary,
+                              height: 1.4,
+                            ),
+                          ),
+                          for (final loop in episode.activeLoops)
                             Padding(
                               padding: const EdgeInsets.only(
                                 top: AppDimens.sp8,
                               ),
-                              child: Text(
-                                DateFormat.MMMd(
-                                  locale,
-                                ).format(episode.endedAt.toLocal()),
-                                style: tt.bodyMedium?.copyWith(
-                                  color: colors.textPrimary,
-                                  fontWeight: FontWeight.w600,
-                                ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    '${'remember_loop_prefix'.tr()} ${loop.text}',
+                                    style: tt.bodySmall?.copyWith(
+                                      color: colors.textPrimary,
+                                      height: 1.4,
+                                    ),
+                                  ),
+                                  TextButton(
+                                    onPressed:
+                                        () => onDismissLoop(episode, loop),
+                                    style: TextButton.styleFrom(
+                                      foregroundColor: colors.textSecondary,
+                                      padding: EdgeInsets.zero,
+                                      alignment: Alignment.centerLeft,
+                                      minimumSize: const Size(
+                                        AppDimens.touchTarget,
+                                        AppDimens.touchTarget,
+                                      ),
+                                      tapTargetSize:
+                                          MaterialTapTargetSize.shrinkWrap,
+                                    ),
+                                    child: Text('remember_loop_dismiss'.tr()),
+                                  ),
+                                ],
                               ),
                             ),
-                            const SizedBox(height: 2),
-                            Text(
-                              episode.summary,
-                              style: tt.bodySmall?.copyWith(
-                                color: colors.textSecondary,
-                                height: 1.4,
-                              ),
-                            ),
-                            for (final loop in episode.activeLoops)
-                              Padding(
-                                padding: const EdgeInsets.only(
-                                  top: AppDimens.sp8,
-                                ),
-                                child: Row(
-                                  children: [
-                                    Expanded(
-                                      child: Text(
-                                        '${'remember_loop_prefix'.tr()} ${loop.text}',
-                                        style: tt.bodySmall?.copyWith(
-                                          color: colors.textPrimary,
-                                          height: 1.4,
-                                        ),
-                                      ),
-                                    ),
-                                    TextButton(
-                                      onPressed:
-                                          () => onDismissLoop(episode, loop),
-                                      style: TextButton.styleFrom(
-                                        foregroundColor: colors.textSecondary,
-                                        minimumSize: const Size(
-                                          0,
-                                          AppDimens.touchTarget,
-                                        ),
-                                      ),
-                                      child: Text('remember_loop_dismiss'.tr()),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                          ],
-                        ),
+                        ],
                       ),
-                      IconButton(
-                        tooltip: 'porty_memory_delete'.tr(),
-                        onPressed: () => onDelete(episode),
-                        icon: Icon(
-                          Icons.close_rounded,
-                          size: AppDimens.iconMd,
-                          color: colors.textSecondary,
-                        ),
+                    ),
+                    IconButton(
+                      tooltip: 'porty_memory_delete'.tr(),
+                      onPressed: () => onDelete(episode),
+                      icon: Icon(
+                        Icons.close_rounded,
+                        size: AppDimens.iconMd,
+                        color: colors.textSecondary,
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ],
-          ),
+          ],
         ),
         Align(
           alignment: Alignment.centerLeft,
           child: TextButton(
             onPressed: onDeleteAll,
+            style: TextButton.styleFrom(padding: EdgeInsets.zero),
             child: Text(
               'remember_delete_all'.tr(),
               style: tt.bodyMedium?.copyWith(color: colors.textSecondary),
@@ -712,7 +694,7 @@ class _SectionLabel extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(left: AppDimens.sp4, bottom: AppDimens.sp8),
     child: Text(
-      text.toUpperCase(),
+      text,
       style: Theme.of(context).textTheme.labelSmall?.copyWith(
         color: context.customColors.textSecondary,
         fontWeight: FontWeight.w700,

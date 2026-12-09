@@ -169,6 +169,27 @@ void main() {
     expect(find.textContaining('TSLA'), findsNothing);
   });
 
+  testWidgets('chips flow in a Wrap: at 320 wide they wrap instead of '
+      'overflowing', (tester) async {
+    await _pump(
+      tester,
+      PortyOpening(
+        since: _since,
+        chips: [NextSteps.askWhyMoved('MELI'), NextSteps.openAlerts()],
+      ),
+    );
+    await tester.binding.setSurfaceSize(const Size(320, 800));
+    await tester.pump();
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('porty_opening_card')),
+        matching: find.byType(Wrap),
+      ),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('dark theme at 375 wide renders without overflow', (
     tester,
   ) async {

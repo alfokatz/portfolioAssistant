@@ -1,6 +1,8 @@
 // EpisodeRecorder (F1): cuándo manda la charla a porty-episode, qué queda
 // pendiente, los reintentos con tope y que sin el aviso reconocido no sale
 // nada. Correr: flutter test test/features/assistant/services/episode_recorder_test.dart
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:portfolio_assistant/features/assistant/services/episode_recorder.dart';
 import 'package:portfolio_assistant/features/porty_memory/data/porty_episodes_repository.dart';
@@ -116,6 +118,27 @@ void main() {
       expect(json['turn_count'], 35);
       expect(json['turns'] as List, hasLength(30));
       expect(((json['turns'] as List).first as Map)['user'], 'p5');
+    });
+  });
+
+  group('EpisodeRecorder size', () {
+    test('what is sent is the trimmed request that was stored (<= 46 KB), '
+        'not the full one', () async {
+      final h = _Harness(permission: EpisodePermission.blocked);
+      final user = List.filled(500, 'a').join();
+      final porty = List.filled(1200, 'b').join();
+      for (var i = 0; i < 30; i++) {
+        h.recorder.recordTurn(user: user, porty: porty);
+      }
+      await Future<void>.delayed(Duration.zero);
+      h.permission = EpisodePermission.allowed;
+      await h.recorder.flush(EpisodeFlushReason.closed);
+      final json = h.sent.last.toJson();
+      expect(utf8.encode(jsonEncode(json)).length,
+          lessThanOrEqualTo(EpisodePendingStore.maxBytes));
+      // Los más viejos se descartaron, el total sigue siendo el real.
+      expect((json['turns'] as List).length, lessThan(30));
+      expect(json['turn_count'], 30);
     });
   });
 

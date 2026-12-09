@@ -53,77 +53,91 @@ class SampleConsentSheet extends StatelessWidget {
       textStyle: tt.titleSmall?.copyWith(fontWeight: FontWeight.w600),
     );
     return SafeArea(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(
-          AppDimens.pageHorizontal,
-          AppDimens.sp8,
-          AppDimens.pageHorizontal,
-          AppDimens.sp20,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Semantics(
-              header: true,
-              child: Text(
-                'sample_consent_title'.tr(),
-                style: tt.titleLarge?.copyWith(
-                  color: colors.textPrimary,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: -0.3,
-                ),
-              ),
-            ),
-            const SizedBox(height: AppDimens.sp12),
-            Text(
-              'sample_consent_body'.tr(),
-              style: tt.bodyMedium?.copyWith(
-                color: colors.textSecondary,
-                height: 1.5,
-              ),
-            ),
-            const SizedBox(height: AppDimens.sp20),
-            Text(
-              'sample_consent_preview_label'.tr(),
-              style: tt.titleSmall?.copyWith(
-                color: colors.textPrimary,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            const SizedBox(height: AppDimens.sp8),
-            Container(
-              key: const Key('sample_consent_preview'),
-              width: double.infinity,
-              padding: const EdgeInsets.all(AppDimens.cardPadding),
-              decoration: BoxDecoration(
-                color: colors.inset,
-                borderRadius: BorderRadius.circular(AppDimens.radiusLg),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Flexible(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(
+                AppDimens.pageHorizontal,
+                AppDimens.sp8,
+                AppDimens.pageHorizontal,
+                AppDimens.sp12,
               ),
               child: Column(
+                mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  Semantics(
+                    header: true,
+                    child: Text(
+                      'sample_consent_title'.tr(),
+                      style: tt.titleLarge?.copyWith(
+                        color: colors.textPrimary,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -0.3,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: AppDimens.sp12),
                   Text(
-                    question,
+                    'sample_consent_body'.tr(),
                     style: tt.bodyMedium?.copyWith(
+                      color: colors.textSecondary,
+                      height: 1.5,
+                    ),
+                  ),
+                  const SizedBox(height: AppDimens.sp20),
+                  Text(
+                    'sample_consent_preview_label'.tr(),
+                    style: tt.titleSmall?.copyWith(
                       color: colors.textPrimary,
-                      fontWeight: FontWeight.w600,
-                      height: 1.4,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                   const SizedBox(height: AppDimens.sp8),
-                  Text(
-                    answer,
-                    style: tt.bodyMedium?.copyWith(
-                      color: colors.textPrimary,
-                      height: 1.4,
+                  Container(
+                    key: const Key('sample_consent_preview'),
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(AppDimens.cardPadding),
+                    decoration: BoxDecoration(
+                      color: colors.inset,
+                      borderRadius: BorderRadius.circular(AppDimens.radiusLg),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          question,
+                          style: tt.bodyMedium?.copyWith(
+                            color: colors.textPrimary,
+                            fontWeight: FontWeight.w600,
+                            height: 1.4,
+                          ),
+                        ),
+                        const SizedBox(height: AppDimens.sp8),
+                        Text(
+                          answer,
+                          style: tt.bodyMedium?.copyWith(
+                            color: colors.textPrimary,
+                            height: 1.4,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ],
               ),
             ),
-            const SizedBox(height: AppDimens.sp20),
-            Row(
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppDimens.pageHorizontal,
+              AppDimens.sp8,
+              AppDimens.pageHorizontal,
+              AppDimens.sp20,
+            ),
+            child: Row(
               children: [
                 Expanded(
                   child: OutlinedButton(
@@ -144,8 +158,8 @@ class SampleConsentSheet extends StatelessWidget {
                 ),
               ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

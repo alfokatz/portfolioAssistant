@@ -92,30 +92,53 @@ class _RememberNoticeCardState extends ConsumerState<RememberNoticeCard> {
             ),
           ),
           const SizedBox(height: AppDimens.sp8),
-          Text(
-            'remember_notice_body'.tr(),
-            style: tt.bodyMedium?.copyWith(
-              color: colors.textSecondary,
-              height: 1.45,
+          for (final key in const [
+            'remember_notice_saved',
+            'remember_notice_provider',
+            'remember_notice_duration',
+          ])
+            Padding(
+              padding: const EdgeInsets.only(bottom: AppDimens.sp8),
+              child: Text(
+                key.tr(),
+                style: tt.bodyMedium?.copyWith(
+                  color: colors.textSecondary,
+                  height: 1.45,
+                ),
+              ),
             ),
-          ),
           const SizedBox(height: AppDimens.sp4),
           Align(
             alignment: Alignment.centerLeft,
             child: TextButton(
               onPressed: _openPolicy,
               style: TextButton.styleFrom(
-                foregroundColor: colors.accentBlue,
+                foregroundColor: colors.textPrimary,
                 padding: EdgeInsets.zero,
                 minimumSize: const Size(0, AppDimens.touchTarget),
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               ),
-              child: Text(
-                'remember_notice_link'.tr(),
-                style: tt.bodyMedium?.copyWith(
-                  color: colors.accentBlue,
-                  fontWeight: FontWeight.w600,
-                ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Flexible(
+                    child: Text(
+                      'remember_notice_link'.tr(),
+                      style: tt.bodyMedium?.copyWith(
+                        color: colors.textPrimary,
+                        fontWeight: FontWeight.w600,
+                        decoration: TextDecoration.underline,
+                        decorationColor: colors.accentBlue,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: AppDimens.sp4),
+                  Icon(
+                    Icons.arrow_outward_rounded,
+                    size: AppDimens.iconSm,
+                    color: colors.accentBlue,
+                  ),
+                ],
               ),
             ),
           ),

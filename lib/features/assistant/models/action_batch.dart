@@ -238,6 +238,29 @@ class ActionLabel {
   }
 }
 
+/// La línea del recibo de una acción que falló. Es neutra: el rótulo de lo
+/// hecho ("Compra registrada: …") se contradice con "No pude hacer esto".
+/// Con el sujeto de la acción ("3 VOO"), o sin él si no tiene.
+String failedReceiptLine(ActionProposal proposal, ActionDraft? draft) {
+  final args = draft == null ? const <String, String>{} : ActionLabel.forDraft(draft).args;
+  final ticker = args['ticker'] ?? proposal.ticker;
+  final quantity = args['quantity'];
+  final subject =
+      quantity != null && ticker.isNotEmpty
+          ? '$quantity $ticker'
+          : ticker.isNotEmpty
+          ? ticker
+          : args['goal'] ?? args['broker'] ?? proposal.targetLabel;
+  if (subject == null || subject.isEmpty) {
+    return 'batch_receipt_failed_plain'.tr();
+  }
+  final isTrade =
+      (draft?.kind ?? proposal.kind) == ActionKind.buy ||
+      (draft?.kind ?? proposal.kind) == ActionKind.sell;
+  return (isTrade ? 'batch_receipt_failed_trade' : 'batch_receipt_failed_line')
+      .tr(namedArgs: {'subject': subject});
+}
+
 /// Cuántas propuestas terminaron cómo, para `assistant_proposal_result`.
 ({int approved, int failed, int cancelled}) outcomeCounts(
   ActionBatch batch,

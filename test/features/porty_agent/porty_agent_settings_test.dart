@@ -7,6 +7,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:portfolio_assistant/features/porty_agent/data/porty_agent_settings_repository.dart';
 import 'package:portfolio_assistant/features/porty_agent/domain/porty_agent_settings.dart';
 import 'package:portfolio_assistant/features/porty_agent/providers/porty_agent_settings_provider.dart';
+import 'package:portfolio_assistant/features/subscription/config/conversion_flags.dart';
 
 import '../../helpers/supabase_http_fake.dart';
 
@@ -14,15 +15,18 @@ final _now = DateTime.utc(2026, 12, 9, 15);
 
 void main() {
   group('PortyAgentSettings', () {
-    test('defaults: remember on but ineffective; proactive things off (S1)', () {
-      const s = PortyAgentSettings.defaults;
-      expect(s.rememberConversations, isTrue);
-      expect(s.heartbeatEnabled, isFalse);
-      expect(s.proactivePush, isFalse);
-      expect(s.timezone, 'America/Argentina/Buenos_Aires');
-      expect(s.rememberNoticeAcknowledged, isFalse);
-      expect(s.rememberEffective, isFalse);
-    });
+    test(
+      'defaults: remember on but ineffective; proactive things off (S1)',
+      () {
+        const s = PortyAgentSettings.defaults;
+        expect(s.rememberConversations, isTrue);
+        expect(s.heartbeatEnabled, isFalse);
+        expect(s.proactivePush, isFalse);
+        expect(s.timezone, 'America/Argentina/Buenos_Aires');
+        expect(s.rememberNoticeAcknowledged, isFalse);
+        expect(s.rememberEffective, isFalse);
+      },
+    );
 
     test('remember is effective only with the current notice acknowledged', () {
       final acknowledged = PortyAgentSettings.defaults.copyWith(
@@ -151,18 +155,21 @@ void main() {
       }
     });
 
-    test('without a session: fetch is null and writes are unavailable', () async {
-      final signedOut = PortyAgentSettingsRepository(
-        client: () => http.client,
-        userId: () => null,
-      );
-      expect(await signedOut.fetch(), isNull);
-      expect(
-        () => signedOut.syncTimezone('UTC'),
-        throwsA(isA<PortyAgentSettingsUnavailable>()),
-      );
-      expect(http.requests, isEmpty);
-    });
+    test(
+      'without a session: fetch is null and writes are unavailable',
+      () async {
+        final signedOut = PortyAgentSettingsRepository(
+          client: () => http.client,
+          userId: () => null,
+        );
+        expect(await signedOut.fetch(), isNull);
+        expect(
+          () => signedOut.syncTimezone('UTC'),
+          throwsA(isA<PortyAgentSettingsUnavailable>()),
+        );
+        expect(http.requests, isEmpty);
+      },
+    );
 
     test('a database error becomes a typed failure', () async {
       http.respond = (_) => SupabaseHttpFake.error('42501', status: 403);
@@ -183,7 +190,7 @@ void main() {
     setUp(() => http = SupabaseHttpFake());
     tearDown(() => http.dispose());
 
-    ProviderContainer containerWith(String? deviceTz) {
+    ProviderContainer containerWith(String? deviceTz, {bool agentOn = true}) {
       final container = ProviderContainer(
         overrides: [
           portyAgentSettingsRepositoryProvider.overrideWithValue(
@@ -194,6 +201,7 @@ void main() {
             ),
           ),
           deviceTimezoneProvider.overrideWithValue(() async => deviceTz),
+          portyAgentEnabledProvider.overrideWith((ref) async => agentOn),
         ],
       );
       addTearDown(container.dispose);
@@ -207,6 +215,36 @@ void main() {
       'timezone': tz,
       'updated_at': '2026-12-01T00:00:00Z',
     };
+
+    test('does nothing while every agent flag is off', () async {
+      http.respond = null;
+      final container = containerWith('America/Lima', agentOn: false);
+      await container.read(portyAgentSettingsProvider.notifier).syncTimezone();
+      expect(http.requests, isEmpty);
+    });
+
+    test('portyAgentEnabled is on when any of the four flags is on', () async {
+      Future<bool> enabled(List<bool> f) async {
+        final c = ProviderContainer(
+          overrides: [
+            portyEpisodesEnabledProvider.overrideWith((ref) async => f[0]),
+            portyOpeningEnabledProvider.overrideWith((ref) async => f[1]),
+            portyActionBatchEnabledProvider.overrideWith((ref) async => f[2]),
+            portyAnswerFeedbackEnabledProvider.overrideWith(
+              (ref) async => f[3],
+            ),
+          ],
+        );
+        addTearDown(c.dispose);
+        return c.read(portyAgentEnabledProvider.future);
+      }
+
+      expect(await enabled([false, false, false, false]), isFalse);
+      for (var i = 0; i < 4; i++) {
+        final f = [false, false, false, false]..[i] = true;
+        expect(await enabled(f), isTrue, reason: 'flag $i');
+      }
+    });
 
     test('saves the device zone when there is no row yet', () async {
       // Sin fila, maybeSingle() recibe una lista vacía (la respuesta por

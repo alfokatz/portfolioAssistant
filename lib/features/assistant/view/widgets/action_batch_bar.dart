@@ -55,8 +55,9 @@ class ActionBatchBar extends StatelessWidget {
                 Expanded(
                   child: Text(
                     review,
+                    // Texto en tinta (AA en claro); el acento va en el ícono.
                     style: tt.titleSmall?.copyWith(
-                      color: colors.accentBlue,
+                      color: colors.textPrimary,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
@@ -64,7 +65,7 @@ class ActionBatchBar extends StatelessWidget {
                 Icon(
                   Icons.chevron_right_rounded,
                   size: 20,
-                  color: colors.textSecondary,
+                  color: colors.accentBlue,
                 ),
               ],
             ),

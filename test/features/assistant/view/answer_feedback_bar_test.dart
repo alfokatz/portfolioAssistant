@@ -9,6 +9,8 @@ import 'package:portfolio_assistant/features/assistant/models/answer_feedback_ch
 import 'package:portfolio_assistant/features/assistant/view/widgets/answer_feedback_bar.dart';
 import 'package:portfolio_assistant/features/porty_activity/domain/answer_feedback.dart';
 import 'package:portfolio_assistant/presentation/base/theme/theme_data.dart';
+import 'package:portfolio_assistant/presentation/base/theme/theme_extension.dart';
+
 
 void main() {
   Future<void> pump(
@@ -80,6 +82,28 @@ void main() {
     // El enlace solo abre la hoja (callback); no sube nada.
     await tester.tap(find.byKey(const Key('feedback_send_sample')));
     expect(sendTaps, 1);
+  });
+
+  testWidgets('not it: the title, the reasons and the link start on the same '
+      'line, and the link text is ink, not the accent', (tester) async {
+    await pump(
+      tester,
+      choice: const AnswerFeedbackChoice(AnswerFeedbackRating.notIt),
+    );
+    final title = tester.getTopLeft(find.text('¿Qué pasó?')).dx;
+    expect(tester.getTopLeft(find.text('Muy larga')).dx, title);
+    expect(
+      tester.getTopLeft(find.text('Mandar esta respuesta para mejorar a Porty')).dx,
+      title,
+    );
+    final link = tester.widget<Text>(
+      find.text('Mandar esta respuesta para mejorar a Porty'),
+    );
+    final colors =
+        tester.element(find.byType(AnswerFeedbackBar)).customColors;
+    expect(link.style?.color, colors.textPrimary);
+    // Los motivos son un Wrap sin aire extra entre renglones.
+    expect(tester.widget<Wrap>(find.byType(Wrap)).runSpacing, 0);
   });
 
   testWidgets('once sent, the link is replaced by the confirmation',

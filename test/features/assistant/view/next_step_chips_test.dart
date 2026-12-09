@@ -16,6 +16,8 @@ import 'package:portfolio_assistant/features/product_events/data/product_events.
 import 'package:portfolio_assistant/features/subscription/providers/subscription_provider.dart';
 import 'package:portfolio_assistant/features/watchlist/nav/watchlist_router.dart';
 import 'package:portfolio_assistant/presentation/base/theme/theme_data.dart';
+import 'package:portfolio_assistant/presentation/base/theme/theme_extension.dart';
+
 import 'package:portfolio_assistant/presentation/flows/home/nav/home_router.dart';
 
 class _Events extends ProductEvents {
@@ -215,6 +217,23 @@ void main() {
       await _pump(tester, steps: [locked], events: _Events());
       expect(find.text('Disponible con Premium'), findsOneWidget);
       expect(find.byIcon(Icons.lock_outline_rounded), findsOneWidget);
+    });
+
+    testWidgets('light: the label is ink (AA) and the accent stays on the icon',
+        (tester) async {
+      await _pump(
+        tester,
+        steps: [NextSteps.askWhyMoved('MELI')],
+        events: _Events(),
+      );
+      final label = tester.widget<Text>(find.text('¿Por qué se movió MELI?'));
+      final colors =
+          tester.element(find.byType(NextStepChips)).customColors;
+      expect(label.style?.color, colors.textPrimary);
+      final icon = tester.widget<Icon>(
+        find.byIcon(Icons.chat_bubble_outline_rounded),
+      );
+      expect(icon.color, colors.onChip);
     });
 
     testWidgets('dark theme at 375 wide renders without overflow', (

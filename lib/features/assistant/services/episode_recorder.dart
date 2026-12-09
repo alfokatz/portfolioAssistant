@@ -242,8 +242,11 @@ class EpisodeRecorder {
   final DateTime Function() _clock;
   final String Function() _newId;
 
-  late String conversationId;
-  DateTime _startedAt;
+  /// Una charla por recorder: el chat arma uno nuevo al abrirse (no hay
+  /// "charla nueva" dentro de la misma pantalla), así que un envío en vuelo
+  /// nunca puede pisar el estado de otra charla.
+  late final String conversationId;
+  final DateTime _startedAt;
 
   final _turns = <EpisodeTurn>[];
   final _proposals = <String, _ProposedAction>{};
@@ -257,16 +260,6 @@ class EpisodeRecorder {
 
   /// Turnos que todavía no se mandaron.
   int get unsentTurns => _total - _sent;
-
-  /// Empieza una charla nueva (otro `conversation_id`).
-  void begin() {
-    conversationId = _newId();
-    _startedAt = _clock();
-    _turns.clear();
-    _proposals.clear();
-    _total = 0;
-    _sent = 0;
-  }
 
   /// Anota un turno con respuesta final. [porty] es la prosa visible (sin
   /// cards); [proposals], las propuestas que dejó el turno (para las
@@ -398,7 +391,9 @@ class EpisodeRecorder {
     // pierde.
     await store.write(pending);
     final sentCount = _total;
-    final done = await _deliver(pending, request);
+    // Lo que sale es lo mismo que se guardó (recortado con `_fit`, ≤ 46 KB):
+    // mandar el pedido completo daría 413 y borraría el episodio en silencio.
+    final done = await _deliver(pending, pending.toRequest() ?? request);
     if (done) _sent = sentCount;
   }
 

@@ -126,10 +126,26 @@ class PortyUndoExecutor implements PortyActionUndoer {
     final target = raw['target'];
     if (symbol is! String || target is! num) return PortyUndoResult.failed;
     final notifier = _ref.read(priceAlertsProvider.notifier);
+    // Si ya hay una igual (la volvió a crear el usuario, o se deshizo dos
+    // veces), no se duplica.
+    await notifier.load();
+    final condition = PriceAlertCondition.parse(raw['condition']);
+    final duplicate = _ref
+        .read(priceAlertsProvider)
+        .alerts
+        .any(
+          (a) =>
+              a.symbol.toUpperCase() == symbol.toUpperCase() &&
+              a.condition == condition &&
+              (a.target - target.toDouble()).abs() <= 1e-6 &&
+              a.repeatDaily == (raw['repeat_daily'] == true) &&
+              a.status != PriceAlertStatus.triggered,
+        );
+    if (duplicate) return PortyUndoResult.changed;
     final created = await notifier.create(
       PriceAlertDraft(
         symbol: symbol,
-        condition: PriceAlertCondition.parse(raw['condition']),
+        condition: condition,
         target: target.toDouble(),
         referencePrice: (raw['reference_price'] as num?)?.toDouble(),
         repeatDaily: raw['repeat_daily'] == true,
@@ -258,6 +274,9 @@ class PortyUndoExecutor implements PortyActionUndoer {
   Future<PortyUndoResult> _restoreSettings(ActionUndo u) async {
     final changes = u.args['changes'];
     if (changes is! Map) return PortyUndoResult.failed;
+    // Si el usuario ya cambió esos ajustes, no se pisan.
+    final current = await AppSettingsGateway.read(_ref);
+    if (!u.expectationMet(current)) return PortyUndoResult.changed;
     final error = await AppSettingsGateway.apply(_ref, {
       for (final e in changes.entries) '${e.key}': e.value,
     });

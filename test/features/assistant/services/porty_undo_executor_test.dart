@@ -10,11 +10,16 @@ import 'package:portfolio_assistant/domain/repositories/position_repository.dart
 import 'package:portfolio_assistant/domain/use_cases/delete_position_use_case.dart';
 import 'package:portfolio_assistant/features/assistant/models/action_undo.dart';
 import 'package:portfolio_assistant/features/assistant/services/porty_undo_executor.dart';
+import 'package:portfolio_assistant/features/assistant/models/manage_action.dart';
+import 'package:portfolio_assistant/features/notifications/data/notifications_repository.dart';
 import 'package:portfolio_assistant/features/notifications/data/price_alerts_repository.dart';
+import 'package:portfolio_assistant/features/notifications/domain/notification_preferences.dart';
 import 'package:portfolio_assistant/features/notifications/domain/price_alert.dart';
 import 'package:portfolio_assistant/features/porty_activity/domain/porty_action_record.dart';
 import 'package:portfolio_assistant/features/porty_activity/domain/porty_action_undoer.dart';
+import 'package:portfolio_assistant/infraestructure/managers/preferences_manager_impl.dart';
 import 'package:portfolio_assistant/infraestructure/repositories/position_repository_impl.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class _Positions implements PositionRepository {
   Position? position = Position(
@@ -64,6 +69,7 @@ class _AlertRepo implements PriceAlertsRepository {
   final alerts = <PriceAlert>[];
   final activeCalls = <String, bool>{};
   final deleted = <String>[];
+  final created = <PriceAlertDraft>[];
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -76,9 +82,42 @@ class _AlertRepo implements PriceAlertsRepository {
       activeCalls[id] = active;
 
   @override
+  Future<PriceAlert> create(PriceAlertDraft draft) async {
+    created.add(draft);
+    final alert = PriceAlert(
+      id: 'new-${created.length}',
+      symbol: draft.symbol,
+      condition: draft.condition,
+      target: draft.target,
+      status: PriceAlertStatus.active,
+      repeatDaily: draft.repeatDaily,
+      createdAt: DateTime(2026, 10, 2),
+    );
+    alerts.add(alert);
+    return alert;
+  }
+
+  @override
   Future<void> delete(String id) async {
     deleted.add(id);
     alerts.removeWhere((a) => a.id == id);
+  }
+}
+
+class _NotifRepo implements NotificationsRepository {
+  NotificationPreferences saved = const NotificationPreferences();
+  var writes = 0;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+
+  @override
+  Future<NotificationPreferences> loadPreferences() async => saved;
+
+  @override
+  Future<void> savePreferences(NotificationPreferences prefs) async {
+    writes++;
+    saved = prefs;
   }
 }
 
@@ -97,8 +136,14 @@ void main() {
   late _Positions positions;
   late _Delete delete;
   late _AlertRepo alerts;
+  late _NotifRepo notif;
 
-  PortyUndoExecutor executor({PriceAlertStatus alert = PriceAlertStatus.paused}) {
+  PortyUndoExecutor executor({
+    PriceAlertStatus alert = PriceAlertStatus.paused,
+    SharedPreferences? prefs,
+  }) {
+    SharedPreferences.setMockInitialValues({});
+    notif = _NotifRepo();
     positions = _Positions();
     delete = _Delete();
     alerts = _AlertRepo(alert);
@@ -107,6 +152,8 @@ void main() {
         positionRepositoryProvider.overrideWithValue(positions),
         deletePositionUseCaseProvider.overrideWithValue(delete),
         priceAlertsRepositoryProvider.overrideWithValue(alerts),
+        notificationsRepositoryProvider.overrideWithValue(notif),
+        if (prefs != null) sharedPreferencesProvider.overrideWithValue(prefs),
       ],
     );
     addTearDown(container.dispose);
@@ -178,6 +225,77 @@ void main() {
       final undoer = executor();
       expect(await undoer.undo(_record(undo)), PortyUndoResult.changed);
       expect(alerts.deleted, isEmpty);
+    });
+
+    test('restoring a deleted alert does not duplicate one that already '
+        'exists', () async {
+      const undo = ActionUndo(
+        op: UndoOp.restoreAlert,
+        args: {
+          'alert': {
+            'symbol': 'MELI',
+            'condition': 'above',
+            'target': 2000.0,
+            'repeat_daily': false,
+            'active': true,
+          },
+        },
+      );
+      // En el repo ya hay una MELI sube a 2000.
+      final undoer = executor(alert: PriceAlertStatus.active);
+      expect(await undoer.undo(_record(undo)), PortyUndoResult.changed);
+      expect(alerts.created, isEmpty);
+    });
+
+    test('restoring a deleted alert recreates it when there is none like it',
+        () async {
+      const undo = ActionUndo(
+        op: UndoOp.restoreAlert,
+        args: {
+          'alert': {
+            'symbol': 'MELI',
+            'condition': 'below',
+            'target': 1500.0,
+            'repeat_daily': false,
+            'active': true,
+          },
+        },
+      );
+      final undoer = executor(alert: PriceAlertStatus.active);
+      expect(await undoer.undo(_record(undo)), PortyUndoResult.done);
+      expect(alerts.created.single.target, 1500);
+    });
+
+    test('settings: the values Porty set are restored if they are still '
+        'those', () async {
+      final undoer = executor(prefs: await SharedPreferences.getInstance());
+      // Porty apagó "earnings"; quedó apagado.
+      notif.saved = const NotificationPreferences(earnings: false);
+      const undo = ActionUndo(
+        op: UndoOp.restoreSettings,
+        args: {
+          'changes': {AppSettingKeys.earnings: true},
+        },
+        expect: {AppSettingKeys.earnings: false},
+      );
+      expect(await undoer.undo(_record(undo)), PortyUndoResult.done);
+      expect(notif.saved.earnings, isTrue);
+    });
+
+    test('settings: the user changed them since: nothing is written',
+        () async {
+      final undoer = executor(prefs: await SharedPreferences.getInstance());
+      // Porty lo apagó, pero el usuario lo volvió a prender.
+      notif.saved = const NotificationPreferences(earnings: true);
+      const undo = ActionUndo(
+        op: UndoOp.restoreSettings,
+        args: {
+          'changes': {AppSettingKeys.earnings: true, AppSettingKeys.bigMoves: false},
+        },
+        expect: {AppSettingKeys.earnings: false},
+      );
+      expect(await undoer.undo(_record(undo)), PortyUndoResult.changed);
+      expect(notif.writes, 0);
     });
 
     test('an inverse it does not understand is a failure, never a write',

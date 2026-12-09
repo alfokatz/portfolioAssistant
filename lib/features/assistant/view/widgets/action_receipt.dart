@@ -124,20 +124,23 @@ class ActionReceipt extends ConsumerWidget {
                       : null,
               trailing:
                   canUndo
-                      ? TextButton(
+                      ? TextButton.icon(
                         key: Key('receipt_undo_${r.proposalId}'),
                         onPressed:
                             activity.undoing.contains(r.id)
                                 ? null
                                 : () => _undo(context, ref, r),
                         style: TextButton.styleFrom(
-                          foregroundColor: colors.accentBlue,
+                          foregroundColor: colors.textPrimary,
+                          iconColor: colors.accentBlue,
                           minimumSize: const Size(AppDimens.touchTarget, 44),
                         ),
-                        child: Text(
+                        // Texto en tinta (AA en claro); el acento va en el ícono.
+                        icon: const Icon(Icons.undo_rounded, size: 16),
+                        label: Text(
                           'porty_undo'.tr(),
                           style: tt.titleSmall?.copyWith(
-                            color: colors.accentBlue,
+                            color: colors.textPrimary,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
@@ -148,7 +151,7 @@ class ActionReceipt extends ConsumerWidget {
         case ActionFailed(:final message):
           lines.add(
             line(
-              'batch_receipt_failed_line'.tr(namedArgs: {'label': label}),
+              failedReceiptLine(proposal, draft),
               note: message.isEmpty ? null : message,
               bad: true,
             ),
@@ -205,12 +208,23 @@ class ActionReceipt extends ConsumerWidget {
                   minimumSize: const Size(AppDimens.touchTarget, 44),
                   alignment: Alignment.centerLeft,
                 ),
-                child: Text(
-                  'batch_receipt_see_activity'.tr(),
-                  style: tt.titleSmall?.copyWith(
-                    color: colors.accentBlue,
-                    fontWeight: FontWeight.w700,
-                  ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'batch_receipt_see_activity'.tr(),
+                      style: tt.titleSmall?.copyWith(
+                        color: colors.textPrimary,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(width: AppDimens.sp4),
+                    Icon(
+                      Icons.arrow_forward_rounded,
+                      size: 16,
+                      color: colors.accentBlue,
+                    ),
+                  ],
                 ),
               ),
             ],
