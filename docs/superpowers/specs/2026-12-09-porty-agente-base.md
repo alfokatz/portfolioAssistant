@@ -4,6 +4,16 @@
 **Implementa:** `docs/product/briefs/2026-12-09-porty-agente.md` (olas 1 y 2) sobre la visión `docs/product/2026-12-09-porty-agente-persistente.md` §4.
 **Lectura previa para cada dueño:** skills `porty-architecture` y `porty-assistant`; `docs/architecture/porty-assistant-tool-calling.md`.
 
+
+> **Adenda de compliance (9/12, obligatoria; manda sobre el texto de abajo).** La revisión `docs/legal/reviews/2026-12-09-porty-agente.md` aprobó la ola 1 **con cambios**. Los cambios **S1–S16** de su §2 son parte de esta spec, aunque el texto de abajo todavía no esté reescrito. Leelos antes de implementar. Los que cambian el esquema van en la **primera** migración de cada fase:
+> - **S1** (F7a): `porty_agent_settings` suma `remember_notice_version int` y `remember_notice_at timestamptz`. `heartbeat_enabled` y `proactive_push` pasan a `default false`. `remember_conversations` queda en `default true`, pero solo es efectivo con el aviso reconocido.
+> - **S2** (F1): el servidor exige `remember_notice_at` no nulo, con la versión vigente; si no, la corrida es `skipped/no_notice`.
+> - **S5**: F7b se parte en dos. **F7b-1** (`_shared/porty_agent/compliance.ts` con las reglas del §5 de la revisión, fixtures y test) pasa al **paso 0 de la ola 1**, junto con F7a. F7b-2 (presupuesto de avisos, cortacircuito, `notify-dispatch`) queda en la ola 2.
+> - **S12** (F5a): `porty_eval_samples` suma `consent_version int` y `consented_at timestamptz`, obligatorios para `chat_consented`. Los casos de eval se reescriben, nunca se copian.
+> - **S8, S9 y S10** (F2 y F3): la hoja premarca solo lo que se pidió en el turno. Chips y línea proactiva salen de la lista cerrada y de las plantillas del §5.4 y §5.5 de la revisión, fuera de la prosa del modelo.
+>
+> **No se prenden** `porty_episodes`, la subida de muestras ni los chips hasta que el usuario publique la Política de Privacidad y las etiquetas de las tiendas (§6 de la revisión).
+
 ---
 
 ## 1. Objetivo
