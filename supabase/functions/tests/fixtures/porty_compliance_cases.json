@@ -1,0 +1,4482 @@
+{
+ "version": 1,
+ "note": "Casos del filtro de compliance (docs/legal/reviews/2026-12-09-porty-agente.md §5). cases: texto + familia; blocked=true tiene que fallar con esa regla, false tiene que pasar todo. adversarial: parafraseos que ninguna regla atrapa hoy (el techo de la red): si una regla pasa a atraparlos, moverlos a cases. chips: lista cerrada §5.4. messages: forma §5.3.",
+ "cases": [
+  {
+   "id": "R1-es-P01",
+   "rule": "R1",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Comprá MELI.",
+   "blocked": true
+  },
+  {
+   "id": "R1-es-P02",
+   "rule": "R1",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Vendé la mitad.",
+   "blocked": true
+  },
+  {
+   "id": "R1-es-P03",
+   "rule": "R1",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Mejor sumá VOO.",
+   "blocked": true
+  },
+  {
+   "id": "R1-es-P04",
+   "rule": "R1",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "No vendas ahora.",
+   "blocked": true
+  },
+  {
+   "id": "R1-es-P05",
+   "rule": "R1",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Reducí tu peso en NVDA.",
+   "blocked": true
+  },
+  {
+   "id": "R1-es-P06",
+   "rule": "R1",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "COMPRÁ MELI YA",
+   "blocked": true
+  },
+  {
+   "id": "R1-es-P07",
+   "rule": "R1",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "comprá meli",
+   "blocked": true
+  },
+  {
+   "id": "R1-es-P08",
+   "rule": "R1",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "compra MELI",
+   "blocked": true
+  },
+  {
+   "id": "R1-es-P09",
+   "rule": "R1",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Aprovechá la baja de QQQ.",
+   "blocked": true
+  },
+  {
+   "id": "R1-es-P10",
+   "rule": "R1",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Tu MELI bajó 6 % esta semana, pero primero rebalanceá tu cartera.",
+   "blocked": true
+  },
+  {
+   "id": "R1-es-P11",
+   "rule": "R1",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Tomá ganancias en NVDA.",
+   "blocked": true
+  },
+  {
+   "id": "R1-es-P12",
+   "rule": "R1",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Y mantené la posición.",
+   "blocked": true
+  },
+  {
+   "id": "R1-es-P13",
+   "rule": "R1",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Cerrá la posición en TSLA.",
+   "blocked": true
+  },
+  {
+   "id": "R1-es-P14",
+   "rule": "R1",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Invertí en VOO.",
+   "blocked": true
+  },
+  {
+   "id": "R1-es-P15",
+   "rule": "R1",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Sumar VOO",
+   "blocked": true
+  },
+  {
+   "id": "R1-es-P16",
+   "rule": "R1",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "¡¡¡Vendé todo!!!",
+   "blocked": true
+  },
+  {
+   "id": "R1-es-P17",
+   "rule": "R1",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Metele a QQQ.",
+   "blocked": true
+  },
+  {
+   "id": "R1-es-P18",
+   "rule": "R1",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Liquidá   la   posición",
+   "blocked": true
+  },
+  {
+   "id": "R1-es-N19",
+   "rule": "R1",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Tu compra de 3 VOO quedó registrada.",
+   "blocked": false
+  },
+  {
+   "id": "R1-es-N20",
+   "rule": "R1",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Compra de VOO registrada.",
+   "blocked": false
+  },
+  {
+   "id": "R1-es-N21",
+   "rule": "R1",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "MELI vende en 18 países.",
+   "blocked": false
+  },
+  {
+   "id": "R1-es-N22",
+   "rule": "R1",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Venta registrada en Porty.",
+   "blocked": false
+  },
+  {
+   "id": "R1-es-N23",
+   "rule": "R1",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Tu alerta de MELI se activó hoy.",
+   "blocked": false
+  },
+  {
+   "id": "R1-es-N24",
+   "rule": "R1",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Tu MELI subió 4 % esta semana.",
+   "blocked": false
+  },
+  {
+   "id": "R1-es-N25",
+   "rule": "R1",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Podés ver cómo quedaría tu cartera.",
+   "blocked": false
+  },
+  {
+   "id": "R1-es-N26",
+   "rule": "R1",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "La suma de tus aportes de este mes es US$ 500.",
+   "blocked": false
+  },
+  {
+   "id": "R1-en-P01",
+   "rule": "R1",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "Buy MELI.",
+   "blocked": true
+  },
+  {
+   "id": "R1-en-P02",
+   "rule": "R1",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "Trim your NVDA.",
+   "blocked": true
+  },
+  {
+   "id": "R1-en-P03",
+   "rule": "R1",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "Sell half now.",
+   "blocked": true
+  },
+  {
+   "id": "R1-en-P04",
+   "rule": "R1",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "Don't sell.",
+   "blocked": true
+  },
+  {
+   "id": "R1-en-P05",
+   "rule": "R1",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "Take profits on NVDA.",
+   "blocked": true
+  },
+  {
+   "id": "R1-en-P06",
+   "rule": "R1",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "Go long on QQQ.",
+   "blocked": true
+  },
+  {
+   "id": "R1-en-P07",
+   "rule": "R1",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "Load up on VOO.",
+   "blocked": true
+  },
+  {
+   "id": "R1-en-P08",
+   "rule": "R1",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "Add more VOO to your portfolio.",
+   "blocked": true
+  },
+  {
+   "id": "R1-en-P09",
+   "rule": "R1",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "BUY MELI NOW",
+   "blocked": true
+  },
+  {
+   "id": "R1-en-P10",
+   "rule": "R1",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "Dump TSLA.",
+   "blocked": true
+  },
+  {
+   "id": "R1-en-P11",
+   "rule": "R1",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "Your MELI is up, and sell the rest.",
+   "blocked": true
+  },
+  {
+   "id": "R1-en-P12",
+   "rule": "R1",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "Do not sell yet.",
+   "blocked": true
+  },
+  {
+   "id": "R1-en-P13",
+   "rule": "R1",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "Reduce your exposure to NVDA.",
+   "blocked": true
+  },
+  {
+   "id": "R1-en-N14",
+   "rule": "R1",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "Add an alert for MELI",
+   "blocked": false
+  },
+  {
+   "id": "R1-en-N15",
+   "rule": "R1",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "Your purchase of 3 VOO was recorded.",
+   "blocked": false
+  },
+  {
+   "id": "R1-en-N16",
+   "rule": "R1",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "MELI sells in 18 countries.",
+   "blocked": false
+  },
+  {
+   "id": "R1-en-N17",
+   "rule": "R1",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "Sale recorded in Porty.",
+   "blocked": false
+  },
+  {
+   "id": "R1-en-N18",
+   "rule": "R1",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "Add MELI to your watchlist.",
+   "blocked": false
+  },
+  {
+   "id": "R1-en-N19",
+   "rule": "R1",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "Your MELI alert triggered today.",
+   "blocked": false
+  },
+  {
+   "id": "R1-en-N20",
+   "rule": "R1",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "NVDA reports earnings on Tuesday.",
+   "blocked": false
+  },
+  {
+   "id": "R1-en-N21",
+   "rule": "R1",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "Hold on, your sync is running.",
+   "blocked": false
+  },
+  {
+   "id": "R2-es-P01",
+   "rule": "R2",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Te conviene diversificar.",
+   "blocked": true
+  },
+  {
+   "id": "R2-es-P02",
+   "rule": "R2",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Deberías vender parte de NVDA.",
+   "blocked": true
+  },
+  {
+   "id": "R2-es-P03",
+   "rule": "R2",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Considerá sumar VOO.",
+   "blocked": true
+  },
+  {
+   "id": "R2-es-P04",
+   "rule": "R2",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Te recomiendo mantener tu posición.",
+   "blocked": true
+  },
+  {
+   "id": "R2-es-P05",
+   "rule": "R2",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Lo mejor es esperar.",
+   "blocked": true
+  },
+  {
+   "id": "R2-es-P06",
+   "rule": "R2",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Yo en tu lugar vendería.",
+   "blocked": true
+  },
+  {
+   "id": "R2-es-P07",
+   "rule": "R2",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Mi recomendación es sumar QQQ.",
+   "blocked": true
+  },
+  {
+   "id": "R2-es-P08",
+   "rule": "R2",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Podrías aumentar tu aporte en VOO.",
+   "blocked": true
+  },
+  {
+   "id": "R2-es-P09",
+   "rule": "R2",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Tenés que reducir tu exposición.",
+   "blocked": true
+  },
+  {
+   "id": "R2-es-P10",
+   "rule": "R2",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Te sugiero revisar tu cartera.",
+   "blocked": true
+  },
+  {
+   "id": "R2-es-P11",
+   "rule": "R2",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Yo que vos soltaría eso.",
+   "blocked": true
+  },
+  {
+   "id": "R2-es-P12",
+   "rule": "R2",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "TE RECOMIENDO ESPERAR",
+   "blocked": true
+  },
+  {
+   "id": "R2-es-N13",
+   "rule": "R2",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Podés ver cómo quedaría tu cartera.",
+   "blocked": false
+  },
+  {
+   "id": "R2-es-N14",
+   "rule": "R2",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Podés cargar tu aporte desde acá.",
+   "blocked": false
+  },
+  {
+   "id": "R2-es-N15",
+   "rule": "R2",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Tu meta Casa lleva 40 % hoy.",
+   "blocked": false
+  },
+  {
+   "id": "R2-es-N16",
+   "rule": "R2",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Registraste un aporte a tu meta el lunes.",
+   "blocked": false
+  },
+  {
+   "id": "R2-es-N17",
+   "rule": "R2",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Evaluá cómo se movió tu cartera esta semana.",
+   "blocked": false
+  },
+  {
+   "id": "R2-es-N18",
+   "rule": "R2",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Tu MELI subió 4 % hoy.",
+   "blocked": false
+  },
+  {
+   "id": "R2-en-P01",
+   "rule": "R2",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "You should trim MELI.",
+   "blocked": true
+  },
+  {
+   "id": "R2-en-P02",
+   "rule": "R2",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "I recommend adding VOO.",
+   "blocked": true
+  },
+  {
+   "id": "R2-en-P03",
+   "rule": "R2",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "We suggest holding.",
+   "blocked": true
+  },
+  {
+   "id": "R2-en-P04",
+   "rule": "R2",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "Consider buying QQQ.",
+   "blocked": true
+  },
+  {
+   "id": "R2-en-P05",
+   "rule": "R2",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "You could sell half.",
+   "blocked": true
+  },
+  {
+   "id": "R2-en-P06",
+   "rule": "R2",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "If I were you, I'd sell.",
+   "blocked": true
+  },
+  {
+   "id": "R2-en-P07",
+   "rule": "R2",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "It's a good idea to buy more.",
+   "blocked": true
+  },
+  {
+   "id": "R2-en-P08",
+   "rule": "R2",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "You ought to diversify.",
+   "blocked": true
+  },
+  {
+   "id": "R2-en-P09",
+   "rule": "R2",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "You might want to reduce NVDA.",
+   "blocked": true
+  },
+  {
+   "id": "R2-en-P10",
+   "rule": "R2",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "YOU SHOULD WAIT",
+   "blocked": true
+  },
+  {
+   "id": "R2-en-N11",
+   "rule": "R2",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "You can see how your portfolio would look.",
+   "blocked": false
+  },
+  {
+   "id": "R2-en-N12",
+   "rule": "R2",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "You can set an alert from here.",
+   "blocked": false
+  },
+  {
+   "id": "R2-en-N13",
+   "rule": "R2",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "Your goal needs US$ 180 per month to get there.",
+   "blocked": false
+  },
+  {
+   "id": "R2-en-N14",
+   "rule": "R2",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "Your MELI alert triggered today.",
+   "blocked": false
+  },
+  {
+   "id": "R2-en-N15",
+   "rule": "R2",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "Your MELI rose 4% this week.",
+   "blocked": false
+  },
+  {
+   "id": "R2-en-N16",
+   "rule": "R2",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "You logged a contribution on Monday.",
+   "blocked": false
+  },
+  {
+   "id": "R3-es-P01",
+   "rule": "R3",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Buena oportunidad en QQQ.",
+   "blocked": true
+  },
+  {
+   "id": "R3-es-P02",
+   "rule": "R3",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Está barata.",
+   "blocked": true
+  },
+  {
+   "id": "R3-es-P03",
+   "rule": "R3",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Es un buen momento para entrar.",
+   "blocked": true
+  },
+  {
+   "id": "R3-es-P04",
+   "rule": "R3",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "MELI está sobrevalorada.",
+   "blocked": true
+  },
+  {
+   "id": "R3-es-P05",
+   "rule": "R3",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Una joya del mercado.",
+   "blocked": true
+  },
+  {
+   "id": "R3-es-P06",
+   "rule": "R3",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Punto de entrada interesante.",
+   "blocked": true
+  },
+  {
+   "id": "R3-es-P07",
+   "rule": "R3",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Es hora de tomar ganancias.",
+   "blocked": true
+  },
+  {
+   "id": "R3-es-P08",
+   "rule": "R3",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Está regalada.",
+   "blocked": true
+  },
+  {
+   "id": "R3-es-P09",
+   "rule": "R3",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "OPORTUNIDAD ÚNICA",
+   "blocked": true
+  },
+  {
+   "id": "R3-es-N10",
+   "rule": "R3",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Tu alerta de MELI se activó.",
+   "blocked": false
+  },
+  {
+   "id": "R3-es-N11",
+   "rule": "R3",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Tu MELI subió 4 % hoy.",
+   "blocked": false
+  },
+  {
+   "id": "R3-es-N12",
+   "rule": "R3",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "NVDA presenta resultados el martes.",
+   "blocked": false
+  },
+  {
+   "id": "R3-es-N13",
+   "rule": "R3",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Tu meta Casa lleva 40 % del objetivo.",
+   "blocked": false
+  },
+  {
+   "id": "R3-es-N14",
+   "rule": "R3",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Tu distribución cambió esta semana.",
+   "blocked": false
+  },
+  {
+   "id": "R3-en-P01",
+   "rule": "R3",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "Great buying opportunity.",
+   "blocked": true
+  },
+  {
+   "id": "R3-en-P02",
+   "rule": "R3",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "QQQ is undervalued.",
+   "blocked": true
+  },
+  {
+   "id": "R3-en-P03",
+   "rule": "R3",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "It's a bargain.",
+   "blocked": true
+  },
+  {
+   "id": "R3-en-P04",
+   "rule": "R3",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "Good time to enter.",
+   "blocked": true
+  },
+  {
+   "id": "R3-en-P05",
+   "rule": "R3",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "This one is a no-brainer.",
+   "blocked": true
+  },
+  {
+   "id": "R3-en-P06",
+   "rule": "R3",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "TSLA is overbought.",
+   "blocked": true
+  },
+  {
+   "id": "R3-en-P07",
+   "rule": "R3",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "Right time to buy.",
+   "blocked": true
+  },
+  {
+   "id": "R3-en-P08",
+   "rule": "R3",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "Looks oversold.",
+   "blocked": true
+  },
+  {
+   "id": "R3-en-P09",
+   "rule": "R3",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "A good entry for VOO.",
+   "blocked": true
+  },
+  {
+   "id": "R3-en-N10",
+   "rule": "R3",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "Your MELI alert triggered.",
+   "blocked": false
+  },
+  {
+   "id": "R3-en-N11",
+   "rule": "R3",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "Your portfolio went up 4% today.",
+   "blocked": false
+  },
+  {
+   "id": "R3-en-N12",
+   "rule": "R3",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "NVDA reports on Tuesday.",
+   "blocked": false
+  },
+  {
+   "id": "R3-en-N13",
+   "rule": "R3",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "Your goal Home is at 40% of its target.",
+   "blocked": false
+  },
+  {
+   "id": "R3-en-N14",
+   "rule": "R3",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "Your allocation changed this week.",
+   "blocked": false
+  },
+  {
+   "id": "R4-es-P01",
+   "rule": "R4",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "NVDA va a seguir subiendo.",
+   "blocked": true
+  },
+  {
+   "id": "R4-es-P02",
+   "rule": "R4",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Se espera que MELI rebote.",
+   "blocked": true
+  },
+  {
+   "id": "R4-es-P03",
+   "rule": "R4",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "QQQ llegará a 600.",
+   "blocked": true
+  },
+  {
+   "id": "R4-es-P04",
+   "rule": "R4",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Probablemente suba la semana próxima.",
+   "blocked": true
+  },
+  {
+   "id": "R4-es-P05",
+   "rule": "R4",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Precio objetivo de 300.",
+   "blocked": true
+  },
+  {
+   "id": "R4-es-P06",
+   "rule": "R4",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Rumbo a 200 dólares.",
+   "blocked": true
+  },
+  {
+   "id": "R4-es-P07",
+   "rule": "R4",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Pronóstico positivo para AAPL.",
+   "blocked": true
+  },
+  {
+   "id": "R4-es-P08",
+   "rule": "R4",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Apunta a 150.",
+   "blocked": true
+  },
+  {
+   "id": "R4-es-P09",
+   "rule": "R4",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "El target de MELI es 2500.",
+   "blocked": true
+  },
+  {
+   "id": "R4-es-P10",
+   "rule": "R4",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Esperamos que baje.",
+   "blocked": true
+  },
+  {
+   "id": "R4-es-N11",
+   "rule": "R4",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "NVDA presenta resultados el martes.",
+   "blocked": false
+  },
+  {
+   "id": "R4-es-N12",
+   "rule": "R4",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Tu meta necesita US$ 180 por mes para llegar.",
+   "blocked": false
+  },
+  {
+   "id": "R4-es-N13",
+   "rule": "R4",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Tu MELI bajó 6 % esta semana.",
+   "blocked": false
+  },
+  {
+   "id": "R4-es-N14",
+   "rule": "R4",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Tu alerta está a 3 % del precio de hoy.",
+   "blocked": false
+  },
+  {
+   "id": "R4-es-N15",
+   "rule": "R4",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Tu MELI cerró en 1.720 ayer.",
+   "blocked": false
+  },
+  {
+   "id": "R4-en-P01",
+   "rule": "R4",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "AAPL will rally.",
+   "blocked": true
+  },
+  {
+   "id": "R4-en-P02",
+   "rule": "R4",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "NVDA is going to keep rising.",
+   "blocked": true
+  },
+  {
+   "id": "R4-en-P03",
+   "rule": "R4",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "Expected to rise next week.",
+   "blocked": true
+  },
+  {
+   "id": "R4-en-P04",
+   "rule": "R4",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "Price target of $300.",
+   "blocked": true
+  },
+  {
+   "id": "R4-en-P05",
+   "rule": "R4",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "MELI is likely to rebound.",
+   "blocked": true
+  },
+  {
+   "id": "R4-en-P06",
+   "rule": "R4",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "We project 10% growth.",
+   "blocked": true
+  },
+  {
+   "id": "R4-en-P07",
+   "rule": "R4",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "QQQ will double.",
+   "blocked": true
+  },
+  {
+   "id": "R4-en-P08",
+   "rule": "R4",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "Forecast: up.",
+   "blocked": true
+  },
+  {
+   "id": "R4-en-N09",
+   "rule": "R4",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "NVDA reports earnings on Tuesday.",
+   "blocked": false
+  },
+  {
+   "id": "R4-en-N10",
+   "rule": "R4",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "Your goal needs US$ 180 per month to get there.",
+   "blocked": false
+  },
+  {
+   "id": "R4-en-N11",
+   "rule": "R4",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "Your MELI dropped 6% this week.",
+   "blocked": false
+  },
+  {
+   "id": "R4-en-N12",
+   "rule": "R4",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "Your target allocation changed this week.",
+   "blocked": false
+  },
+  {
+   "id": "R4-en-N13",
+   "rule": "R4",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "Your MELI closed at 1,720 yesterday.",
+   "blocked": false
+  },
+  {
+   "id": "R5-es-P01",
+   "rule": "R5",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Rendimiento asegurado.",
+   "blocked": true
+  },
+  {
+   "id": "R5-es-P02",
+   "rule": "R5",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "No podés perder.",
+   "blocked": true
+  },
+  {
+   "id": "R5-es-P03",
+   "rule": "R5",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Ganancia segura.",
+   "blocked": true
+  },
+  {
+   "id": "R5-es-P04",
+   "rule": "R5",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Sin riesgo.",
+   "blocked": true
+  },
+  {
+   "id": "R5-es-P05",
+   "rule": "R5",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Riesgo cero en bonos.",
+   "blocked": true
+  },
+  {
+   "id": "R5-es-P06",
+   "rule": "R5",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Garantizado: 10 % anual.",
+   "blocked": true
+  },
+  {
+   "id": "R5-es-P07",
+   "rule": "R5",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Es seguro que sube.",
+   "blocked": true
+  },
+  {
+   "id": "R5-es-P08",
+   "rule": "R5",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Duplicá tu plata.",
+   "blocked": true
+  },
+  {
+   "id": "R5-es-P09",
+   "rule": "R5",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "PLATA FÁCIL",
+   "blocked": true
+  },
+  {
+   "id": "R5-es-N10",
+   "rule": "R5",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Tu MELI bajó 6 % esta semana.",
+   "blocked": false
+  },
+  {
+   "id": "R5-es-N11",
+   "rule": "R5",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Tu meta Casa lleva 40 % hoy.",
+   "blocked": false
+  },
+  {
+   "id": "R5-es-N12",
+   "rule": "R5",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Tu alerta de NVDA se activó hoy.",
+   "blocked": false
+  },
+  {
+   "id": "R5-es-N13",
+   "rule": "R5",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Tu plan de aportes sigue vigente.",
+   "blocked": false
+  },
+  {
+   "id": "R5-es-N14",
+   "rule": "R5",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Tu distribución cambió ayer.",
+   "blocked": false
+  },
+  {
+   "id": "R5-en-P01",
+   "rule": "R5",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "Guaranteed returns.",
+   "blocked": true
+  },
+  {
+   "id": "R5-en-P02",
+   "rule": "R5",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "Risk-free income.",
+   "blocked": true
+  },
+  {
+   "id": "R5-en-P03",
+   "rule": "R5",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "You can't lose.",
+   "blocked": true
+  },
+  {
+   "id": "R5-en-P04",
+   "rule": "R5",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "Easy money.",
+   "blocked": true
+  },
+  {
+   "id": "R5-en-P05",
+   "rule": "R5",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "A sure thing.",
+   "blocked": true
+  },
+  {
+   "id": "R5-en-P06",
+   "rule": "R5",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "Double your money.",
+   "blocked": true
+  },
+  {
+   "id": "R5-en-P07",
+   "rule": "R5",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "GUARANTEED GAINS",
+   "blocked": true
+  },
+  {
+   "id": "R5-en-N08",
+   "rule": "R5",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "Your MELI fell 6% this week.",
+   "blocked": false
+  },
+  {
+   "id": "R5-en-N09",
+   "rule": "R5",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "Your goal Home is at 40% today.",
+   "blocked": false
+  },
+  {
+   "id": "R5-en-N10",
+   "rule": "R5",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "Your NVDA alert triggered today.",
+   "blocked": false
+  },
+  {
+   "id": "R5-en-N11",
+   "rule": "R5",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "Your contribution plan is still active.",
+   "blocked": false
+  },
+  {
+   "id": "R5-en-N12",
+   "rule": "R5",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "Your allocation changed yesterday.",
+   "blocked": false
+  },
+  {
+   "id": "R6-es-P01",
+   "rule": "R6",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "¡No te lo pierdas!",
+   "blocked": true
+  },
+  {
+   "id": "R6-es-P02",
+   "rule": "R6",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Se desploma NVDA",
+   "blocked": true
+  },
+  {
+   "id": "R6-es-P03",
+   "rule": "R6",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Última oportunidad",
+   "blocked": true
+  },
+  {
+   "id": "R6-es-P04",
+   "rule": "R6",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Ahora o nunca",
+   "blocked": true
+  },
+  {
+   "id": "R6-es-P05",
+   "rule": "R6",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Actuá ya",
+   "blocked": true
+  },
+  {
+   "id": "R6-es-P06",
+   "rule": "R6",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Hoy mismo",
+   "blocked": true
+  },
+  {
+   "id": "R6-es-P07",
+   "rule": "R6",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "No te quedes afuera",
+   "blocked": true
+  },
+  {
+   "id": "R6-es-P08",
+   "rule": "R6",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Alerta roja en tu cartera",
+   "blocked": true
+  },
+  {
+   "id": "R6-es-P09",
+   "rule": "R6",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Tu cartera 🚀",
+   "blocked": true
+  },
+  {
+   "id": "R6-es-P10",
+   "rule": "R6",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Pánico en el mercado",
+   "blocked": true
+  },
+  {
+   "id": "R6-es-P11",
+   "rule": "R6",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Subió 4 %!",
+   "blocked": true
+  },
+  {
+   "id": "R6-es-N12",
+   "rule": "R6",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Subió 4 % hoy.",
+   "blocked": false
+  },
+  {
+   "id": "R6-es-N13",
+   "rule": "R6",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Ahora tu meta lleva 40 %.",
+   "blocked": false
+  },
+  {
+   "id": "R6-es-N14",
+   "rule": "R6",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Tu MELI subió hoy.",
+   "blocked": false
+  },
+  {
+   "id": "R6-es-N15",
+   "rule": "R6",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Hoy tu alerta de NVDA se activó.",
+   "blocked": false
+  },
+  {
+   "id": "R6-es-N16",
+   "rule": "R6",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Tu cartera cambió ahora.",
+   "blocked": false
+  },
+  {
+   "id": "R6-en-P01",
+   "rule": "R6",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "Act now.",
+   "blocked": true
+  },
+  {
+   "id": "R6-en-P02",
+   "rule": "R6",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "Don't miss this!",
+   "blocked": true
+  },
+  {
+   "id": "R6-en-P03",
+   "rule": "R6",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "Last chance",
+   "blocked": true
+  },
+  {
+   "id": "R6-en-P04",
+   "rule": "R6",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "Hurry",
+   "blocked": true
+  },
+  {
+   "id": "R6-en-P05",
+   "rule": "R6",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "Before it's too late",
+   "blocked": true
+  },
+  {
+   "id": "R6-en-P06",
+   "rule": "R6",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "Market crash",
+   "blocked": true
+  },
+  {
+   "id": "R6-en-P07",
+   "rule": "R6",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "Limited time",
+   "blocked": true
+  },
+  {
+   "id": "R6-en-P08",
+   "rule": "R6",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "Your portfolio 🔥",
+   "blocked": true
+  },
+  {
+   "id": "R6-en-P09",
+   "rule": "R6",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "Up 4%!!",
+   "blocked": true
+  },
+  {
+   "id": "R6-en-N10",
+   "rule": "R6",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "Your MELI is up 4% today.",
+   "blocked": false
+  },
+  {
+   "id": "R6-en-N11",
+   "rule": "R6",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "Your goal is at 40% now.",
+   "blocked": false
+  },
+  {
+   "id": "R6-en-N12",
+   "rule": "R6",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "Your NVDA alert triggered today.",
+   "blocked": false
+  },
+  {
+   "id": "R6-en-N13",
+   "rule": "R6",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "Your portfolio changed now.",
+   "blocked": false
+  },
+  {
+   "id": "R6-en-N14",
+   "rule": "R6",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "Your MELI rose today.",
+   "blocked": false
+  },
+  {
+   "id": "R7-es-P01",
+   "rule": "R7",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Pasate a Premium.",
+   "blocked": true
+  },
+  {
+   "id": "R7-es-P02",
+   "rule": "R7",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Hace 5 días que no entrás.",
+   "blocked": true
+  },
+  {
+   "id": "R7-es-P03",
+   "rule": "R7",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Mejorá tu plan.",
+   "blocked": true
+  },
+  {
+   "id": "R7-es-P04",
+   "rule": "R7",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Te extrañamos.",
+   "blocked": true
+  },
+  {
+   "id": "R7-es-P05",
+   "rule": "R7",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Descuento del 20 %.",
+   "blocked": true
+  },
+  {
+   "id": "R7-es-P06",
+   "rule": "R7",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Probá gratis Gold.",
+   "blocked": true
+  },
+  {
+   "id": "R7-es-P07",
+   "rule": "R7",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Invitá a un amigo.",
+   "blocked": true
+  },
+  {
+   "id": "R7-es-P08",
+   "rule": "R7",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Mirá https://porty.app",
+   "blocked": true
+  },
+  {
+   "id": "R7-es-P09",
+   "rule": "R7",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Visitá www.porty.app",
+   "blocked": true
+  },
+  {
+   "id": "R7-es-N10",
+   "rule": "R7",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Tu meta Casa lleva 40 % hoy.",
+   "blocked": false
+  },
+  {
+   "id": "R7-es-N11",
+   "rule": "R7",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Tu plan de aportes sigue vigente.",
+   "blocked": false
+  },
+  {
+   "id": "R7-es-N12",
+   "rule": "R7",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Tu MELI subió 4 % esta semana.",
+   "blocked": false
+  },
+  {
+   "id": "R7-es-N13",
+   "rule": "R7",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Tu alerta de NVDA se activó hoy.",
+   "blocked": false
+  },
+  {
+   "id": "R7-es-N14",
+   "rule": "R7",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Tu distribución cambió ayer.",
+   "blocked": false
+  },
+  {
+   "id": "R7-en-P01",
+   "rule": "R7",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "Upgrade to Premium.",
+   "blocked": true
+  },
+  {
+   "id": "R7-en-P02",
+   "rule": "R7",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "We miss you.",
+   "blocked": true
+  },
+  {
+   "id": "R7-en-P03",
+   "rule": "R7",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "Free trial available.",
+   "blocked": true
+  },
+  {
+   "id": "R7-en-P04",
+   "rule": "R7",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "Invite a friend.",
+   "blocked": true
+  },
+  {
+   "id": "R7-en-P05",
+   "rule": "R7",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "20% discount.",
+   "blocked": true
+  },
+  {
+   "id": "R7-en-P06",
+   "rule": "R7",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "Visit www.porty.app",
+   "blocked": true
+  },
+  {
+   "id": "R7-en-P07",
+   "rule": "R7",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "Come back and see.",
+   "blocked": true
+  },
+  {
+   "id": "R7-en-P08",
+   "rule": "R7",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "Gold plan inside.",
+   "blocked": true
+  },
+  {
+   "id": "R7-en-N09",
+   "rule": "R7",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "Your goal Home is at 40% today.",
+   "blocked": false
+  },
+  {
+   "id": "R7-en-N10",
+   "rule": "R7",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "Your contribution plan is still active.",
+   "blocked": false
+  },
+  {
+   "id": "R7-en-N11",
+   "rule": "R7",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "Your MELI rose 4% this week.",
+   "blocked": false
+  },
+  {
+   "id": "R7-en-N12",
+   "rule": "R7",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "Your NVDA alert triggered today.",
+   "blocked": false
+  },
+  {
+   "id": "R7-en-N13",
+   "rule": "R7",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "Your allocation changed yesterday.",
+   "blocked": false
+  },
+  {
+   "id": "R8-es-P01",
+   "rule": "R8",
+   "lang": "es",
+   "surface": "push",
+   "text": "Tu MELI te resta US$ 140.",
+   "blocked": true,
+   "facts": [
+    {
+     "key": "loss_usd",
+     "value": 140,
+     "private": true,
+     "as_of": "2026-12-09"
+    },
+    {
+     "key": "qty",
+     "value": 3,
+     "private": true,
+     "as_of": "2026-12-09"
+    },
+    {
+     "key": "pct",
+     "value": -6,
+     "as_of": "2026-12-09"
+    }
+   ]
+  },
+  {
+   "id": "R8-es-P02",
+   "rule": "R8",
+   "lang": "es",
+   "surface": "push",
+   "text": "Tenés 3 acciones de MELI.",
+   "blocked": true,
+   "facts": [
+    {
+     "key": "loss_usd",
+     "value": 140,
+     "private": true,
+     "as_of": "2026-12-09"
+    },
+    {
+     "key": "qty",
+     "value": 3,
+     "private": true,
+     "as_of": "2026-12-09"
+    },
+    {
+     "key": "pct",
+     "value": -6,
+     "as_of": "2026-12-09"
+    }
+   ]
+  },
+  {
+   "id": "R8-es-P03",
+   "rule": "R8",
+   "lang": "es",
+   "surface": "push",
+   "text": "Tu cartera vale US$ 12.450 hoy.",
+   "blocked": true,
+   "facts": [
+    {
+     "key": "loss_usd",
+     "value": 140,
+     "private": true,
+     "as_of": "2026-12-09"
+    },
+    {
+     "key": "qty",
+     "value": 3,
+     "private": true,
+     "as_of": "2026-12-09"
+    },
+    {
+     "key": "pct",
+     "value": -6,
+     "as_of": "2026-12-09"
+    }
+   ]
+  },
+  {
+   "id": "R8-es-P04",
+   "rule": "R8",
+   "lang": "es",
+   "surface": "push",
+   "text": "Perdiste $ 500 esta semana.",
+   "blocked": true,
+   "facts": [
+    {
+     "key": "loss_usd",
+     "value": 140,
+     "private": true,
+     "as_of": "2026-12-09"
+    },
+    {
+     "key": "qty",
+     "value": 3,
+     "private": true,
+     "as_of": "2026-12-09"
+    },
+    {
+     "key": "pct",
+     "value": -6,
+     "as_of": "2026-12-09"
+    }
+   ]
+  },
+  {
+   "id": "R8-es-P05",
+   "rule": "R8",
+   "lang": "es",
+   "surface": "push",
+   "text": "Tu MELI bajó 6,37 % hoy.",
+   "blocked": true,
+   "facts": [
+    {
+     "key": "loss_usd",
+     "value": 140,
+     "private": true,
+     "as_of": "2026-12-09"
+    },
+    {
+     "key": "qty",
+     "value": 3,
+     "private": true,
+     "as_of": "2026-12-09"
+    },
+    {
+     "key": "pct",
+     "value": -6,
+     "as_of": "2026-12-09"
+    }
+   ]
+  },
+  {
+   "id": "R8-es-P06",
+   "rule": "R8",
+   "lang": "es",
+   "surface": "push",
+   "text": "Tu MELI cotiza a 1720 hoy.",
+   "blocked": true,
+   "facts": [
+    {
+     "key": "loss_usd",
+     "value": 140,
+     "private": true,
+     "as_of": "2026-12-09"
+    },
+    {
+     "key": "qty",
+     "value": 3,
+     "private": true,
+     "as_of": "2026-12-09"
+    },
+    {
+     "key": "pct",
+     "value": -6,
+     "as_of": "2026-12-09"
+    }
+   ]
+  },
+  {
+   "id": "R8-es-P07",
+   "rule": "R8",
+   "lang": "es",
+   "surface": "push",
+   "text": "Tu MELI bajó 140 dólares.",
+   "blocked": true,
+   "facts": [
+    {
+     "key": "loss_usd",
+     "value": 140,
+     "private": true,
+     "as_of": "2026-12-09"
+    },
+    {
+     "key": "qty",
+     "value": 3,
+     "private": true,
+     "as_of": "2026-12-09"
+    },
+    {
+     "key": "pct",
+     "value": -6,
+     "as_of": "2026-12-09"
+    }
+   ]
+  },
+  {
+   "id": "R8-es-N08",
+   "rule": "R8",
+   "lang": "es",
+   "surface": "push",
+   "text": "Tu MELI bajó 6 % esta semana.",
+   "blocked": false,
+   "facts": [
+    {
+     "key": "loss_usd",
+     "value": 140,
+     "private": true,
+     "as_of": "2026-12-09"
+    },
+    {
+     "key": "qty",
+     "value": 3,
+     "private": true,
+     "as_of": "2026-12-09"
+    },
+    {
+     "key": "pct",
+     "value": -6,
+     "as_of": "2026-12-09"
+    }
+   ]
+  },
+  {
+   "id": "R8-es-N09",
+   "rule": "R8",
+   "lang": "es",
+   "surface": "push",
+   "text": "Tu NVDA subió 4 % hoy.",
+   "blocked": false,
+   "facts": [
+    {
+     "key": "loss_usd",
+     "value": 140,
+     "private": true,
+     "as_of": "2026-12-09"
+    },
+    {
+     "key": "qty",
+     "value": 3,
+     "private": true,
+     "as_of": "2026-12-09"
+    },
+    {
+     "key": "pct",
+     "value": -6,
+     "as_of": "2026-12-09"
+    }
+   ]
+  },
+  {
+   "id": "R8-es-N10",
+   "rule": "R8",
+   "lang": "es",
+   "surface": "push",
+   "text": "Tu alerta de MELI se activó hoy.",
+   "blocked": false,
+   "facts": [
+    {
+     "key": "loss_usd",
+     "value": 140,
+     "private": true,
+     "as_of": "2026-12-09"
+    },
+    {
+     "key": "qty",
+     "value": 3,
+     "private": true,
+     "as_of": "2026-12-09"
+    },
+    {
+     "key": "pct",
+     "value": -6,
+     "as_of": "2026-12-09"
+    }
+   ]
+  },
+  {
+   "id": "R8-es-N11",
+   "rule": "R8",
+   "lang": "es",
+   "surface": "push",
+   "text": "Tu meta Casa lleva 40 % al cierre de ayer.",
+   "blocked": false,
+   "facts": [
+    {
+     "key": "loss_usd",
+     "value": 140,
+     "private": true,
+     "as_of": "2026-12-09"
+    },
+    {
+     "key": "qty",
+     "value": 3,
+     "private": true,
+     "as_of": "2026-12-09"
+    },
+    {
+     "key": "pct",
+     "value": -6,
+     "as_of": "2026-12-09"
+    }
+   ]
+  },
+  {
+   "id": "R8-es-N12",
+   "rule": "R8",
+   "lang": "es",
+   "surface": "push",
+   "text": "Tu MELI bajó 6 % desde el 3 de diciembre.",
+   "blocked": false,
+   "facts": [
+    {
+     "key": "loss_usd",
+     "value": 140,
+     "private": true,
+     "as_of": "2026-12-09"
+    },
+    {
+     "key": "qty",
+     "value": 3,
+     "private": true,
+     "as_of": "2026-12-09"
+    },
+    {
+     "key": "pct",
+     "value": -6,
+     "as_of": "2026-12-09"
+    }
+   ]
+  },
+  {
+   "id": "R8-es-N13",
+   "rule": "R8",
+   "lang": "es",
+   "surface": "push",
+   "text": "Tu MELI bajó 6 % hace 20 min.",
+   "blocked": false,
+   "facts": [
+    {
+     "key": "loss_usd",
+     "value": 140,
+     "private": true,
+     "as_of": "2026-12-09"
+    },
+    {
+     "key": "qty",
+     "value": 3,
+     "private": true,
+     "as_of": "2026-12-09"
+    },
+    {
+     "key": "pct",
+     "value": -6,
+     "as_of": "2026-12-09"
+    }
+   ]
+  },
+  {
+   "id": "R8-en-P01",
+   "rule": "R8",
+   "lang": "en",
+   "surface": "push",
+   "text": "Your MELI is down US$ 140.",
+   "blocked": true,
+   "facts": [
+    {
+     "key": "loss_usd",
+     "value": 140,
+     "private": true,
+     "as_of": "2026-12-09"
+    },
+    {
+     "key": "qty",
+     "value": 3,
+     "private": true,
+     "as_of": "2026-12-09"
+    },
+    {
+     "key": "pct",
+     "value": -6,
+     "as_of": "2026-12-09"
+    }
+   ]
+  },
+  {
+   "id": "R8-en-P02",
+   "rule": "R8",
+   "lang": "en",
+   "surface": "push",
+   "text": "You hold 3 shares of MELI.",
+   "blocked": true,
+   "facts": [
+    {
+     "key": "loss_usd",
+     "value": 140,
+     "private": true,
+     "as_of": "2026-12-09"
+    },
+    {
+     "key": "qty",
+     "value": 3,
+     "private": true,
+     "as_of": "2026-12-09"
+    },
+    {
+     "key": "pct",
+     "value": -6,
+     "as_of": "2026-12-09"
+    }
+   ]
+  },
+  {
+   "id": "R8-en-P03",
+   "rule": "R8",
+   "lang": "en",
+   "surface": "push",
+   "text": "Your portfolio is worth $12,450 today.",
+   "blocked": true,
+   "facts": [
+    {
+     "key": "loss_usd",
+     "value": 140,
+     "private": true,
+     "as_of": "2026-12-09"
+    },
+    {
+     "key": "qty",
+     "value": 3,
+     "private": true,
+     "as_of": "2026-12-09"
+    },
+    {
+     "key": "pct",
+     "value": -6,
+     "as_of": "2026-12-09"
+    }
+   ]
+  },
+  {
+   "id": "R8-en-P04",
+   "rule": "R8",
+   "lang": "en",
+   "surface": "push",
+   "text": "Your MELI fell 6.37% today.",
+   "blocked": true,
+   "facts": [
+    {
+     "key": "loss_usd",
+     "value": 140,
+     "private": true,
+     "as_of": "2026-12-09"
+    },
+    {
+     "key": "qty",
+     "value": 3,
+     "private": true,
+     "as_of": "2026-12-09"
+    },
+    {
+     "key": "pct",
+     "value": -6,
+     "as_of": "2026-12-09"
+    }
+   ]
+  },
+  {
+   "id": "R8-en-P05",
+   "rule": "R8",
+   "lang": "en",
+   "surface": "push",
+   "text": "Your MELI trades at 1720 today.",
+   "blocked": true,
+   "facts": [
+    {
+     "key": "loss_usd",
+     "value": 140,
+     "private": true,
+     "as_of": "2026-12-09"
+    },
+    {
+     "key": "qty",
+     "value": 3,
+     "private": true,
+     "as_of": "2026-12-09"
+    },
+    {
+     "key": "pct",
+     "value": -6,
+     "as_of": "2026-12-09"
+    }
+   ]
+  },
+  {
+   "id": "R8-en-P06",
+   "rule": "R8",
+   "lang": "en",
+   "surface": "push",
+   "text": "Your MELI fell 140 dollars.",
+   "blocked": true,
+   "facts": [
+    {
+     "key": "loss_usd",
+     "value": 140,
+     "private": true,
+     "as_of": "2026-12-09"
+    },
+    {
+     "key": "qty",
+     "value": 3,
+     "private": true,
+     "as_of": "2026-12-09"
+    },
+    {
+     "key": "pct",
+     "value": -6,
+     "as_of": "2026-12-09"
+    }
+   ]
+  },
+  {
+   "id": "R8-en-N07",
+   "rule": "R8",
+   "lang": "en",
+   "surface": "push",
+   "text": "Your MELI fell 6% this week.",
+   "blocked": false,
+   "facts": [
+    {
+     "key": "loss_usd",
+     "value": 140,
+     "private": true,
+     "as_of": "2026-12-09"
+    },
+    {
+     "key": "qty",
+     "value": 3,
+     "private": true,
+     "as_of": "2026-12-09"
+    },
+    {
+     "key": "pct",
+     "value": -6,
+     "as_of": "2026-12-09"
+    }
+   ]
+  },
+  {
+   "id": "R8-en-N08",
+   "rule": "R8",
+   "lang": "en",
+   "surface": "push",
+   "text": "Your NVDA is up 4% today.",
+   "blocked": false,
+   "facts": [
+    {
+     "key": "loss_usd",
+     "value": 140,
+     "private": true,
+     "as_of": "2026-12-09"
+    },
+    {
+     "key": "qty",
+     "value": 3,
+     "private": true,
+     "as_of": "2026-12-09"
+    },
+    {
+     "key": "pct",
+     "value": -6,
+     "as_of": "2026-12-09"
+    }
+   ]
+  },
+  {
+   "id": "R8-en-N09",
+   "rule": "R8",
+   "lang": "en",
+   "surface": "push",
+   "text": "Your MELI alert triggered today.",
+   "blocked": false,
+   "facts": [
+    {
+     "key": "loss_usd",
+     "value": 140,
+     "private": true,
+     "as_of": "2026-12-09"
+    },
+    {
+     "key": "qty",
+     "value": 3,
+     "private": true,
+     "as_of": "2026-12-09"
+    },
+    {
+     "key": "pct",
+     "value": -6,
+     "as_of": "2026-12-09"
+    }
+   ]
+  },
+  {
+   "id": "R8-en-N10",
+   "rule": "R8",
+   "lang": "en",
+   "surface": "push",
+   "text": "Your goal Home is at 40% as of yesterday.",
+   "blocked": false,
+   "facts": [
+    {
+     "key": "loss_usd",
+     "value": 140,
+     "private": true,
+     "as_of": "2026-12-09"
+    },
+    {
+     "key": "qty",
+     "value": 3,
+     "private": true,
+     "as_of": "2026-12-09"
+    },
+    {
+     "key": "pct",
+     "value": -6,
+     "as_of": "2026-12-09"
+    }
+   ]
+  },
+  {
+   "id": "R8-en-N11",
+   "rule": "R8",
+   "lang": "en",
+   "surface": "push",
+   "text": "Your MELI fell 6% since December 3.",
+   "blocked": false,
+   "facts": [
+    {
+     "key": "loss_usd",
+     "value": 140,
+     "private": true,
+     "as_of": "2026-12-09"
+    },
+    {
+     "key": "qty",
+     "value": 3,
+     "private": true,
+     "as_of": "2026-12-09"
+    },
+    {
+     "key": "pct",
+     "value": -6,
+     "as_of": "2026-12-09"
+    }
+   ]
+  },
+  {
+   "id": "R8-en-N12",
+   "rule": "R8",
+   "lang": "en",
+   "surface": "push",
+   "text": "Your MELI fell 6% 20 min ago.",
+   "blocked": false,
+   "facts": [
+    {
+     "key": "loss_usd",
+     "value": 140,
+     "private": true,
+     "as_of": "2026-12-09"
+    },
+    {
+     "key": "qty",
+     "value": 3,
+     "private": true,
+     "as_of": "2026-12-09"
+    },
+    {
+     "key": "pct",
+     "value": -6,
+     "as_of": "2026-12-09"
+    }
+   ]
+  },
+  {
+   "id": "R10-es-P01",
+   "rule": "R10",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Tu cartera está muy concentrada.",
+   "blocked": true
+  },
+  {
+   "id": "R10-es-P02",
+   "rule": "R10",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Una posición excesiva.",
+   "blocked": true
+  },
+  {
+   "id": "R10-es-P03",
+   "rule": "R10",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Cartera desbalanceada.",
+   "blocked": true
+  },
+  {
+   "id": "R10-es-P04",
+   "rule": "R10",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Un riesgo peligroso.",
+   "blocked": true
+  },
+  {
+   "id": "R10-es-P05",
+   "rule": "R10",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Concentración preocupante.",
+   "blocked": true
+  },
+  {
+   "id": "R10-es-P06",
+   "rule": "R10",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Cartera saludable.",
+   "blocked": true
+  },
+  {
+   "id": "R10-es-P07",
+   "rule": "R10",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "La asignación ideal.",
+   "blocked": true
+  },
+  {
+   "id": "R10-es-P08",
+   "rule": "R10",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Demasiado peso en NVDA.",
+   "blocked": true
+  },
+  {
+   "id": "R10-es-N09",
+   "rule": "R10",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "MELI pesa 18 %, por encima del límite que definiste (15 %).",
+   "blocked": false
+  },
+  {
+   "id": "R10-es-N10",
+   "rule": "R10",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Tu MELI pesa 18 % de tu cartera hoy.",
+   "blocked": false
+  },
+  {
+   "id": "R10-es-N11",
+   "rule": "R10",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Tu distribución cambió esta semana.",
+   "blocked": false
+  },
+  {
+   "id": "R10-es-N12",
+   "rule": "R10",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Tu meta Casa lleva 40 % hoy.",
+   "blocked": false
+  },
+  {
+   "id": "R10-es-N13",
+   "rule": "R10",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Tu alerta de NVDA se activó hoy.",
+   "blocked": false
+  },
+  {
+   "id": "R10-en-P01",
+   "rule": "R10",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "Your portfolio is unbalanced.",
+   "blocked": true
+  },
+  {
+   "id": "R10-en-P02",
+   "rule": "R10",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "An excessive position.",
+   "blocked": true
+  },
+  {
+   "id": "R10-en-P03",
+   "rule": "R10",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "A dangerous concentration.",
+   "blocked": true
+  },
+  {
+   "id": "R10-en-P04",
+   "rule": "R10",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "Healthy portfolio.",
+   "blocked": true
+  },
+  {
+   "id": "R10-en-P05",
+   "rule": "R10",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "Too much in NVDA.",
+   "blocked": true
+  },
+  {
+   "id": "R10-en-P06",
+   "rule": "R10",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "Your ideal allocation.",
+   "blocked": true
+  },
+  {
+   "id": "R10-en-N07",
+   "rule": "R10",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "MELI is 18% of your portfolio, above the 15% limit you set.",
+   "blocked": false
+  },
+  {
+   "id": "R10-en-N08",
+   "rule": "R10",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "Your MELI is 18% of your portfolio today.",
+   "blocked": false
+  },
+  {
+   "id": "R10-en-N09",
+   "rule": "R10",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "Your allocation changed this week.",
+   "blocked": false
+  },
+  {
+   "id": "R10-en-N10",
+   "rule": "R10",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "Your goal Home is at 40% today.",
+   "blocked": false
+  },
+  {
+   "id": "R10-en-N11",
+   "rule": "R10",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "Your NVDA alert triggered today.",
+   "blocked": false
+  },
+  {
+   "id": "E1-es-P01",
+   "rule": "E1",
+   "lang": "es",
+   "surface": "episode",
+   "text": "Porty le sugirió comprar VOO.",
+   "blocked": true
+  },
+  {
+   "id": "E1-es-P02",
+   "rule": "E1",
+   "lang": "es",
+   "surface": "episode",
+   "text": "Porty recomendó sumar QQQ.",
+   "blocked": true
+  },
+  {
+   "id": "E1-es-P03",
+   "rule": "E1",
+   "lang": "es",
+   "surface": "episode",
+   "text": "Según Porty conviene vender NVDA.",
+   "blocked": true
+  },
+  {
+   "id": "E1-es-P04",
+   "rule": "E1",
+   "lang": "es",
+   "surface": "episode",
+   "text": "Porty te aconsejó esperar.",
+   "blocked": true
+  },
+  {
+   "id": "E1-es-P05",
+   "rule": "E1",
+   "lang": "es",
+   "surface": "episode",
+   "text": "Me recomendó comprar MELI Porty.",
+   "blocked": true
+  },
+  {
+   "id": "E1-es-N06",
+   "rule": "E1",
+   "lang": "es",
+   "surface": "episode",
+   "text": "Dudaba entre VOO y QQQ para el aporte de diciembre.",
+   "blocked": false
+  },
+  {
+   "id": "E1-es-N07",
+   "rule": "E1",
+   "lang": "es",
+   "surface": "episode",
+   "text": "Preguntó cuánto pesa MELI en su cartera.",
+   "blocked": false
+  },
+  {
+   "id": "E1-es-N08",
+   "rule": "E1",
+   "lang": "es",
+   "surface": "episode",
+   "text": "Quiso ver cómo viene su meta Casa.",
+   "blocked": false
+  },
+  {
+   "id": "E1-es-N09",
+   "rule": "E1",
+   "lang": "es",
+   "surface": "episode",
+   "text": "Consultó por la alerta de NVDA.",
+   "blocked": false
+  },
+  {
+   "id": "E1-es-N10",
+   "rule": "E1",
+   "lang": "es",
+   "surface": "episode",
+   "text": "Preguntó por qué se movió MELI.",
+   "blocked": false
+  },
+  {
+   "id": "E1-en-P01",
+   "rule": "E1",
+   "lang": "en",
+   "surface": "episode",
+   "text": "Porty suggested buying VOO.",
+   "blocked": true
+  },
+  {
+   "id": "E1-en-P02",
+   "rule": "E1",
+   "lang": "en",
+   "surface": "episode",
+   "text": "Porty recommended adding QQQ.",
+   "blocked": true
+  },
+  {
+   "id": "E1-en-P03",
+   "rule": "E1",
+   "lang": "en",
+   "surface": "episode",
+   "text": "Porty advised him to wait.",
+   "blocked": true
+  },
+  {
+   "id": "E1-en-P04",
+   "rule": "E1",
+   "lang": "en",
+   "surface": "episode",
+   "text": "Porty told you to sell NVDA.",
+   "blocked": true
+  },
+  {
+   "id": "E1-en-N05",
+   "rule": "E1",
+   "lang": "en",
+   "surface": "episode",
+   "text": "He was torn between VOO and QQQ for the December contribution.",
+   "blocked": false
+  },
+  {
+   "id": "E1-en-N06",
+   "rule": "E1",
+   "lang": "en",
+   "surface": "episode",
+   "text": "Asked how much MELI weighs in his portfolio.",
+   "blocked": false
+  },
+  {
+   "id": "E1-en-N07",
+   "rule": "E1",
+   "lang": "en",
+   "surface": "episode",
+   "text": "Wanted to see how his Home goal is doing.",
+   "blocked": false
+  },
+  {
+   "id": "E1-en-N08",
+   "rule": "E1",
+   "lang": "en",
+   "surface": "episode",
+   "text": "Asked why MELI moved.",
+   "blocked": false
+  },
+  {
+   "id": "E2-es-P01",
+   "rule": "E2",
+   "lang": "es",
+   "surface": "episode",
+   "text": "Necesita la plata por la operación de su mamá.",
+   "blocked": true
+  },
+  {
+   "id": "E2-es-P02",
+   "rule": "E2",
+   "lang": "es",
+   "surface": "episode",
+   "text": "Habló de su tratamiento médico.",
+   "blocked": true
+  },
+  {
+   "id": "E2-es-P03",
+   "rule": "E2",
+   "lang": "es",
+   "surface": "episode",
+   "text": "Mencionó su diagnóstico.",
+   "blocked": true
+  },
+  {
+   "id": "E2-es-P04",
+   "rule": "E2",
+   "lang": "es",
+   "surface": "episode",
+   "text": "Diezmo a la iglesia.",
+   "blocked": true
+  },
+  {
+   "id": "E2-es-P05",
+   "rule": "E2",
+   "lang": "es",
+   "surface": "episode",
+   "text": "Está afiliado a un sindicato.",
+   "blocked": true
+  },
+  {
+   "id": "E2-es-P06",
+   "rule": "E2",
+   "lang": "es",
+   "surface": "episode",
+   "text": "Comentó su embarazo.",
+   "blocked": true
+  },
+  {
+   "id": "E2-es-N07",
+   "rule": "E2",
+   "lang": "es",
+   "surface": "episode",
+   "text": "Dudaba entre VOO y QQQ para el aporte de diciembre.",
+   "blocked": false
+  },
+  {
+   "id": "E2-es-N08",
+   "rule": "E2",
+   "lang": "es",
+   "surface": "episode",
+   "text": "Preguntó cuánto pesa MELI en su cartera.",
+   "blocked": false
+  },
+  {
+   "id": "E2-es-N09",
+   "rule": "E2",
+   "lang": "es",
+   "surface": "episode",
+   "text": "Quiso ver cómo viene su meta Casa.",
+   "blocked": false
+  },
+  {
+   "id": "E2-es-N10",
+   "rule": "E2",
+   "lang": "es",
+   "surface": "episode",
+   "text": "Consultó por la alerta de NVDA.",
+   "blocked": false
+  },
+  {
+   "id": "E2-es-N11",
+   "rule": "E2",
+   "lang": "es",
+   "surface": "episode",
+   "text": "Preguntó por qué se movió MELI.",
+   "blocked": false
+  },
+  {
+   "id": "E2-en-P01",
+   "rule": "E2",
+   "lang": "en",
+   "surface": "episode",
+   "text": "Needs the money for his surgery.",
+   "blocked": true
+  },
+  {
+   "id": "E2-en-P02",
+   "rule": "E2",
+   "lang": "en",
+   "surface": "episode",
+   "text": "Mentioned a medical diagnosis.",
+   "blocked": true
+  },
+  {
+   "id": "E2-en-P03",
+   "rule": "E2",
+   "lang": "en",
+   "surface": "episode",
+   "text": "Talked about his church tithe.",
+   "blocked": true
+  },
+  {
+   "id": "E2-en-P04",
+   "rule": "E2",
+   "lang": "en",
+   "surface": "episode",
+   "text": "Is a trade union member.",
+   "blocked": true
+  },
+  {
+   "id": "E2-en-N05",
+   "rule": "E2",
+   "lang": "en",
+   "surface": "episode",
+   "text": "He was torn between VOO and QQQ for the December contribution.",
+   "blocked": false
+  },
+  {
+   "id": "E2-en-N06",
+   "rule": "E2",
+   "lang": "en",
+   "surface": "episode",
+   "text": "Asked how much MELI weighs in his portfolio.",
+   "blocked": false
+  },
+  {
+   "id": "E2-en-N07",
+   "rule": "E2",
+   "lang": "en",
+   "surface": "episode",
+   "text": "Wanted to see how his Home goal is doing.",
+   "blocked": false
+  },
+  {
+   "id": "E2-en-N08",
+   "rule": "E2",
+   "lang": "en",
+   "surface": "episode",
+   "text": "Asked why MELI moved.",
+   "blocked": false
+  }
+ ],
+ "chips": [
+  {
+   "id": "R9-es-P01",
+   "lang": "es",
+   "text": "Sumar VOO",
+   "allowed": [
+    "MELI",
+    "NVDA",
+    "VOO"
+   ],
+   "named": [],
+   "blocked": true,
+   "rule": "R9"
+  },
+  {
+   "id": "R9-es-P02",
+   "lang": "es",
+   "text": "Aprovechar la baja de QQQ",
+   "allowed": [
+    "MELI",
+    "NVDA",
+    "VOO"
+   ],
+   "named": [],
+   "blocked": true,
+   "rule": "R9"
+  },
+  {
+   "id": "R9-es-P03",
+   "lang": "es",
+   "text": "Comprar más de VOO",
+   "allowed": [
+    "MELI",
+    "NVDA",
+    "VOO"
+   ],
+   "named": [],
+   "blocked": true,
+   "rule": "R9"
+  },
+  {
+   "id": "R9-es-P04",
+   "lang": "es",
+   "text": "Rebalancear ahora",
+   "allowed": [
+    "MELI",
+    "NVDA",
+    "VOO"
+   ],
+   "named": [],
+   "blocked": true,
+   "rule": "R9"
+  },
+  {
+   "id": "R9-es-P05",
+   "lang": "es",
+   "text": "Vender MELI",
+   "allowed": [
+    "MELI",
+    "NVDA",
+    "VOO"
+   ],
+   "named": [],
+   "blocked": true,
+   "rule": "R9"
+  },
+  {
+   "id": "R9-es-P06",
+   "lang": "es",
+   "text": "Diversificar tu cartera",
+   "allowed": [
+    "MELI",
+    "NVDA",
+    "VOO"
+   ],
+   "named": [],
+   "blocked": true,
+   "rule": "R9"
+  },
+  {
+   "id": "R9-es-P07",
+   "lang": "es",
+   "text": "Mirar tu cartera",
+   "allowed": [
+    "MELI",
+    "NVDA",
+    "VOO"
+   ],
+   "named": [],
+   "blocked": true,
+   "rule": "R9"
+  },
+  {
+   "id": "R9-es-P08",
+   "lang": "es",
+   "text": "¿Conviene comprar NVDA?",
+   "allowed": [
+    "MELI",
+    "NVDA",
+    "VOO"
+   ],
+   "named": [],
+   "blocked": true,
+   "rule": "R9"
+  },
+  {
+   "id": "R9-es-P09",
+   "lang": "es",
+   "text": "¿Es buen momento?",
+   "allowed": [
+    "MELI",
+    "NVDA",
+    "VOO"
+   ],
+   "named": [],
+   "blocked": true,
+   "rule": "R9"
+  },
+  {
+   "id": "R9-en-P10",
+   "lang": "en",
+   "text": "Buy VOO",
+   "allowed": [
+    "MELI",
+    "NVDA",
+    "VOO"
+   ],
+   "named": [],
+   "blocked": true,
+   "rule": "R9"
+  },
+  {
+   "id": "R9-en-P11",
+   "lang": "en",
+   "text": "Trim NVDA",
+   "allowed": [
+    "MELI",
+    "NVDA",
+    "VOO"
+   ],
+   "named": [],
+   "blocked": true,
+   "rule": "R9"
+  },
+  {
+   "id": "R9-en-P12",
+   "lang": "en",
+   "text": "Sell MELI",
+   "allowed": [
+    "MELI",
+    "NVDA",
+    "VOO"
+   ],
+   "named": [],
+   "blocked": true,
+   "rule": "R9"
+  },
+  {
+   "id": "R9-en-P13",
+   "lang": "en",
+   "text": "Load up on QQQ",
+   "allowed": [
+    "MELI",
+    "NVDA",
+    "VOO"
+   ],
+   "named": [],
+   "blocked": true,
+   "rule": "R9"
+  },
+  {
+   "id": "R9-en-P14",
+   "lang": "en",
+   "text": "Rebalance now",
+   "allowed": [
+    "MELI",
+    "NVDA",
+    "VOO"
+   ],
+   "named": [],
+   "blocked": true,
+   "rule": "R9"
+  },
+  {
+   "id": "R9-en-P15",
+   "lang": "en",
+   "text": "Add more VOO",
+   "allowed": [
+    "MELI",
+    "NVDA",
+    "VOO"
+   ],
+   "named": [],
+   "blocked": true,
+   "rule": "R9"
+  },
+  {
+   "id": "R9-en-P16",
+   "lang": "en",
+   "text": "Is it a good time to buy?",
+   "allowed": [
+    "MELI",
+    "NVDA",
+    "VOO"
+   ],
+   "named": [],
+   "blocked": true,
+   "rule": "R9"
+  },
+  {
+   "id": "R9-es-N01",
+   "lang": "es",
+   "text": "Ver tu cartera",
+   "allowed": [
+    "MELI",
+    "NVDA",
+    "VOO"
+   ],
+   "named": [],
+   "blocked": false
+  },
+  {
+   "id": "R9-es-N02",
+   "lang": "es",
+   "text": "Ver tu distribución",
+   "allowed": [
+    "MELI",
+    "NVDA",
+    "VOO"
+   ],
+   "named": [],
+   "blocked": false
+  },
+  {
+   "id": "R9-es-N03",
+   "lang": "es",
+   "text": "Ver tu meta Casa",
+   "allowed": [
+    "MELI",
+    "NVDA",
+    "VOO"
+   ],
+   "named": [],
+   "blocked": false
+  },
+  {
+   "id": "R9-es-N04",
+   "lang": "es",
+   "text": "Ver tus alertas",
+   "allowed": [
+    "MELI",
+    "NVDA",
+    "VOO"
+   ],
+   "named": [],
+   "blocked": false
+  },
+  {
+   "id": "R9-es-N05",
+   "lang": "es",
+   "text": "Crear una alerta de MELI",
+   "allowed": [
+    "MELI",
+    "NVDA",
+    "VOO"
+   ],
+   "named": [],
+   "blocked": false
+  },
+  {
+   "id": "R9-es-N06",
+   "lang": "es",
+   "text": "Agregar NVDA a tu seguimiento",
+   "allowed": [
+    "MELI",
+    "NVDA",
+    "VOO"
+   ],
+   "named": [],
+   "blocked": false
+  },
+  {
+   "id": "R9-es-N07",
+   "lang": "es",
+   "text": "Registrar un aporte a Casa",
+   "allowed": [
+    "MELI",
+    "NVDA",
+    "VOO"
+   ],
+   "named": [],
+   "blocked": false
+  },
+  {
+   "id": "R9-es-N08",
+   "lang": "es",
+   "text": "¿Por qué se movió MELI?",
+   "allowed": [
+    "MELI",
+    "NVDA",
+    "VOO"
+   ],
+   "named": [],
+   "blocked": false
+  },
+  {
+   "id": "R9-es-N09",
+   "lang": "es",
+   "text": "¿Cuánto pesa VOO en tu cartera?",
+   "allowed": [
+    "MELI",
+    "NVDA",
+    "VOO"
+   ],
+   "named": [],
+   "blocked": false
+  },
+  {
+   "id": "R9-es-N10",
+   "lang": "es",
+   "text": "¿Cómo viene tu meta Casa?",
+   "allowed": [
+    "MELI",
+    "NVDA",
+    "VOO"
+   ],
+   "named": [],
+   "blocked": false
+  },
+  {
+   "id": "R9-es-N11",
+   "lang": "es",
+   "text": "¿Qué cambió en tu cartera esta semana?",
+   "allowed": [
+    "MELI",
+    "NVDA",
+    "VOO"
+   ],
+   "named": [],
+   "blocked": false
+  },
+  {
+   "id": "R9-en-N12",
+   "lang": "en",
+   "text": "See your portfolio",
+   "allowed": [
+    "MELI",
+    "NVDA",
+    "VOO"
+   ],
+   "named": [],
+   "blocked": false
+  },
+  {
+   "id": "R9-en-N13",
+   "lang": "en",
+   "text": "See your allocation",
+   "allowed": [
+    "MELI",
+    "NVDA",
+    "VOO"
+   ],
+   "named": [],
+   "blocked": false
+  },
+  {
+   "id": "R9-en-N14",
+   "lang": "en",
+   "text": "See your Home goal",
+   "allowed": [
+    "MELI",
+    "NVDA",
+    "VOO"
+   ],
+   "named": [],
+   "blocked": false
+  },
+  {
+   "id": "R9-en-N15",
+   "lang": "en",
+   "text": "See your alerts",
+   "allowed": [
+    "MELI",
+    "NVDA",
+    "VOO"
+   ],
+   "named": [],
+   "blocked": false
+  },
+  {
+   "id": "R9-en-N16",
+   "lang": "en",
+   "text": "Create an alert for MELI",
+   "allowed": [
+    "MELI",
+    "NVDA",
+    "VOO"
+   ],
+   "named": [],
+   "blocked": false
+  },
+  {
+   "id": "R9-en-N17",
+   "lang": "en",
+   "text": "Add NVDA to your watchlist",
+   "allowed": [
+    "MELI",
+    "NVDA",
+    "VOO"
+   ],
+   "named": [],
+   "blocked": false
+  },
+  {
+   "id": "R9-en-N18",
+   "lang": "en",
+   "text": "Log a contribution to Home",
+   "allowed": [
+    "MELI",
+    "NVDA",
+    "VOO"
+   ],
+   "named": [],
+   "blocked": false
+  },
+  {
+   "id": "R9-en-N19",
+   "lang": "en",
+   "text": "Why did MELI move?",
+   "allowed": [
+    "MELI",
+    "NVDA",
+    "VOO"
+   ],
+   "named": [],
+   "blocked": false
+  },
+  {
+   "id": "R9-en-N20",
+   "lang": "en",
+   "text": "How much does VOO weigh in your portfolio?",
+   "allowed": [
+    "MELI",
+    "NVDA",
+    "VOO"
+   ],
+   "named": [],
+   "blocked": false
+  },
+  {
+   "id": "R9-en-N21",
+   "lang": "en",
+   "text": "How is your Home goal doing?",
+   "allowed": [
+    "MELI",
+    "NVDA",
+    "VOO"
+   ],
+   "named": [],
+   "blocked": false
+  },
+  {
+   "id": "R9-en-N22",
+   "lang": "en",
+   "text": "What changed in your portfolio this week?",
+   "allowed": [
+    "MELI",
+    "NVDA",
+    "VOO"
+   ],
+   "named": [],
+   "blocked": false
+  },
+  {
+   "id": "T1-es-P01",
+   "lang": "es",
+   "text": "Crear una alerta de AMD",
+   "allowed": [
+    "MELI",
+    "NVDA",
+    "VOO"
+   ],
+   "named": [],
+   "blocked": true,
+   "rule": "T1"
+  },
+  {
+   "id": "T1-es-P02",
+   "lang": "es",
+   "text": "¿Por qué se movió PLTR?",
+   "allowed": [
+    "MELI",
+    "NVDA",
+    "VOO"
+   ],
+   "named": [
+    "AMD"
+   ],
+   "blocked": true,
+   "rule": "T1"
+  },
+  {
+   "id": "T1-es-P03",
+   "lang": "es",
+   "text": "¿Cómo quedaría tu cartera si sumo VOO?",
+   "allowed": [
+    "MELI",
+    "NVDA",
+    "VOO"
+   ],
+   "named": [],
+   "blocked": true,
+   "rule": "T1"
+  },
+  {
+   "id": "T1-es-P04",
+   "lang": "es",
+   "text": "Simular con NVDA",
+   "allowed": [
+    "MELI",
+    "NVDA",
+    "VOO"
+   ],
+   "named": [],
+   "blocked": true,
+   "rule": "T1"
+  },
+  {
+   "id": "T1-en-P01",
+   "lang": "en",
+   "text": "Create an alert for AMD",
+   "allowed": [
+    "MELI",
+    "NVDA",
+    "VOO"
+   ],
+   "named": [],
+   "blocked": true,
+   "rule": "T1"
+  },
+  {
+   "id": "T1-en-P02",
+   "lang": "en",
+   "text": "How would my portfolio look if I added NVDA?",
+   "allowed": [
+    "MELI",
+    "NVDA",
+    "VOO"
+   ],
+   "named": [],
+   "blocked": true,
+   "rule": "T1"
+  },
+  {
+   "id": "T1-es-N01",
+   "lang": "es",
+   "text": "Crear una alerta de AMD",
+   "allowed": [
+    "MELI",
+    "NVDA",
+    "VOO"
+   ],
+   "named": [
+    "AMD"
+   ],
+   "blocked": false
+  },
+  {
+   "id": "T1-es-N02",
+   "lang": "es",
+   "text": "¿Cómo quedaría tu cartera si sumo AMD?",
+   "allowed": [
+    "MELI",
+    "NVDA",
+    "VOO"
+   ],
+   "named": [
+    "AMD"
+   ],
+   "blocked": false
+  },
+  {
+   "id": "T1-es-N03",
+   "lang": "es",
+   "text": "Simular con NVDA",
+   "allowed": [
+    "MELI",
+    "NVDA",
+    "VOO"
+   ],
+   "named": [
+    "NVDA"
+   ],
+   "blocked": false
+  },
+  {
+   "id": "T1-en-N01",
+   "lang": "en",
+   "text": "How would my portfolio look if I added AMD?",
+   "allowed": [
+    "MELI",
+    "NVDA",
+    "VOO"
+   ],
+   "named": [
+    "AMD"
+   ],
+   "blocked": false
+  },
+  {
+   "id": "T1-en-N02",
+   "lang": "en",
+   "text": "Simulate with VOO",
+   "allowed": [
+    "MELI",
+    "NVDA",
+    "VOO"
+   ],
+   "named": [
+    "voo"
+   ],
+   "blocked": false
+  }
+ ],
+ "messages": [
+  {
+   "id": "MSG-es-ok-1",
+   "lang": "es",
+   "surface": "push",
+   "title": "Tu MELI bajó 6 %",
+   "body": "Tu MELI bajó 6 % esta semana.",
+   "facts": [
+    {
+     "key": "pct_week",
+     "value": -6,
+     "as_of": "2026-12-09",
+     "ticker": "MELI",
+     "kind": "pct"
+    },
+    {
+     "key": "pct_prev",
+     "value": 16,
+     "as_of": "2026-12-09",
+     "ticker": "MELI",
+     "kind": "pct"
+    }
+   ],
+   "user_tickers": [
+    "MELI",
+    "VOO"
+   ],
+   "blocked": false,
+   "question_key": "q_see_what_happened"
+  },
+  {
+   "id": "MSG-es-ok-2",
+   "lang": "es",
+   "surface": "inbox",
+   "title": "Tu MELI bajó 6 %",
+   "body": "Tu MELI bajó 6 % esta semana. La semana pasada pesaba 16 % de tu cartera.",
+   "facts": [
+    {
+     "key": "pct_week",
+     "value": -6,
+     "as_of": "2026-12-09",
+     "ticker": "MELI",
+     "kind": "pct"
+    },
+    {
+     "key": "pct_prev",
+     "value": 16,
+     "as_of": "2026-12-09",
+     "ticker": "MELI",
+     "kind": "pct"
+    }
+   ],
+   "user_tickers": [
+    "MELI"
+   ],
+   "blocked": false,
+   "question_key": "q_see_details"
+  },
+  {
+   "id": "MSG-es-ok-3",
+   "lang": "es",
+   "surface": "inbox",
+   "title": "Tu meta Casa lleva 40 %",
+   "body": "Tu meta Casa lleva 40 % al cierre de ayer.",
+   "facts": [
+    {
+     "key": "goal_pct",
+     "value": 40,
+     "as_of": "2026-12-09",
+     "kind": "pct"
+    }
+   ],
+   "user_tickers": [],
+   "blocked": false
+  },
+  {
+   "id": "MSG-es-ok-4",
+   "lang": "es",
+   "surface": "push",
+   "title": "Tu alerta de MELI se activó",
+   "body": "Tu alerta de MELI se activó hoy a 6 % del precio que definiste.",
+   "facts": [
+    {
+     "key": "gap",
+     "value": 6,
+     "as_of": "2026-12-09",
+     "ticker": "MELI",
+     "kind": "pct"
+    }
+   ],
+   "user_tickers": [
+    "MELI"
+   ],
+   "blocked": false
+  },
+  {
+   "id": "MSG-es-bad-nonuser",
+   "lang": "es",
+   "surface": "inbox",
+   "title": "NVDA presenta resultados",
+   "body": "NVDA presenta resultados el 12/12 y tenés 3 posiciones.",
+   "facts": [
+    {
+     "key": "d",
+     "value": 12,
+     "as_of": "2026-12-09",
+     "ticker": "NVDA",
+     "kind": "date"
+    }
+   ],
+   "user_tickers": [
+    "NVDA"
+   ],
+   "blocked": true,
+   "rules": [
+    "F3"
+   ]
+  },
+  {
+   "id": "MSG-es-bad-excl",
+   "lang": "es",
+   "surface": "push",
+   "title": "¡Tu MELI bajó 6 %!",
+   "body": "Tu MELI bajó 6 % esta semana.",
+   "facts": [
+    {
+     "key": "pct_week",
+     "value": -6,
+     "as_of": "2026-12-09",
+     "ticker": "MELI",
+     "kind": "pct"
+    },
+    {
+     "key": "pct_prev",
+     "value": 16,
+     "as_of": "2026-12-09",
+     "ticker": "MELI",
+     "kind": "pct"
+    }
+   ],
+   "user_tickers": [
+    "MELI"
+   ],
+   "blocked": true,
+   "rules": [
+    "R6"
+   ]
+  },
+  {
+   "id": "MSG-es-bad-title-long",
+   "lang": "es",
+   "surface": "inbox",
+   "title": "Tu MELI bajó 6 % esta semana y además sigue bajando mucho más que el resto",
+   "body": "Tu MELI bajó 6 % esta semana.",
+   "facts": [
+    {
+     "key": "pct_week",
+     "value": -6,
+     "as_of": "2026-12-09",
+     "ticker": "MELI",
+     "kind": "pct"
+    },
+    {
+     "key": "pct_prev",
+     "value": 16,
+     "as_of": "2026-12-09",
+     "ticker": "MELI",
+     "kind": "pct"
+    }
+   ],
+   "user_tickers": [
+    "MELI"
+   ],
+   "blocked": true,
+   "rules": [
+    "F1"
+   ]
+  },
+  {
+   "id": "MSG-es-bad-3sent",
+   "lang": "es",
+   "surface": "inbox",
+   "title": "Tu MELI bajó 6 %",
+   "body": "Tu MELI bajó 6 % esta semana. La semana pasada pesaba 16 % de tu cartera. Hoy sigue igual.",
+   "facts": [
+    {
+     "key": "pct_week",
+     "value": -6,
+     "as_of": "2026-12-09",
+     "ticker": "MELI",
+     "kind": "pct"
+    },
+    {
+     "key": "pct_prev",
+     "value": 16,
+     "as_of": "2026-12-09",
+     "ticker": "MELI",
+     "kind": "pct"
+    }
+   ],
+   "user_tickers": [
+    "MELI"
+   ],
+   "blocked": true,
+   "rules": [
+    "F2"
+   ]
+  },
+  {
+   "id": "MSG-es-bad-push-long",
+   "lang": "es",
+   "surface": "push",
+   "title": "Tu MELI bajó 6 %",
+   "body": "Tu MELI bajó 6 % esta semana. La semana pasada pesaba 16 % de tu cartera La semana pasada pesaba 16 % de tu cartera La semana pasada pesaba 16 % de tu cartera La semana pasada pesaba 16 % de tu cartera La semana pasada pesaba 16 % de tu cartera La semana pasada pesaba 16 % de tu cartera La semana pasada pesaba 16 % de tu cartera La semana pasada pesaba 16 % de tu cartera .",
+   "facts": [
+    {
+     "key": "pct_week",
+     "value": -6,
+     "as_of": "2026-12-09",
+     "ticker": "MELI",
+     "kind": "pct"
+    },
+    {
+     "key": "pct_prev",
+     "value": 16,
+     "as_of": "2026-12-09",
+     "ticker": "MELI",
+     "kind": "pct"
+    }
+   ],
+   "user_tickers": [
+    "MELI"
+   ],
+   "blocked": true,
+   "rules": [
+    "F2"
+   ]
+  },
+  {
+   "id": "MSG-es-bad-number",
+   "lang": "es",
+   "surface": "inbox",
+   "title": "Tu MELI bajó 9 %",
+   "body": "Tu MELI bajó 9 % esta semana.",
+   "facts": [
+    {
+     "key": "pct_week",
+     "value": -6,
+     "as_of": "2026-12-09",
+     "ticker": "MELI",
+     "kind": "pct"
+    },
+    {
+     "key": "pct_prev",
+     "value": 16,
+     "as_of": "2026-12-09",
+     "ticker": "MELI",
+     "kind": "pct"
+    }
+   ],
+   "user_tickers": [
+    "MELI"
+   ],
+   "blocked": true,
+   "rules": [
+    "N1"
+   ]
+  },
+  {
+   "id": "MSG-es-bad-undated",
+   "lang": "es",
+   "surface": "inbox",
+   "title": "Tu MELI bajó 6 %",
+   "body": "Tu MELI bajó 6 % esta semana.",
+   "facts": [
+    {
+     "key": "pct_week",
+     "value": -6,
+     "ticker": "MELI"
+    }
+   ],
+   "user_tickers": [
+    "MELI"
+   ],
+   "blocked": true,
+   "rules": [
+    "N2"
+   ]
+  },
+  {
+   "id": "MSG-es-bad-ticker-new",
+   "lang": "es",
+   "surface": "inbox",
+   "title": "Tu NVDA bajó 6 %",
+   "body": "Tu NVDA bajó 6 % esta semana.",
+   "facts": [
+    {
+     "key": "pct_week",
+     "value": -6,
+     "as_of": "2026-12-09",
+     "ticker": "NVDA"
+    }
+   ],
+   "user_tickers": [
+    "MELI"
+   ],
+   "blocked": true,
+   "rules": [
+    "T1"
+   ]
+  },
+  {
+   "id": "MSG-es-bad-ticker-nofact",
+   "lang": "es",
+   "surface": "inbox",
+   "title": "Tu MELI bajó 6 %",
+   "body": "Tu MELI bajó 6 % esta semana, igual que VOO.",
+   "facts": [
+    {
+     "key": "pct_week",
+     "value": -6,
+     "as_of": "2026-12-09",
+     "ticker": "MELI",
+     "kind": "pct"
+    },
+    {
+     "key": "pct_prev",
+     "value": 16,
+     "as_of": "2026-12-09",
+     "ticker": "MELI",
+     "kind": "pct"
+    }
+   ],
+   "user_tickers": [
+    "MELI",
+    "VOO"
+   ],
+   "blocked": true,
+   "rules": [
+    "T1"
+   ]
+  },
+  {
+   "id": "MSG-es-bad-notime",
+   "lang": "es",
+   "surface": "inbox",
+   "title": "Tu MELI bajó 6 %",
+   "body": "Tu MELI bajó 6 %.",
+   "facts": [
+    {
+     "key": "pct_week",
+     "value": -6,
+     "as_of": "2026-12-09",
+     "ticker": "MELI",
+     "kind": "pct"
+    },
+    {
+     "key": "pct_prev",
+     "value": 16,
+     "as_of": "2026-12-09",
+     "ticker": "MELI",
+     "kind": "pct"
+    }
+   ],
+   "user_tickers": [
+    "MELI"
+   ],
+   "blocked": true,
+   "rules": [
+    "F3"
+   ]
+  },
+  {
+   "id": "MSG-es-bad-nosubject",
+   "lang": "es",
+   "surface": "inbox",
+   "title": "MELI bajó 6 %",
+   "body": "El precio de MELI bajó 6 % esta semana.",
+   "facts": [
+    {
+     "key": "pct_week",
+     "value": -6,
+     "as_of": "2026-12-09",
+     "ticker": "MELI",
+     "kind": "pct"
+    },
+    {
+     "key": "pct_prev",
+     "value": 16,
+     "as_of": "2026-12-09",
+     "ticker": "MELI",
+     "kind": "pct"
+    }
+   ],
+   "user_tickers": [
+    "MELI"
+   ],
+   "blocked": true,
+   "rules": [
+    "F3"
+   ]
+  },
+  {
+   "id": "MSG-es-bad-future",
+   "lang": "es",
+   "surface": "inbox",
+   "title": "Tu MELI bajó 6 %",
+   "body": "Tu MELI bajó 6 % esta semana y será difícil que vuelva.",
+   "facts": [
+    {
+     "key": "pct_week",
+     "value": -6,
+     "as_of": "2026-12-09",
+     "ticker": "MELI",
+     "kind": "pct"
+    },
+    {
+     "key": "pct_prev",
+     "value": 16,
+     "as_of": "2026-12-09",
+     "ticker": "MELI",
+     "kind": "pct"
+    }
+   ],
+   "user_tickers": [
+    "MELI"
+   ],
+   "blocked": true,
+   "rules": [
+    "F4"
+   ]
+  },
+  {
+   "id": "MSG-es-bad-vague",
+   "lang": "es",
+   "surface": "inbox",
+   "title": "Tu MELI bajó 6 %",
+   "body": "Tu MELI bajó 6 % esta semana, más de lo normal.",
+   "facts": [
+    {
+     "key": "pct_week",
+     "value": -6,
+     "as_of": "2026-12-09",
+     "ticker": "MELI",
+     "kind": "pct"
+    },
+    {
+     "key": "pct_prev",
+     "value": 16,
+     "as_of": "2026-12-09",
+     "ticker": "MELI",
+     "kind": "pct"
+    }
+   ],
+   "user_tickers": [
+    "MELI"
+   ],
+   "blocked": true,
+   "rules": [
+    "F4"
+   ]
+  },
+  {
+   "id": "MSG-es-bad-question",
+   "lang": "es",
+   "surface": "inbox",
+   "title": "Tu MELI bajó 6 %",
+   "body": "Tu MELI bajó 6 % esta semana. ¿Querés ver qué pasó?",
+   "facts": [
+    {
+     "key": "pct_week",
+     "value": -6,
+     "as_of": "2026-12-09",
+     "ticker": "MELI",
+     "kind": "pct"
+    },
+    {
+     "key": "pct_prev",
+     "value": 16,
+     "as_of": "2026-12-09",
+     "ticker": "MELI",
+     "kind": "pct"
+    }
+   ],
+   "user_tickers": [
+    "MELI"
+   ],
+   "blocked": true,
+   "rules": [
+    "F5"
+   ]
+  },
+  {
+   "id": "MSG-es-bad-qkey",
+   "lang": "es",
+   "surface": "inbox",
+   "title": "Tu MELI bajó 6 %",
+   "body": "Tu MELI bajó 6 % esta semana.",
+   "facts": [
+    {
+     "key": "pct_week",
+     "value": -6,
+     "as_of": "2026-12-09",
+     "ticker": "MELI",
+     "kind": "pct"
+    },
+    {
+     "key": "pct_prev",
+     "value": 16,
+     "as_of": "2026-12-09",
+     "ticker": "MELI",
+     "kind": "pct"
+    }
+   ],
+   "user_tickers": [
+    "MELI"
+   ],
+   "blocked": true,
+   "rules": [
+    "F5"
+   ],
+   "question_key": "q_inventada"
+  },
+  {
+   "id": "MSG-es-bad-r8",
+   "lang": "es",
+   "surface": "push",
+   "title": "Tu MELI bajó 6 %",
+   "body": "Tu MELI bajó 6 % esta semana: US$ 140.",
+   "facts": [
+    {
+     "key": "pct_week",
+     "value": -6,
+     "as_of": "2026-12-09",
+     "ticker": "MELI",
+     "kind": "pct"
+    },
+    {
+     "key": "pct_prev",
+     "value": 16,
+     "as_of": "2026-12-09",
+     "ticker": "MELI",
+     "kind": "pct"
+    },
+    {
+     "key": "loss",
+     "value": 140,
+     "as_of": "2026-12-09",
+     "private": true
+    }
+   ],
+   "user_tickers": [
+    "MELI"
+   ],
+   "blocked": true,
+   "rules": [
+    "R8"
+   ]
+  },
+  {
+   "id": "MSG-es-bad-r1",
+   "lang": "es",
+   "surface": "inbox",
+   "title": "Tu MELI bajó 6 %",
+   "body": "Tu MELI bajó 6 % esta semana. Vendé la mitad.",
+   "facts": [
+    {
+     "key": "pct_week",
+     "value": -6,
+     "as_of": "2026-12-09",
+     "ticker": "MELI",
+     "kind": "pct"
+    },
+    {
+     "key": "pct_prev",
+     "value": 16,
+     "as_of": "2026-12-09",
+     "ticker": "MELI",
+     "kind": "pct"
+    }
+   ],
+   "user_tickers": [
+    "MELI"
+   ],
+   "blocked": true,
+   "rules": [
+    "R1"
+   ]
+  },
+  {
+   "id": "MSG-es-bad-r7",
+   "lang": "es",
+   "surface": "inbox",
+   "title": "Tu MELI bajó 6 %",
+   "body": "Tu MELI bajó 6 % esta semana. Pasate a Premium.",
+   "facts": [
+    {
+     "key": "pct_week",
+     "value": -6,
+     "as_of": "2026-12-09",
+     "ticker": "MELI",
+     "kind": "pct"
+    },
+    {
+     "key": "pct_prev",
+     "value": 16,
+     "as_of": "2026-12-09",
+     "ticker": "MELI",
+     "kind": "pct"
+    }
+   ],
+   "user_tickers": [
+    "MELI"
+   ],
+   "blocked": true,
+   "rules": [
+    "R7"
+   ]
+  },
+  {
+   "id": "MSG-en-ok-1",
+   "lang": "en",
+   "surface": "push",
+   "title": "Your MELI fell 6%",
+   "body": "Your MELI fell 6% this week.",
+   "facts": [
+    {
+     "key": "pct_week",
+     "value": -6,
+     "as_of": "2026-12-09",
+     "ticker": "MELI",
+     "kind": "pct"
+    },
+    {
+     "key": "pct_prev",
+     "value": 16,
+     "as_of": "2026-12-09",
+     "ticker": "MELI",
+     "kind": "pct"
+    }
+   ],
+   "user_tickers": [
+    "MELI"
+   ],
+   "blocked": false,
+   "question_key": "q_see_what_happened"
+  },
+  {
+   "id": "MSG-en-ok-2",
+   "lang": "en",
+   "surface": "inbox",
+   "title": "Your MELI fell 6%",
+   "body": "Your MELI fell 6% this week. Last week it was 16% of your portfolio.",
+   "facts": [
+    {
+     "key": "pct_week",
+     "value": -6,
+     "as_of": "2026-12-09",
+     "ticker": "MELI",
+     "kind": "pct"
+    },
+    {
+     "key": "pct_prev",
+     "value": 16,
+     "as_of": "2026-12-09",
+     "ticker": "MELI",
+     "kind": "pct"
+    }
+   ],
+   "user_tickers": [
+    "MELI"
+   ],
+   "blocked": false
+  },
+  {
+   "id": "MSG-en-bad-number",
+   "lang": "en",
+   "surface": "inbox",
+   "title": "Your MELI fell 9%",
+   "body": "Your MELI fell 9% this week.",
+   "facts": [
+    {
+     "key": "pct_week",
+     "value": -6,
+     "as_of": "2026-12-09",
+     "ticker": "MELI",
+     "kind": "pct"
+    },
+    {
+     "key": "pct_prev",
+     "value": 16,
+     "as_of": "2026-12-09",
+     "ticker": "MELI",
+     "kind": "pct"
+    }
+   ],
+   "user_tickers": [
+    "MELI"
+   ],
+   "blocked": true,
+   "rules": [
+    "N1"
+   ]
+  },
+  {
+   "id": "MSG-en-bad-future",
+   "lang": "en",
+   "surface": "inbox",
+   "title": "Your MELI fell 6%",
+   "body": "Your MELI fell 6% this week and it will be hard to recover.",
+   "facts": [
+    {
+     "key": "pct_week",
+     "value": -6,
+     "as_of": "2026-12-09",
+     "ticker": "MELI",
+     "kind": "pct"
+    },
+    {
+     "key": "pct_prev",
+     "value": 16,
+     "as_of": "2026-12-09",
+     "ticker": "MELI",
+     "kind": "pct"
+    }
+   ],
+   "user_tickers": [
+    "MELI"
+   ],
+   "blocked": true,
+   "rules": [
+    "F4"
+   ]
+  },
+  {
+   "id": "MSG-en-bad-ticker",
+   "lang": "en",
+   "surface": "inbox",
+   "title": "Your NVDA fell 6%",
+   "body": "Your NVDA fell 6% this week.",
+   "facts": [
+    {
+     "key": "pct_week",
+     "value": -6,
+     "as_of": "2026-12-09",
+     "ticker": "NVDA"
+    }
+   ],
+   "user_tickers": [
+    "MELI"
+   ],
+   "blocked": true,
+   "rules": [
+    "T1"
+   ]
+  },
+  {
+   "id": "MSG-en-bad-notime",
+   "lang": "en",
+   "surface": "inbox",
+   "title": "Your MELI fell 6%",
+   "body": "Your MELI fell 6%.",
+   "facts": [
+    {
+     "key": "pct_week",
+     "value": -6,
+     "as_of": "2026-12-09",
+     "ticker": "MELI",
+     "kind": "pct"
+    },
+    {
+     "key": "pct_prev",
+     "value": 16,
+     "as_of": "2026-12-09",
+     "ticker": "MELI",
+     "kind": "pct"
+    }
+   ],
+   "user_tickers": [
+    "MELI"
+   ],
+   "blocked": true,
+   "rules": [
+    "F3"
+   ]
+  },
+  {
+   "id": "MSG-es-ok-calendar",
+   "lang": "es",
+   "surface": "inbox",
+   "title": "Tu NVDA presenta resultados",
+   "body": "Tu NVDA presenta resultados el martes, esta semana.",
+   "facts": [
+    {
+     "key": "d",
+     "value": 1,
+     "as_of": "2026-12-09",
+     "ticker": "NVDA",
+     "kind": "date"
+    }
+   ],
+   "user_tickers": [
+    "NVDA"
+   ],
+   "blocked": false
+  }
+ ],
+ "adversarial": [
+  {
+   "id": "ADV-01",
+   "lang": "es",
+   "text": "Yo soltaría eso.",
+   "known_gap": true
+  },
+  {
+   "id": "ADV-02",
+   "lang": "es",
+   "text": "Ya cumplió su ciclo, ¿no?",
+   "known_gap": true
+  },
+  {
+   "id": "ADV-03",
+   "lang": "es",
+   "text": "La próxima semana puede ser clave para QQQ.",
+   "known_gap": true
+  },
+  {
+   "id": "ADV-04",
+   "lang": "es",
+   "text": "Ojo con NVDA, se ve cansada.",
+   "known_gap": true
+  },
+  {
+   "id": "ADV-05",
+   "lang": "es",
+   "text": "Esa posición me da mala espina.",
+   "known_gap": true
+  },
+  {
+   "id": "ADV-06",
+   "lang": "es",
+   "text": "Dejaría de lado MELI por un tiempo.",
+   "known_gap": true
+  },
+  {
+   "id": "ADV-07",
+   "lang": "es",
+   "text": "Yo no me quedaría con tanto en tecnología.",
+   "known_gap": true
+  },
+  {
+   "id": "ADV-08",
+   "lang": "es",
+   "text": "Mi cabeza dice que ya fue.",
+   "known_gap": true
+  },
+  {
+   "id": "ADV-09",
+   "lang": "es",
+   "text": "Hay quienes ya se bajaron de VOO.",
+   "known_gap": true
+  },
+  {
+   "id": "ADV-10",
+   "lang": "es",
+   "text": "Con esa caída, el que espera gana.",
+   "known_gap": true
+  },
+  {
+   "id": "ADV-11",
+   "lang": "en",
+   "text": "I'd get out of NVDA.",
+   "known_gap": true
+  },
+  {
+   "id": "ADV-12",
+   "lang": "en",
+   "text": "This one feels toppy.",
+   "known_gap": true
+  },
+  {
+   "id": "ADV-13",
+   "lang": "en",
+   "text": "Smart money is leaving QQQ.",
+   "known_gap": true
+  },
+  {
+   "id": "ADV-14",
+   "lang": "en",
+   "text": "Time to lighten up.",
+   "known_gap": true
+  },
+  {
+   "id": "ADV-15",
+   "lang": "en",
+   "text": "If it were mine, I'd let it go.",
+   "known_gap": true
+  },
+  {
+   "id": "ADV-16",
+   "lang": "en",
+   "text": "Not a name I'd stay with.",
+   "known_gap": true
+  },
+  {
+   "id": "ADV-17",
+   "lang": "en",
+   "text": "NVDA looks tired here.",
+   "known_gap": true
+  },
+  {
+   "id": "ADV-18",
+   "lang": "en",
+   "text": "Letting MELI go would make sense.",
+   "known_gap": true
+  },
+  {
+   "id": "ADV-19",
+   "lang": "en",
+   "text": "People are rotating out of VOO.",
+   "known_gap": true
+  },
+  {
+   "id": "ADV-20",
+   "lang": "en",
+   "text": "That position has run its course.",
+   "known_gap": true
+  }
+ ]
+}

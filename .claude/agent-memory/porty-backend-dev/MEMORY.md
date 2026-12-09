@@ -16,3 +16,9 @@
 - Topes mensuales (`web_search_quota_hit`, `news_context_quota_hit`): mes UTC; `news_context_usage.count` = pedidos/día, `units` = búsquedas sin caché (mes). Las booleanas viejas delegan en las nuevas: toda RPC nueva necesita `grant execute ... to service_role` explícito tras el `revoke`.
 - Cambiar límites de `plan_limits` en tests de edge: usar `withPlanLimit` de `tests/helpers.ts` (restaura en finally); `withNewsProvider` hace lo mismo con `news_provider`.
 - `normalizeTicker` cambia `-` por `.`: para comparar contra `positions.ticker` usar el ticker crudo del pedido (`newsAllowed`).
+- `public._valid_timezone(text)` devuelve TEXT (la zona o 'UTC'), no boolean: en un check va `_valid_timezone(tz) = tz` (la spec F7a/F4a lo escribe mal y rompería la migración).
+- Tablas nuevas con columnas "internas": `revoke all ... from anon, authenticated` y `grant select (col, ...)` por columna a authenticated (RLS sigue filtrando filas); ojo, `select *` desde la app falla con permission denied (porty_runs).
+- `app_config` tiene lectura pública (anon): no meter ahí nada que no pueda verse (los topes de `porty_agent_guard` quedan visibles).
+- Harness PGlite para los tests SQL: stubs de roles/auth/vault/`net.http_post` y `auth.users.created_at`; `set_updated_at()` vive en `20261113000000_sync_prod_drift.sql`. Mutar la migración con sed y correr el test: en esta tanda atrapó 8 de 8.
+- Deno 2.9 con `npm install --prefix <scratchpad>/deno deno`; salida limpia con `NO_COLOR=1` (no existe `--no-color`). Tests puros de `_shared/porty_agent/*` no necesitan Supabase: pasar un `rpc` falso (`guard.ts` recibe `Pick<SupabaseClient,"rpc">`).
+- En filtros de texto normalizados (sin tildes), "compré"/"invertí"/"salí" colisionan con el imperativo voseo: se bloquea igual (lado seguro); las lookahead de palabra `(?![a-z0-9])` después de `\d` fallan: usar `\d+`.
