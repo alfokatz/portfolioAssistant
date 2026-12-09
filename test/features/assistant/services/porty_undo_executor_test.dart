@@ -132,6 +132,9 @@ PortyActionRecord _record(ActionUndo undo) => PortyActionRecord(
 );
 
 void main() {
+  // SharedPreferences.getInstance necesita el binding; en CI no hay otro test
+  // que lo inicialice antes en este isolate.
+  TestWidgetsFlutterBinding.ensureInitialized();
   late ProviderContainer container;
   late _Positions positions;
   late _Delete delete;
