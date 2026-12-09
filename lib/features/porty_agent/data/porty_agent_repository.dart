@@ -162,7 +162,7 @@ class PortyAgentRepository {
     try {
       final rows = await client
           .from(PortyAgendaContract.messagesTable)
-          .select()
+          .select(PortyAgendaContract.messageColumns)
           .isFilter('dismissed_at', null)
           .gt('expires_at', _clock().toUtc().toIso8601String())
           .order('created_at', ascending: false)
@@ -185,7 +185,7 @@ class PortyAgentRepository {
       final row =
           await client
               .from(PortyAgendaContract.messagesTable)
-              .select()
+              .select(PortyAgendaContract.messageColumns)
               .eq('id', id)
               .maybeSingle();
       return row == null

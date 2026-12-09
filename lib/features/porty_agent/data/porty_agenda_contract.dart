@@ -6,6 +6,12 @@ abstract final class PortyAgendaContract {
   static const schedulesTable = 'porty_schedules';
   static const messagesTable = 'porty_messages';
 
+  /// Columnas con grant de lectura para `authenticated` (no incluye `run_id`):
+  /// un `select *` da 42501.
+  static const messageColumns =
+      'id,user_id,schedule_id,kind,title,body,detail,question_key,question,'
+      'facts,chips,language,created_at,read_at,dismissed_at,feedback,expires_at';
+
   /// Insert y update directos están revocados: se escribe por RPC.
   static const createScheduleRpc = 'porty_schedule_create';
   static const updateScheduleRpc = 'porty_schedule_update';

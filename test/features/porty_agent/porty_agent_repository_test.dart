@@ -76,7 +76,10 @@ void main() {
       final req = http_.requests.single;
       expect(req.method, 'GET');
       expect(req.path, 'porty_schedules');
-      expect(req.url.queryParameters['status'], 'in.("active","paused","failed")');
+      expect(
+        req.url.queryParameters['status'],
+        'in.("active","paused","failed")',
+      );
       expect(req.url.queryParameters['order'], startsWith('created_at.desc'));
     });
 
@@ -133,11 +136,10 @@ void main() {
         http_.requests.every((r) => r.path == 'rpc/porty_schedule_set_status'),
         isTrue,
       );
-      expect([for (final r in http_.requests) (r.json as Map)['p_action']], [
-        'pause',
-        'resume',
-        'cancel',
-      ]);
+      expect(
+        [for (final r in http_.requests) (r.json as Map)['p_action']],
+        ['pause', 'resume', 'cancel'],
+      );
       expect((http_.requests.first.json as Map)['p_id'], 's1');
     });
 
