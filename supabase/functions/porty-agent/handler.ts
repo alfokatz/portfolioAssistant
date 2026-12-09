@@ -32,12 +32,14 @@ import {
   buildReminder,
   type Built,
   buildTemplate,
+  buildWhyMoved,
   isTemplateId,
   type MessageFact,
   planAllows,
   TEMPLATE_RULES,
   type TemplateId,
 } from "../_shared/porty_agent/templates.ts";
+import type { Headline } from "../_shared/gdelt.ts";
 import { computeInputs, localDay, type QuoteLite, scopeFor, symbolsFor, validateDetail } from "./checks.ts";
 import { buildDelivery, reviewBuilt } from "./deliver.ts";
 import { type DreamOutcome, processDream } from "./dream.ts";
@@ -49,6 +51,7 @@ import {
   HEARTBEAT_TEMPLATE,
   symbolsForHeartbeat,
 } from "./heartbeat.ts";
+import { candidateHeadlines, selectHeadlines } from "./why_moved.ts";
 import { type AgentStore, type ClaimedItem, type FinishResult, type HeartbeatItem, supabaseStore } from "./store.ts";
 
 export type AgentDeps = Deps & {
@@ -58,6 +61,9 @@ export type AgentDeps = Deps & {
   /// Resultados estimados en los próximos días hábiles (heartbeat). Sin esto,
   /// `earnings_soon` no encuentra nada.
   earnings?: (symbols: string[], day: string) => Promise<EarningsSoon[]>;
+  /// Titulares recientes de un ticker (B1, `YYYY-MM-DD` = hoy). Sin esto, el
+  /// aviso de B1 sale sin titulares. Nunca debería lanzar; si lanza, se ignora.
+  headlines?: (ticker: string, day: string) => Promise<Headline[]>;
   /// Solo tests: reemplaza el re-filtro de compliance del texto del heartbeat.
   review?: typeof reviewBuilt;
 };
@@ -221,9 +227,17 @@ export async function processHeartbeat(store: AgentStore, deps: AgentDeps, item:
       return "silent";
     }
 
+    // B1: un big_move sobre una tenencia, con el flag prendido, sale como "lo
+    // que se publicó" (titulares textuales, sin prosa del modelo). Este plan ya
+    // tiene `heldNews` (Premium y Gold); Free no tiene heartbeat.
+    const why = best.move && ctx.why_moved === true ? best.move : null;
+    const draft = why
+      ? buildWhyMoved({ ticker: why.ticker, changePct: why.changePct, asOf: why.day }, today, lang, [], false)
+      : best.built;
+
     // Re-filtro de compliance sobre el texto final: si no pasa, no se manda
     // nada (no hay un "texto genérico" válido para un aviso que nadie pidió).
-    const blocked = (deps.review ?? reviewBuilt)(best.built, lang, HEARTBEAT_TEMPLATE);
+    const blocked = (deps.review ?? reviewBuilt)(draft, lang, HEARTBEAT_TEMPLATE);
     if (blocked) {
       await finish({ status: "silent", reason: blocked, looked_at: { ...looked, kind: best.kind }, watch: { checked: ev.checked } });
       return "silent";
@@ -234,26 +248,49 @@ export async function processHeartbeat(store: AgentStore, deps: AgentDeps, item:
     const pushBudgetOk = (await store.heartbeatPushOk(item.user_id)) && (await store.heartbeatModelOk(item.user_id));
     let detail: string | null = null;
     let degraded: string | null = null;
-    const shown = best.built.facts.filter((f) => !f.private);
-    if (!pushBudgetOk) {
-      degraded = "push_budget";
-    } else if (!decision.allowModel) {
-      degraded = decision.reason ?? "kill_switch";
-    } else if (item.attempt > 1) {
-      degraded = "fallback_template";
-    } else if (shown.length > 0) {
-      detail = await draftDetail(store, deps, item, lang, HEARTBEAT_TEMPLATE, shown, decision.guard.model, (r) => (degraded = r));
+    let built = draft;
+    let whyLooked: Record<string, unknown> = {};
+    if (why) {
+      let raw: Headline[] = [];
+      try {
+        raw = (await deps.headlines?.(why.ticker, today)) ?? [];
+      } catch {
+        raw = []; // la fuente no respondió: el aviso sale sin titulares
+      }
+      const candidates = candidateHeadlines(raw, why.day, nowMs, lang);
+      const gate = !pushBudgetOk
+        ? { modelOk: false, whyNot: "push_budget" }
+        : !decision.allowModel
+        ? { modelOk: false, whyNot: decision.reason ?? "kill_switch" }
+        : item.attempt > 1
+        ? { modelOk: false, whyNot: "fallback_template" }
+        : { modelOk: true, whyNot: null };
+      const sel = await selectHeadlines(store, deps, item, why, candidates, decision.guard.model, gate);
+      degraded = sel.degraded;
+      built = { ...draft, headlines: sel.headlines.slice(0, 3), aiOrdered: sel.aiOrdered };
+      whyLooked = { why_moved: true, candidates: candidates.length, shown: sel.headlines.length, ai_ordered: sel.aiOrdered };
+    } else {
+      const shown = best.built.facts.filter((f) => !f.private);
+      if (!pushBudgetOk) {
+        degraded = "push_budget";
+      } else if (!decision.allowModel) {
+        degraded = decision.reason ?? "kill_switch";
+      } else if (item.attempt > 1) {
+        degraded = "fallback_template";
+      } else if (shown.length > 0) {
+        detail = await draftDetail(store, deps, item, lang, HEARTBEAT_TEMPLATE, shown, decision.guard.model, (r) => (degraded = r));
+      }
     }
 
     // Push: opt-in del usuario, cupo semanal y tope diario de automáticas (lo
     // vuelve a mirar `notify-dispatch`). Sin cupo, solo bandeja.
     const wantPush = item.proactive_push && pushBudgetOk && decision.allowPush;
-    const delivery = buildDelivery(best.built, lang, HEARTBEAT_TEMPLATE, detail, wantPush);
+    const delivery = buildDelivery(built, lang, HEARTBEAT_TEMPLATE, detail, wantPush);
     await store.deliver(item.run_id, delivery.message, delivery.push);
     await finish({
       status: degraded ? "degraded" : "delivered",
       reason: degraded,
-      looked_at: { ...looked, kind: best.kind, push: delivery.push !== null },
+      looked_at: { ...looked, ...whyLooked, kind: best.kind, push: delivery.push !== null },
       watch: { checked: ev.checked, fired: { id: best.itemId, signal: best.signature } },
     });
     return degraded ? "degraded" : "delivered";

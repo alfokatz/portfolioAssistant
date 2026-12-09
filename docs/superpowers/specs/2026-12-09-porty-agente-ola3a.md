@@ -437,3 +437,12 @@ Base: `tools/verify/verify.sh`; chat: `flutter test test/features/assistant test
 2. **[DECIDE usuario] `big_move` por defecto** (5 %) para todos los que activan el heartbeat. Recomiendo **sí**: sin eso B1 solo existe para quien pidió "vigilame X".
 3. **[DECIDE compliance]** ¿Alcanza "consultado el {fecha}" cuando el proveedor no da la fecha de la composición? ¿Aprueba `next_step_ask_dividends` ("Ver dividendos estimados") para la lista cerrada?
 4. **[DECIDE PO]** Línea de sector de B1: si no hay referencia sector → instrumento ya cargada, ¿se omite en v1 (recomendado) o se carga el catálogo de referencias?
+
+## 8. Desvíos de implementación (backend, B1)
+
+- `why_moved.ts`: los titulares entran por `AgentDeps.headlines(ticker, day)` (en producción, `headlinesByTicker` de `_shared/gdelt.ts`, 1 lote como máximo, caché ticker+día); `store.ts` no cambió (el contexto ya trae `why_moved` desde la migración).
+- Además de `headlineExcluded`, un titular que dispara R1-R16 (superficie bandeja) se descarta.
+- Con 0-1 candidatos no hay llamada al modelo. Con flag apagado el aviso es el de siempre.
+- `ai_ordered` en vez de un campo de texto de marca: el rótulo lo decide la app (el test de branding prohíbe "IA"/"AI" en textos).
+- `porty_ola3a_templates_test.ts`: las claves ya existen en la app; `why_moved_free` se revisa con la superficie `chip` (en bandeja/push R7 la bloquea a propósito), las redirecciones de simulación/costos con `chat` (negación) y los rótulos `sim_sheet_side_*` no son mensajes.
+

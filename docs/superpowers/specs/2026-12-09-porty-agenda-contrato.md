@@ -328,3 +328,50 @@ Las memorias con `source = 'user'` nunca las toca el dreaming ni el deshacer. La
 1. `porty_runs.undo_until` es una columna nueva (la imagen `undo` sigue sin ser legible por la app).
 2. Corridas del dreaming **sin** cambios (`silent`) también quedan visibles ("Revisé N cosas; nada para ordenar").
 3. El modelo ve memorias con ids cortos (`m1`..`m60`) y texto sin datos personales; el servidor traduce a los ids reales.
+
+## 14. Ola 3a · B1 "Lo que se publicó sobre lo que se te movió"
+
+Migración `20261209110000_porty_why_moved.sql`. Lo escribe `porty-agent` (heartbeat `big_move` sobre una tenencia, con `porty_why_moved` prendido para el usuario); la app solo lee.
+
+### 14.1 Columnas nuevas de `porty_messages` / `porty_inbox` (lectura por columna, RLS de siempre)
+
+| Columna | Tipo | Significado |
+|---|---|---|
+| `variant` | text null | `'why_moved'` o null (mensaje común). Cualquier otro valor lo descarta el servidor |
+| `headlines` | jsonb (array, default `[]`, hasta 3) | titulares **textuales**, en el orden que se muestra |
+| `ai_ordered` | boolean (default false) | `true` = el modelo eligió y ordenó los titulares. El servidor **no** manda ningún rótulo ni texto de marca: cómo se muestra lo decide la app |
+
+Cada titular: `{"id":"h2","title":"…≤300","source":"Reuters","url":"https://…","published_at":"2026-12-09T14:32:00.000Z"}`. El `id` es de la corrida (`h1..h8`), no es estable entre mensajes. `url` siempre `https`. `published_at` es ISO UTC: la app lo muestra en hora local. `headlines = []` => `why_moved_none`.
+
+### 14.2 Forma del mensaje (`kind = 'heartbeat'`, `variant = 'why_moved'`)
+
+| Campo | Valor |
+|---|---|
+| `title` | `NVDA hoy` / `NVDA today` |
+| `body` | plantilla `push_big_move`: `NVDA bajó 6,1 % hoy.` / `NVDA fell 6.1% today.` (ayer / "al cierre del viernes" si la cotización es vieja). Sin montos, sin "fuerte", sin causa |
+| `question_key` | `q_see_what_happened` |
+| `detail` | **siempre `null`** (el modelo no escribe prosa) |
+| `facts` | `[{"id":"f1","label":"NVDA change","value":6.1,"unit":"pct","as_of":"2026-12-09","source":"yahoo","private":false,"ticker":"NVDA"}]`. El `value` es el **módulo**; el sentido sale del verbo del `body` |
+| `headlines` / `ai_ordered` | ver arriba (0 a 3) |
+| `chips` | `[{"kind":"sheet","sheet":"price_alert","prefill":{"ticker":"NVDA"},"label_key":"next_step_sheet_alert"},{"kind":"open","route":"portfolio","label_key":"next_step_open_portfolio"}]` |
+| `language` | `es` / `en` (el del usuario al armar) |
+
+Los titulares son de GDELT con la lista de medios permitidos de siempre; ventana: desde 48 h antes del día del movimiento hasta la corrida; sin calificaciones ni precios objetivo (`headlineExcluded`), sin los que disparan R1-R16, sin repetidos.
+
+### 14.3 Push
+
+El de siempre del heartbeat (`notification_outbox.kind = 'porty_heartbeat'`, `data.template = 'heartbeat'`): `body` de la tabla de arriba + la pregunta cerrada. **Nunca** lleva titulares ni enlaces. `notify-dispatch` lo vuelve a revisar sin cambios.
+
+### 14.4 Free (O8)
+
+No hay heartbeat para Free: **no existe** mensaje `why_moved` para Free. El texto sobrio `why_moved_free` es de la app (apertura), nunca de push ni de bandeja (R7 lo frenaría a propósito).
+
+### 14.5 Eventos y flags
+
+`app_config.porty_why_moved` (`{"percent":0,"users":[]}`, apagado). Con el flag apagado el aviso de `big_move` sale como antes (`ticker_check` + detalle del modelo), sin `variant`.
+
+### 14.6 Desvíos respecto de la spec
+
+1. `headlines` y `ai_ordered` los valida `agent_deliver` (https, ≤3, título ≤300); sin la marca de modelo cuando no hubo selección válida (orden determinista) o `headlines = []`.
+2. Sin línea de sector en v1 (no hay mapeo sector -> ETF); `why_moved_sector` no se emite.
+3. Con 0 o 1 candidato no se llama al modelo (no hay nada que ordenar): corrida `delivered`. Con 2 o más, el respaldo determinista deja la corrida `degraded` (`push_budget`, `kill_switch`, `fallback_template`, `error`).

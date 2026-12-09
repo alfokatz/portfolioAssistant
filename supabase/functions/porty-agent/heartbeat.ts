@@ -59,6 +59,8 @@ export type HeartbeatContext = UserFacts & {
   items: WatchItem[];
   goals: GoalRow[];
   alerts: AlertRow[];
+  /// `_rollout_on('porty_why_moved')` del usuario (B1). Ausente = apagado.
+  why_moved?: boolean;
 };
 
 /// Resultado estimado de un emisor (próximos días hábiles), de la SEC.
@@ -74,6 +76,8 @@ export type Signal = {
   /// Desempate dentro del mismo `kind` (más grande = más importante).
   magnitude: number;
   built: Built;
+  /// Solo `big_move` sobre una tenencia: lo que B1 necesita para juntar titulares.
+  move?: { ticker: string; changePct: number; day: string };
 };
 
 /// Orden de importancia entre chequeos: lo que el usuario puso a mano primero,
@@ -278,6 +282,7 @@ export function evaluateItem(item: WatchItem, env: EvalEnv): Signal | null {
         ...base,
         signature: `${item.check_kind}:${top.ticker}:${day}:${change > 0 ? "up" : "down"}`,
         magnitude: Math.abs(change),
+        move: item.check_kind === "big_move" ? { ticker: top.ticker, changePct: change, day } : undefined,
         built: buildTickerCheck({
           today,
           tickers: [{ ticker: top.ticker, price: top.q.price, currency: top.q.currency, changePct: change, asOf: day }],

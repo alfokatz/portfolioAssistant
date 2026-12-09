@@ -3,7 +3,7 @@
 // push lo vuelve a revisar `notify-dispatch`.
 
 import { checkMessage, checkText, type Lang, questionText, reasonFor } from "../_shared/porty_agent/compliance.ts";
-import { type Built, toComplianceFacts } from "../_shared/porty_agent/templates.ts";
+import { type Built, type MessageChip, toComplianceFacts, type WhyHeadline } from "../_shared/porty_agent/templates.ts";
 
 export type MessagePayload = {
   title: string;
@@ -13,6 +13,11 @@ export type MessagePayload = {
   question: string | null;
   facts: unknown[];
   language: Lang;
+  /// Ola 3a (B1). Solo si el mensaje es `why_moved`; sin ellos el payload es el de siempre.
+  variant?: "why_moved";
+  headlines?: WhyHeadline[];
+  ai_ordered?: boolean;
+  chips?: MessageChip[];
 };
 
 export type PushPayload = {
@@ -65,6 +70,13 @@ export function buildDelivery(
     facts: b.facts,
     language: lang,
   };
+  if (b.variant === "why_moved") {
+    message.variant = "why_moved";
+    message.headlines = b.headlines ?? [];
+    message.ai_ordered = b.aiOrdered === true;
+    message.chips = b.chips ?? [];
+  }
+  // El push nunca lleva titulares ni enlaces (R7): solo el texto de plantilla.
   const push = wantPush && b.pushable
     ? { title: b.title, body: b.body, lang, template, facts: toComplianceFacts(b.facts), tickers: b.tickers }
     : null;

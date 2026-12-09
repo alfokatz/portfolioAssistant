@@ -120,7 +120,21 @@ export type Built = {
   /// El texto tiene la forma completa (dato + tiempo + cifra): puede ir por
   /// push. Falso en los textos de "no hay datos": solo bandeja.
   pushable: boolean;
+  /// Ola 3a (B1): variante del mensaje, titulares textuales y chips. Solo la
+  /// arma `buildWhyMoved`; el resto de las plantillas no los usa.
+  variant?: "why_moved";
+  headlines?: WhyHeadline[];
+  /// true = el modelo eligió y ordenó los titulares (la app decide el rótulo).
+  aiOrdered?: boolean;
+  chips?: MessageChip[];
 };
+
+/// Titular textual de un tercero (tal como se publicó), con su medio y enlace.
+export type WhyHeadline = { id: string; title: string; source: string; url: string; published_at: string };
+
+export type MessageChip =
+  | { kind: "sheet"; sheet: "price_alert"; prefill: { ticker: string }; label_key: string }
+  | { kind: "open"; route: "portfolio"; label_key: string };
 
 export function toComplianceFacts(facts: MessageFact[]): Fact[] {
   return facts.map((f) => ({
@@ -448,4 +462,38 @@ export function buildTemplate(template: Exclude<TemplateId, "reminder">, i: Inpu
     case "earnings_recap":
       return buildEarnings(i, lang);
   }
+}
+
+
+// ── B1 · "Lo que se publicó sobre lo que se te movió" ────────────────────────
+
+/// Mensaje de un movimiento grande de una tenencia. El texto es la plantilla
+/// `push_big_move` de la app (sin montos, sin "fuerte", sin causa); los
+/// titulares van aparte, textuales. Nunca hay prosa de un modelo acá.
+export function buildWhyMoved(
+  m: { ticker: string; changePct: number; asOf: Day },
+  today: Day,
+  lang: Lang,
+  headlines: WhyHeadline[],
+  aiOrdered: boolean,
+): Built {
+  const c = round1(m.changePct);
+  const when = whenWord(m.asOf, today, lang);
+  return {
+    title: lang === "es" ? `${m.ticker} hoy` : `${m.ticker} today`,
+    body: `${m.ticker} ${moveVerb(c, lang)} ${pct(c, lang)} ${when}.`,
+    questionKey: "q_see_what_happened",
+    facts: [
+      mf("f1", lang === "es" ? `Cambio de ${m.ticker}` : `${m.ticker} change`, Math.abs(c), "pct", m.asOf, "yahoo", { ticker: m.ticker }),
+    ],
+    tickers: [m.ticker],
+    pushable: true,
+    variant: "why_moved",
+    headlines: headlines.slice(0, 3),
+    aiOrdered: headlines.length > 0 && aiOrdered,
+    chips: [
+      { kind: "sheet", sheet: "price_alert", prefill: { ticker: m.ticker }, label_key: "next_step_sheet_alert" },
+      { kind: "open", route: "portfolio", label_key: "next_step_open_portfolio" },
+    ],
+  };
 }
