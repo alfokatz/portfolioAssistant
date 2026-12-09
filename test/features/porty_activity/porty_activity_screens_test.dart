@@ -10,6 +10,7 @@ import 'package:portfolio_assistant/features/porty_activity/data/eval_samples_re
 import 'package:portfolio_assistant/features/porty_activity/data/porty_activity_repository.dart';
 import 'package:portfolio_assistant/features/porty_activity/domain/porty_action_record.dart';
 import 'package:portfolio_assistant/features/porty_activity/domain/porty_action_undoer.dart';
+import 'package:portfolio_assistant/features/porty_activity/domain/porty_activity_item.dart';
 import 'package:portfolio_assistant/features/porty_activity/domain/porty_eval_sample.dart';
 import 'package:portfolio_assistant/features/porty_activity/providers/porty_activity_provider.dart';
 import 'package:portfolio_assistant/features/porty_activity/view/porty_activity_screen.dart';
@@ -42,24 +43,69 @@ PortyActionRecord _record(
   createdAt: at ?? DateTime(2026, 12, 9, 10),
 );
 
+PortyActionRecord _actionRecord(String id) => _record(id);
+
 class _FakeActivityRepo extends PortyActivityRepository {
-  _FakeActivityRepo(this.records, {this.fail = false})
+  _FakeActivityRepo(this.items, {this.fail = false, this.records = const []})
     : super(client: () => null);
 
+  final List<PortyActivityItem> items;
+
+  /// Las acciones completas (con inverso) que devuelve `actionById`.
   final List<PortyActionRecord> records;
   bool fail;
   final marked = <(String, bool)>[];
 
   @override
-  Future<List<PortyActionRecord>> list({int limit = 100}) async {
+  Future<List<PortyActivityItem>> listActivity({int limit = 100}) async {
     if (fail) throw const PortyActivityRequestFailed();
-    return records;
+    return items;
   }
+
+  @override
+  Future<PortyActionRecord?> actionById(String id) async =>
+      records.where((r) => r.id == id).firstOrNull;
 
   @override
   Future<void> markUndone(String id, {required bool ok}) async =>
       marked.add((id, ok));
 }
+
+PortyActivityItem _chatItem(
+  String id, {
+  String labelKey = 'porty_action_alert_create',
+  Map<String, Object?> args = const {'ticker': 'MELI'},
+  bool undoable = true,
+  String status = 'done',
+  DateTime? undoUntil,
+  DateTime? at,
+}) => PortyActivityItem(
+  id: id,
+  at: at ?? DateTime(2026, 12, 9, 10),
+  source: PortyActivitySource.chat,
+  kind: 'alert',
+  labelKey: labelKey,
+  labelArgs: args,
+  status: status,
+  undoable: undoable,
+  undoUntil: undoable ? (undoUntil ?? _now.add(const Duration(days: 3))) : null,
+);
+
+PortyActivityItem _run(
+  String id, {
+  String labelKey = 'activity_run_silent',
+  String status = 'silent',
+  Map<String, Object?> args = const {'items': 3},
+  DateTime? at,
+}) => PortyActivityItem(
+  id: id,
+  at: at ?? DateTime(2026, 12, 9, 8),
+  source: PortyActivitySource.background,
+  kind: 'heartbeat',
+  labelKey: labelKey,
+  labelArgs: args,
+  status: status,
+);
 
 class _Undoer implements PortyActionUndoer {
   _Undoer(this.result);
@@ -162,7 +208,7 @@ void main() {
       expect(find.text('Deshacer'), findsNothing);
     });
 
-    testWidgets('error with no data offers to retry', (tester) async {
+    testWidgets('error with no data (offline) offers to retry', (tester) async {
       final repo = _FakeActivityRepo([], fail: true);
       await _pumpApp(
         tester,
@@ -171,41 +217,48 @@ void main() {
       );
       expect(find.text('No pude traer lo que hice'), findsOneWidget);
       repo.fail = false;
-      repo.records.add(_record('a1'));
+      repo.items.add(_chatItem('a1'));
       await tester.tap(find.text('Probar de nuevo'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 800));
       expect(find.textContaining('MELI'), findsOneWidget);
     });
 
-    testWidgets('list: days, labels and the state note of each row', (
+    testWidgets('list: weeks, labels and the state note of each row', (
       tester,
     ) async {
       final repo = _FakeActivityRepo([
-        _record('a1'),
-        _record(
+        _chatItem('a1'),
+        _chatItem(
           'a2',
-          kind: PortyActionKind.sell,
           labelKey: 'porty_action_sell',
           args: const {'ticker': 'VOO', 'quantity': 2},
           undoable: false,
         ),
-        _record('a3', status: PortyActionStatus.undone),
-        _record('a4', status: PortyActionStatus.undoFailed),
-        _record(
+        _chatItem('a3', status: 'undone', undoable: false),
+        _chatItem('a4', status: 'undo_failed', undoable: false),
+        _chatItem(
           'a5',
           undoUntil: _now.subtract(const Duration(days: 1)),
           at: DateTime(2026, 12, 8, 9),
         ),
+        _chatItem('a6', at: DateTime(2026, 12, 2, 9), undoable: false),
+        _chatItem('a7', at: DateTime(2026, 11, 18, 9), undoable: false),
       ]);
       await _pumpApp(
         tester,
         home: PortyActivityScreen(clock: () => _now),
         overrides: overrides(repo, _Undoer(PortyUndoResult.done)),
       );
-      expect(find.text('Hoy'), findsOneWidget);
-      expect(find.text('Ayer'), findsOneWidget);
-      expect(find.textContaining('No se puede deshacer'), findsOneWidget);
+      expect(find.text('Esta semana'), findsOneWidget);
+      // La lista es perezosa: una pantalla alta para que construya todo.
+      await tester.binding.setSurfaceSize(const Size(375, 3000));
+      await tester.pump();
+      expect(find.text('La semana pasada'), findsOneWidget);
+      expect(find.textContaining('Semana del'), findsOneWidget);
+      expect(find.textContaining('Hoy · 10:00'), findsWidgets);
+      expect(find.textContaining('Ayer'), findsOneWidget);
+      expect(find.textContaining('No se puede deshacer'), findsNWidgets(3));
       expect(find.textContaining('Deshecho'), findsOneWidget);
       expect(find.textContaining('Ya cambió desde entonces'), findsOneWidget);
       expect(
@@ -216,22 +269,96 @@ void main() {
       expect(find.text('Deshacer'), findsOneWidget);
     });
 
+    testWidgets('silent runs of a week collapse into one line', (tester) async {
+      final repo = _FakeActivityRepo([
+        _run('r1'),
+        _chatItem('a1'),
+        _run('r2', args: const {'items': 2}, at: DateTime(2026, 12, 7, 8)),
+        _run('r3', args: const {'items': 0}, at: DateTime(2026, 12, 8, 8)),
+        // Semana anterior: otra línea.
+        _run('r4', args: const {'items': 1}, at: DateTime(2026, 12, 2, 8)),
+        _run(
+          'r5',
+          labelKey: 'activity_run_heartbeat',
+          status: 'delivered',
+          args: const {'message_id': 'm1'},
+          at: DateTime(2026, 12, 3, 8),
+        ),
+      ]);
+      await _pumpApp(
+        tester,
+        home: PortyActivityScreen(clock: () => _now),
+        overrides: overrides(repo, _Undoer(PortyUndoResult.done)),
+      );
+      expect(
+        find.text('Revisé 5 cosas de tu cartera; nada para avisarte'),
+        findsOneWidget,
+      );
+      expect(find.text('3 revisiones'), findsOneWidget);
+      expect(
+        find.text('Revisé 1 cosa de tu cartera; nada para avisarte'),
+        findsOneWidget,
+      );
+      expect(find.text('Te avisé de algo de tu cartera'), findsOneWidget);
+      // Las silenciosas no tienen "Deshacer".
+      expect(find.text('Deshacer'), findsOneWidget);
+    });
+
+    testWidgets('silent runs that did not report a count say it generically', (
+      tester,
+    ) async {
+      await _pumpApp(
+        tester,
+        home: PortyActivityScreen(clock: () => _now),
+        overrides: overrides(
+          _FakeActivityRepo([_run('r1', args: const {})]),
+          _Undoer(PortyUndoResult.done),
+        ),
+      );
+      expect(
+        find.text('Revisé tu cartera; nada para avisarte'),
+        findsOneWidget,
+      );
+      expect(find.text('1 revisión'), findsOneWidget);
+    });
+
+    testWidgets('unknown label keys fall back to a generic text', (
+      tester,
+    ) async {
+      await _pumpApp(
+        tester,
+        home: PortyActivityScreen(clock: () => _now),
+        overrides: overrides(
+          _FakeActivityRepo([
+            _run('r1', labelKey: 'activity_run_nueva', status: 'done'),
+            _chatItem('a1', labelKey: 'porty_action_nueva', undoable: false),
+          ]),
+          _Undoer(PortyUndoResult.done),
+        ),
+      );
+      expect(find.text('Hice una revisión por mi cuenta'), findsOneWidget);
+      expect(find.text('Hice algo por vos desde el chat'), findsOneWidget);
+    });
+
     testWidgets('without an undoer there is no Deshacer button', (
       tester,
     ) async {
       await _pumpApp(
         tester,
         home: PortyActivityScreen(clock: () => _now),
-        overrides: overrides(_FakeActivityRepo([_record('a1')])),
+        overrides: overrides(_FakeActivityRepo([_chatItem('a1')])),
       );
       expect(find.textContaining('MELI'), findsOneWidget);
       expect(find.text('Deshacer'), findsNothing);
     });
 
-    testWidgets('Deshacer runs the inverse, records it and updates the row', (
+    testWidgets('Deshacer loads the action, runs the inverse and updates', (
       tester,
     ) async {
-      final repo = _FakeActivityRepo([_record('a1')]);
+      final repo = _FakeActivityRepo(
+        [_chatItem('a1')],
+        records: [_actionRecord('a1')],
+      );
       final undoer = _Undoer(PortyUndoResult.done);
       await _pumpApp(
         tester,
@@ -251,7 +378,10 @@ void main() {
     testWidgets('a precondition that changed marks it as failed to undo', (
       tester,
     ) async {
-      final repo = _FakeActivityRepo([_record('a1')]);
+      final repo = _FakeActivityRepo(
+        [_chatItem('a1')],
+        records: [_actionRecord('a1')],
+      );
       await _pumpApp(
         tester,
         home: PortyActivityScreen(clock: () => _now),
@@ -265,6 +395,24 @@ void main() {
       await tester.pump(const Duration(seconds: 10));
     });
 
+    testWidgets('if the action cannot be loaded, nothing is undone', (
+      tester,
+    ) async {
+      final repo = _FakeActivityRepo([_chatItem('a1')]);
+      final undoer = _Undoer(PortyUndoResult.done);
+      await _pumpApp(
+        tester,
+        home: PortyActivityScreen(clock: () => _now),
+        overrides: overrides(repo, undoer),
+      );
+      await tester.tap(find.text('Deshacer'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(undoer.undone, isEmpty);
+      expect(find.text('Deshacer'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 10));
+    });
+
     for (final dark in [false, true]) {
       testWidgets('renders at 375 wide in ${dark ? 'dark' : 'light'}', (
         tester,
@@ -275,14 +423,16 @@ void main() {
           home: PortyActivityScreen(clock: () => _now),
           overrides: overrides(
             _FakeActivityRepo([
-              _record('a1'),
-              _record('a2', at: DateTime(2026, 11, 2)),
+              _chatItem('a1'),
+              _run('r1'),
+              _chatItem('a2', at: DateTime(2026, 11, 2), undoable: false),
             ]),
             _Undoer(PortyUndoResult.done),
           ),
         );
         expect(tester.takeException(), isNull);
         expect(find.textContaining('MELI'), findsNWidgets(2));
+        expect(find.textContaining('nada para avisarte'), findsOneWidget);
       });
     }
   });

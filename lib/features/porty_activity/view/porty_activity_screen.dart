@@ -2,8 +2,8 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:portfolio_assistant/features/porty_activity/domain/porty_action_record.dart';
 import 'package:portfolio_assistant/features/porty_activity/domain/porty_action_undoer.dart';
+import 'package:portfolio_assistant/features/porty_activity/domain/porty_activity_item.dart';
 import 'package:portfolio_assistant/features/porty_activity/providers/porty_activity_provider.dart';
 import 'package:portfolio_assistant/presentation/base/alert/alert_provider.dart';
 import 'package:portfolio_assistant/presentation/base/theme/app_dimens.dart';
@@ -13,9 +13,12 @@ import 'package:portfolio_assistant/presentation/shared/loading/porty_loader.dar
 import 'package:portfolio_assistant/presentation/shared/widgets/porty_says.dart';
 import 'package:portfolio_assistant/presentation/shared/widgets/porty_status_message.dart';
 
-/// Ajustes → "Lo que hizo Porty": lo que Porty hizo por el usuario después
-/// de que lo confirmó en el chat, por día, con "Deshacer" mientras se pueda.
-/// Registrado en Porty: nunca se mandó una orden a un bróker.
+/// Ajustes → "Lo que hizo Porty": lo que Porty hizo por el usuario (acciones
+/// que confirmó en el chat) y lo que hizo por su cuenta (corridas de fondo),
+/// por semana. "Deshacer" solo en las acciones del chat y mientras se pueda.
+/// Las revisiones sin nada para avisar se juntan en una línea por semana: el
+/// silencio también es trabajo. Registrado en Porty: nunca se mandó una orden
+/// a un bróker.
 class PortyActivityScreen extends ConsumerStatefulWidget {
   const PortyActivityScreen({super.key, this.clock});
 
@@ -38,10 +41,10 @@ class _PortyActivityScreenState extends ConsumerState<PortyActivityScreen> {
     });
   }
 
-  Future<void> _undo(PortyActionRecord record) async {
+  Future<void> _undo(PortyActivityItem item) async {
     final result = await ref
         .read(portyActivityProvider.notifier)
-        .undo(record, source: PortyUndoSource.activity);
+        .undoItem(item, source: PortyUndoSource.activity);
     if (!mounted) return;
     final alerts = ref.read(alertProvider.notifier);
     switch (result) {
@@ -66,7 +69,7 @@ class _PortyActivityScreenState extends ConsumerState<PortyActivityScreen> {
             (_) =>
                 Center(child: PortyLoader(message: 'loader_one_moment'.tr())),
         child: (context) {
-          if (state.loadFailed && state.records.isEmpty) {
+          if (state.loadFailed && state.items.isEmpty) {
             return PortyStatusMessage(
               title: 'porty_activity_error_title'.tr(),
               body: 'porty_activity_error_body'.tr(),
@@ -74,17 +77,17 @@ class _PortyActivityScreenState extends ConsumerState<PortyActivityScreen> {
               onAction: notifier.load,
             );
           }
-          if (state.records.isEmpty) {
+          if (state.items.isEmpty) {
             return PortyStatusMessage(
               title: 'porty_activity_empty_title'.tr(),
               body: 'porty_activity_empty_body'.tr(),
             );
           }
           return _ActivityList(
-            records: state.records,
+            items: state.items,
             undoing: state.undoing,
             now: _now(),
-            canUndo: notifier.canUndoRecord,
+            canUndo: notifier.canUndoItem,
             onUndo: _undo,
           );
         },
@@ -93,30 +96,76 @@ class _PortyActivityScreenState extends ConsumerState<PortyActivityScreen> {
   }
 }
 
+/// Una fila de la lista: una acción o corrida suelta, o las revisiones
+/// silenciosas de la semana juntas.
+sealed class _Entry {}
+
+class _ItemEntry extends _Entry {
+  _ItemEntry(this.item);
+  final PortyActivityItem item;
+}
+
+class _SilentEntry extends _Entry {
+  _SilentEntry(this.runs);
+  final List<PortyActivityItem> runs;
+
+  /// Total de cosas revisadas (0 si ninguna corrida lo supo).
+  int get checked => runs.fold(0, (a, r) => a + r.itemsChecked);
+}
+
+class _Week {
+  _Week(this.start);
+  final DateTime start;
+  final entries = <_Entry>[];
+}
+
+DateTime _weekStart(DateTime at) {
+  final d = at.toLocal();
+  return DateTime(d.year, d.month, d.day - (d.weekday - DateTime.monday));
+}
+
+/// Agrupa por semana (lunes a domingo, hora local). Dentro de cada semana
+/// las corridas silenciosas van en una sola entrada, en el lugar de la más
+/// reciente.
+List<_Week> _groupByWeek(List<PortyActivityItem> items) {
+  final weeks = <DateTime, _Week>{};
+  for (final i in items) {
+    final start = _weekStart(i.at);
+    final week = weeks.putIfAbsent(start, () => _Week(start));
+    if (i.isSilentRun) {
+      final existing = week.entries.whereType<_SilentEntry>().firstOrNull;
+      if (existing != null) {
+        existing.runs.add(i);
+      } else {
+        week.entries.add(_SilentEntry([i]));
+      }
+    } else {
+      week.entries.add(_ItemEntry(i));
+    }
+  }
+  return weeks.values.toList()..sort((a, b) => b.start.compareTo(a.start));
+}
+
 class _ActivityList extends StatelessWidget {
   const _ActivityList({
-    required this.records,
+    required this.items,
     required this.undoing,
     required this.now,
     required this.canUndo,
     required this.onUndo,
   });
 
-  final List<PortyActionRecord> records;
+  final List<PortyActivityItem> items;
   final Set<String> undoing;
   final DateTime now;
-  final bool Function(PortyActionRecord) canUndo;
-  final ValueChanged<PortyActionRecord> onUndo;
+  final bool Function(PortyActivityItem) canUndo;
+  final ValueChanged<PortyActivityItem> onUndo;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.customColors;
     final tt = Theme.of(context).textTheme;
-    final groups = <DateTime, List<PortyActionRecord>>{};
-    for (final r in records) {
-      final d = r.createdAt.toLocal();
-      groups.putIfAbsent(DateTime(d.year, d.month, d.day), () => []).add(r);
-    }
+    final weeks = _groupByWeek(items);
     return ListView(
       padding: const EdgeInsets.fromLTRB(
         AppDimens.pageHorizontal,
@@ -137,13 +186,13 @@ class _ActivityList extends StatelessWidget {
           ),
         ),
         const SizedBox(height: AppDimens.sectionGap),
-        for (final entry in groups.entries) ...[
+        for (final week in weeks) ...[
           Padding(
             padding: const EdgeInsets.only(bottom: AppDimens.sp4),
             child: Semantics(
               header: true,
               child: Text(
-                _dayLabel(context, entry.key, now),
+                _weekLabel(context, week.start, now),
                 style: tt.titleSmall?.copyWith(
                   color: colors.textPrimary,
                   fontWeight: FontWeight.w700,
@@ -151,15 +200,18 @@ class _ActivityList extends StatelessWidget {
               ),
             ),
           ),
-          for (final (i, r) in entry.value.indexed) ...[
+          for (final (i, e) in week.entries.indexed) ...[
             if (i > 0) Divider(height: 1, thickness: 1, color: colors.border),
-            _ActionRow(
-              record: r,
-              now: now,
-              canUndo: canUndo(r),
-              busy: undoing.contains(r.id),
-              onUndo: () => onUndo(r),
-            ),
+            switch (e) {
+              _SilentEntry() => _SilentRow(entry: e),
+              _ItemEntry() => _ItemRow(
+                item: e.item,
+                now: now,
+                canUndo: canUndo(e.item),
+                busy: undoing.contains(e.item.id),
+                onUndo: () => onUndo(e.item),
+              ),
+            },
           ],
           const SizedBox(height: AppDimens.sp20),
         ],
@@ -167,53 +219,44 @@ class _ActivityList extends StatelessWidget {
     );
   }
 
-  static String _dayLabel(BuildContext context, DateTime day, DateTime now) {
-    final today = DateTime(now.year, now.month, now.day);
-    final diff = today.difference(day).inDays;
-    if (diff == 0) return 'porty_activity_today'.tr();
-    if (diff == 1) return 'porty_activity_yesterday'.tr();
-    return DateFormat.MMMMd(
+  static String _weekLabel(BuildContext context, DateTime start, DateTime now) {
+    final current = _weekStart(now);
+    final diff = current.difference(start).inDays;
+    if (diff == 0) return 'porty_activity_this_week'.tr();
+    if (diff == 7) return 'porty_activity_last_week'.tr();
+    final date = DateFormat.MMMMd(
       Localizations.localeOf(context).toLanguageTag(),
-    ).format(day);
+    ).format(start);
+    return 'porty_activity_week_of'.tr(namedArgs: {'date': date});
   }
 }
 
-class _ActionRow extends StatelessWidget {
-  const _ActionRow({
-    required this.record,
-    required this.now,
-    required this.canUndo,
-    required this.busy,
-    required this.onUndo,
-  });
+/// "Hoy", "Ayer" o "lun 7 dic", y la hora.
+String _when(BuildContext context, DateTime at, DateTime now) {
+  final locale = Localizations.localeOf(context).toLanguageTag();
+  final d = at.toLocal();
+  final day = DateTime(d.year, d.month, d.day);
+  final today = DateTime(now.year, now.month, now.day);
+  final diff = today.difference(day).inDays;
+  final label = switch (diff) {
+    0 => 'porty_activity_today'.tr(),
+    1 => 'porty_activity_yesterday'.tr(),
+    _ => DateFormat.MMMEd(locale).format(d),
+  };
+  return '$label · ${DateFormat.Hm(locale).format(d)}';
+}
 
-  final PortyActionRecord record;
-  final DateTime now;
-  final bool canUndo;
-  final bool busy;
-  final VoidCallback onUndo;
+class _RowShell extends StatelessWidget {
+  const _RowShell({required this.title, required this.subtitle, this.trailing});
 
-  /// Lo que se dice debajo del texto de la acción: hora y estado.
-  String _status(BuildContext context) {
-    final locale = Localizations.localeOf(context).toLanguageTag();
-    final time = DateFormat.Hm(locale).format(record.createdAt.toLocal());
-    final note = switch (record.status) {
-      PortyActionStatus.undone => 'porty_activity_undone'.tr(),
-      PortyActionStatus.undoFailed => 'porty_undo_changed'.tr(),
-      PortyActionStatus.done when record.neverUndoable =>
-        'porty_undo_not_possible'.tr(),
-      PortyActionStatus.done when !record.canUndo(now) =>
-        'porty_activity_undo_expired'.tr(),
-      PortyActionStatus.done => null,
-    };
-    return note == null ? time : '$time · $note';
-  }
+  final String title;
+  final String subtitle;
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.customColors;
     final tt = Theme.of(context).textTheme;
-    final label = record.labelKey.tr(namedArgs: record.namedArgs);
     return ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 56),
       child: Padding(
@@ -225,7 +268,7 @@ class _ActionRow extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    label,
+                    title,
                     style: tt.bodyLarge?.copyWith(
                       color: colors.textPrimary,
                       fontWeight: FontWeight.w500,
@@ -234,7 +277,7 @@ class _ActionRow extends StatelessWidget {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    _status(context),
+                    subtitle,
                     style: tt.bodySmall?.copyWith(
                       color: colors.textSecondary,
                       fontFeatures: const [FontFeature.tabularFigures()],
@@ -243,8 +286,86 @@ class _ActionRow extends StatelessWidget {
                 ],
               ),
             ),
-            if (canUndo)
-              TextButton(
+            if (trailing != null) trailing!,
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Las revisiones sin nada para avisar de la semana, en una línea.
+class _SilentRow extends StatelessWidget {
+  const _SilentRow({required this.entry});
+
+  final _SilentEntry entry;
+
+  @override
+  Widget build(BuildContext context) {
+    final checked = entry.checked;
+    final title =
+        checked > 0
+            ? 'porty_activity_silent_group'.plural(checked)
+            : 'porty_activity_silent_group_unknown'.tr();
+    return _RowShell(
+      title: title,
+      subtitle: 'porty_activity_silent_runs'.plural(entry.runs.length),
+    );
+  }
+}
+
+class _ItemRow extends StatelessWidget {
+  const _ItemRow({
+    required this.item,
+    required this.now,
+    required this.canUndo,
+    required this.busy,
+    required this.onUndo,
+  });
+
+  final PortyActivityItem item;
+  final DateTime now;
+  final bool canUndo;
+  final bool busy;
+  final VoidCallback onUndo;
+
+  /// El texto de la fila; clave sin texto: uno genérico.
+  String _label() {
+    if (item.isChat) {
+      final text = item.labelKey.tr(namedArgs: item.namedArgs);
+      return text == item.labelKey
+          ? 'porty_activity_action_generic'.tr()
+          : text;
+    }
+    return PortyRunLabels.known.contains(item.labelKey)
+        ? item.labelKey.tr()
+        : 'porty_activity_run_generic'.tr();
+  }
+
+  /// Hora y, si corresponde, cómo quedó.
+  String _status(BuildContext context) {
+    final when = _when(context, item.at, now);
+    final note = switch (item.status) {
+      'undone' => 'porty_activity_undone'.tr(),
+      'undo_failed' => 'porty_undo_changed'.tr(),
+      'done' when item.isChat && !canUndo && item.undoUntil == null =>
+        'porty_undo_not_possible'.tr(),
+      'done' when item.isChat && !canUndo => 'porty_activity_undo_expired'.tr(),
+      _ => null,
+    };
+    return note == null ? when : '$when · $note';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.customColors;
+    final tt = Theme.of(context).textTheme;
+    return _RowShell(
+      title: _label(),
+      subtitle: _status(context),
+      trailing:
+          canUndo
+              ? TextButton(
                 onPressed: busy ? null : onUndo,
                 style: TextButton.styleFrom(
                   foregroundColor: colors.textPrimary,
@@ -268,10 +389,8 @@ class _ActionRow extends StatelessWidget {
                     ),
                   ],
                 ),
-              ),
-          ],
-        ),
-      ),
+              )
+              : null,
     );
   }
 }

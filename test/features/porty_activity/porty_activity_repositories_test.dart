@@ -78,6 +78,71 @@ void main() {
       expect(repo.list(), throwsA(isA<PortyActivityRequestFailed>()));
     });
 
+    test(
+      'listActivity reads the view with explicit columns, newest first',
+      () async {
+        http.respond =
+            (_) => SupabaseHttpFake.ok([
+              {
+                'id': 'r1',
+                'at': '2026-12-09T08:00:00Z',
+                'source': 'background',
+                'kind': 'heartbeat',
+                'label_key': 'activity_run_silent',
+                'label_args': {'items': 4},
+                'status': 'silent',
+                'reason': 'no_signal',
+                'undoable': false,
+                'undo_until': null,
+              },
+              {'id': 'broken'},
+              {
+                'id': 'a1',
+                'at': '2026-12-09T07:00:00Z',
+                'source': 'chat',
+                'kind': 'alert',
+                'label_key': 'porty_action_alert_create',
+                'label_args': {'ticker': 'MELI'},
+                'status': 'done',
+                'reason': null,
+                'undoable': true,
+                'undo_until': '2026-12-16T07:00:00Z',
+              },
+            ]);
+        final list = await repo.listActivity();
+        expect(list.map((i) => i.id), ['r1', 'a1']);
+        expect(list.first.isSilentRun, isTrue);
+        expect(list.first.itemsChecked, 4);
+        expect(list.last.undoable, isTrue);
+        expect(list.last.undoUntil, DateTime.utc(2026, 12, 16, 7));
+        final req = http.requests.single;
+        expect(req.path, 'porty_activity');
+        expect(req.url.queryParameters['select'], isNot('*'));
+        expect(req.url.queryParameters['select'], contains('label_key'));
+        expect(req.url.queryParameters['select'], isNot(contains('user_id')));
+        expect(req.url.queryParameters['order'], startsWith('at.desc'));
+        expect(req.url.queryParameters['limit'], '100');
+      },
+    );
+
+    test('listActivity failure is typed and no session is empty', () async {
+      http.respond = (_) => SupabaseHttpFake.error('XX000', status: 500);
+      expect(repo.listActivity(), throwsA(isA<PortyActivityRequestFailed>()));
+      final out = PortyActivityRepository(
+        client: () => http.client,
+        userId: () => null,
+      );
+      expect(await out.listActivity(), isEmpty);
+    });
+
+    test('actionById reads the full action', () async {
+      http.respond = (_) => SupabaseHttpFake.ok(_action());
+      final r = await repo.actionById('a1');
+      expect(r?.undo, isNotNull);
+      expect(http.requests.single.path, 'porty_actions');
+      expect(http.requests.single.url.queryParameters['id'], 'eq.a1');
+    });
+
     test('insert posts the draft and returns the saved row', () async {
       http.respond = (_) => SupabaseHttpFake.ok(_action(), status: 201);
       final saved = await repo.insert(_draft());

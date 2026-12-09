@@ -3,6 +3,7 @@ import 'package:portfolio_assistant/features/assistant/services/porty_undo_execu
 import 'package:portfolio_assistant/features/porty_activity/data/porty_activity_repository.dart';
 import 'package:portfolio_assistant/features/porty_activity/domain/porty_action_record.dart';
 import 'package:portfolio_assistant/features/porty_activity/domain/porty_action_undoer.dart';
+import 'package:portfolio_assistant/features/porty_activity/domain/porty_activity_item.dart';
 import 'package:portfolio_assistant/features/product_events/data/product_events.dart';
 
 /// Desde dónde se tocó "Deshacer" (prop `source` de
@@ -20,13 +21,19 @@ final portyActionUndoerProvider = Provider<PortyActionUndoer?>(
 class PortyActivityState {
   const PortyActivityState({
     this.records = const [],
+    this.items = const [],
     this.loaded = false,
     this.loadFailed = false,
     this.undoing = const {},
   });
 
-  /// Las más recientes primero.
+  /// Las acciones de esta sesión (recién aprobadas en el chat), con su
+  /// inverso. Las más recientes primero.
   final List<PortyActionRecord> records;
+
+  /// Lo que muestra "Lo que hizo Porty": acciones y corridas, de la vista.
+  /// Las más recientes primero.
+  final List<PortyActivityItem> items;
   final bool loaded;
   final bool loadFailed;
 
@@ -35,11 +42,13 @@ class PortyActivityState {
 
   PortyActivityState copyWith({
     List<PortyActionRecord>? records,
+    List<PortyActivityItem>? items,
     bool? loaded,
     bool? loadFailed,
     Set<String>? undoing,
   }) => PortyActivityState(
     records: records ?? this.records,
+    items: items ?? this.items,
     loaded: loaded ?? this.loaded,
     loadFailed: loadFailed ?? this.loadFailed,
     undoing: undoing ?? this.undoing,
@@ -64,18 +73,15 @@ class PortyActivityNotifier extends StateNotifier<PortyActivityState> {
   /// Hay con qué deshacer (si no, no se ofrece el botón).
   bool get canUndo => _undoer != null;
 
-  bool canUndoRecord(PortyActionRecord r) =>
-      canUndo && r.canUndo(_clock());
+  bool canUndoRecord(PortyActionRecord r) => canUndo && r.canUndo(_clock());
+
+  bool canUndoItem(PortyActivityItem i) => canUndo && i.canUndo(_clock());
 
   Future<void> load() async {
     try {
-      final records = await _repo.list();
+      final items = await _repo.listActivity();
       if (mounted) {
-        state = state.copyWith(
-          records: records,
-          loaded: true,
-          loadFailed: false,
-        );
+        state = state.copyWith(items: items, loaded: true, loadFailed: false);
       }
     } catch (_) {
       if (mounted) state = state.copyWith(loaded: true, loadFailed: true);
@@ -117,7 +123,8 @@ class PortyActivityNotifier extends StateNotifier<PortyActivityState> {
         await _repo.markUndone(record.id, ok: ok);
         _replace(
           record.copyWith(
-            status: ok ? PortyActionStatus.undone : PortyActionStatus.undoFailed,
+            status:
+                ok ? PortyActionStatus.undone : PortyActionStatus.undoFailed,
             undoneAt: _clock(),
           ),
         );
@@ -137,18 +144,54 @@ class PortyActivityNotifier extends StateNotifier<PortyActivityState> {
       result = PortyUndoResult.failed;
     } finally {
       if (mounted) {
-        state = state.copyWith(
-          undoing: {...state.undoing}..remove(record.id),
-        );
+        state = state.copyWith(undoing: {...state.undoing}..remove(record.id));
       }
     }
     return result;
   }
 
+  /// Deshace la acción de una fila de la lista: trae la acción completa (la
+  /// vista no expone el inverso) y sigue como [undo]. No tira.
+  Future<PortyUndoResult> undoItem(
+    PortyActivityItem item, {
+    required PortyUndoSource source,
+  }) async {
+    if (!item.isChat || state.undoing.contains(item.id)) {
+      return PortyUndoResult.failed;
+    }
+    var record = state.records.where((r) => r.id == item.id).firstOrNull;
+    if (record == null) {
+      if (mounted) {
+        state = state.copyWith(undoing: {...state.undoing, item.id});
+      }
+      try {
+        record = await _repo.actionById(item.id);
+      } catch (_) {
+        record = null;
+      } finally {
+        if (mounted) {
+          state = state.copyWith(undoing: {...state.undoing}..remove(item.id));
+        }
+      }
+      if (record == null || !record.canUndo(_clock())) {
+        return PortyUndoResult.failed;
+      }
+    }
+    return undo(record, source: source);
+  }
+
   void _replace(PortyActionRecord updated) {
     if (!mounted) return;
     state = state.copyWith(
-      records: [for (final r in state.records) r.id == updated.id ? updated : r],
+      items: [
+        for (final i in state.items)
+          i.id == updated.id
+              ? i.copyWith(status: updated.status.wire, undoable: false)
+              : i,
+      ],
+      records: [
+        for (final r in state.records) r.id == updated.id ? updated : r,
+      ],
     );
   }
 }

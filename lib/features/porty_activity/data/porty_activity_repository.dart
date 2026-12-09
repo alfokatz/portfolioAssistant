@@ -1,6 +1,7 @@
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:portfolio_assistant/config/supabase/supabase_client_provider.dart';
 import 'package:portfolio_assistant/features/porty_activity/domain/porty_action_record.dart';
+import 'package:portfolio_assistant/features/porty_activity/domain/porty_activity_item.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 sealed class PortyActivityFailure implements Exception {
@@ -31,6 +32,12 @@ class PortyActivityRepository {
   final String? Function()? _userId;
 
   static const _table = 'porty_actions';
+  static const _view = 'porty_activity';
+
+  /// Columnas de la vista que usa la app (nunca `select()` a secas).
+  static const _viewColumns =
+      'id, at, source, kind, label_key, label_args, status, reason, '
+      'undoable, undo_until';
 
   /// Cuántas se traen (la retención es de 365 días).
   static const pageSize = 100;
@@ -58,6 +65,42 @@ class PortyActivityRepository {
       ].whereType<PortyActionRecord>().toList();
     } catch (_) {
       // PostgrestException o falla de red.
+      throw const PortyActivityRequestFailed();
+    }
+  }
+
+  /// Lo que Porty hizo: acciones del chat y corridas de fondo juntas, de la
+  /// vista `porty_activity` (RLS filtra por usuario). Las más recientes
+  /// primero. Sin sesión, nada.
+  Future<List<PortyActivityItem>> listActivity({int limit = pageSize}) async {
+    final client = _signedIn;
+    if (client == null) return const [];
+    try {
+      final rows = await client
+          .from(_view)
+          .select(_viewColumns)
+          .order('at', ascending: false)
+          .limit(limit);
+      return [
+        for (final r in rows)
+          PortyActivityItem.fromRow(Map<String, dynamic>.from(r)),
+      ].whereType<PortyActivityItem>().toList();
+    } catch (_) {
+      throw const PortyActivityRequestFailed();
+    }
+  }
+
+  /// La acción completa (con su inverso) para deshacerla desde la lista, que
+  /// solo trae la vista. `null` si no está.
+  Future<PortyActionRecord?> actionById(String id) async {
+    final client = _signedIn;
+    if (client == null) throw const PortyActivityUnavailable();
+    try {
+      final row = await client.from(_table).select().eq('id', id).maybeSingle();
+      return row == null
+          ? null
+          : PortyActionRecord.fromRow(Map<String, dynamic>.from(row));
+    } catch (_) {
       throw const PortyActivityRequestFailed();
     }
   }
