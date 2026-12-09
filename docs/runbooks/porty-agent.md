@@ -194,3 +194,24 @@ Contrato para la app: `docs/superpowers/specs/2026-12-09-porty-agenda-contrato.m
   - Las fallas del juez se convierten a mano en casos de `test/evals/` (rutina semanal de assistant-dev). El juez real no corre en tests (`tests/porty_eval_test.ts` usa un `fetch` falso).
 - **Deploy (solo con OK del usuario):** `db push` de las dos migraciones nuevas y `functions deploy porty-agent`.
 - **Verificación:** `SERVICE_ROLE_KEY=dummy ANON_KEY=dummy deno test -A tests/porty_eval_test.ts tests/porty_heartbeat_test.ts tests/porty_agent_test.ts`; SQL en PGlite: `porty_heartbeat_dedup_db_test.sql`, `porty_activity_db_test.sql` (más los anteriores).
+
+## Ola 2: dreaming semanal (F6)
+
+Contrato para la app: sección 13 de `docs/superpowers/specs/2026-12-09-porty-agenda-contrato.md`. Migración `20261209102000_porty_dreaming.sql` (sin `db push`). Flag `porty_dreaming` en 0 %; fase `dreaming` de `porty_agent_guard`.
+
+| Qué | Dónde |
+|---|---|
+| Claim, `dream_apply`, `dream_undo`, `agent_dream_finish`, trigger de estilo, vista, cron | `supabase/migrations/20261209102000_porty_dreaming.sql` |
+| Runner, guardas deterministas | `supabase/functions/porty-agent/dream.ts` (job `dream` en `handler.ts`) |
+| Prompt y esquema | `_shared/porty_agent/prompts.ts` (`dreamSystemPrompt`, `DREAM_SCHEMA`) |
+| Tests | `tests/porty_dream_test.ts`, `supabase/tests/porty_dreaming_db_test.sql` |
+
+- **Cuándo corre:** cron `porty-agent-dream` (`*/10 7-9 * * 0`, domingos 07:00 a 09:50 UTC, solo si el flag tiene a alguien). Cada pasada reclama hasta 50 usuarios con lease de 5 min y reintenta los de lease vencido (3 intentos). Una corrida `dream` por usuario y semana (`due_at` = domingo 00:00 UTC; `unique (kind, source_id, due_at)`).
+- **Elegibles:** `_rollout_on('porty_dreaming')` y (episodio en 7 días, o feedback `assistant_feedback` en `product_events` en 7 días, o 40+ memorias). Todos los planes; el gasto entra en `agent_budget_status` (sin cupo: `skipped/budget`). Interruptor, `model_calls` y cortacircuito del plan se respetan (`skipped/kill_switch|breaker_open`).
+- **Qué ve el modelo:** memorias (`m1`..`m60` con `category`, `source`, texto sin datos personales), hasta 10 resúmenes de episodios, conteo de feedback por motivo y estilo actual. Nunca ids reales, user id ni cartera. Salida validada con guardas deterministas (nunca `source = 'user'`, <= 10 ops, ids existentes, `content` <= 280 con PII, compliance, instrucciones y números nuevos, merge 2-4 de la misma categoría, estilo intacto con `style_source = 'user'`); `dream_apply` las vuelve a verificar en la base y es todo o nada.
+- **Deshacer:** imagen previa en `porty_runs.undo` (<= 14 KB por chequeo propio, 16 KB por constraint), ventana de 7 días (`undo_until`); el claim borra el `undo` vencido (es texto de memorias). Si al deshacer no entran las memorias por el tope de 60, `user_memory_limit_reached` y no se aplica nada.
+- **Reintento:** una corrida que ya gastó no vuelve a llamar al modelo (queda `failed/error`).
+- **Apagar:** `update app_config set value = '{"percent": 0, "users": []}' where key = 'porty_dreaming'` (el cron deja de llamar), o `agent_guard.features.dreaming = false`. Lo ya aplicado se puede deshacer igual 7 días (`dream_undo` no mira el flag).
+- **Deploy (solo con OK del usuario):** `db push` de la migración y `functions deploy porty-agent`. Para prender: subir `porty_dreaming` de a poco y mirar `porty_agent_weekly_metrics` (kind `dream`: `cost_per_user_usd`, `silent_rate`).
+- **Costo:** una llamada por usuario elegible por semana (~1-2 k tokens de entrada con `gpt-6-luna`); verificar con las métricas antes de subir el porcentaje.
+- **Verificación:** `SERVICE_ROLE_KEY=dummy ANON_KEY=dummy deno test -A tests/porty_dream_test.ts tests/porty_agent_test.ts tests/porty_heartbeat_test.ts tests/porty_eval_test.ts`; SQL en PGlite: `porty_dreaming_db_test.sql` (y `porty_activity_db_test.sql`, la vista se redefine).

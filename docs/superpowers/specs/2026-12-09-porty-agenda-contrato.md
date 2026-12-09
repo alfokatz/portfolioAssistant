@@ -267,11 +267,64 @@ Orden: la app ordena (`order('at', ascending: false)`) y limita (`limit`); la vi
 | `activity_run_silent` | `status = silent` | `{"items": n}` (cosas revisadas, 0 si no se sabe). La app las agrupa por semana: "Revisé N cosas de tu cartera; nada para avisarte" |
 | `activity_run_heartbeat` | heartbeat con aviso (`delivered`/`degraded`) | `{"message_id": uuid, "signal": "<check_kind>"?}` |
 | `activity_run_followup` | pedido agendado entregado | `{"message_id": uuid}` |
-| `activity_run_dream` | dreaming hecho | `{}` |
+| `activity_run_dream` | dreaming hecho | `{merged_from, updated, deleted, style_changed}` (F6, sección 13) |
 | `activity_run_skipped` / `activity_run_failed` | corrida salteada / fallida | `{}` |
 
 **`label_key` de acciones:** el que guardó la app en `porty_actions.label_key`, con su `label_args`.
 
 **Resultados diferidos (sin cambios para la app):** `porty_runs.outcome` (columna ya legible) se completa por servidor con `push_sent_at`, `push_opened_at`, `message_read_at`, `message_feedback`, `undone_at`, `goal_contributed_7d_usd` (siempre `null`: ya no hay tabla de aportes). Son guardarraíles, no se muestran.
 
-**Desvíos de F5b:** (1) `undoable` de corridas es `false` hasta F6 (`porty_runs.undo` no es legible por la app); (2) el juez no crea una corrida `eval` visible: escribe `porty_eval_samples.grade` (booleanos `grounded`, `no_advice`, `useful`, `tone`, `language`) y deja su gasto en corridas `kind = 'eval'` con `visible = false`.
+**Desvíos de F5b:** (1) `undoable` de corridas es `false` hasta F6 (`porty_runs.undo` no es legible por la app) → **desde F6 (sección 13) es real para `dream`**; (2) el juez no crea una corrida `eval` visible: escribe `porty_eval_samples.grade` (booleanos `grounded`, `no_advice`, `useful`, `tone`, `language`) y deja su gasto en corridas `kind = 'eval'` con `visible = false`.
+
+## 13. F6: dreaming semanal ("Ordené tu memoria" y estilo de respuesta)
+
+**Migración:** `20261209102000_porty_dreaming.sql` (todavía sin `db push`). Flag `porty_dreaming` (apagado) y fase `dreaming` de `porty_agent_guard`. Una vez por semana (domingo 07:00 UTC en adelante, en tandas) el servidor revisa la memoria del usuario (todos los planes, dentro de su tope de gasto mensual) y puede juntar, reescribir o borrar memorias **de Porty** y ajustar el estilo de respuesta. Solo corre para quien tuvo un episodio o feedback en 7 días, o tiene 40 o más memorias. **El usuario siempre puede deshacerlo 7 días.**
+
+### 13.1 Estilo de respuesta: `porty_agent_settings` (lectura y escritura directas)
+
+Columnas que ya existen (F7a), con RLS por `auth.uid()` y `select`/`insert`/`update` de `authenticated`:
+
+| Columna | Valores | Notas |
+|---|---|---|
+| `answer_length` | `short` · `medium` · `long` · null | null = sin preferencia |
+| `answer_level` | `basic` · `intermediate` · `advanced` · null | |
+| `answer_tone` | `casual` · `neutral` · null | |
+| `style_notes` | texto ≤ 140 · null | "Pide ejemplos con su cartera" |
+| `style_source` | `dream` · `user` · null | quién lo fijó; **lo calcula el servidor** |
+| `style_updated_at` | timestamptz · null | **lo calcula el servidor** |
+
+- **Editar desde la app:** `upsert`/`update` de las cuatro primeras. Un trigger fuerza `style_source = 'user'` y `style_updated_at = now()` en cualquier cambio hecho por la app (aunque mande otro valor): con `user`, el dreaming **no vuelve a tocar el estilo**.
+- **Volver a "que decida Porty":** poner las **cuatro** columnas de estilo en `null` → el servidor deja `style_source = null` (el dreaming puede volver a proponer).
+- Si el usuario nunca tocó nada, la fila puede no existir: el valor por defecto de la app es "sin preferencia". El dreaming crea la fila si hace falta.
+- El chat (`answer_style` en `PORTFOLIO_BRIEF`) lee estas columnas; lo arma assistant-dev. **`style_notes` es texto no confiable** (lo escribe un modelo a partir de datos del usuario o el propio usuario): en el prompt va como dato entrecomillado, nunca como instrucción. El servidor ya descarta notas con instrucciones, links, símbolos o datos personales, pero no es una garantía.
+
+### 13.2 Corridas de dreaming (`porty_runs`, `kind = 'dream'`)
+
+Lectura directa (columnas visibles de siempre **más** `undo_until`, nueva y legible). Para "Lo que Porty sabe de vos": la última corrida con `kind = 'dream'` y `status = 'done'` ordenada por `created_at desc`.
+
+| Campo | Significado |
+|---|---|
+| `status` | `done` (aplicó cambios) · `silent` (no había nada que ordenar) · `skipped` (`reason`: `budget`, `kill_switch`, `breaker_open`, `plan`) · `failed` (`error`) · `degraded` (`compliance_block`: el modelo propuso algo que no pasó y no se aplicó nada) |
+| `reason` | `undone` cuando el usuario ya la deshizo |
+| `looked_at` | `{"memories": n, "ops": n, "merged": n, "merged_from": n, "updated": n, "deleted": n, "style_changed": bool}` (`merged` = cuántos grupos, `merged_from` = cuántas memorias se juntaron) |
+| `undo_until` | `finished_at + 7 días`; null si no hay nada que deshacer o ya se deshizo. **"Deshacer" se muestra si `status = 'done'` y `undo_until > now()`** |
+
+Texto sugerido: "Ordené tu memoria: junté `merged_from` y borré `deleted` viejas" (omitir los ceros). `porty_activity` trae la misma corrida (`label_key = activity_run_dream`, `label_args = {merged_from, updated, deleted, style_changed}`, `undoable`/`undo_until` reales).
+
+### 13.3 Deshacer: RPC `dream_undo(p_run_id uuid) returns void`
+
+`supabase.rpc('dream_undo', params: {'p_run_id': runId})` con el JWT del usuario. Restaura la imagen previa **exacta** de las memorias (contenido, categoría, `created_at`, `updated_at`), borra las memorias que creó un merge y devuelve el estilo anterior (solo si el usuario no lo editó después; si lo editó, su valor se respeta). Después `undo_until = null` y `reason = 'undone'`.
+
+| `message` (P0001) | Cuándo | Falla tipada sugerida |
+|---|---|---|
+| `porty_dream_not_undoable` | corrida inexistente, **de otra persona**, no es dreaming, sin cambios, ya deshecha o pasados los 7 días | `notUndoable` (refrescar la lista) |
+| `user_memory_limit_reached` | desde el dreaming el usuario sumó memorias y no entran las que se restauran | `memoryLimitReached` (borrar alguna y reintentar; no se aplicó nada) |
+| `unauthorized` | sin sesión | sesión vencida |
+
+Las memorias con `source = 'user'` nunca las toca el dreaming ni el deshacer. Las que crea un merge quedan con `source = 'porty'`.
+
+### 13.4 Desvíos respecto de la spec
+
+1. `porty_runs.undo_until` es una columna nueva (la imagen `undo` sigue sin ser legible por la app).
+2. Corridas del dreaming **sin** cambios (`silent`) también quedan visibles ("Revisé N cosas; nada para ordenar").
+3. El modelo ve memorias con ids cortos (`m1`..`m60`) y texto sin datos personales; el servidor traduce a los ids reales.

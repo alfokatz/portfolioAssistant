@@ -79,6 +79,15 @@ class FakeStore implements AgentStore {
     this.outcomesCalls = (this.outcomesCalls ?? 0) + 1;
     return Promise.resolve(0);
   }
+  claimDream() {
+    return Promise.resolve([]);
+  }
+  dreamApply() {
+    return Promise.reject(new Error("no dream here"));
+  }
+  dreamFinish() {
+    return Promise.resolve();
+  }
   evalCollect() {
     return Promise.resolve(0);
   }
@@ -162,8 +171,8 @@ Deno.test("cron: sin secreto 401; job desconocido se ignora; método", async () 
   assertEquals((await handle(req("tick", null), depsFor(), () => s)).status, 401);
   assertEquals((await handle(req("tick", "mal"), depsFor(), () => s)).status, 401);
   assertEquals((await handle(new Request("http://x", { method: "GET" }), depsFor(), () => s)).status, 405);
-  const r = await handle(req("dream"), depsFor(), () => s);
-  assertEquals(await r.json(), { status: "ignored", job: "dream" });
+  const r = await handle(req("nightly"), depsFor(), () => s);
+  assertEquals(await r.json(), { status: "ignored", job: "nightly" });
 });
 
 Deno.test("guardas: interruptor o fase apagada, o guarda ilegible: no se reclama nada", async () => {

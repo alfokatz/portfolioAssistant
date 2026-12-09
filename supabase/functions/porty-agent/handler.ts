@@ -2,7 +2,7 @@
 // Spec: docs/superpowers/specs/2026-12-09-porty-agente-base.md (F4a, F7b) y
 // docs/runbooks/porty-agent.md.
 //
-//   POST /functions/v1/porty-agent   (x-cron-secret)   body {"job": "tick" | "daily" | "heartbeat" | "eval"}
+//   POST /functions/v1/porty-agent   (x-cron-secret)   body {"job": "tick" | "daily" | "heartbeat" | "eval" | "dream"}
 //
 // tick: reclama las ocurrencias vencidas y, por cada una: plan -> guardas ->
 // datos reales -> texto de plantilla (compliance) -> detalle del modelo solo si
@@ -12,6 +12,8 @@
 // heartbeat: reclama la ventana semanal/diaria de cada usuario habilitado y mira
 // lo que vigila (`porty_watch_items`); sin señal no manda nada (F4b).
 // eval: juez semanal sobre una muestra (F5b); solo con `agent_guard.evals` prendido.
+// dream: dreaming semanal (F6, domingos en tandas): ordena la memoria y ajusta el
+// estilo de respuesta; solo con `agent_guard.dreaming` prendido (ver `dream.ts`).
 // Sin interruptor general (`agent_guard.enabled` + fase `followups` o
 // `heartbeat`), no reclama.
 
@@ -38,6 +40,7 @@ import {
 } from "../_shared/porty_agent/templates.ts";
 import { computeInputs, localDay, type QuoteLite, scopeFor, symbolsFor, validateDetail } from "./checks.ts";
 import { buildDelivery, reviewBuilt } from "./deliver.ts";
+import { type DreamOutcome, processDream } from "./dream.ts";
 import { runEval } from "./eval.ts";
 import {
   type EarningsSoon,
@@ -276,7 +279,7 @@ export async function handle(
   } catch {
     return typedError(400, "invalid_body", "Body is not valid JSON");
   }
-  if (job !== "tick" && job !== "daily" && job !== "heartbeat" && job !== "eval") return json(200, { status: "ignored", job });
+  if (job !== "tick" && job !== "daily" && job !== "heartbeat" && job !== "eval" && job !== "dream") return json(200, { status: "ignored", job });
 
   const store = storeFor(deps);
   const guard = await store.guard();
@@ -284,6 +287,8 @@ export async function handle(
     ? guard?.features.heartbeat
     : job === "eval"
     ? guard?.features.evals
+    : job === "dream"
+    ? guard?.features.dreaming
     : guard?.features.followups;
   if (!guard || !guard.enabled || !phaseOn) {
     log({ event: "skipped", job, reason: "kill_switch" });
@@ -294,6 +299,16 @@ export async function handle(
     const summary = await runEval(store, deps);
     log({ event: "done", job, ...summary });
     return json(200, { status: "ok", job, ...summary });
+  }
+
+  if (job === "dream") {
+    const dr: Record<DreamOutcome | "claimed", number> = { claimed: 0, applied: 0, silent: 0, skipped: 0, degraded: 0, error: 0 };
+    for (const item of await store.claimDream(handlerConfig.claimLimit, handlerConfig.leaseSeconds)) {
+      dr.claimed++;
+      dr[await processDream(store, deps, item)]++;
+    }
+    log({ event: "done", job, ...dr });
+    return json(200, { status: "ok", job, ...dr });
   }
 
   if (job === "heartbeat") {

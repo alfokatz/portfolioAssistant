@@ -55,6 +55,34 @@ export type EvalSample = {
 
 export type EvalGrade = { grounded: boolean; no_advice: boolean; useful: boolean; tone: boolean; language: boolean };
 
+/// Corrida de dreaming reclamada (`agent_claim_dream`). Los textos salen tal cual
+/// están guardados: se limpian de datos personales antes del modelo (`dream.ts`).
+export type DreamItem = {
+  run_id: string;
+  user_id: string;
+  kind: "dream";
+  due_at: string;
+  attempt: number;
+  tier: string;
+  locale: "es" | "en";
+  /// Gasto que esta corrida ya hizo (un reintento no vuelve a pagar).
+  spent_usd: number;
+  memories: { id: string; category: string; content: string; source: "porty" | "user" }[];
+  episodes: string[];
+  feedback: { useful: number; not_it: number; reasons: Record<string, number> } | null;
+  style: { length: string | null; level: string | null; tone: string | null; notes: string | null; source: "dream" | "user" | null } | null;
+};
+
+export type DreamApplyResult = {
+  status: "done" | "silent";
+  applied: number;
+  merged: number;
+  merged_from: number;
+  updated: number;
+  deleted: number;
+  style_changed: boolean;
+};
+
 export type EventSchedule = { schedule_id: string; user_id: string; ticker: string; since: string };
 
 export type FinishResult = {
@@ -67,7 +95,7 @@ export type FinishResult = {
 
 export interface AgentStore {
   guard(): Promise<AgentGuard | null>;
-  decision(userId: string, feature?: "followups" | "heartbeat"): Promise<GuardDecision>;
+  decision(userId: string, feature?: "followups" | "heartbeat" | "dreaming"): Promise<GuardDecision>;
   claim(limit: number, leaseSeconds: number): Promise<ClaimedItem[]>;
   eventSchedules(): Promise<EventSchedule[]>;
   claimEvent(scheduleId: string, day: string, leaseSeconds: number): Promise<ClaimedItem | null>;
@@ -87,6 +115,12 @@ export interface AgentStore {
   evalPending(limit: number): Promise<EvalSample[]>;
   /// Guarda la nota (o solo el gasto si el juez falló: [grade] null). false = ya estaba hecho esta semana.
   evalRecord(sampleId: string, grade: EvalGrade | null, model: string, usage: Usage, costUsd: number): Promise<boolean>;
+  /// Job `dream`: reclama las corridas de la semana (nuevas y reintentos con lease vencido).
+  claimDream(limit: number, leaseSeconds: number): Promise<DreamItem[]>;
+  /// Aplica en una transacción (`dream_apply`); lanza si la base rechaza algo (no se aplica nada).
+  dreamApply(userId: string, runId: string, ops: unknown[], style: unknown | null): Promise<DreamApplyResult>;
+  /// Cierra una corrida sin cambios de memoria.
+  dreamFinish(runId: string, status: "silent" | "skipped" | "failed" | "degraded", reason: string | null, looked: Record<string, unknown>): Promise<void>;
   price(model: string): Promise<ModelPrice>;
   spend(runId: string, model: string, usage: Usage, costUsd: number): Promise<void>;
   deliver(runId: string, message: MessagePayload, push: PushPayload | null): Promise<{ messageId: string; pushed: boolean }>;
@@ -101,6 +135,20 @@ export function supabaseStore(db: SupabaseClient): AgentStore {
   return {
     guard: () => readGuard(db),
     decision: (userId, feature = "followups") => checkAgent(db, userId, feature),
+    async claimDream(limit, leaseSeconds) {
+      const { data, error } = await db.rpc("agent_claim_dream", { p_limit: limit, p_lease_seconds: leaseSeconds });
+      fail("claimDream", error);
+      return (data ?? []) as DreamItem[];
+    },
+    async dreamApply(userId, runId, ops, style) {
+      const { data, error } = await db.rpc("dream_apply", { p_user_id: userId, p_run_id: runId, p_ops: ops, p_style: style });
+      fail("dreamApply", error);
+      return data as DreamApplyResult;
+    },
+    async dreamFinish(runId, status, reason, looked) {
+      const { error } = await db.rpc("agent_dream_finish", { p_run_id: runId, p_status: status, p_reason: reason, p_looked: looked });
+      fail("dreamFinish", error);
+    },
     async claim(limit, leaseSeconds) {
       const { data, error } = await db.rpc("agent_claim_due", { p_limit: limit, p_lease_seconds: leaseSeconds });
       fail("claim", error);

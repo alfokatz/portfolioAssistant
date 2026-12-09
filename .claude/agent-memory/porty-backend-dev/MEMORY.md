@@ -31,3 +31,7 @@
 - Vistas `security_invoker = on` sobre tablas con grants por columna: la vista solo puede nombrar columnas que `authenticated` ya lee (en `porty_runs` no `undo`/`cost_usd`); `anon` falla por las tablas de abajo. Test: `select cost_usd from vista` debe dar 42703.
 - Gasto de plataforma sin usuario (juez de evals): registrarlo como `porty_runs` `kind='eval'` invisible con el `user_id` de la muestra (unique kind+source+due_at = una por semana) y excluirlo de `agent_budget_status`; `agent_guard` lo suma al cortacircuito solo.
 - Topes de cadencia: deduplicar por una ventana de tiempo propia (`due_at > now - 20h`), no por la clave `due_at` exacta, si esa clave depende de una columna editable por el usuario (zona horaria).
+- `jsonb_typeof(x -> 'k') <> 'string'` da NULL (no entra al if) si la clave falta: usar `is distinct from` al validar jsonb de entrada.
+- Triggers que dependen de quién escribe (estilo `user` vs `dream`): marcar la transacción con `set_config('porty.dream_mode', 'apply'|'restore', true)` desde la RPC security definer; en tests de una sola transacción `now()` es constante (simular dos corridas editando el `applied_at` de la imagen).
+- `before insert` con límite (`enforce_user_memory_limit`) corre aunque haya `on conflict`: al restaurar filas, separar update (existentes) de insert (borradas).
+- `deno test` viejos que usan un job como "desconocido" (`dream`) se rompen al volverlo válido: buscar `ignored` en tests/porty_agent_test.ts.

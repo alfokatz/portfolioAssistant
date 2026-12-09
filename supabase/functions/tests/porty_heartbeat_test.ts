@@ -328,6 +328,15 @@ class HbStore implements AgentStore {
     this.outcomesCalls = (this.outcomesCalls ?? 0) + 1;
     return Promise.resolve(0);
   }
+  claimDream() {
+    return Promise.resolve([]);
+  }
+  dreamApply() {
+    return Promise.reject(new Error("no dream here"));
+  }
+  dreamFinish() {
+    return Promise.resolve();
+  }
   evalCollect() {
     return Promise.resolve(0);
   }
