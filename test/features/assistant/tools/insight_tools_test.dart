@@ -272,4 +272,78 @@ void main() {
       );
     });
   });
+
+  group('tarjetas: solo con status ok', () {
+    test('needs_input, failed, empty o invalid no arman tarjeta', () {
+      final ctx = _ctx();
+      for (final status in [
+        'needs_input',
+        'failed',
+        'empty',
+        'invalid',
+        'locked',
+      ]) {
+        for (final tool in InsightTools.names) {
+          final outcome = TurnOutcome([
+            ToolCallRecord(name: tool, args: {}, result: {'status': status}),
+          ]);
+          expect(
+            AssistantTurnPolicy.dataCardsFor(outcome, ctx),
+            isEmpty,
+            reason: '$tool/$status',
+          );
+        }
+      }
+    });
+
+    test('un ok viejo no vale si la última llamada del tool falló', () async {
+      final ctx = _ctx(question: '¿y si sumo US\$ 500 de AAPL?');
+      final ok = await _run(SimulateHoldingChangeTool(ctx), {
+        'ticker': 'AAPL',
+        'side': 'add',
+        'amount_usd': 500,
+      });
+      final outcome = TurnOutcome([
+        ToolCallRecord(name: 'simulate_holding_change', args: {}, result: ok),
+        const ToolCallRecord(
+          name: 'simulate_holding_change',
+          args: {},
+          result: {'status': 'needs_input'},
+        ),
+      ]);
+      expect(AssistantTurnPolicy.dataCardsFor(outcome, ctx), isEmpty);
+    });
+
+    test('un turno sin tools nuevas no trae tarjetas ni tapa la muestra', () {
+      final outcome = TurnOutcome(const [
+        ToolCallRecord(name: 'get_quote', args: {}, result: {'status': 'ok'}),
+      ]);
+      expect(AssistantTurnPolicy.dataCardsFor(outcome, _ctx()), isEmpty);
+      expect(AssistantTurnPolicy.offersSample(outcome), isTrue);
+    });
+  });
+
+  group('planes (ownPortfolio: todos ven lo propio)', () {
+    for (final tier in SubscriptionTier.values) {
+      test('xray y dividendos sobre lo propio con ${tier.name}', () async {
+        final ctx = _ctx(
+          tier: tier,
+          summary: _summary([('XLF', 10), ('JPM', 2)]),
+          yahoo: FakeYahooProxy(results: {'XLF': etfQuoteSummary()}),
+        );
+        expect((await _run(GetPortfolioXrayTool(ctx)))['status'], 'ok');
+        final sim = await _run(
+          SimulateHoldingChangeTool(
+            _ctx(
+              tier: tier,
+              summary: _summary([('JPM', 2)]),
+              question: '¿y si sumo US\$ 500 de JPM?',
+            ),
+          ),
+          {'ticker': 'JPM', 'side': 'add', 'amount_usd': 500},
+        );
+        expect(sim['status'], 'ok');
+      });
+    }
+  });
 }

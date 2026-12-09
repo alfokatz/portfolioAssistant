@@ -25,6 +25,7 @@ import 'package:portfolio_assistant/features/assistant/models/action_proposal.da
 import 'package:portfolio_assistant/features/porty_activity/domain/answer_feedback.dart';
 import 'package:portfolio_assistant/features/product_events/data/product_events.dart';
 import '../../subscription/paywall_test_harness.dart' show FakeProductEvents;
+import 'package:portfolio_assistant/features/assistant/models/porty_data_card.dart';
 import 'package:portfolio_assistant/features/assistant/models/portfolio_qa_message.dart';
 import 'package:portfolio_assistant/features/assistant/models/porty_screen_context.dart';
 import 'package:portfolio_assistant/features/assistant/providers/assistant_provider.dart';
@@ -256,11 +257,13 @@ class _Harness {
     this.episodeRows,
     this.agentSettings,
     this.dreaming,
+    this.extraOverrides = const [],
   }) : subscriptionRepo = _FakeSubscriptionRepository(tier, used: used),
        api = ScriptedOpenAi(script) {
     final tracker = AiUsageTracker(repository: subscriptionRepo);
     container = ProviderContainer(
       overrides: [
+        ...extraOverrides,
         if (nudge case final n?) ...[
           sharedPreferencesProvider.overrideWithValue(n.prefs),
           supabaseAuthServiceProvider.overrideWithValue(_Session()),
@@ -352,6 +355,7 @@ class _Harness {
   final List<PortyEpisode>? episodeRows;
   final PortyAgentSettings? agentSettings;
   final bool? dreaming;
+  final List<Override> extraOverrides;
   _FakeEpisodes? episodes;
   final FakeMarketTasteRepository? taste;
   final events = FakeProductEvents();
@@ -409,6 +413,7 @@ void main() {
     List<PortyEpisode>? episodeRows,
     PortyAgentSettings? agentSettings,
     bool? dreaming,
+    List<Override> extraOverrides = const [],
   }) {
     final h = _Harness(
       tier,
@@ -423,6 +428,7 @@ void main() {
       episodeRows: episodeRows,
       agentSettings: agentSettings,
       dreaming: dreaming,
+      extraOverrides: extraOverrides,
     );
     addTearDown(h.dispose);
     return h;
@@ -2026,6 +2032,84 @@ void main() {
       await pumpEventQueue();
 
       expect(h.lastAnswer.quotaNudgeRemaining, isNull);
+    });
+  });
+
+  // Tanda 3a: flags de las tools nuevas y O4 (la importación no deja texto).
+  group('tanda 3a: flags e importación desde el chat', () {
+    const newTools = [
+      'get_portfolio_xray',
+      'get_dividend_estimate',
+      'simulate_holding_change',
+      'offer_statement_import',
+    ];
+    final allOn = <Override>[
+      portyXrayEnabledProvider.overrideWith((_) async => true),
+      portyDividendsEnabledProvider.overrideWith((_) async => true),
+      portySimulateEnabledProvider.overrideWith((_) async => true),
+      portyChatImportEnabledProvider.overrideWith((_) async => true),
+    ];
+
+    List<String> toolNames(Map<String, dynamic> request) => [
+      for (final t in (request['tools'] as List))
+        (t as Map)['function']['name'] as String,
+    ];
+
+    test('flags off: no new tools are offered and no cards appear', () async {
+      final h = harness(SubscriptionTier.gold, [_answer('Hola')]);
+      await h.notifier.bootstrap();
+      await h.notifier.submitMessage('¿Cómo está mi cartera?');
+      final names = toolNames(h.api.requests.single);
+      for (final t in newTools) {
+        expect(names, isNot(contains(t)));
+      }
+      expect(h.lastAnswer.dataCards, isEmpty);
+    });
+
+    test('flags on: the new tools go after the existing ones', () async {
+      final h = harness(SubscriptionTier.free, [
+        _answer('Hola'),
+      ], extraOverrides: allOn);
+      await h.notifier.bootstrap();
+      await h.notifier.submitMessage('¿Cómo está mi cartera?');
+      final names = toolNames(h.api.requests.single);
+      expect(names, containsAll(newTools));
+      expect(
+        names.indexOf('get_portfolio_xray'),
+        greaterThan(names.indexOf('get_quote')),
+      );
+    });
+
+    test('import offer: finishing leaves no text in the next request (O4)', () async {
+      final h = harness(SubscriptionTier.free, [
+        _call('offer_statement_import', {}),
+        _answer('Tocá el botón.'),
+        _answer('Dale.'),
+      ], extraOverrides: allOn);
+      await h.notifier.bootstrap();
+      await h.notifier.submitMessage('Quiero importar mi resumen');
+      expect(h.lastAnswer.dataCards.single, isA<ImportOfferCard>());
+
+      h.notifier.importFinished(saved: 3);
+      final note = h.state.messages.last;
+      expect(note.localNote, isNotNull);
+      for (final props in h.events.of(ProductEvent.importFromChat)) {
+        expect(props.keys, everyElement(isIn(['status', 'capped'])));
+      }
+
+      await h.notifier.submitMessage('¿Y ahora?');
+      final sent = jsonEncode(h.api.requests.last['messages']);
+      expect(sent, isNot(contains(note.localNote!)));
+      expect(sent, isNot(contains('Importación terminada')));
+      expect(sent, isNot(contains('Import finished')));
+    });
+
+    test('cancelled import adds nothing to the chat', () async {
+      final h = harness(SubscriptionTier.free, [_answer('Hola')]);
+      await h.notifier.submitMessage('Hola');
+      final before = h.state.messages.length;
+      h.notifier.importFinished(saved: 0);
+      expect(h.state.messages.length, before);
     });
   });
 }
