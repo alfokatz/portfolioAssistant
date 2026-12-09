@@ -10,14 +10,21 @@
 // - `reminder` es texto del propio usuario (exento del filtro de contenido,
 //   H14): tiene que salir con el prefijo "Me pediste que te recuerde:", sin
 //   enlaces y con largos acotados.
+// - `goal_pace` (B6) es un texto fijo aprobado (O5): sale solo si título y
+//   cuerpo son literalmente los aprobados (sin montos ni nombre de meta) y pasa
+//   el filtro de contenido de push.
 // - El resto pasa por `checkMessage` con superficie `push` (R1-R8, R10, forma,
 //   números ⊆ facts con fecha, tickers ⊆ lo que el usuario tiene) y R8 sobre
 //   las cifras `private`.
 
 import {
   checkMessage,
+  checkText,
   type Fact,
+  GOAL_PACE_TEXT,
+  GOAL_PACE_TITLE,
   type Lang,
+  realReturnNamed,
   REMINDER_PREFIX,
 } from "../_shared/porty_agent/compliance.ts";
 
@@ -65,6 +72,19 @@ export function recheckPortyPush(data: Data | null | undefined): { ok: boolean; 
     if (URL_RE.test(title) || URL_RE.test(body)) rules.push("R7");
     return { ok: rules.length === 0, rules };
   }
+
+  if (d.template === "goal_pace") {
+    const rules: string[] = [];
+    if (title !== GOAL_PACE_TITLE[lang]) rules.push("F1");
+    if (body !== GOAL_PACE_TEXT[lang]) rules.push("F2");
+    const extra = checkText(`${title}. ${body}`, { surface: "push", lang });
+    for (const r of extra.rules) if (!rules.includes(r)) rules.push(r);
+    if (Array.isArray(d.tickers) && d.tickers.length > 0) rules.push("T1");
+    return { ok: rules.length === 0, rules };
+  }
+
+  // O1/T5: el rendimiento por precio no se llama "real".
+  if (realReturnNamed(`${title}. ${body}`, lang)) return { ok: false, rules: ["T5"] };
 
   const facts = parseFacts(d.facts);
   if (facts === null) return { ok: false, rules: ["SHAPE"] };

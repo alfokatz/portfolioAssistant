@@ -222,7 +222,7 @@ export async function processHeartbeat(store: AgentStore, deps: AgentDeps, item:
         status: "silent",
         reason: ev.suppressed > 0 ? "cooldown" : "no_signal",
         looked_at: looked,
-        watch: { checked: ev.checked },
+        watch: { checked: ev.checked, seen: ev.seen },
       });
       return "silent";
     }
@@ -239,7 +239,7 @@ export async function processHeartbeat(store: AgentStore, deps: AgentDeps, item:
     // nada (no hay un "texto genérico" válido para un aviso que nadie pidió).
     const blocked = (deps.review ?? reviewBuilt)(draft, lang, HEARTBEAT_TEMPLATE);
     if (blocked) {
-      await finish({ status: "silent", reason: blocked, looked_at: { ...looked, kind: best.kind }, watch: { checked: ev.checked } });
+      await finish({ status: "silent", reason: blocked, looked_at: { ...looked, kind: best.kind }, watch: { checked: ev.checked, seen: ev.seen } });
       return "silent";
     }
 
@@ -273,6 +273,8 @@ export async function processHeartbeat(store: AgentStore, deps: AgentDeps, item:
       const shown = best.built.facts.filter((f) => !f.private);
       if (!pushBudgetOk) {
         degraded = "push_budget";
+      } else if (best.built.variant === "goal_pace") {
+        // B6: texto fijo, sin modelo (ni montos ni nombre de meta salen de acá).
       } else if (!decision.allowModel) {
         degraded = decision.reason ?? "kill_switch";
       } else if (item.attempt > 1) {
@@ -285,13 +287,14 @@ export async function processHeartbeat(store: AgentStore, deps: AgentDeps, item:
     // Push: opt-in del usuario, cupo semanal y tope diario de automáticas (lo
     // vuelve a mirar `notify-dispatch`). Sin cupo, solo bandeja.
     const wantPush = item.proactive_push && pushBudgetOk && decision.allowPush;
-    const delivery = buildDelivery(built, lang, HEARTBEAT_TEMPLATE, detail, wantPush);
+    // `goal_pace` lleva su propio nombre de plantilla: el re-chequeo del push (notify-dispatch) lo compara literal.
+    const delivery = buildDelivery(built, lang, built.variant === "goal_pace" ? "goal_pace" : HEARTBEAT_TEMPLATE, detail, wantPush);
     await store.deliver(item.run_id, delivery.message, delivery.push);
     await finish({
       status: degraded ? "degraded" : "delivered",
       reason: degraded,
       looked_at: { ...looked, ...whyLooked, kind: best.kind, push: delivery.push !== null },
-      watch: { checked: ev.checked, fired: { id: best.itemId, signal: best.signature } },
+      watch: { checked: ev.checked, fired: { id: best.itemId, signal: best.signature }, seen: ev.seen },
     });
     return degraded ? "degraded" : "delivered";
   } catch (e) {

@@ -570,6 +570,33 @@ export function chatAlarm(text: string, lang?: Lang): ComplianceResult {
   return checkText(text, { surface: "chat", lang });
 }
 
+// ── Ola 3b · B2 y B6 ────────────────────────────────────────────────────────
+
+/// O1/T5: el rendimiento por precio no se llama "real" ni "de verdad" (la v1 no
+/// incluye dividendos, comisiones ni impuestos). Es un chequeo de nombre aparte
+/// de R1-R16; vale para bandeja, push, chips, episodios y como alarma en el chat.
+/// `goalPlanNote` (el "retorno real esperado" de las simulaciones de metas) se
+/// descuenta del texto antes de mirar.
+const REAL_RETURN_NAME = word([
+  "rendimiento real", "rendimientos reales", "de verdad", "real return", "real returns", "real performance", "really made",
+  "how much you really",
+]);
+export function realReturnNamed(text: string, _lang?: Lang, opts: { goalPlanNote?: string } = {}): boolean {
+  let t = text;
+  if (opts.goalPlanNote) t = t.split(opts.goalPlanNote).join(" ");
+  return REAL_RETURN_NAME.test(normalize(t));
+}
+
+/// Texto fijo del aviso de ritmo de aportes (revisión legal O5; clave
+/// `push_goal_pace` de la app). Sin montos, sin el nombre de la meta, sin
+/// "atrasado". Bandeja y push llevan exactamente este texto: el re-chequeo de
+/// `notify-dispatch` lo compara literal.
+export const GOAL_PACE_TITLE: Record<Lang, string> = { es: "Tu meta, hoy", en: "Your goal today" };
+export const GOAL_PACE_TEXT: Record<Lang, string> = {
+  es: "Cambió el ritmo de aportes de tu meta. ¿Querés ver el detalle?",
+  en: "The pace of contributions to your goal changed. Want to see the details?",
+};
+
 /// Motivo para `porty_runs.reason`.
 export function reasonFor(r: ComplianceResult): "compliance_block" | "numbers_block" | null {
   if (r.ok) return null;

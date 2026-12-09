@@ -90,7 +90,8 @@ export type FinishResult = {
   reason?: string | null;
   looked_at?: Record<string, unknown>;
   /// Heartbeat: ítems vigilados que se miraron y el que avisó.
-  watch?: { checked: string[]; fired?: { id: string; signal: string } };
+  /// `seen`: firmas anotadas sin avisar (`goal_pace` v2, primera vez).
+  watch?: { checked: string[]; fired?: { id: string; signal: string }; seen?: { id: string; signal: string }[] };
 };
 
 export interface AgentStore {

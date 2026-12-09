@@ -27,11 +27,11 @@ insert into inventory values
   ('ai_turn_usage', 'cascade'), ('ai_usage_monthly', 'cascade'), ('allocation_plans', 'cascade'),
   ('api_rate_limits', 'cascade'), ('binance_connections', 'cascade'), ('binance_keys', 'cascade'),
   ('closed_positions', 'cascade'), ('daily_briefs', 'cascade'), ('etoro_connections', 'cascade'), ('etoro_oauth_states', 'cascade'),
-  ('etoro_tokens', 'cascade'), ('first_full_imports', 'cascade'), ('investor_profiles', 'cascade'), ('market_tastes', 'cascade'), ('news_context_usage', 'cascade'),
+  ('etoro_tokens', 'cascade'), ('first_full_imports', 'cascade'), ('goal_contribution_asks', 'cascade'), ('goal_contributions', 'cascade'), ('investor_profiles', 'cascade'), ('market_tastes', 'cascade'), ('news_context_usage', 'cascade'),
   ('notification_log', 'cascade'), ('notification_outbox', 'cascade'), ('notification_preferences', 'cascade'),
   ('porty_actions', 'cascade'), ('porty_agent_settings', 'cascade'), ('porty_episodes', 'cascade'),
   ('porty_eval_samples', 'cascade'),
-  ('porty_messages', 'cascade'), ('porty_runs', 'cascade'), ('porty_schedules', 'cascade'), ('porty_topics', 'cascade'), ('positions', 'cascade'), ('price_alerts', 'cascade'),
+  ('porty_messages', 'cascade'), ('porty_runs', 'cascade'), ('porty_schedules', 'cascade'), ('porty_topics', 'cascade'), ('porty_watch_items', 'cascade'), ('positions', 'cascade'), ('price_alerts', 'cascade'),
   ('product_events', 'cascade'), ('push_devices', 'cascade'), ('snaptrade_connections', 'cascade'),
   ('snaptrade_users', 'cascade'), ('subscription_events', 'cascade'), ('user_goals', 'cascade'),
   ('user_memories', 'cascade'), ('user_news_sources', 'cascade'), ('user_news_topics', 'cascade'),
@@ -151,6 +151,14 @@ begin
   insert into public.subscription_sync_log (user_id, outcome) values (u::text, 'synced:premium');
   insert into public.user_goals (user_id, label, target_amount, target_date, plan)
     values (u, 'Casa', 1000, current_date + 365, '{}'::jsonb);
+  -- Ola 3b: aportes a la meta, preguntas de la sincronización (cascade por usuario y por meta) y lo que vigila Porty.
+  insert into public.goal_contributions (goal_id, user_id, amount)
+    select id, u, 50 from public.user_goals where user_id = u;
+  insert into public.goal_contribution_asks (goal_id, position_id, user_id)
+    select id, gen_random_uuid(), u from public.user_goals where user_id = u;
+  update public.app_config set value = '{"percent": 100, "users": []}' where key = 'porty_heartbeat';
+  insert into public.porty_watch_items (user_id, check_kind, params, source, reason_key)
+    values (u, 'concentration', '{"threshold": 40}', 'default', 'default_concentration');
   insert into public.user_memories (user_id, content) values (u, 'Ahorra para una casa');
   insert into public.watchlist_items (user_id, symbol) values (u, 'NVDA');
   insert into public.web_search_usage (user_id, day) values (u, current_date);

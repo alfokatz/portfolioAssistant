@@ -387,3 +387,19 @@ Base: `tools/verify/verify.sh`; chat: `flutter test test/features/assistant test
 2. **[DECIDE monetization]** ¿Tasa anual y comparación juntas bajo `PlanFeature.benchmark` (recomendado: menos superficie) o `performanceAnnual` aparte? ¿El candado se muestra a un Free que, aun pagando, vería `rr_no_annual`? Recomiendo **no**: con menos de un año, el Free ve `rr_no_annual` y ningún paywall.
 3. **[DECIDE usuario]** Umbral de cobertura 70 % (la revisión dice que el número es del producto). Recomiendo dejarlo.
 4. **[DECIDE PO]** ¿Pregunta de aporte detectado también en la bandeja (además de la apertura)? Recomiendo solo apertura en v1: una superficie, sin backend nuevo.
+
+### Decisiones resueltas (09/12, por instrucción del coordinador; el usuario las confirma)
+
+- **Umbral de cobertura: 70 %.** Queda como en §4 B2.
+- **Aporte detectado:** se pregunta solo en la apertura del chat y nunca se guarda sin confirmar (no va a la bandeja, ni push).
+
+### Implementación backend de B6 (migración `20261209120000_porty_goal_contributions.sql`): diferencias con §4
+
+Nombres de tablas, columnas y RPC: **idénticos a §4**. Diferencias:
+- `goal_contribution_add`: `p_on` default `null` (no `current_date`): null = hoy, o la fecha de la posición si `source = 'sync'`. Tolera hoy + 1 día (UTC). Errores extra: `not_authenticated`, `invalid_argument` (source/position_id incoherentes, sync con kind `outside`, saldo >= 1e8), `contribution_limit_reached` (5000 por meta). Monto 0, `invested` negativo o kind/source fuera de lista: 23514.
+- `goal_contribution_ask_mark`: valida meta propia (`goal_not_found`) y posición propia, no manual, de ticker vinculado (`position_not_eligible`); evento inválido = `invalid_argument`. Una respuesta ya dada no se pisa.
+- `goal_contribution_candidates`: devuelve `[]` con el flag `porty_goal_contributions` apagado para el usuario.
+- `watch.seen` (`[{id, signal}]`) en `agent_finish_run` implementa S7 (`silent`). S5: `monthly_needed` = `plan->inputs->monthly_contribution` (null si no hay).
+- Mensaje `goal_pace`: `question_key = q_see_goal_impact` según spec; el body ya trae la pregunta del texto fijo (redundante en pantalla: decidir si la app oculta una).
+- `notify-dispatch/porty_recheck.ts`: nuevo camino `template = goal_pace` (texto literal). Además flags `porty_price_performance` y `porty_goal_contributions` sembrados en 0.
+- S6: no hace falta tocar `porty_actions` (`op` ya acepta `delete_goal_contribution`).

@@ -13,7 +13,7 @@
 //
 // Todo es puro: sin red, sin reloj (la fecha del usuario entra por parámetro).
 
-import { type Fact, type Lang, questionText, REMINDER_PREFIX } from "./compliance.ts";
+import { type Fact, GOAL_PACE_TEXT, GOAL_PACE_TITLE, type Lang, questionText, REMINDER_PREFIX } from "./compliance.ts";
 
 export type TemplateId =
   | "reminder"
@@ -122,7 +122,7 @@ export type Built = {
   pushable: boolean;
   /// Ola 3a (B1): variante del mensaje, titulares textuales y chips. Solo la
   /// arma `buildWhyMoved`; el resto de las plantillas no los usa.
-  variant?: "why_moved";
+  variant?: "why_moved" | "goal_pace";
   headlines?: WhyHeadline[];
   /// true = el modelo eligió y ordenó los titulares (la app decide el rótulo).
   aiOrdered?: boolean;
@@ -134,7 +134,8 @@ export type WhyHeadline = { id: string; title: string; source: string; url: stri
 
 export type MessageChip =
   | { kind: "sheet"; sheet: "price_alert"; prefill: { ticker: string }; label_key: string }
-  | { kind: "open"; route: "portfolio"; label_key: string };
+  | { kind: "open"; route: "portfolio"; label_key: string }
+  | { kind: "sheet"; sheet: "goal_contribution"; prefill: { goal_id: string }; label_key: string };
 
 export function toComplianceFacts(facts: MessageFact[]): Fact[] {
   return facts.map((f) => ({
@@ -495,5 +496,34 @@ export function buildWhyMoved(
       { kind: "sheet", sheet: "price_alert", prefill: { ticker: m.ticker }, label_key: "next_step_sheet_alert" },
       { kind: "open", route: "portfolio", label_key: "next_step_open_portfolio" },
     ],
+  };
+}
+
+
+// ── B6 · ritmo de aportes a una meta (ola 3b) ────────────────────────────────
+
+/// Aviso de que cambió el tramo de ritmo de una meta. Plantilla pura, sin
+/// modelo. El texto es fijo (`push_goal_pace`): ni montos ni el nombre de la meta
+/// (O5). Los montos de las últimas 4 semanas van como hechos `private` para que
+/// la app arme `goal_pace_inbox`; el nombre lo pone la app buscándolo por el
+/// `goal_id` del chip (nunca viaja en el mensaje).
+export function buildGoalPace(
+  g: { goalId: string; contributed28: number; needed28: number },
+  today: Day,
+  lang: Lang,
+): Built {
+  const r2 = (n: number) => Math.round(n * 100) / 100;
+  return {
+    title: GOAL_PACE_TITLE[lang],
+    body: GOAL_PACE_TEXT[lang],
+    questionKey: "q_see_goal_impact",
+    facts: [
+      mf("f1", lang === "es" ? "Aportado en las últimas 4 semanas" : "Contributed, last 4 weeks", r2(g.contributed28), "usd", today, "porty", { private: true }),
+      mf("f2", lang === "es" ? "Necesario en el mismo período" : "Needed, same period", r2(g.needed28), "usd", today, "porty", { private: true }),
+    ],
+    tickers: [],
+    pushable: true,
+    variant: "goal_pace",
+    chips: [{ kind: "sheet", sheet: "goal_contribution", prefill: { goal_id: g.goalId }, label_key: "next_step_sheet_goal_contribution" }],
   };
 }

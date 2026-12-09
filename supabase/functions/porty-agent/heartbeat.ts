@@ -10,6 +10,7 @@ import type { Lang } from "../_shared/porty_agent/compliance.ts";
 import {
   type Built,
   buildGoal,
+  buildGoalPace,
   buildPlanCheck,
   buildTickerCheck,
   mf,
@@ -45,6 +46,12 @@ export type GoalRow = {
   currency: string;
   external_savings: number;
   linked_tickers: string[];
+  /// Ola 3b (B6). Ausentes = base vieja o sin aportes: `goal_pace` sigue como hoy.
+  /// Aportes de los últimos 28 días (moneda de la meta; los retiros restan).
+  contrib_28d?: number;
+  contrib_count_90d?: number;
+  /// Aporte mensual del plan guardado; null si no hay.
+  monthly_needed?: number | null;
 };
 
 export type AlertRow = {
@@ -61,6 +68,8 @@ export type HeartbeatContext = UserFacts & {
   alerts: AlertRow[];
   /// `_rollout_on('porty_why_moved')` del usuario (B1). Ausente = apagado.
   why_moved?: boolean;
+  /// `_rollout_on('porty_goal_contributions')` del usuario (B6). Ausente = apagado.
+  goal_contributions?: boolean;
 };
 
 /// Resultado estimado de un emisor (próximos días hábiles), de la SEC.
@@ -78,6 +87,9 @@ export type Signal = {
   built: Built;
   /// Solo `big_move` sobre una tenencia: lo que B1 necesita para juntar titulares.
   move?: { ticker: string; changePct: number; day: string };
+  /// `goal_pace` v2, primera vez: se anota la firma pero no se avisa ni se
+  /// consume tope ni cooldown (`watch.seen`).
+  silent?: boolean;
 };
 
 /// Orden de importancia entre chequeos: lo que el usuario puso a mano primero,
@@ -331,6 +343,24 @@ export function evaluateItem(item: WatchItem, env: EvalEnv): Signal | null {
     case "goal_pace": {
       const g = ctx.goals.find((x) => x.id === item.params.goal_id);
       if (!g || g.currency !== "USD") return null;
+      // B6: con aportes reales y un aporte mensual en el plan, el ritmo se mide con
+      // lo aportado (plantilla sin modelo) y avisa solo si cambió el tramo.
+      const monthly = g.monthly_needed ?? 0;
+      if (ctx.goal_contributions === true && monthly > 0 && (g.contrib_count_90d ?? 0) >= 1) {
+        const needed28 = (monthly * 28) / 30.44;
+        const contributed28 = g.contrib_28d ?? 0;
+        const ratio = contributed28 / needed28;
+        const tramo = ratio < 0.5 ? "low" : ratio < 1 ? "mid" : "met";
+        const prefix = `goal_pace2:${g.id}:`;
+        return {
+          ...base,
+          signature: `${prefix}${tramo}`,
+          magnitude: Math.abs(1 - ratio),
+          // Primera vez que se mide con aportes: no hay "cambio" que avisar.
+          silent: !(item.last_signal ?? "").startsWith(prefix),
+          built: buildGoalPace({ goalId: g.id, contributed28, needed28 }, today, lang),
+        };
+      }
       const inputs = computeInputs("goal_check", {
         holdings: ctx.holdings,
         goal: {
@@ -378,6 +408,8 @@ export function evaluateItem(item: WatchItem, env: EvalEnv): Signal | null {
 export type Evaluation = {
   /// Ítems que se miraron (para `last_checked_at`).
   checked: string[];
+  /// Firmas que se anotan sin avisar (`goal_pace` v2, primera vez).
+  seen: { id: string; signal: string }[];
   /// Señales que pasan cooldown y firma, de la más importante a la menos.
   signals: Signal[];
   /// Señales que había pero no se repiten (cooldown o misma firma).
@@ -393,6 +425,7 @@ export function inCooldown(item: WatchItem, nowMs: number): boolean {
 
 export function evaluateAll(env: EvalEnv): Evaluation {
   const signals: Signal[] = [];
+  const seen: { id: string; signal: string }[] = [];
   let suppressed = 0;
   for (const item of env.ctx.items) {
     let s: Signal | null = null;
@@ -402,6 +435,11 @@ export function evaluateAll(env: EvalEnv): Evaluation {
       s = null; // un ítem roto no frena a los demás
     }
     if (!s) continue;
+    if (s.silent) {
+      // No cuenta como aviso: ni cooldown ni tope. Solo deja la firma para comparar la próxima vez.
+      seen.push({ id: item.id, signal: s.signature });
+      continue;
+    }
     if (inCooldown(item, env.nowMs) || s.signature === item.last_signal) {
       suppressed++;
       continue;
@@ -409,7 +447,7 @@ export function evaluateAll(env: EvalEnv): Evaluation {
     signals.push(s);
   }
   signals.sort((a, b) => a.priority - b.priority || b.magnitude - a.magnitude || a.itemId.localeCompare(b.itemId));
-  return { checked: env.ctx.items.map((i) => i.id), signals, suppressed };
+  return { checked: env.ctx.items.map((i) => i.id), seen, signals, suppressed };
 }
 
 /// Nombre de "plantilla" del heartbeat en los avisos (push y mensaje).
