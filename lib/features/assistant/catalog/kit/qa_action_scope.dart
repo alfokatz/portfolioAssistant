@@ -29,6 +29,7 @@ class QaActionScope extends InheritedWidget {
     this.onOpenSettings,
     this.onOpenMemory,
     this.onOpenBroker,
+    this.onOpenAgenda,
     required super.child,
   });
 
@@ -89,6 +90,10 @@ class QaActionScope extends InheritedWidget {
   /// La pantalla de la cuenta conectada (`etoro` | `binance` | `snaptrade`).
   final ValueChanged<String>? onOpenBroker;
 
+  /// "Ver lo que Porty agenda" después de agendar, pausar o cancelar un
+  /// aviso.
+  final VoidCallback? onOpenAgenda;
+
   static QaActionScope? maybeOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<QaActionScope>();
 
@@ -112,5 +117,6 @@ class QaActionScope extends InheritedWidget {
       (oldWidget.onOpenAllocation == null) != (onOpenAllocation == null) ||
       (oldWidget.onOpenSettings == null) != (onOpenSettings == null) ||
       (oldWidget.onOpenMemory == null) != (onOpenMemory == null) ||
-      (oldWidget.onOpenBroker == null) != (onOpenBroker == null);
+      (oldWidget.onOpenBroker == null) != (onOpenBroker == null) ||
+      (oldWidget.onOpenAgenda == null) != (onOpenAgenda == null);
 }

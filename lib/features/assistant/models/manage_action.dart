@@ -1,4 +1,5 @@
 import 'package:easy_localization/easy_localization.dart';
+import 'package:portfolio_assistant/config/translate/app_language.dart';
 import 'package:portfolio_assistant/presentation/shared/formatting/app_number_format.dart';
 
 /// Operaciones de "gestión" que Porty propone y el usuario confirma en la
@@ -62,7 +63,20 @@ enum ManageOp {
 
   /// Desconectar una cuenta (`params.broker`, `params.keep`: conservar lo
   /// importado como posiciones manuales o borrarlo).
-  brokerDisconnect('broker_disconnect');
+  brokerDisconnect('broker_disconnect'),
+
+  /// Agendar un aviso de Porty (`params`: plantilla, título, cadencia, hora…,
+  /// ver `ProposeFollowupTool`). Lo crea `PortyAgentNotifier.create`.
+  scheduleCreate('schedule_create'),
+
+  /// Pausar un aviso agendado ([ManageTarget.id]).
+  schedulePause('schedule_pause'),
+
+  /// Reactivar un aviso agendado pausado.
+  scheduleResume('schedule_resume'),
+
+  /// Cancelar un aviso agendado: deja de correr y sale de la lista.
+  scheduleCancel('schedule_cancel');
 
   const ManageOp(this.wire);
 
@@ -82,7 +96,8 @@ enum ManageOp {
     alertDelete ||
     goalDelete ||
     memoryClear ||
-    brokerDisconnect => true,
+    brokerDisconnect ||
+    scheduleCancel => true,
     _ => false,
   };
 
@@ -96,6 +111,10 @@ enum ManageOp {
     settingsChange => ManageLink.settings,
     memoryClear => ManageLink.memory,
     brokerSync || brokerConnect || brokerDisconnect => ManageLink.broker,
+    scheduleCreate ||
+    schedulePause ||
+    scheduleResume ||
+    scheduleCancel => ManageLink.agenda,
   };
 
   /// El rótulo de arriba de la card.
@@ -110,6 +129,10 @@ enum ManageOp {
     memoryClear => 'qa_ma_eyebrow_memory'.tr(),
     brokerSync || brokerConnect || brokerDisconnect =>
       'qa_ma_eyebrow_broker'.tr(),
+    scheduleCreate ||
+    schedulePause ||
+    scheduleResume ||
+    scheduleCancel => 'qa_ma_eyebrow_schedule'.tr(),
   };
 
   /// Qué va a pasar, antes de confirmar.
@@ -146,6 +169,11 @@ enum ManageOp {
       t.params['keep'] == false
           ? 'qa_ma_d_disconnect_all'.tr(namedArgs: {'broker': _broker(t), 'credential': _credential(t)})
           : 'qa_ma_d_disconnect'.tr(namedArgs: {'broker': _broker(t), 'credential': _credential(t)}),
+    scheduleCreate =>
+      'qa_ma_d_schedule_create'.tr(namedArgs: {'label': '${t.label}', 'when': _scheduleWhen(t)}),
+    schedulePause => 'qa_ma_d_schedule_pause'.tr(namedArgs: {'label': '${t.label}'}),
+    scheduleResume => 'qa_ma_d_schedule_resume'.tr(namedArgs: {'label': '${t.label}'}),
+    scheduleCancel => 'qa_ma_d_schedule_cancel'.tr(namedArgs: {'label': '${t.label}'}),
   };
 
   /// El botón para confirmar.
@@ -168,6 +196,10 @@ enum ManageOp {
       _isSnaptrade(t)
           ? 'qa_ma_c_disconnect_all'.tr()
           : 'qa_ma_c_disconnect'.tr(namedArgs: {'broker': _broker(t)}),
+    scheduleCreate => 'qa_ma_c_schedule_create'.tr(),
+    schedulePause => 'qa_ma_c_schedule_pause'.tr(),
+    scheduleResume => 'qa_ma_c_schedule_resume'.tr(),
+    scheduleCancel => 'qa_ma_c_schedule_cancel'.tr(),
   };
 
   /// Cómo queda la card después de confirmar.
@@ -201,6 +233,11 @@ enum ManageOp {
           : 'qa_ma_o_sync'.tr(namedArgs: {'broker': _broker(t)}),
     brokerConnect => 'qa_ma_o_connect'.tr(),
     brokerDisconnect => 'qa_ma_o_disconnect'.tr(namedArgs: {'broker': _broker(t)}),
+    scheduleCreate =>
+      'qa_ma_o_schedule_create'.tr(namedArgs: {'label': '${t.label}', 'when': _scheduleWhen(t)}),
+    schedulePause => 'qa_ma_o_schedule_pause'.tr(namedArgs: {'label': '${t.label}'}),
+    scheduleResume => 'qa_ma_o_schedule_resume'.tr(namedArgs: {'label': '${t.label}'}),
+    scheduleCancel => 'qa_ma_o_schedule_cancel'.tr(namedArgs: {'label': '${t.label}'}),
   };
 
   /// La etiqueta de la card resuelta.
@@ -212,14 +249,62 @@ enum ManageOp {
     brokerSync ||
     brokerConnect ||
     brokerDisconnect => 'qa_ma_tag_done'.tr(),
-    watchNotifyOn || alertResume => 'qa_ma_tag_on'.tr(),
-    watchNotifyOff || alertPause => 'qa_ma_tag_paused'.tr(),
+    watchNotifyOn || alertResume || scheduleResume => 'qa_ma_tag_on'.tr(),
+    watchNotifyOff || alertPause || schedulePause => 'qa_ma_tag_paused'.tr(),
+    scheduleCreate => 'qa_ma_tag_scheduled'.tr(),
+    scheduleCancel => 'qa_ma_tag_cancelled'.tr(),
     goalAchieved => 'qa_ma_tag_achieved'.tr(),
     goalHoldings ||
     goalOutsideSavings ||
     allocationSave ||
     settingsChange => 'qa_ma_tag_saved'.tr(),
   };
+}
+
+/// "Cada lunes a las 09:00": cuándo corre el aviso de [t] (`params` de
+/// `schedule_create`), con los mismos textos que la pantalla de la agenda.
+String _scheduleWhen(ManageTarget t) {
+  final p = t.params;
+  final time = '${p['local_time'] ?? '09:00'}';
+  final tickers = t.tickers;
+  final args = <String, String>{
+    'time': time,
+    'ticker': tickers.isEmpty ? '' : tickers.first,
+  };
+  switch (p['cadence']) {
+    case 'once':
+      return 'porty_agenda_when_once'.tr(
+        namedArgs: {...args, 'date': _shortDate('${p['run_on'] ?? ''}')},
+      );
+    case 'daily':
+      return 'porty_agenda_when_daily'.tr(namedArgs: args);
+    case 'weekly':
+      final days = 'qa_ma_weekdays'.tr().split(',');
+      final i = (p['weekday'] as num?)?.round() ?? 1;
+      return 'porty_agenda_when_weekly'.tr(
+        namedArgs: {...args, 'weekday': i >= 0 && i < days.length ? days[i] : ''},
+      );
+    case 'monthly':
+      return 'porty_agenda_when_monthly'.tr(
+        namedArgs: {...args, 'day': '${(p['monthday'] as num?)?.round() ?? 1}'},
+      );
+    case 'on_event':
+      return 'porty_agenda_when_earnings'.tr(namedArgs: args);
+    default:
+      return '';
+  }
+}
+
+/// "12 de diciembre" (o "December 12"); sin datos de fecha del idioma
+/// cargados, la fecha tal cual (`2026-12-12`).
+String _shortDate(String iso) {
+  final d = DateTime.tryParse(iso);
+  if (d == null) return iso;
+  try {
+    return DateFormat.MMMMd(AppLanguage.code).format(d);
+  } catch (_) {
+    return iso;
+  }
 }
 
 String _broker(ManageTarget t) => switch (t.params['broker']) {
@@ -320,6 +405,9 @@ enum ManageLink {
 
   /// El detalle de la meta ([ManageTarget.id]).
   goal,
+
+  /// "Lo que Porty agenda": los avisos agendados.
+  agenda,
 }
 
 /// Sobre qué actúa una operación de gestión.

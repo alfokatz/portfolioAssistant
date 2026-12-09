@@ -56,6 +56,7 @@ import 'package:portfolio_assistant/features/assistant/areas/area_specs.dart';
 import 'package:portfolio_assistant/features/assistant/services/assistant_openai_service.dart';
 import 'package:portfolio_assistant/features/assistant/states/assistant_state.dart';
 import 'package:portfolio_assistant/features/assistant/tools/action_tools.dart';
+import 'package:portfolio_assistant/features/assistant/tools/agenda_tools.dart';
 import 'package:portfolio_assistant/features/assistant/tools/assistant_tool_context.dart';
 import 'package:portfolio_assistant/features/assistant/tools/assistant_toolset.dart';
 import 'package:portfolio_assistant/features/assistant/tools/portfolio_tools.dart';
@@ -97,6 +98,9 @@ import 'package:portfolio_assistant/features/daily_brief/domain/daily_brief_clai
 import 'package:portfolio_assistant/features/assistant/services/episode_recorder.dart';
 import 'package:portfolio_assistant/features/assistant/utils/answer_prose.dart';
 import 'package:portfolio_assistant/features/assistant/utils/recent_episodes.dart';
+import 'package:portfolio_assistant/features/porty_agent/data/porty_agent_repository.dart';
+import 'package:portfolio_assistant/features/porty_agent/domain/porty_schedule.dart';
+import 'package:portfolio_assistant/features/porty_agent/providers/porty_agent_provider.dart';
 import 'package:portfolio_assistant/features/porty_agent/providers/porty_agent_settings_provider.dart';
 import 'package:portfolio_assistant/features/porty_memory/data/porty_episodes_repository.dart';
 import 'package:portfolio_assistant/features/porty_memory/domain/porty_episode.dart';
@@ -553,8 +557,10 @@ class AssistantProvider extends StateNotifier<AssistantState> {
     // En paralelo: la lectura del interruptor del brief no suma espera.
     final leanF = _leanPromptForConversation();
     final briefStatusF = _dailyBriefStatusForConversation();
+    final followupsF = _followupsForConversation();
     _leanPrompt = await leanF;
     _dailyBriefStatus = await briefStatusF;
+    _followupsOn = await followupsF;
     // Para ofrecer retomar la última charla en el chat vacío.
     unawaited(ref.read(portyTopicsProvider.notifier).ensureLoaded());
     // La transcripción que quedó sin mandar de una sesión anterior (F1).
@@ -680,6 +686,20 @@ class AssistantProvider extends StateNotifier<AssistantState> {
       return await status();
     } catch (_) {
       return DailyBriefStatus.off;
+    }
+  }
+
+  /// El flag `porty_followups` (pedidos agendados) de esta conversación. Se
+  /// decide una vez al abrir el chat, como el brief: la lista de tools no
+  /// cambia entre turnos. Apagado, o ante cualquier falla, el chat es el de
+  /// antes de la agenda (sin `propose_followup` ni `get_porty_agenda`).
+  bool _followupsOn = false;
+
+  Future<bool> _followupsForConversation() async {
+    try {
+      return await ref.read(portyFollowupsEnabledProvider.future);
+    } catch (_) {
+      return false;
     }
   }
 
@@ -852,6 +872,8 @@ class AssistantProvider extends StateNotifier<AssistantState> {
         // nunca una tool del brief sin sus reglas (ni al revés).
         dailyBriefStatus:
             service.dailyBrief ? _dailyBriefStatus : DailyBriefStatus.off,
+        followupsEnabled: _followupsOn,
+        loadPortyAgenda: _followupsOn ? _agendaForTool : null,
         turnId: () => service.log.currentTurn?.id,
         userMemories: await memoriesF,
         saveMemory: _saveMemory,
@@ -1499,6 +1521,11 @@ class AssistantProvider extends StateNotifier<AssistantState> {
         feature: PlanFeature.allocationPlan,
       );
     }
+    // Los avisos agendados: la plantilla es de un plan y cada plan tiene su
+    // tope de pedidos activos (se mira otra vez acá: pudo cambiar desde que
+    // Porty lo propuso, o ser el tercero de una hoja).
+    final scheduleGate = await _scheduleGate(draft, tier);
+    if (scheduleGate != null) return scheduleGate;
     // Registrar operaciones es de todos los planes; lo que Free no puede es
     // pasar el tope de posiciones con un ticker nuevo (se vuelve a mirar
     // acá: pudo cambiar desde que Porty lo propuso).
@@ -1507,6 +1534,42 @@ class AssistantProvider extends StateNotifier<AssistantState> {
         reason: PaywallReason.positionLimit,
         source: PaywallSource.chatActionPositionLimit,
         feature: PlanFeature.unlimitedPositions,
+      );
+    }
+    return null;
+  }
+
+  /// El plan no incluye el aviso de [draft] (la plantilla pide otro plan) o
+  /// ya tiene el tope de pedidos activos: `null` si puede seguir. Solo mira
+  /// crear y reactivar (pausar y cancelar no suman).
+  Future<ActionNeedsPlan?> _scheduleGate(
+    ActionDraft draft,
+    SubscriptionTier tier,
+  ) async {
+    final op = draft.manageOp;
+    if (op != ManageOp.scheduleCreate && op != ManageOp.scheduleResume) {
+      return null;
+    }
+    final agent = ref.read(portyAgentProvider.notifier);
+    if (op == ManageOp.scheduleCreate) {
+      final template = PortyScheduleTemplate.parse(
+        draft.manageTarget.params['template'],
+      );
+      final feature = template == null ? null : AgendaTools.featureFor(template);
+      if (feature != null && !PlanMatrix.allows(tier, feature)) {
+        return ActionNeedsPlan(
+          reason: AssistantToolContext.reasonFor(feature),
+          source: PaywallSource.chatTurnLocked(feature),
+          feature: feature,
+        );
+      }
+    }
+    if (!ref.read(portyAgentProvider).loaded) await agent.load();
+    if (!agent.hasRoom) {
+      return const ActionNeedsPlan(
+        reason: PaywallReason.plans,
+        source: PaywallSource.followupLimit,
+        feature: null,
       );
     }
     return null;
@@ -2006,6 +2069,11 @@ class AssistantProvider extends StateNotifier<AssistantState> {
             ManageOp.brokerConnect ||
             ManageOp.brokerDisconnect:
           return await _brokerAction(draft.manageTarget, op);
+        case ManageOp.scheduleCreate ||
+            ManageOp.schedulePause ||
+            ManageOp.scheduleResume ||
+            ManageOp.scheduleCancel:
+          return await _manageSchedule(draft, op, sink);
       }
       return null;
     } on GoalsFailure {
@@ -2017,7 +2085,73 @@ class AssistantProvider extends StateNotifier<AssistantState> {
           e.limit ??
           PlanMatrix.of(ref.read(subscriptionProvider).tier).priceAlertLimit;
       return 'qa_pv_alert_limit'.tr(namedArgs: {'limit': '$limit'});
+    } on PortyAgentFailure catch (e) {
+      return switch (e) {
+        PortyAgentLimitReached() => 'qa_pv_schedule_limit'.tr(
+          namedArgs: {
+            'limit':
+                '${PlanMatrix.of(ref.read(subscriptionProvider).tier).agentScheduleLimit}',
+          },
+        ),
+        PortyAgentDisabled() => 'qa_pv_schedule_disabled'.tr(),
+        _ => 'qa_pv_connect_failed'.tr(),
+      };
     }
+  }
+
+  /// Agenda, pausa, reactiva o cancela un aviso de Porty con el mismo
+  /// notifier que la pantalla "Lo que Porty agenda". Devuelve el error para
+  /// el usuario. Lo que se puede deshacer deja su inverso en [sink]: un aviso
+  /// agendado se borra, uno pausado o reactivado vuelve a como estaba;
+  /// cancelar no tiene inverso.
+  Future<String?> _manageSchedule(
+    ActionDraft draft,
+    ManageOp op,
+    _UndoSink? sink,
+  ) async {
+    final agent = ref.read(portyAgentProvider.notifier);
+    if (op == ManageOp.scheduleCreate) {
+      final schedule = AgendaTools.draftOf(draft.params);
+      if (schedule == null || schedule.problem != null) {
+        return 'qa_pv_schedule_invalid'.tr();
+      }
+      final saved = await agent.create(schedule);
+      sink?.undo = ActionUndo(
+        op: UndoOp.deleteSchedule,
+        args: {'schedule_id': saved.id},
+        expect: const {'exists': true, 'status': 'active'},
+      );
+      return null;
+    }
+    final id = draft.targetId;
+    if (id == null) return 'qa_pv_schedule_gone'.tr();
+    if (!ref.read(portyAgentProvider).loaded) await agent.load();
+    final found =
+        ref.read(portyAgentProvider).schedules.where((s) => s.id == id).firstOrNull;
+    if (found == null) return 'qa_pv_schedule_gone'.tr();
+    switch (op) {
+      case ManageOp.schedulePause:
+        await agent.pause(id);
+        if (found.isActive) {
+          sink?.undo = ActionUndo(
+            op: UndoOp.setScheduleStatus,
+            args: {'schedule_id': id, 'active': true},
+            expect: const {'exists': true, 'status': 'paused'},
+          );
+        }
+      case ManageOp.scheduleResume:
+        await agent.resume(id);
+        if (found.isPaused) {
+          sink?.undo = ActionUndo(
+            op: UndoOp.setScheduleStatus,
+            args: {'schedule_id': id, 'active': false},
+            expect: const {'exists': true, 'status': 'active'},
+          );
+        }
+      default:
+        await agent.cancel(id);
+    }
+    return null;
   }
 
   /// Si [draft] es la compra de un ticker nuevo y la cartera ya está en el
@@ -2391,6 +2525,15 @@ class AssistantProvider extends StateNotifier<AssistantState> {
             'triggered_at': a.triggeredAt!.toUtc().toIso8601String(),
         },
     ];
+  }
+
+  /// Los pedidos agendados del usuario, en el formato de `get_porty_agenda`.
+  Future<List<Map<String, Object?>>> _agendaForTool() async {
+    final notifier = ref.read(portyAgentProvider.notifier);
+    await notifier.load();
+    final agent = ref.read(portyAgentProvider);
+    if (agent.loadFailed) throw const PortyAgentRequestFailed();
+    return [for (final s in agent.schedules) AgendaTools.scheduleToMap(s)];
   }
 
   void clearPaywall() {

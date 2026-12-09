@@ -2,6 +2,7 @@ import 'package:portfolio_assistant/domain/entities/price_candle.dart';
 import 'package:portfolio_assistant/domain/repositories/quote_repository.dart';
 import 'package:portfolio_assistant/domain/subscription/plan_matrix.dart';
 import 'package:portfolio_assistant/features/assistant/models/action_proposal.dart';
+import 'package:portfolio_assistant/features/assistant/tools/agenda_tools.dart';
 import 'package:portfolio_assistant/features/assistant/tools/alert_tools.dart';
 import 'package:portfolio_assistant/features/assistant/tools/manage_tools.dart';
 import 'package:portfolio_assistant/features/assistant/tools/plan_tools.dart';
@@ -39,6 +40,7 @@ abstract final class ActionTools {
     AlertTools.proposePriceAlert,
     PlanTools.proposeWatch,
     ...ManageTools.names,
+    ...AgendaTools.proposalTools,
   };
 
   static List<DataTool> build(AssistantToolContext ctx) => [

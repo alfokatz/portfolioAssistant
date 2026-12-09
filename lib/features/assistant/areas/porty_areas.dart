@@ -43,6 +43,9 @@ enum PortyArea {
   /// Lo que Porty recuerda del usuario.
   memory,
 
+  /// Los pedidos agendados de Porty (solo con el flag `porty_followups`).
+  agenda,
+
   /// El informe semanal.
   report,
 
@@ -269,6 +272,23 @@ abstract final class PortyAreas {
       tools: {'remember_about_user', 'forget_about_user'},
       widgets: {},
       budgetTokens: 540,
+    ),
+    // F4a (2026-12-09): solo existen con el flag `porty_followups` prendido
+    // (`AssistantToolContext.followupsEnabled`). La regla de respuesta viaja
+    // con el resultado de `propose_followup` en el prompt lean.
+    PortyAreaSpec(
+      area: PortyArea.agenda,
+      tools: {'propose_followup', 'get_porty_agenda'},
+      widgets: {},
+      budgetTokens: 480,
+      deferred: [
+        DeferredSpec(
+          tool: 'propose_followup',
+          ruleSections: [
+            'FOLLOW-UPS ([W:FOLLOWUP]) — propose_followup / get_porty_agenda',
+          ],
+        ),
+      ],
     ),
     PortyAreaSpec(
       area: PortyArea.report,

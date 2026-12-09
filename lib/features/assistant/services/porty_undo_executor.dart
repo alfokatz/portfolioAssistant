@@ -11,6 +11,8 @@ import 'package:portfolio_assistant/features/notifications/domain/price_alert.da
 import 'package:portfolio_assistant/features/notifications/providers/price_alerts_provider.dart';
 import 'package:portfolio_assistant/features/porty_activity/domain/porty_action_record.dart';
 import 'package:portfolio_assistant/features/porty_activity/domain/porty_action_undoer.dart';
+import 'package:portfolio_assistant/features/porty_agent/domain/porty_schedule.dart';
+import 'package:portfolio_assistant/features/porty_agent/providers/porty_agent_provider.dart';
 import 'package:portfolio_assistant/features/watchlist/domain/watchlist_item.dart';
 import 'package:portfolio_assistant/features/watchlist/providers/watchlist_provider.dart';
 import 'package:portfolio_assistant/infraestructure/repositories/position_repository_impl.dart';
@@ -45,6 +47,8 @@ class PortyUndoExecutor implements PortyActionUndoer {
         UndoOp.restoreGoal => await _restoreGoal(inverse),
         UndoOp.restoreAllocation => await _restoreAllocation(inverse),
         UndoOp.restoreSettings => await _restoreSettings(inverse),
+        UndoOp.deleteSchedule => await _deleteSchedule(inverse),
+        UndoOp.setScheduleStatus => await _setScheduleStatus(inverse),
       };
     } on Object {
       return PortyUndoResult.failed;
@@ -281,6 +285,47 @@ class PortyUndoExecutor implements PortyActionUndoer {
       for (final e in changes.entries) '${e.key}': e.value,
     });
     return error == null ? PortyUndoResult.done : PortyUndoResult.failed;
+  }
+
+  // ---------------------------------------------------- avisos agendados
+
+  /// El pedido [id] tal como está hoy, o `null` si ya no está. Una lista que
+  /// no se pudo traer es una falla (no "ya cambió").
+  Future<PortySchedule?> _schedule(String? id) async {
+    final notifier = _ref.read(portyAgentProvider.notifier);
+    await notifier.load();
+    if (_ref.read(portyAgentProvider).loadFailed) {
+      throw StateError('agenda_unavailable');
+    }
+    if (id == null) return null;
+    return _ref
+        .read(portyAgentProvider)
+        .schedules
+        .where((s) => s.id == id)
+        .firstOrNull;
+  }
+
+  Future<PortyUndoResult> _deleteSchedule(ActionUndo u) async {
+    final schedule = await _schedule(u.args['schedule_id'] as String?);
+    if (schedule == null ||
+        !u.expectationMet({'exists': true, 'status': schedule.status.wire})) {
+      return PortyUndoResult.changed;
+    }
+    await _ref.read(portyAgentProvider.notifier).delete(schedule.id);
+    return PortyUndoResult.done;
+  }
+
+  Future<PortyUndoResult> _setScheduleStatus(ActionUndo u) async {
+    final schedule = await _schedule(u.args['schedule_id'] as String?);
+    if (schedule == null ||
+        !u.expectationMet({'exists': true, 'status': schedule.status.wire})) {
+      return PortyUndoResult.changed;
+    }
+    final notifier = _ref.read(portyAgentProvider.notifier);
+    await (u.args['active'] == true
+        ? notifier.resume(schedule.id)
+        : notifier.pause(schedule.id));
+    return PortyUndoResult.done;
   }
 
   Future<void> _refreshHome() async {

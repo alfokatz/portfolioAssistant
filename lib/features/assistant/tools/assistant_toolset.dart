@@ -2,6 +2,7 @@ import 'package:portfolio_assistant/domain/subscription/plan_matrix.dart';
 import 'package:portfolio_assistant/domain/subscription/subscription_policy.dart';
 import 'package:portfolio_assistant/features/assistant/models/portfolio_qa_message.dart';
 import 'package:portfolio_assistant/features/assistant/tools/action_tools.dart';
+import 'package:portfolio_assistant/features/assistant/tools/agenda_tools.dart';
 import 'package:portfolio_assistant/features/assistant/tools/advice_tools.dart';
 import 'package:portfolio_assistant/features/assistant/tools/alert_tools.dart';
 import 'package:portfolio_assistant/features/assistant/tools/assistant_tool_context.dart';
@@ -80,6 +81,9 @@ abstract final class AssistantToolset {
     // prompt, así no cambia entre turnos).
     if (ctx.hasDailyBriefTool) GetDailyBriefTool(ctx),
     if (ctx.hasCompareSourcesTool) CompareSourcesTool(ctx),
+    // Agenda de Porty (F4a): solo con el flag `porty_followups` prendido al
+    // abrir la conversación; apagado, la lista es la de antes.
+    if (ctx.followupsEnabled) ...AgendaTools.build(ctx),
   ];
 }
 

@@ -32,9 +32,9 @@ const _allowlist = 'supabase/functions/ai-chat/allowed_system_prompts.json';
 // 2026-12-09: los dos hashes cambiaron por [W:RESUME] (F1, memoria de
 // charlas), que va en las reglas base; los viejos siguen en el allowlist.
 const _baseClassic =
-    '4d06d6a0ee9cf8ed6ab5017546fb4fe34a7ade6f1d6a37c3a75969c53a3be6a8';
+    '5d7c5db0e76f62d9e1686be95538a518f46067c4d3cde325e613c6d86474df47';
 const _baseLean =
-    '5ae7c39dde558fa94efc1ae163b45abc0544648fd073e4cc3aef8a5e400e726f';
+    'a0c51797bdd4c753b3a568ef591c1e7a6f87735ce24ea68055890868dda9ae71';
 const _baseTools =
     'f232dc97efad09d9ffc71377812492e714387b4b208f15204c8f6abe7781932b';
 

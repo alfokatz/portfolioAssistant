@@ -34,7 +34,14 @@ enum UndoOp {
   restoreAllocation('restore_allocation'),
 
   /// Ajustes: vuelven a los valores anteriores (`changes`).
-  restoreSettings('restore_settings');
+  restoreSettings('restore_settings'),
+
+  /// Aviso agendado en el chat: lo borra (`schedule_id`).
+  deleteSchedule('delete_schedule'),
+
+  /// Aviso pausado o reactivado: vuelve al estado anterior (`schedule_id`,
+  /// `active`).
+  setScheduleStatus('set_schedule_status');
 
   const UndoOp(this.wire);
 

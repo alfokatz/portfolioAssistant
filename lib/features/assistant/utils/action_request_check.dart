@@ -120,6 +120,7 @@ abstract final class ActionRequestCheck {
       ManageLink.settings => _settingsCue.hasMatch(text),
       ManageLink.memory => _memoryCue.hasMatch(text),
       ManageLink.broker => _brokerCue.hasMatch(text),
+      ManageLink.agenda => _agendaCue.hasMatch(text),
     };
   }
 
@@ -162,6 +163,15 @@ abstract final class ActionRequestCheck {
   );
   static final _memoryCue = RegExp(
     r'olvid|forget|borr|clear|erase|delete|memoria|memory|\bsab[eo]s|\bknow',
+  );
+  // Avisos agendados: pedirlos ("avisame cada lunes", "recordame…", "remind
+  // me every…") o gestionarlos (pausar, reactivar, cancelar, borrar).
+  static final _agendaCue = RegExp(
+    r'avis|recuerd|record[ae]|agend|program|notific|\bcada\b|todos los|'
+    r'todas las|diari|seman|mensual|\bremind|schedule|notify|\bevery\b|'
+    r'\beach\b|daily|weekly|monthly|\bping\b|let me know|'
+    r'paus|reactiv|resum|cancel|borr|elimin|delet|remov|\bsac[aeo]|quit|'
+    r'detener|\bstop',
   );
   static final _brokerCue = RegExp(
     r'sincron|actualiz|\bsync|conect|connect|desconect|disconnect|broker|'

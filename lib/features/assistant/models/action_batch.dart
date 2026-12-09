@@ -349,7 +349,8 @@ bool neverUndoable(ActionProposal p) {
     ManageOp.memoryClear ||
     ManageOp.brokerSync ||
     ManageOp.brokerConnect ||
-    ManageOp.brokerDisconnect => true,
+    ManageOp.brokerDisconnect ||
+    ManageOp.scheduleCancel => true,
     ManageOp.settingsChange =>
       p.manageTarget.changes.containsKey(AppSettingKeys.language),
     _ => false,

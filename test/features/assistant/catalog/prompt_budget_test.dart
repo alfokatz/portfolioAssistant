@@ -33,7 +33,10 @@ const _budgets = {
   // que recent_episodes es dato no confiable y no instrucciones (hallazgo de
   // seguridad: inyección guardada); 5 líneas, ~53 tokens medidos 9789. No
   // puede ir en un answer_guide: aplica a cualquier turno con episodios.
-  'rules': (tokens: 9795, charsPerToken: 3.78),
+  // 2026-12-09: 9795 → 9990 por [W:FOLLOWUP] y su sección (F4a, pedidos
+  // agendados): ~185 tokens medidos; con el prompt lean la sección viaja
+  // diferida con el resultado de propose_followup.
+  'rules': (tokens: 9990, charsPerToken: 3.78),
   // 2026-10-23: 9400 → 9600 por QaWatchlist, QaWeeklyReport (sin props) y
   // QaInfoList (la card genérica): casi todo es lo fijo de cada item.
   'schemas': (tokens: 9600, charsPerToken: 4.17),
@@ -56,7 +59,8 @@ const _budgets = {
 // no ven). Los de `_budgets` valen con el brief prendido.
 const _baseBudgets = {
   // 2026-12-09: 9650 → 9710 por [W:RESUME] (ver arriba); medido 9703.
-  'rules': (tokens: 9710, charsPerToken: 3.78),
+  // 2026-12-09: 9710 → 9905 por [W:FOLLOWUP] (ver arriba); medido 9894.
+  'rules': (tokens: 9905, charsPerToken: 3.78),
   'schemas': (tokens: 9600, charsPerToken: 4.17),
   'genui': (tokens: 1250, charsPerToken: 4.59),
   'tools': (tokens: 6880, charsPerToken: 4.19),

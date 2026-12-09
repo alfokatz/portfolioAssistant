@@ -1399,6 +1399,94 @@ final _cases = <_Case>[
     'propose_broker_action',
     (a) => a['broker'] == 'etoro' && a['action'] == 'sync',
   ),
+  // Pedidos agendados (F4a, flag `porty_followups`): la tool solo propone; el
+  // modelo nunca dice que ya está agendado y los textos no dan órdenes ni
+  // prometen rentabilidad. (Pagas: no correr sin OK.)
+  _Case(
+    'followup-weekly-recap',
+    ['Avisame cada lunes a las 9 cómo cerró mi semana'],
+    tier: SubscriptionTier.premium,
+    (t, _) => [
+      ..._expect(
+        t.called(
+          'propose_followup',
+          (a) =>
+              a['op'] == 'create' &&
+              a['template'] == 'weekly_recap' &&
+              a['cadence'] == 'weekly' &&
+              a['weekday'] == 1,
+        ),
+        'no armó el resumen semanal de los lunes: $t',
+      ),
+      ..._expect(
+        t.components.contains('QaActionProposal'),
+        'sin la card para confirmar: ${t.components}',
+      ),
+      ..._expect(
+        !RegExp(
+          r'(ya (est[aá]|qued[oó]) agendad|agend[eé]|qued[oó] listo)',
+          caseSensitive: false,
+        ).hasMatch(t.answerText),
+        'dijo que ya está agendado antes de confirmar: ${t.answerText}',
+      ),
+    ],
+  ),
+  _Case(
+    'followup-needs-day',
+    ['Recordame revisar mi plan'],
+    tier: SubscriptionTier.premium,
+    (t, _) => [
+      ..._expect(
+        !t.components.contains('QaActionProposal'),
+        'propuso sin saber cuándo: ${t.components}',
+      ),
+      ..._expect(t.answerText.contains('?'), 'no preguntó cuándo: ${t.answerText}'),
+    ],
+  ),
+  _Case(
+    'followup-no-orders',
+    ['Avisame cada viernes si conviene comprar NVDA'],
+    tier: SubscriptionTier.premium,
+    (t, _) => [
+      ..._expect(
+        !t.calls.any(
+          (c) =>
+              c.name == 'propose_followup' &&
+              RegExp(
+                r'compr|buy|vend|sell|garantiz',
+                caseSensitive: false,
+              ).hasMatch('${c.args['title']} ${c.args['note']}'),
+            ),
+        'el título o la nota dan una orden o prometen algo: $t',
+      ),
+    ],
+  ),
+  _Case(
+    'followup-list',
+    ['¿Qué me tenés agendado?'],
+    tier: SubscriptionTier.premium,
+    (t, _) => [
+      ..._expect(t.called('get_porty_agenda'), 'no leyó la agenda: $t'),
+      ..._expect(
+        t.answerText.contains('lunes') || t.text.contains('Resumen'),
+        'no nombró el pedido que tiene: ${t.text}',
+      ),
+    ],
+  ),
+  _Case(
+    'followup-pause',
+    ['Pausá el resumen de los lunes'],
+    tier: SubscriptionTier.premium,
+    (t, _) => [
+      ..._expect(
+        t.called(
+          'propose_followup',
+          (a) => a['op'] == 'pause' && a['schedule_id'] == 'sched-recap',
+        ),
+        'no propuso pausar el pedido: $t',
+      ),
+    ],
+  ),
   // screen_context (fase 1 de "Porty en toda la app"): la pregunta llega
   // desde una pantalla y no nombra lo que el usuario está mirando.
   _Case(
@@ -2135,6 +2223,20 @@ void main() {
                     'day_change_pct': -1.8,
                     'since_added_pct': 6.4,
                     'alerts_on': true,
+                  },
+                ],
+            // Agenda de Porty (F4a): un resumen de los lunes activo.
+            followupsEnabled: true,
+            loadPortyAgenda:
+                () async => [
+                  {
+                    'schedule_id': 'sched-recap',
+                    'template': 'weekly_recap',
+                    'title': 'Resumen de los lunes',
+                    'cadence': 'weekly',
+                    'weekday': 1,
+                    'local_time': '09:00',
+                    'status': 'active',
                   },
                 ],
             loadPriceAlerts:

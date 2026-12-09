@@ -150,6 +150,8 @@ class AssistantToolContext {
     this.loadDailyBrief,
     this.turnId,
     this.dailyBriefStatus = DailyBriefStatus.off,
+    this.followupsEnabled = false,
+    this.loadPortyAgenda,
     this.userMemories = const [],
     this.saveMemory,
     this.deleteMemory,
@@ -270,6 +272,17 @@ class AssistantToolContext {
 
   /// `compare_sources` existe: interruptor y pieza `compare` prendidos.
   bool get hasCompareSourcesTool => dailyBriefStatus.piece('compare');
+
+  /// El flag `porty_followups` (pedidos agendados) estaba prendido al abrir
+  /// la conversación: recién ahí existen `propose_followup` y
+  /// `get_porty_agenda`. Apagado (el default), la lista de tools es la de
+  /// antes de la agenda.
+  final bool followupsEnabled;
+
+  /// Los pedidos agendados del usuario (activos, pausados y fallidos), ya en
+  /// el formato de `get_porty_agenda` (`AgendaTools.scheduleToMap`); `null`
+  /// fuera de la app.
+  final Future<List<Map<String, Object?>>> Function()? loadPortyAgenda;
 
   /// El id del turno en curso (`x-porty-turn-id` de las funciones que cuentan
   /// búsquedas por turno); `null` fuera de la app.

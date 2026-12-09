@@ -17,6 +17,7 @@ import 'package:portfolio_assistant/features/assistant/catalog/kit/qa_evidence_s
 import 'package:portfolio_assistant/features/assistant/catalog/kit/qa_follow_up_scope.dart';
 import 'package:portfolio_assistant/features/assistant/catalog/kit/qa_goal_scope.dart';
 import 'package:portfolio_assistant/features/allocation/nav/allocation_router.dart';
+import 'package:portfolio_assistant/features/porty_agent/nav/porty_agent_router.dart';
 import 'package:portfolio_assistant/features/porty_memory/nav/porty_memory_router.dart';
 import 'package:portfolio_assistant/presentation/flows/settings/nav/settings_router.dart';
 import 'package:portfolio_assistant/features/assistant/models/manage_action.dart';
@@ -1497,6 +1498,8 @@ class _AssistantScreenState extends BaseStatefulWidget<AssistantScreen>
                             : context.goNamed(SettingsRouter.settingsRouteName),
                 onOpenMemory:
                     () => context.pushNamed(PortyMemoryRouter.routeName),
+                onOpenAgenda:
+                    () => context.pushNamed(PortyAgentRouter.routeName),
                 onOpenBroker:
                     (broker) => context.pushNamed(switch (broker) {
                       'binance' => BinanceRouter.routeName,

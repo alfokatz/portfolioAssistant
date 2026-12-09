@@ -412,6 +412,7 @@ class _QaActionProposalCardState extends State<QaActionProposalCard> {
     final openSettings = scope?.onOpenSettings;
     final openMemory = scope?.onOpenMemory;
     final openBroker = scope?.onOpenBroker;
+    final openAgenda = scope?.onOpenAgenda;
     final broker = switch (_p.params['broker']) {
       'binance' => 'binance',
       'snaptrade' => 'snaptrade',
@@ -446,6 +447,10 @@ class _QaActionProposalCardState extends State<QaActionProposalCard> {
       ManageLink.memory when openMemory != null => (
         label: 'qa_act_link_memory'.tr(),
         onTap: openMemory,
+      ),
+      ManageLink.agenda when openAgenda != null => (
+        label: 'qa_act_link_agenda'.tr(),
+        onTap: openAgenda,
       ),
       ManageLink.broker when openBroker != null => (
         label: switch (broker) {
