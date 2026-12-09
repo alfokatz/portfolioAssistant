@@ -143,10 +143,10 @@ export function toComplianceFacts(facts: MessageFact[]): Fact[] {
 
 // ── Formato ──────────────────────────────────────────────────────────────────
 
-const round1 = (v: number) => Math.round(v * 10) / 10;
+export const round1 = (v: number) => Math.round(v * 10) / 10;
 
 /// "18,2 %" (es) / "18.2%" (en). El valor ya viene redondeado a 1 decimal.
-function pct(v: number, lang: Lang): string {
+export function pct(v: number, lang: Lang): string {
   const s = Math.abs(v).toFixed(1);
   return lang === "es" ? `${s.replace(".", ",")} %` : `${s}%`;
 }
@@ -171,9 +171,9 @@ export function whenWord(asOf: Day, today: Day, lang: Lang): string {
   return lang === "es" ? "este mes" : "this month";
 }
 
-const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
+export const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
 
-const mf = (
+export const mf = (
   id: string,
   label: string,
   value: number,
@@ -183,7 +183,7 @@ const mf = (
   extra: { ticker?: string; private?: boolean } = {},
 ): MessageFact => ({ id, label, value, unit, as_of, source, private: extra.private === true, ticker: extra.ticker });
 
-const moveVerb = (v: number, lang: Lang): string => {
+export const moveVerb = (v: number, lang: Lang): string => {
   if (Math.abs(v) < 0.05) return lang === "es" ? "varió" : "changed";
   if (v > 0) return lang === "es" ? "subió" : "rose";
   return lang === "es" ? "bajó" : "fell";

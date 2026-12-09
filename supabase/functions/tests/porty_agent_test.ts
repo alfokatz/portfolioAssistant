@@ -62,6 +62,15 @@ class FakeStore implements AgentStore {
   followupPushOk() {
     return Promise.resolve(this.pushOk);
   }
+  claimHeartbeat() {
+    return Promise.resolve([]);
+  }
+  heartbeatContext() {
+    return Promise.resolve({ items: [], goals: [], alerts: [] });
+  }
+  heartbeatPushOk() {
+    return Promise.resolve(true);
+  }
   price() {
     return Promise.resolve(FALLBACK_PRICE);
   }

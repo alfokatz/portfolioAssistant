@@ -172,3 +172,12 @@ Contrato para la app: `docs/superpowers/specs/2026-12-09-porty-agenda-contrato.m
 ## Verificación local
 
 `cd supabase/functions && SERVICE_ROLE_KEY=dummy ANON_KEY=dummy deno test --allow-net --allow-env --allow-read tests/porty_agent_test.ts tests/porty_agent_templates_test.ts tests/notify_dispatch_test.ts`; los SQL en PGlite (no hay Docker).
+
+## Ola 2: tope por plan al reclamar y heartbeat (F4b)
+
+- **Tope al bajar de plan** (`20261209100700_porty_agenda_plan_cap.sql`): `agent_claim_due` y `agent_claim_event` llaman a `_porty_enforce_plan_cap`: si hay más pedidos activos que `plan_limits.agent_schedules`, quedan los más antiguos y el resto pasa a `paused` / `status_reason = 'plan'`. Reanudar vuelve a chocar con el tope.
+- **Heartbeat** (`20261209100800_porty_heartbeat.sql`, flag `porty_heartbeat` en 0 %): tabla `porty_watch_items`, `porty_watch_seed`, `agent_claim_heartbeat`, `agent_heartbeat_context`; `agent_deliver`/`agent_finish_run`/`agent_run_spend` aceptan corridas `heartbeat`. Cron `porty-agent-heartbeat` cada 30 min (job `heartbeat`, solo con el flag prendido; usa la fase `heartbeat` de la guarda, independiente de `followups`). Weekly = lunes 09:00 local (Premium), daily = lunes a viernes 08:30 local (Gold); ventana no alcanzada en 12 h se saltea.
+- **Qué hace una corrida:** evalúa `porty_watch_items` sin modelo (`porty-agent/heartbeat.ts`); sin señal = `silent/no_signal`, costo cero. Cooldown y firma repetida suprimen. Con señal: un solo mensaje (la más importante), re-filtro de compliance (si no pasa, no se manda nada), modelo solo con cupo semanal de proactivos y presupuesto; sin cupo, bandeja con plantilla (`push_budget`).
+- **Apagar:** `update app_config set value = '{"percent": 0, "users": []}' where key = 'porty_heartbeat'`, o `agent_guard.features.heartbeat = false`.
+- **Deploy (solo con OK del usuario):** `db push` de las dos migraciones y `functions deploy porty-agent`.
+- **Verificación:** `deno test -A tests/porty_heartbeat_test.ts tests/porty_agent_test.ts`; SQL: `porty_agenda_plan_cap_db_test.sql`, `porty_heartbeat_db_test.sql` en PGlite.

@@ -5,6 +5,7 @@ import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { type AgentGuard, checkAgent, type GuardDecision, readGuard } from "../_shared/porty_agent/guard.ts";
 import { loadPrice, type ModelPrice, type Usage } from "../_shared/porty_agent/pricing.ts";
 import type { UserFacts } from "./checks.ts";
+import type { HeartbeatContext } from "./heartbeat.ts";
 import type { MessagePayload, PushPayload } from "./deliver.ts";
 
 export type ClaimedItem = {
@@ -26,23 +27,45 @@ export type ClaimedItem = {
   event_day: string | null;
 };
 
+/// Ventana de heartbeat reclamada (`agent_claim_heartbeat`).
+export type HeartbeatItem = {
+  run_id: string;
+  user_id: string;
+  kind: "heartbeat";
+  due_at: string;
+  attempt: number;
+  tier: string;
+  timezone: string;
+  cadence: "weekly" | "daily";
+  locale: "es" | "en";
+  show_amounts: boolean;
+  /// Opt-in del usuario a que Porty le mande push por su cuenta.
+  proactive_push: boolean;
+};
+
 export type EventSchedule = { schedule_id: string; user_id: string; ticker: string; since: string };
 
 export type FinishResult = {
   status: "delivered" | "degraded" | "silent" | "skipped" | "failed";
   reason?: string | null;
   looked_at?: Record<string, unknown>;
+  /// Heartbeat: ítems vigilados que se miraron y el que avisó.
+  watch?: { checked: string[]; fired?: { id: string; signal: string } };
 };
 
 export interface AgentStore {
   guard(): Promise<AgentGuard | null>;
-  decision(userId: string): Promise<GuardDecision>;
+  decision(userId: string, feature?: "followups" | "heartbeat"): Promise<GuardDecision>;
   claim(limit: number, leaseSeconds: number): Promise<ClaimedItem[]>;
   eventSchedules(): Promise<EventSchedule[]>;
   claimEvent(scheduleId: string, day: string, leaseSeconds: number): Promise<ClaimedItem | null>;
   userFacts(userId: string, scope: Record<string, unknown>): Promise<UserFacts>;
   /// Cupo de push de pedidos (tope por día del plan). Falla cerrado.
   followupPushOk(userId: string): Promise<boolean>;
+  claimHeartbeat(limit: number, leaseSeconds: number): Promise<HeartbeatItem[]>;
+  heartbeatContext(userId: string): Promise<HeartbeatContext>;
+  /// Cupo semanal de avisos proactivos (push). Falla cerrado.
+  heartbeatPushOk(userId: string): Promise<boolean>;
   price(model: string): Promise<ModelPrice>;
   spend(runId: string, model: string, usage: Usage, costUsd: number): Promise<void>;
   deliver(runId: string, message: MessagePayload, push: PushPayload | null): Promise<{ messageId: string; pushed: boolean }>;
@@ -56,7 +79,7 @@ function fail(what: string, error: { message: string } | null) {
 export function supabaseStore(db: SupabaseClient): AgentStore {
   return {
     guard: () => readGuard(db),
-    decision: (userId) => checkAgent(db, userId, "followups"),
+    decision: (userId, feature = "followups") => checkAgent(db, userId, feature),
     async claim(limit, leaseSeconds) {
       const { data, error } = await db.rpc("agent_claim_due", { p_limit: limit, p_lease_seconds: leaseSeconds });
       fail("claim", error);
@@ -84,6 +107,26 @@ export function supabaseStore(db: SupabaseClient): AgentStore {
     async followupPushOk(userId) {
       try {
         const { data, error } = await db.rpc("agent_followup_push_status", { p_user_id: userId });
+        if (error) return false;
+        return (data as { ok?: unknown } | null)?.ok === true;
+      } catch {
+        return false;
+      }
+    },
+    async claimHeartbeat(limit, leaseSeconds) {
+      const { data, error } = await db.rpc("agent_claim_heartbeat", { p_limit: limit, p_lease_seconds: leaseSeconds });
+      fail("claimHeartbeat", error);
+      return (data ?? []) as HeartbeatItem[];
+    },
+    async heartbeatContext(userId) {
+      const { data, error } = await db.rpc("agent_heartbeat_context", { p_user_id: userId });
+      fail("heartbeatContext", error);
+      const c = (data ?? {}) as Partial<HeartbeatContext>;
+      return { ...c, items: c.items ?? [], goals: c.goals ?? [], alerts: c.alerts ?? [] };
+    },
+    async heartbeatPushOk(userId) {
+      try {
+        const { data, error } = await db.rpc("agent_push_budget", { p_user_id: userId });
         if (error) return false;
         return (data as { ok?: unknown } | null)?.ok === true;
       } catch {

@@ -61,7 +61,7 @@ export function localDay(ms: number, timeZone: string): string {
   }
 }
 
-const usd = (q: QuoteLite | undefined) => q && q.price > 0 && (q.currency === null || q.currency === "USD") ? q : undefined;
+export const usd = (q: QuoteLite | undefined) => q && q.price > 0 && (q.currency === null || q.currency === "USD") ? q : undefined;
 
 export function computeInputs(
   template: TemplateId,

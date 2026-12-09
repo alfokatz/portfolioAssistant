@@ -2,14 +2,17 @@
 // Spec: docs/superpowers/specs/2026-12-09-porty-agente-base.md (F4a, F7b) y
 // docs/runbooks/porty-agent.md.
 //
-//   POST /functions/v1/porty-agent   (x-cron-secret)   body {"job": "tick" | "daily"}
+//   POST /functions/v1/porty-agent   (x-cron-secret)   body {"job": "tick" | "daily" | "heartbeat"}
 //
 // tick: reclama las ocurrencias vencidas y, por cada una: plan -> guardas ->
 // datos reales -> texto de plantilla (compliance) -> detalle del modelo solo si
 // hay presupuesto -> mensaje en la bandeja (+ push si el tope lo permite) ->
 // cierre de la corrida. Un pedido del usuario nunca se pierde en silencio.
 // daily: mira la SEC por los pedidos `on_event` (resultados) y corre lo nuevo.
-// Sin interruptor general (`agent_guard.enabled` + fase `followups`), no reclama.
+// heartbeat: reclama la ventana semanal/diaria de cada usuario habilitado y mira
+// lo que vigila (`porty_watch_items`); sin señal no manda nada (F4b).
+// Sin interruptor general (`agent_guard.enabled` + fase `followups` o
+// `heartbeat`), no reclama.
 
 import { corsHeaders, type Deps, json, typedError } from "../_shared/common.ts";
 import { isCronRequest } from "../_shared/cron.ts";
@@ -32,14 +35,26 @@ import {
   TEMPLATE_RULES,
   type TemplateId,
 } from "../_shared/porty_agent/templates.ts";
-import { computeInputs, type QuoteLite, scopeFor, symbolsFor, validateDetail } from "./checks.ts";
+import { computeInputs, localDay, type QuoteLite, scopeFor, symbolsFor, validateDetail } from "./checks.ts";
 import { buildDelivery, reviewBuilt } from "./deliver.ts";
-import { type AgentStore, type ClaimedItem, supabaseStore } from "./store.ts";
+import {
+  type EarningsSoon,
+  earningsSymbols,
+  evaluateAll,
+  HEARTBEAT_TEMPLATE,
+  symbolsForHeartbeat,
+} from "./heartbeat.ts";
+import { type AgentStore, type ClaimedItem, type FinishResult, type HeartbeatItem, supabaseStore } from "./store.ts";
 
 export type AgentDeps = Deps & {
   quotes: (symbols: string[]) => Promise<Map<string, QuoteLite>>;
   /// Resultados presentados desde [since] (YYYY-MM-DD) por [symbols].
   releases: (symbols: string[], since: string) => Promise<{ symbol: string; date: string }[]>;
+  /// Resultados estimados en los próximos días hábiles (heartbeat). Sin esto,
+  /// `earnings_soon` no encuentra nada.
+  earnings?: (symbols: string[], day: string) => Promise<EarningsSoon[]>;
+  /// Solo tests: reemplaza el re-filtro de compliance del texto del heartbeat.
+  review?: typeof reviewBuilt;
 };
 
 export const handlerConfig = { claimLimit: 50, leaseSeconds: 300 };
@@ -118,9 +133,9 @@ export async function processItem(store: AgentStore, deps: AgentDeps, item: Clai
 async function draftDetail(
   store: AgentStore,
   deps: AgentDeps,
-  item: ClaimedItem,
+  item: { run_id: string },
   lang: Lang,
-  template: TemplateId,
+  template: string,
   facts: MessageFact[],
   model: string,
   setDegraded: (reason: string) => void,
@@ -151,6 +166,97 @@ async function draftDetail(
   }
 }
 
+export type HeartbeatOutcome = Outcome | "silent";
+
+/// Una ventana de heartbeat de un usuario: evalúa lo que vigila (sin modelo) y,
+/// solo si hay una señal que pasa cooldown y firma, arma UN mensaje. El modelo
+/// se llama solo si queda cupo de avisos proactivos de la semana y presupuesto
+/// de gasto; sin cupo, el mensaje igual va a la bandeja con la plantilla.
+export async function processHeartbeat(store: AgentStore, deps: AgentDeps, item: HeartbeatItem): Promise<HeartbeatOutcome> {
+  const lang: Lang = item.locale === "en" ? "en" : "es";
+  const finish = (r: FinishResult) => store.finish(item.run_id, r);
+  try {
+    // El plan se vuelve a leer en cada corrida: sin cadencia (Free), no hay heartbeat.
+    if (item.tier !== "premium" && item.tier !== "gold") {
+      await finish({ status: "skipped", reason: "plan" });
+      return "skipped";
+    }
+    const decision = await store.decision(item.user_id, "heartbeat");
+    if (!decision.guard.enabled || !decision.guard.features.heartbeat) {
+      // Corrida abierta: vuelve a intentarlo si se prende de nuevo en la ventana.
+      await finish({ status: "skipped", reason: "kill_switch" });
+      return "skipped";
+    }
+    const ctx = await store.heartbeatContext(item.user_id);
+    const nowMs = deps.now();
+    const today = localDay(nowMs, item.timezone);
+
+    const symbols = symbolsForHeartbeat(ctx);
+    const quotes = symbols.length > 0 ? await deps.quotes(symbols) : new Map<string, QuoteLite>();
+    const eSymbols = earningsSymbols(ctx);
+    let earnings: EarningsSoon[] = [];
+    if (eSymbols.length > 0 && deps.earnings) {
+      try {
+        earnings = await deps.earnings(eSymbols, today);
+      } catch {
+        earnings = []; // la SEC no respondió: ese chequeo no encuentra nada
+      }
+    }
+
+    const ev = evaluateAll({ ctx, quotes, earnings, nowMs, timeZone: item.timezone, lang });
+    const looked = { items: ev.checked.length, signals: ev.signals.length, suppressed: ev.suppressed, symbols: symbols.length };
+    const best = ev.signals[0];
+    if (!best) {
+      await finish({
+        status: "silent",
+        reason: ev.suppressed > 0 ? "cooldown" : "no_signal",
+        looked_at: looked,
+        watch: { checked: ev.checked },
+      });
+      return "silent";
+    }
+
+    // Re-filtro de compliance sobre el texto final: si no pasa, no se manda
+    // nada (no hay un "texto genérico" válido para un aviso que nadie pidió).
+    const blocked = (deps.review ?? reviewBuilt)(best.built, lang, HEARTBEAT_TEMPLATE);
+    if (blocked) {
+      await finish({ status: "silent", reason: blocked, looked_at: { ...looked, kind: best.kind }, watch: { checked: ev.checked } });
+      return "silent";
+    }
+
+    const pushBudgetOk = await store.heartbeatPushOk(item.user_id);
+    let detail: string | null = null;
+    let degraded: string | null = null;
+    const shown = best.built.facts.filter((f) => !f.private);
+    if (!pushBudgetOk) {
+      degraded = "push_budget";
+    } else if (!decision.allowModel) {
+      degraded = decision.reason ?? "kill_switch";
+    } else if (item.attempt > 1) {
+      degraded = "fallback_template";
+    } else if (shown.length > 0) {
+      detail = await draftDetail(store, deps, item, lang, HEARTBEAT_TEMPLATE, shown, decision.guard.model, (r) => (degraded = r));
+    }
+
+    // Push: opt-in del usuario, cupo semanal y tope diario de automáticas (lo
+    // vuelve a mirar `notify-dispatch`). Sin cupo, solo bandeja.
+    const wantPush = item.proactive_push && pushBudgetOk && decision.allowPush;
+    const delivery = buildDelivery(best.built, lang, HEARTBEAT_TEMPLATE, detail, wantPush);
+    await store.deliver(item.run_id, delivery.message, delivery.push);
+    await finish({
+      status: degraded ? "degraded" : "delivered",
+      reason: degraded,
+      looked_at: { ...looked, kind: best.kind, push: delivery.push !== null },
+      watch: { checked: ev.checked, fired: { id: best.itemId, signal: best.signature } },
+    });
+    return degraded ? "degraded" : "delivered";
+  } catch (e) {
+    // La corrida queda `running`: el lease vence y se reintenta (hasta 3).
+    log({ event: "heartbeat_error", attempt: item.attempt, error: e instanceof Error ? e.message : "unknown" });
+    return "error";
+  }
+}
+
 export async function handle(
   req: Request,
   deps: AgentDeps,
@@ -166,13 +272,24 @@ export async function handle(
   } catch {
     return typedError(400, "invalid_body", "Body is not valid JSON");
   }
-  if (job !== "tick" && job !== "daily") return json(200, { status: "ignored", job });
+  if (job !== "tick" && job !== "daily" && job !== "heartbeat") return json(200, { status: "ignored", job });
 
   const store = storeFor(deps);
   const guard = await store.guard();
-  if (!guard || !guard.enabled || !guard.features.followups) {
+  const phaseOn = job === "heartbeat" ? guard?.features.heartbeat : guard?.features.followups;
+  if (!guard || !guard.enabled || !phaseOn) {
     log({ event: "skipped", job, reason: "kill_switch" });
     return json(200, { status: "skipped", reason: "kill_switch" });
+  }
+
+  if (job === "heartbeat") {
+    const hb = { claimed: 0, delivered: 0, degraded: 0, silent: 0, skipped: 0, error: 0 };
+    for (const item of await store.claimHeartbeat(handlerConfig.claimLimit, handlerConfig.leaseSeconds)) {
+      hb.claimed++;
+      hb[await processHeartbeat(store, deps, item)]++;
+    }
+    log({ event: "done", job, ...hb });
+    return json(200, { status: "ok", job, ...hb });
   }
 
   const summary = { claimed: 0, delivered: 0, degraded: 0, skipped: 0, error: 0 };

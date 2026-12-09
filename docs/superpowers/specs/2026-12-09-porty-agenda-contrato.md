@@ -170,3 +170,70 @@ Los mensajes los escribe solo el servidor (runner). El usuario los lee, los marc
 3. **Columnas nuevas** que la spec no listaba: `porty_schedules.language`; `porty_messages.language`, `question_key`, `schedule_id`. `porty_messages.question` ya no lo escribe el modelo.
 4. **Vista `porty_inbox`** (no estaba): la app no puede filtrar por `expires_at > now()` sin su propio reloj.
 5. Las preferencias `porty_followup`/`porty_heartbeat` y los `kind` del outbox entran en la migración de gobierno (`20261209100500_porty_agent_governance.sql`), no en la de agenda: el despacho las necesita antes.
+
+---
+
+# F4b: heartbeat y "lo que vigilo" (contrato para la app)
+
+**Spec madre:** `2026-12-09-porty-agente-base.md` §F4b. **Migraciones:** `20261209100700_porty_agenda_plan_cap.sql` y `20261209100800_porty_heartbeat.sql`. **Flag:** `porty_heartbeat` (rollout, en 0 %). Con el flag apagado para el usuario, el alta de un ítem falla con `porty_heartbeat_disabled` y el runner no corre.
+
+## 8. Cambio previo que ve la app: pedidos pausados por plan
+
+Si el plan baja (trial cancelado, baja) y el usuario tiene más pedidos `active` que `plan_limits.agent_schedules`, el servidor deja activos los **más antiguos** y pausa el resto con `status = 'paused'`, `status_reason = 'plan'`, `next_run_at = null` (en la próxima corrida del runner). Reanudar uno pausado por plan sigue pasando por el tope: `porty_schedule_limit_reached`. La app puede mostrar `status_reason = 'plan'` como "pausado por tu plan".
+
+## 9. `porty_watch_items` ("lo que Porty vigila")
+
+Lectura, alta, edición y borrado **directos** con el JWT del usuario (RLS por `auth.uid()`); no hay RPC.
+
+| Columna | Tipo | Notas |
+|---|---|---|
+| `id` | uuid | |
+| `check_kind` | text | `concentration` · `goal_pace` · `alert_near` · `topic_move` · `plan_drift` · `earnings_soon` · `big_move` |
+| `params` | jsonb | por `check_kind` (abajo); máx. 512 bytes |
+| `enabled` | bool | default true |
+| `source` | text | `default` (lo sembró el servidor) · `porty` (propuesto y confirmado) · `user` |
+| `reason_key` | text? | clave i18n del "por qué lo vigilo" (`^[a-z0-9_]{3,80}$`); ver claves abajo |
+| `reason_args` | jsonb | argumentos de esa clave (ej. `{"ticker":"NVDA"}`) |
+| `cooldown_days` | int | 1 a 30, default 7: días mínimos entre dos avisos de este ítem |
+| `last_checked_at`, `last_fired_at` | timestamptz? | los escribe el servidor |
+| `created_at` | timestamptz | |
+
+`last_signal` y `params_key` no son legibles desde la app. Permisos de columna: `select` todas las anteriores; `insert` de `check_kind, params, enabled, source, reason_key, reason_args, cooldown_days` (con `source` en `user` o `porty`; `default` lo pone solo el servidor); `update` solo de `enabled` y `cooldown_days`; `delete` propio. **Cambiar `params` = borrar y crear otro** (queda un ítem por `(check_kind, params)`).
+
+`params` por `check_kind` (el servidor normaliza y descarta claves desconocidas):
+
+| `check_kind` | `params` | Qué mira |
+|---|---|---|
+| `concentration` | `{"threshold": 10..90}` (default 40) | una posición pesa más que el umbral % de la cartera |
+| `goal_pace` | `{"goal_id": "<uuid>"}` (obligatorio, meta propia y activa) | el avance de la meta está claramente por debajo del tiempo transcurrido (15 puntos o más) |
+| `alert_near` | `{"ticker": "NVDA"?}` | una alerta de precio activa del usuario está a 3 % o menos de dispararse |
+| `topic_move` | `{"ticker": "NVDA", "threshold": 2..30}` (default 5) | un ticker que sigue (aunque no lo tenga) se movió ese % o más en el día |
+| `plan_drift` | `{}` | algún peso se desvió de su plan de cartera más que el umbral del propio plan |
+| `earnings_soon` | `{"ticker": "NVDA"?}` | resultados estimados en los próximos 3 días hábiles (cartera o `ticker`) |
+| `big_move` | `{"ticker": "NVDA"?, "threshold": 2..30}` (default 5) | una posición se movió ese % o más en el día |
+
+`reason_key` que usa el servidor al sembrar: `default_concentration`, `default_goal_pace`, `default_plan_drift`, `default_alert_near`. Las de Porty/usuario las elige quien propone (la app las traduce; una clave desconocida se muestra sin motivo).
+
+**Siembra:** la primera vez que el usuario entra al heartbeat el servidor crea los `default`: `concentration`, un `goal_pace` por meta activa, `plan_drift` si tiene plan, `alert_near` si tiene alertas activas. Si el usuario los borra, no se vuelven a sembrar.
+
+**Errores (P0001, `error.message`; extra en `details`/`hint`):**
+
+| `message` | `details` / `hint` | Falla tipada sugerida |
+|---|---|---|
+| `porty_heartbeat_disabled` | | `disabled` (flag apagado) |
+| `porty_watch_limit_reached` | `details = {"limit": 20}` | `limitReached(20)` (sin paywall: es un tope fijo) |
+| `porty_watch_invalid` | `hint = <reason>`: `invalid_params`, `invalid_threshold`, `ticker_required`, `invalid_ticker`, `goal_required`, `goal_not_found`, `invalid_source` | `invalid(reason)` |
+| `23505` (unique) | | `alreadyExists` (mismo `check_kind` + `params`) |
+
+## 10. Cadencia, mensajes y push
+
+- **Quién corre:** `porty_agent_settings.heartbeat_enabled = true` **y** plan con cadencia (`plan_limits.heartbeat_cadence`: Free `none`, Premium `weekly`, Gold `daily`; es `PlanFeature.portyHeartbeat`). `weekly` = lunes 09:00 hora local; `daily` = lunes a viernes 08:30 hora local (zona de `porty_agent_settings.timezone`). Una ventana que el runner no alcanzó en 12 h se saltea.
+- **Sin señal no hay mensaje** (es lo correcto: la corrida queda `silent/no_signal`, costo cero). Con señal, **un solo mensaje** (la más importante) en `porty_messages` con `kind = 'heartbeat'`, `schedule_id = null`, mismo formato de la sección 4 (`facts`, `question_key`, `detail`). Aparece en `porty_inbox`.
+- **Push:** `kind = porty_heartbeat`, ruta `porty_message` con `message_id`, canal `reports`. Solo sale si `porty_agent_settings.proactive_push` **y** `notification_preferences.porty_heartbeat` están en true, no se pasó el tope semanal (`agent_proactive_push_per_week`: Free 1, Premium 2, Gold 3) ni el tope diario de automáticas. Sin cupo de push, el mensaje igual va a la bandeja.
+- **Qué ve la app de las corridas:** `porty_runs` con `kind = 'heartbeat'` (columnas visibles de siempre); `status` `silent` / `delivered` / `degraded`; `reason`: `no_signal`, `cooldown`, `push_budget`, `budget`, `kill_switch`, `breaker_open`, `compliance_block`, `numbers_block`, `fallback_template`.
+
+## 11. Desvíos de F4b respecto de la spec
+
+1. El heartbeat se reclama con su propio RPC `agent_claim_heartbeat` (no dentro de `agent_claim_due`) y su propio cron (`porty-agent-heartbeat`, job `heartbeat`); así un flag no depende del otro.
+2. `porty_runs.source_id` del heartbeat es el `user_id` (no null): `unique (kind, source_id, due_at)` no deduplica nulls y la corrida tiene que ser idempotente por ventana.
+3. Cada ítem fuerza un tope de 20 por usuario y `source in ('user','porty')` en el alta directa.
