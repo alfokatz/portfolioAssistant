@@ -104,6 +104,9 @@ abstract final class PaywallSource {
   /// "Qué dice cada medio" sin el plan que lo trae.
   static const newsCompare = 'news_compare';
 
+  /// Chat: un próximo paso (chip) bloqueado por plan.
+  static const chatNextStep = 'chat_next_step';
+
   /// Las constantes fijas (los tests chequean que sean únicas y válidas).
   static const values = <String>[
     settings,
@@ -140,6 +143,7 @@ abstract final class PaywallSource {
     dailyBrief,
     newsFeed,
     newsCompare,
+    chatNextStep,
   ];
 
   static final _format = RegExp(r'^[a-z][a-z0-9_]{2,59}$');

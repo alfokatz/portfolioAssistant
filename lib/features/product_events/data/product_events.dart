@@ -155,6 +155,17 @@ enum ProductEvent {
   /// alcanzó. Props: `turn_id` (el turno repreguntado).
   assistantRephrased('assistant_rephrased'),
 
+  /// Se abrió el chat. Props: `source` (`tab` | `sheet` | `push` | `other`),
+  /// `had_opener` (había tarjeta de apertura).
+  chatOpened('chat_opened'),
+
+  /// Se mostró un próximo paso (chip). Props: `kind` (`ask` | `open` |
+  /// `sheet`), `surface` (`opening` | `answer` | `inbox`). Nunca tickers.
+  assistantNextStepShown('assistant_next_step_shown'),
+
+  /// Tocó un próximo paso. Props: `kind`, `surface`.
+  assistantNextStepTapped('assistant_next_step_tapped'),
+
   // Brief diario y noticias (spec 2026-11-20-brief-diario-tech.md §3.11).
   // Ningún evento lleva tickers ni titulares.
 

@@ -36,6 +36,16 @@ abstract final class ConversionFlags {
   /// Porty agente, F5a: "Útil" / "No era eso" debajo de cada respuesta y el
   /// envío de muestras con consentimiento. Sale apagado (fila en 0 %).
   static final portyAnswerFeedback = PortyRolloutFlag('porty_answer_feedback');
+
+  /// Porty agente, F1: los resúmenes de charlas ("Charlas recientes", el
+  /// aviso de primer uso y el envío al servidor). Lo decide también
+  /// `porty-episode`. Sale apagado (fila en 0 %) hasta publicar la Política
+  /// de Privacidad y las etiquetas de las tiendas.
+  static final portyEpisodes = PortyRolloutFlag('porty_episodes');
+
+  /// Porty agente, F3: la tarjeta de apertura y los próximos pasos del chat.
+  /// Sale apagado (fila en 0 %).
+  static final portyOpening = PortyRolloutFlag('porty_opening');
 }
 
 /// false sin sesión, sin red o sin la fila (falla cerrado).
@@ -90,4 +100,14 @@ final portyActionBatchEnabledProvider = FutureProvider<bool>(
 /// El feedback por respuesta y las muestras con consentimiento (F5a).
 final portyAnswerFeedbackEnabledProvider = FutureProvider<bool>(
   (ref) => _flagEnabled(ref, ConversionFlags.portyAnswerFeedback),
+);
+
+/// Resúmenes de charlas (F1). false sin sesión, sin red o sin la fila.
+final portyEpisodesEnabledProvider = FutureProvider<bool>(
+  (ref) => _flagEnabled(ref, ConversionFlags.portyEpisodes),
+);
+
+/// La apertura proactiva del chat (F3).
+final portyOpeningEnabledProvider = FutureProvider<bool>(
+  (ref) => _flagEnabled(ref, ConversionFlags.portyOpening),
 );
