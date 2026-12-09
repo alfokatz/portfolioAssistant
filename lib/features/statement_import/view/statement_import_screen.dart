@@ -15,6 +15,7 @@ import 'package:portfolio_assistant/domain/entities/position.dart';
 import 'package:portfolio_assistant/features/statement_import/domain/holding_change.dart';
 import 'package:portfolio_assistant/features/statement_import/domain/import_row.dart';
 import 'package:portfolio_assistant/features/statement_import/providers/statement_import_provider.dart';
+import 'package:portfolio_assistant/features/statement_import/view/import_ai_notice.dart';
 import 'package:portfolio_assistant/features/statement_import/view/import_row_edit_sheet.dart';
 import 'package:portfolio_assistant/features/subscription/config/paywall_source.dart';
 import 'package:portfolio_assistant/features/subscription/providers/subscription_provider.dart';
@@ -61,6 +62,13 @@ class _StatementImportScreenState extends ConsumerState<StatementImportScreen> {
     await ref.read(statementImportProvider.notifier).readNote(text);
   }
 
+  /// O7: el aviso de OpenAI va antes de abrir el selector (archivo y
+  /// captura); "Ahora no" no lo abre.
+  Future<void> _withAiNotice(Future<void> Function() pick) async {
+    if (!await ImportAiNotice.ensureAccepted(context)) return;
+    await pick();
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(statementImportProvider);
@@ -71,8 +79,8 @@ class _StatementImportScreenState extends ConsumerState<StatementImportScreen> {
     final Widget body = switch (state.phase) {
       ImportPhase.intro => _Intro(
         errorType: state.errorType,
-        onPick: notifier.pickAndRead,
-        onPickScreenshot: notifier.pickScreenshotAndRead,
+        onPick: () => _withAiNotice(notifier.pickAndRead),
+        onPickScreenshot: () => _withAiNotice(notifier.pickScreenshotAndRead),
         onWrite: _write,
       ),
       ImportPhase.reading => const _Reading(),

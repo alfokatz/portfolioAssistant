@@ -60,6 +60,26 @@ abstract final class ConversionFlags {
   /// Porty agente, F6: el dreaming semanal ("Ordené tu memoria") y el estilo
   /// de respuesta. Lo decide también el servidor. Sale apagado (fila en 0 %).
   static final portyDreaming = PortyRolloutFlag('porty_dreaming');
+
+  /// Tanda 3a (ola 3). Todos salen apagados (fila en 0 %) y no suben antes
+  /// de que la ola 1 esté prendida con 2 semanas de lectura.
+  ///
+  /// B4: rayos X y costos de los fondos (tool + tarjeta del chat).
+  static final portyXray = PortyRolloutFlag('porty_xray');
+
+  /// B5: dividendos estimados (tool, tarjeta y línea ex-dividendo de la
+  /// apertura).
+  static final portyDividends = PortyRolloutFlag('porty_dividends');
+
+  /// B3: "¿y si sumo/vendo X?" (tool, hoja y chip de simular).
+  static final portyChatSimulate = PortyRolloutFlag('porty_simulate');
+
+  /// B3: importar el resumen desde el chat.
+  static final portyChatImport = PortyRolloutFlag('porty_chat_import');
+
+  /// B1: "lo que se publicó sobre lo que se te movió". Lo decide también el
+  /// servidor (heartbeat).
+  static final portyWhyMoved = PortyRolloutFlag('porty_why_moved');
 }
 
 /// false sin sesión, sin red o sin la fila (falla cerrado).
@@ -139,4 +159,29 @@ final portyHeartbeatEnabledProvider = FutureProvider<bool>(
 /// El dreaming semanal y el estilo de respuesta (F6).
 final portyDreamingEnabledProvider = FutureProvider<bool>(
   (ref) => _flagEnabled(ref, ConversionFlags.portyDreaming),
+);
+
+/// B4: rayos X y costos de los fondos.
+final portyXrayEnabledProvider = FutureProvider<bool>(
+  (ref) => _flagEnabled(ref, ConversionFlags.portyXray),
+);
+
+/// B5: dividendos estimados.
+final portyDividendsEnabledProvider = FutureProvider<bool>(
+  (ref) => _flagEnabled(ref, ConversionFlags.portyDividends),
+);
+
+/// B3: simular "¿y si sumo/vendo X?".
+final portySimulateEnabledProvider = FutureProvider<bool>(
+  (ref) => _flagEnabled(ref, ConversionFlags.portyChatSimulate),
+);
+
+/// B3: importar el resumen desde el chat.
+final portyChatImportEnabledProvider = FutureProvider<bool>(
+  (ref) => _flagEnabled(ref, ConversionFlags.portyChatImport),
+);
+
+/// B1: lo que se publicó sobre lo que se movió.
+final portyWhyMovedEnabledProvider = FutureProvider<bool>(
+  (ref) => _flagEnabled(ref, ConversionFlags.portyWhyMoved),
 );

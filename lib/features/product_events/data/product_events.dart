@@ -216,7 +216,24 @@ enum ProductEvent {
   newsTopicChanged('news_topic_changed'),
 
   /// Props: `domain`, `preference` (`prefer` | `mute` | `none`).
-  newsSourceChanged('news_source_changed');
+  newsSourceChanged('news_source_changed'),
+
+  /// Tanda 3a. Sin ticker, monto ni nombre de meta en ninguna prop.
+  /// Se abrió la tarjeta de rayos X del chat.
+  xrayOpened('xray_opened'),
+
+  /// Se abrió la tarjeta de dividendos estimados del chat.
+  dividendsOpened('dividends_opened'),
+
+  /// Props: `side` (`add` | `sell`), `surface` (`chat` | `sheet`), `held`
+  /// (bool: el activo ya estaba en la cartera).
+  simulateRun('simulate_run'),
+
+  /// Props: `status` (`started` | `saved` | `cancelled`), `capped` (bool).
+  importFromChat('import_from_chat'),
+
+  /// Props: `surface` (`inbox` | `push`).
+  whyMovedOpened('why_moved_opened');
 
   const ProductEvent(this.wire, {this.once = false});
 

@@ -107,6 +107,14 @@ abstract final class PaywallSource {
   /// Chat: un próximo paso (chip) bloqueado por plan.
   static const chatNextStep = 'chat_next_step';
 
+  /// Apertura del chat (usuario Free): "ver las notas publicadas sobre lo
+  /// que se movió" (B1).
+  static const whyMoved = 'why_moved';
+
+  /// Hoja "¿y si sumo/vendo X?" con un activo que no tiene y sin consultas
+  /// de mercado (B3).
+  static const simulate = 'simulate';
+
   /// Pedidos agendados de Porty: el tope de pedidos activos del plan.
   static const followupLimit = 'followup_limit';
 
@@ -152,6 +160,8 @@ abstract final class PaywallSource {
     chatNextStep,
     followupLimit,
     heartbeat,
+    whyMoved,
+    simulate,
   ];
 
   static final _format = RegExp(r'^[a-z][a-z0-9_]{2,59}$');

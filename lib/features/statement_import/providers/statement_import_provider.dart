@@ -31,6 +31,16 @@ class PickedStatement {
 /// Abre el selector de archivos del sistema. `null` si el usuario canceló.
 typedef StatementPicker = Future<PickedStatement?> Function();
 
+/// O7: el archivo elegido no se queda en el almacenamiento temporal del
+/// teléfono (file_picker lo copia ahí). Ya tenemos los bytes en memoria.
+Future<void> _clearPickerTemp() async {
+  try {
+    await FilePicker.platform.clearTemporaryFiles();
+  } catch (_) {
+    // Web y escritorio no tienen carpeta temporal del selector.
+  }
+}
+
 Future<PickedStatement?> _pickWithSystem() async {
   final result = await FilePicker.platform.pickFiles(
     type: FileType.custom,
@@ -39,6 +49,7 @@ Future<PickedStatement?> _pickWithSystem() async {
   );
   final file = result?.files.singleOrNull;
   final bytes = file?.bytes;
+  await _clearPickerTemp();
   if (file == null || bytes == null) return null;
   return PickedStatement(name: file.name, bytes: bytes);
 }
@@ -56,6 +67,7 @@ Future<PickedStatement?> _pickImageWithSystem() async {
   );
   final file = result?.files.singleOrNull;
   final bytes = file?.bytes;
+  await _clearPickerTemp();
   if (file == null || bytes == null) return null;
   return PickedStatement(
     name: file.name,

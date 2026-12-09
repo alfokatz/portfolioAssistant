@@ -163,6 +163,7 @@ abstract final class NextStepCatalog {
     'next_step_ask_goal_status',
     'next_step_ask_week_changed',
     'next_step_ask_add_ticker',
+    'next_step_ask_dividends',
   };
 
   static Set<String> get askLabels => {
@@ -307,6 +308,12 @@ abstract final class NextSteps {
   static NextStep askWeekChanged() => const NextStepAsk(
     labelKey: 'next_step_ask_week_changed_chip',
     questionKey: 'next_step_ask_week_changed',
+  );
+
+  /// Pregunta de la línea ex-dividendo de la apertura (B5).
+  static NextStep askDividends() => const NextStepAsk(
+    labelKey: 'next_step_ask_dividends_chip',
+    questionKey: 'next_step_ask_dividends',
   );
 
   /// Solo si el usuario nombró [ticker] en la charla.
