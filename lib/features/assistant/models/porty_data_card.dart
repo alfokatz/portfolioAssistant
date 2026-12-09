@@ -1,4 +1,5 @@
 import 'package:portfolio_assistant/features/dividends/domain/dividend_estimate.dart';
+import 'package:portfolio_assistant/features/performance/domain/price_performance.dart';
 import 'package:portfolio_assistant/features/portfolio_diagnosis/domain/portfolio_xray.dart';
 import 'package:portfolio_assistant/features/portfolio_simulation/domain/holding_change_simulation.dart';
 
@@ -53,4 +54,16 @@ class ImportOfferCard extends PortyDataCard {
 
   @override
   String get kind => 'import_offer';
+}
+
+/// B2 (tanda 3b): "Tu rendimiento (por precio)". El cuerpo es
+/// `PricePerformanceView`, que lleva siempre el título, el aviso y la base del
+/// S&P 500; acá los números salen de lo que calculó la tool.
+class PerformanceCard extends PortyDataCard {
+  const PerformanceCard(this.performance);
+
+  final PricePerformance performance;
+
+  @override
+  String get kind => 'performance';
 }

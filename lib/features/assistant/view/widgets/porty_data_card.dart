@@ -4,6 +4,8 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:portfolio_assistant/features/assistant/models/porty_data_card.dart';
 import 'package:portfolio_assistant/features/assistant/view/widgets/next_step_chips.dart';
 import 'package:portfolio_assistant/features/dividends/view/widgets/dividend_estimate_view.dart';
+import 'package:portfolio_assistant/features/performance/domain/price_performance.dart';
+import 'package:portfolio_assistant/features/performance/view/price_performance_view.dart';
 import 'package:portfolio_assistant/features/portfolio_diagnosis/view/widgets/portfolio_xray_view.dart';
 import 'package:portfolio_assistant/features/portfolio_simulation/view/widgets/simulation_result_view.dart';
 import 'package:portfolio_assistant/features/porty_opening/domain/next_step.dart';
@@ -128,6 +130,14 @@ class PortyDataCardView extends ConsumerWidget {
           userNamed: [result.ticker],
         ),
       ),
+      PerformanceCard(:final performance) => _Performance(
+        performance: performance,
+        chips: _chips([
+          NextSteps.openPerformance(),
+          if (performance.coverage.undatedPositions > 0)
+            NextSteps.openUndated(),
+        ]),
+      ),
       ImportOfferCard() => _ImportOffer(
         launcher: ref.read(chatImportLauncherProvider),
         onStarted: onImportStarted,
@@ -145,6 +155,26 @@ class PortyDataCardView extends ConsumerWidget {
       child: body,
     );
   }
+}
+
+/// B2: el cuerpo de "Tu rendimiento (por precio)" más los chips de abajo.
+class _Performance extends StatelessWidget {
+  const _Performance({required this.performance, this.chips});
+
+  final PricePerformance performance;
+  final Widget? chips;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      PricePerformanceView(
+        data: performance,
+        surface: PricePerformanceSurface.chat,
+      ),
+      if (chips != null) ...[const SizedBox(height: AppDimens.sp12), chips!],
+    ],
+  );
 }
 
 class _ImportOffer extends StatelessWidget {

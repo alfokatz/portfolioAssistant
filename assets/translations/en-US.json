@@ -3148,5 +3148,6 @@
   "goal_contrib_source_porty": "from Porty",
   "goal_contrib_source_sync": "from your broker",
   "goal_contrib_source_app": "logged by you",
-  "goal_contrib_register": "Log contribution"
+  "goal_contrib_register": "Log contribution",
+  "goal_pace_goal_fallback": "your goal"
 }

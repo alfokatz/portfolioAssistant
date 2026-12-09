@@ -6,6 +6,7 @@ import 'package:portfolio_assistant/features/assistant/tools/assistant_tool_cont
 import 'package:portfolio_assistant/features/assistant/tools/tool_args.dart';
 import 'package:portfolio_assistant/features/dividends/domain/dividend_estimate.dart';
 import 'package:portfolio_assistant/features/genui_core/tool_calling/data_tool.dart';
+import 'package:portfolio_assistant/features/performance/domain/price_performance.dart';
 import 'package:portfolio_assistant/features/portfolio_diagnosis/domain/portfolio_diagnosis.dart';
 import 'package:portfolio_assistant/features/portfolio_diagnosis/domain/portfolio_xray.dart';
 import 'package:portfolio_assistant/features/portfolio_simulation/domain/holding_change_simulation.dart';
@@ -13,9 +14,10 @@ import 'package:portfolio_assistant/features/subscription/providers/subscription
 
 /// Las tools de la tanda 3a (ola 3): rayos X de los fondos (B4), dividendos
 /// estimados (B5), "¿y si sumo/vendo X?" (B3a) y el aviso para importar un
-/// resumen (B3b). Solo existen con su flag prendido al abrir la conversación
-/// (`AssistantToolContext.{xray,dividends,simulate,chatImport}Enabled`); el
-/// orden en la lista es el de [AssistantToolset].
+/// resumen (B3b); y de la 3b, "Tu rendimiento (por precio)" (B2). Solo
+/// existen con su flag prendido al abrir la conversación
+/// (`AssistantToolContext.{xray,dividends,simulate,chatImport,pricePerformance}Enabled`);
+/// el orden en la lista es el de [AssistantToolset].
 ///
 /// Los números NUNCA los escribe el modelo: salen de los builders puros de
 /// cada feature, y la tarjeta que ve el usuario (fuera del catálogo, ver
@@ -26,15 +28,24 @@ abstract final class InsightTools {
   static const dividends = GetDividendEstimateTool.toolName;
   static const simulate = SimulateHoldingChangeTool.toolName;
   static const importOffer = OfferStatementImportTool.toolName;
+  static const pricePerformance = GetPricePerformanceTool.toolName;
 
-  static const names = {xray, dividends, simulate, importOffer};
+  static const names = {
+    xray,
+    dividends,
+    simulate,
+    importOffer,
+    pricePerformance,
+  };
 
-  /// En el orden de la tanda (B4 → B3a → B3b → B5), cada una con su flag.
+  /// En el orden de la tanda (B4 → B3a → B3b → B5, y después la 3b: B2), cada
+  /// una con su flag. Lo nuevo va siempre al final (el orden es del caché).
   static List<DataTool> build(AssistantToolContext ctx) => [
     if (ctx.xrayEnabled) GetPortfolioXrayTool(ctx),
     if (ctx.simulateEnabled) SimulateHoldingChangeTool(ctx),
     if (ctx.chatImportEnabled) OfferStatementImportTool(ctx),
     if (ctx.dividendsEnabled) GetDividendEstimateTool(ctx),
+    if (ctx.pricePerformanceEnabled) GetPricePerformanceTool(ctx),
   ];
 
   static String day(DateTime d) =>
@@ -496,4 +507,96 @@ class OfferStatementImportTool implements DataTool {
   @override
   Future<Map<String, Object?>> run(Map<String, Object?> args) async =>
       AnswerGuide.attach({'status': 'ok', 'as_of': ctx.asOf}, guide);
+}
+
+// ------------------------------------------------------------------- B2
+
+/// "Tu rendimiento (por precio)" (tanda 3b). El cálculo es puro y vive en
+/// `PricePerformanceBuilder`; acá solo se aplica el plan: el total (acumulado)
+/// es de todos; la tasa anual y la comparación con el S&P 500 piden
+/// `PlanFeature.benchmark` y, sin él, ni se baja la serie del índice.
+///
+/// No consume la consulta gratis de mercado: no tiene tickers de entrada y
+/// solo mira la cartera del usuario. Un Free con la tasa bloqueada recibe
+/// `status: ok` con `annual.status: locked` (el turno no se corta).
+class GetPricePerformanceTool implements DataTool {
+  GetPricePerformanceTool(this.ctx);
+
+  final AssistantToolContext ctx;
+
+  static const toolName = 'get_price_performance';
+
+  /// Tope del cálculo (precios de toda la cartera + la serie del S&P 500).
+  static const loadTimeout = Duration(seconds: 25);
+
+  @override
+  String get name => toolName;
+
+  @override
+  String get description =>
+      "Price-only performance of the user's OWN portfolio (no dividends, "
+      'fees or taxes): cumulative result in USD and %, per position, and the '
+      'annual rate with a price-index S&P 500 comparison when plan and '
+      'history allow. No arguments. For "how much have I made". Say '
+      '"price-only performance"; never call it "real" return or "how much '
+      'you really made". status: ok | empty | failed; annual.status: ok | '
+      'not_shown | locked.';
+
+  @override
+  Map<String, Object?> get parameters => const {
+    'type': 'object',
+    'properties': <String, Object?>{},
+    'additionalProperties': false,
+  };
+
+  static const guide =
+      'One or two short sentences with figures copied from this result, '
+      'never recalculated or rounded differently. Say "price-only '
+      'performance" ("por precio"). The app shows the card with every '
+      'number, the coverage note and the disclaimer below your answer: do '
+      'not list positions or repeat the card. If annual.sp500 exists, give '
+      'it only as ordered data in the form "Your portfolio X % a year, S&P '
+      '500 Y % a year, difference Z points", never with verbs such as beat, '
+      'outperformed, lost to ("le ganaste", "superaste"), never "you could '
+      'have", and no adjectives about the result ("good year"). If '
+      'annual.status is not_shown, say only the meaning of: "there is less '
+      'than a year of history, or too few purchases with a date, so no annual '
+      'rate is shown" (use the reason). If annual.status is locked, say only '
+      'the meaning of: "the annual rate and the comparison with the S&P 500 '
+      'are in Premium", never that there is no data and never "find out if '
+      'you beat it". Never project ("at this pace", "in 5 years").';
+
+  static const emptyGuide =
+      'There are no positions to measure: say it in one sentence and offer '
+      'nothing else. No card is shown.';
+
+  Map<String, Object?> _withDate(Map<String, dynamic> json) => {
+    for (final e in json.entries) e.key: e.value,
+    'as_of': json['as_of'] ?? InsightTools.day(ctx.now),
+  };
+
+  @override
+  Future<Map<String, Object?>> run(Map<String, Object?> args) async {
+    final locked = ctx.gate(PlanFeature.ownPortfolio, const []);
+    if (locked != null) return locked;
+    final load = ctx.loadPricePerformance;
+    if (load == null) return {'status': 'failed', 'as_of': ctx.asOf};
+    try {
+      final result = await load(
+        annualAllowed: ctx.allows(PlanFeature.benchmark),
+      ).timeout(loadTimeout);
+      final json = _withDate(result.toToolJson());
+      switch (result.status) {
+        case PerfStatus.empty:
+          return AnswerGuide.attach(json, emptyGuide);
+        case PerfStatus.failed:
+          return json;
+        case PerfStatus.ok:
+          ctx.pricePerformanceResult = result;
+          return AnswerGuide.attach(json, guide);
+      }
+    } catch (_) {
+      return {'status': 'failed', 'as_of': ctx.asOf};
+    }
+  }
 }

@@ -3148,5 +3148,6 @@
   "goal_contrib_source_porty": "desde Porty",
   "goal_contrib_source_sync": "de tu bróker",
   "goal_contrib_source_app": "cargado por vos",
-  "goal_contrib_register": "Registrar aporte"
+  "goal_contrib_register": "Registrar aporte",
+  "goal_pace_goal_fallback": "tu meta"
 }

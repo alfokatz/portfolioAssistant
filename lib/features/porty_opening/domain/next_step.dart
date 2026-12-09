@@ -125,6 +125,10 @@ abstract final class NextStepRoute {
   static const allocation = 'allocation';
   static const goalDetail = 'goal_detail';
   static const alerts = 'alerts';
+
+  /// "Tu rendimiento (por precio)" (B2); con `args {'undated': '1'}` abre
+  /// con las posiciones sin fecha a la vista.
+  static const performance = 'performance';
 }
 
 /// La lista cerrada de chips y preguntas (revisión de compliance §5.4).
@@ -147,6 +151,8 @@ abstract final class NextStepCatalog {
     'next_step_open_allocation',
     'next_step_open_goal',
     'next_step_open_alerts',
+    'next_step_open_performance',
+    'next_step_open_undated',
   };
 
   static const sheetLabels = {
@@ -232,6 +238,18 @@ abstract final class NextSteps {
   static NextStep openAlerts() => const NextStepOpen(
     labelKey: 'next_step_open_alerts',
     routeName: NextStepRoute.alerts,
+  );
+
+  static NextStep openPerformance() => const NextStepOpen(
+    labelKey: 'next_step_open_performance',
+    routeName: NextStepRoute.performance,
+  );
+
+  /// La pantalla de rendimiento con "Sin fecha de compra" a la vista.
+  static NextStep openUndated() => const NextStepOpen(
+    labelKey: 'next_step_open_undated',
+    routeName: NextStepRoute.performance,
+    args: {'undated': '1'},
   );
 
   static NextStep openGoal({required String goalId, required String goal}) =>

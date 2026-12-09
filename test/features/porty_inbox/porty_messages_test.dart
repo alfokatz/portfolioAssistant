@@ -11,6 +11,13 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:portfolio_assistant/domain/entities/subscription_tier.dart';
 import 'package:portfolio_assistant/features/assistant/view/widgets/porty_avatar.dart';
+import 'package:portfolio_assistant/features/assistant/data/plan/savings_plan_calculator.dart';
+import 'package:portfolio_assistant/domain/entities/investor_profile.dart';
+import 'package:portfolio_assistant/features/goals/data/goals_repository.dart';
+import 'package:portfolio_assistant/features/goals/domain/user_goal.dart';
+import 'package:portfolio_assistant/features/goals/providers/goals_provider.dart';
+import 'package:portfolio_assistant/features/notifications/providers/price_alerts_provider.dart';
+import 'package:portfolio_assistant/features/watchlist/providers/watchlist_provider.dart';
 import 'package:portfolio_assistant/features/porty_agent/data/porty_agent_repository.dart';
 import 'package:portfolio_assistant/features/porty_agent/domain/porty_message.dart';
 import 'package:portfolio_assistant/features/porty_inbox/domain/porty_insight.dart';
@@ -25,6 +32,49 @@ import 'package:portfolio_assistant/presentation/base/theme/theme_data.dart';
 
 import '../../helpers/load_spanish_translations.dart';
 import '../porty_agent/fakes/porty_agent_fakes.dart';
+
+class _Goals extends GoalsNotifier {
+  _Goals(List<UserGoal> goals) : super(GoalsRepository(client: () => null)) {
+    state = GoalsState(goals: goals, loaded: true);
+  }
+}
+
+/// Los chips leen la lista de seguimiento y las alertas (para validar el
+/// ticker); acá no se prueban: vacíos y sin Supabase.
+class _NoWatchlist extends StateNotifier<WatchlistState>
+    implements WatchlistNotifier {
+  _NoWatchlist() : super(const WatchlistState());
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _NoAlerts extends StateNotifier<PriceAlertsState>
+    implements PriceAlertsNotifier {
+  _NoAlerts() : super(const PriceAlertsState());
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+UserGoal _userGoal(String label) => UserGoal(
+  id: 'g1',
+  label: label,
+  type: GoalType.purchase,
+  targetAmount: 20000,
+  targetDate: DateTime(2030, 1, 1),
+  snapshot: GoalPlanSnapshot(
+    inputs: SavingsPlanInputs(
+      targetAmount: 20000,
+      months: 36,
+      currentAmount: 0,
+      risk: RiskTolerance.moderate,
+      startDate: DateTime(2026, 6, 1),
+    ),
+  ),
+  status: GoalStatus.active,
+  createdAt: DateTime(2026, 6, 1),
+);
 
 class _Subscription extends StateNotifier<SubscriptionState>
     implements SubscriptionNotifier {
@@ -299,6 +349,7 @@ void main() {
       FakeAgentRepo repo, {
       String id = 'a',
       bool dark = false,
+      List<Override> extra = const [],
     }) async {
       await tester.binding.setSurfaceSize(const Size(375, 800));
       addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -311,6 +362,7 @@ void main() {
             opened.add(uri);
             return true;
           }),
+          ...extra,
         ],
       );
       addTearDown(container.dispose);
@@ -350,6 +402,90 @@ void main() {
         expect(repo.marked, [('a', PortyMessageAction.read)]);
         expect(tester.takeException(), isNull);
       });
+    }
+
+    // B6: el aviso de ritmo de aportes. El texto del servidor trae su propia
+    // pregunta; la pantalla arma `goal_pace_inbox` con los datos y el nombre
+    // de la meta buscado en el teléfono (nunca viaja en el mensaje).
+    PortyMessage goalPace() =>
+        PortyMessage.fromRow({
+          'id': 'a',
+          'kind': 'heartbeat',
+          'title': 'Tu meta, hoy',
+          'body':
+              'Cambió el ritmo de aportes de tu meta. ¿Querés ver el detalle?',
+          'created_at': '2026-12-09T15:00:00Z',
+          'variant': 'goal_pace',
+          'question': '¿Querés ver cómo impacta en tu meta?',
+          'facts': [
+            {
+              'id': 'f1',
+              'label': 'Aportado en las últimas 4 semanas',
+              'value': 150,
+              'unit': 'usd',
+              'private': true,
+            },
+            {
+              'id': 'f2',
+              'label': 'Necesario en el mismo período',
+              'value': 400,
+              'unit': 'usd',
+              'private': true,
+            },
+          ],
+          'chips': [
+            {
+              'kind': 'sheet',
+              'sheet': 'goal_contribution',
+              'prefill': {'goal_id': 'g1'},
+              'label_key': 'next_step_sheet_goal_contribution',
+            },
+          ],
+        })!;
+
+    test(
+      'goal_pace: the row keeps its variant and the goal id of the chip',
+      () {
+        final m = goalPace();
+        expect(m.isGoalPace, isTrue);
+        expect(m.goalPaceGoalId, 'g1');
+        expect(m.goalPaceAmounts, (done: 150.0, needed: 400.0));
+      },
+    );
+
+    for (final dark in [false, true]) {
+      for (final (label, goals, expected) in <(String, List<UserGoal>, String)>[
+        ('known goal', [_userGoal('Casa')], 'para Casa; la meta necesita'),
+        ('deleted goal', <UserGoal>[], 'para tu meta; la meta necesita'),
+      ]) {
+        testWidgets('goal_pace ($label): sentence with amounts, no repeated '
+            'question (${dark ? 'dark' : 'light'})', (tester) async {
+          final repo = FakeAgentRepo([])..messages = [goalPace()];
+          await pump(
+            tester,
+            repo,
+            dark: dark,
+            extra: [
+              goalsProvider.overrideWith((ref) => _Goals(goals)),
+              goalHoldingsProvider.overrideWithValue(const {}),
+              watchlistProvider.overrideWith((ref) => _NoWatchlist()),
+              priceAlertsProvider.overrideWith((ref) => _NoAlerts()),
+            ],
+          );
+          expect(
+            find.textContaining('aportaste \$150.00 $expected'),
+            findsOneWidget,
+          );
+          expect(
+            find.textContaining('\$400.00 en el mismo período'),
+            findsOneWidget,
+          );
+          // El texto del servidor (con su pregunta) no se muestra.
+          expect(find.textContaining('¿Querés ver el detalle?'), findsNothing);
+          expect(find.textContaining('atrasad'), findsNothing);
+          expect(tester.takeException(), isNull);
+        });
+      }
     }
 
     PortyMessage whyMoved({bool aiOrdered = false, int n = 2}) => PortyMessage(

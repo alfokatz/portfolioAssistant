@@ -113,6 +113,8 @@ import 'package:portfolio_assistant/features/porty_agent/providers/porty_agent_s
 import 'package:portfolio_assistant/features/porty_memory/data/porty_episodes_repository.dart';
 import 'package:portfolio_assistant/features/porty_memory/domain/porty_episode.dart';
 import 'package:portfolio_assistant/features/porty_memory/providers/porty_episodes_provider.dart';
+import 'package:portfolio_assistant/features/performance/data/price_performance_repository.dart';
+import 'package:portfolio_assistant/features/performance/domain/price_performance.dart';
 import 'package:portfolio_assistant/features/porty_opening/domain/porty_opening.dart';
 import 'package:portfolio_assistant/features/porty_opening/providers/porty_opening_provider.dart';
 import 'package:portfolio_assistant/infraestructure/managers/preferences_manager_impl.dart';
@@ -347,6 +349,10 @@ class AssistantProvider extends StateNotifier<AssistantState> {
             'surface': 'chat',
             'held': ctx.heldTickers.contains(card.ticker.toUpperCase()),
           });
+        case PerformanceCard():
+          // El evento `price_performance_viewed{surface: chat}` lo manda la
+          // vista al mostrarse (sin ticker ni monto).
+          break;
         case ImportOfferCard():
           break;
       }
@@ -674,6 +680,9 @@ class AssistantProvider extends StateNotifier<AssistantState> {
     _dividendsOn = await _flagForConversation(portyDividendsEnabledProvider);
     _simulateOn = await _flagForConversation(portySimulateEnabledProvider);
     _chatImportOn = await _flagForConversation(portyChatImportEnabledProvider);
+    _pricePerformanceOn = await _flagForConversation(
+      portyPricePerformanceEnabledProvider,
+    );
     _whyMovedOn = await _flagForConversation(portyWhyMovedEnabledProvider);
     // Para ofrecer retomar la última charla en el chat vacío.
     unawaited(ref.read(portyTopicsProvider.notifier).ensureLoaded());
@@ -821,6 +830,9 @@ class AssistantProvider extends StateNotifier<AssistantState> {
   bool _dividendsOn = false;
   bool _simulateOn = false;
   bool _chatImportOn = false;
+
+  /// Flag de la tanda 3b (`porty_price_performance`): mismo criterio.
+  bool _pricePerformanceOn = false;
   bool _whyMovedOn = false;
 
   /// `search_symbol` resueltos en la conversación (ver `UserNamedTickers`).
@@ -1027,6 +1039,9 @@ class AssistantProvider extends StateNotifier<AssistantState> {
         dividendsEnabled: _dividendsOn,
         simulateEnabled: _simulateOn,
         chatImportEnabled: _chatImportOn,
+        pricePerformanceEnabled: _pricePerformanceOn,
+        loadPricePerformance:
+            _pricePerformanceOn ? _pricePerformanceForTool : null,
         userTexts: [
           for (final m in state.messages)
             if (m.role == PortfolioQaRole.user) m.content,
@@ -2779,6 +2794,15 @@ class AssistantProvider extends StateNotifier<AssistantState> {
     if (watch.loadFailed) throw const PortyAgentRequestFailed();
     return watch.items;
   }
+
+  /// "Tu rendimiento (por precio)" para `get_price_performance`: el mismo
+  /// repositorio que la pantalla, así la tarjeta y la pantalla dan lo mismo.
+  /// Sin permiso para la tasa anual, la serie del S&P 500 ni se pide.
+  Future<PricePerformance> _pricePerformanceForTool({
+    required bool annualAllowed,
+  }) => ref
+      .read(pricePerformanceRepositoryProvider)
+      .load(annualAllowed: annualAllowed);
 
   void clearPaywall() {
     state = state.copyWith(clearPaywallReason: true);

@@ -124,7 +124,12 @@ abstract final class PortyAreas {
     ),
     PortyAreaSpec(
       area: PortyArea.portfolio,
-      tools: {'get_portfolio_details', 'get_portfolio_xray', 'get_dividend_estimate'},
+      tools: {
+        'get_portfolio_details',
+        'get_portfolio_xray',
+        'get_dividend_estimate',
+        'get_price_performance',
+      },
       widgets: {
         'QaPositionsSnapshot',
         'QaPeriodChange',
@@ -135,7 +140,13 @@ abstract final class PortyAreas {
         'QaPositionList',
         'QaComparisonRow',
       },
-      budgetTokens: 1650,
+      // Tanda 3b (2026-12-09): 1650 → 1760 por get_price_performance (su
+      // definición, medida ~146 tokens). Solo existe con
+      // `porty_price_performance` prendido: sin el flag el área sigue en
+      // ~1600. Es el esquema de la tool (incluye la regla de nombre "por
+      // precio", O1): no puede diferirse. La regla de respuesta viaja en el
+      // `answer_guide`.
+      budgetTokens: 1760,
     ),
     PortyAreaSpec(
       area: PortyArea.market,

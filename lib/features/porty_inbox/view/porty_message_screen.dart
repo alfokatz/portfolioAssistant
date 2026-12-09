@@ -5,6 +5,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:portfolio_assistant/features/assistant/view/porty_chat_sheet.dart';
 import 'package:portfolio_assistant/features/assistant/view/widgets/next_step_chips.dart';
 import 'package:portfolio_assistant/features/assistant/view/widgets/porty_avatar.dart';
+import 'package:portfolio_assistant/features/goals/providers/goals_provider.dart';
 import 'package:portfolio_assistant/features/porty_agent/domain/porty_message.dart';
 import 'package:portfolio_assistant/features/porty_inbox/providers/porty_messages_provider.dart';
 import 'package:portfolio_assistant/features/product_events/data/product_events.dart';
@@ -138,7 +139,7 @@ class _PortyMessageScreenState extends ConsumerState<PortyMessageScreen> {
   }
 }
 
-class _MessageBody extends StatelessWidget {
+class _MessageBody extends ConsumerWidget {
   const _MessageBody({
     required this.message,
     required this.onAsk,
@@ -151,8 +152,26 @@ class _MessageBody extends StatelessWidget {
   final ValueChanged<bool> onRate;
   final VoidCallback onDismiss;
 
+  /// B6: `goal_pace_inbox` con los montos de los datos y el nombre buscado en
+  /// el teléfono por el `goal_id` del chip (si no está, "tu meta"). El texto
+  /// del servidor (`body`) es el respaldo de apps viejas y ya trae su
+  /// pregunta: acá no se muestra para no repetirla.
+  String _bodyText(WidgetRef ref) {
+    final amounts = message.isGoalPace ? message.goalPaceAmounts : null;
+    if (amounts == null) return message.body;
+    final id = message.goalPaceGoalId;
+    final label = id == null ? null : ref.watch(goalsProvider).byId(id)?.label;
+    return 'goal_pace_inbox'.tr(
+      namedArgs: {
+        'done': AppNumberFormat.money(amounts.done),
+        'needed': AppNumberFormat.money(amounts.needed),
+        'goal': label ?? 'goal_pace_goal_fallback'.tr(),
+      },
+    );
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final colors = context.customColors;
     final tt = Theme.of(context).textTheme;
     final locale = Localizations.localeOf(context).toLanguageTag();
@@ -203,7 +222,7 @@ class _MessageBody extends StatelessWidget {
         ),
         const SizedBox(height: AppDimens.sp12),
         Text(
-          message.body,
+          _bodyText(ref),
           style: tt.bodyLarge?.copyWith(
             color: colors.textPrimary,
             height: 1.5,

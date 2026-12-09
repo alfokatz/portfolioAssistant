@@ -5,13 +5,16 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:portfolio_assistant/domain/subscription/plan_matrix.dart';
 import 'package:portfolio_assistant/features/allocation/nav/allocation_router.dart';
 import 'package:portfolio_assistant/features/goals/nav/goals_router.dart';
+import 'package:portfolio_assistant/features/goals/view/goal_contribution_sheet.dart';
 import 'package:portfolio_assistant/features/goals/providers/goals_provider.dart';
 import 'package:portfolio_assistant/features/notifications/nav/notifications_router.dart';
 import 'package:portfolio_assistant/features/notifications/providers/price_alerts_provider.dart';
 import 'package:portfolio_assistant/features/notifications/view/create_price_alert_sheet.dart';
+import 'package:portfolio_assistant/features/performance/nav/performance_router.dart';
 import 'package:portfolio_assistant/features/porty_opening/domain/next_step.dart';
 import 'package:portfolio_assistant/features/portfolio_simulation/view/simulate_holding_sheet.dart';
 import 'package:portfolio_assistant/features/product_events/data/product_events.dart';
+import 'package:portfolio_assistant/features/subscription/config/conversion_flags.dart';
 import 'package:portfolio_assistant/features/subscription/config/paywall_source.dart';
 import 'package:portfolio_assistant/features/subscription/providers/subscription_provider.dart';
 import 'package:portfolio_assistant/features/subscription/ui/subscription_paywall_sheet.dart';
@@ -83,7 +86,8 @@ class NextStepChips extends ConsumerStatefulWidget {
   static String? tickerOf(NextStep s) => switch (s) {
     NextStepAsk() => s.args['ticker'] ?? s.labelArgs['ticker'],
     NextStepOpen() => s.args['ticker'] ?? s.labelArgs['ticker'],
-    NextStepSheet() => (s.prefill['ticker'] as String?) ?? s.labelArgs['ticker'],
+    NextStepSheet() =>
+      (s.prefill['ticker'] as String?) ?? s.labelArgs['ticker'],
   };
 
   @override
@@ -155,6 +159,8 @@ class _NextStepChipsState extends ConsumerState<NextStepChips> {
       case NextStepRoute.goalDetail:
         final id = step.args['goal_id'];
         if (id != null && id.isNotEmpty) GoalsRouter.openDetail(context, id);
+      case NextStepRoute.performance:
+        PerformanceRouter.open(context, undated: step.args['undated'] == '1');
     }
   }
 
@@ -169,7 +175,29 @@ class _NextStepChipsState extends ConsumerState<NextStepChips> {
         context.pushNamed(WatchlistRouter.routeName);
       case NextStepSheetKind.goalContribution:
         final id = step.prefill['goal_id'] as String?;
-        if (id != null && id.isNotEmpty) GoalsRouter.openDetail(context, id);
+        if (id == null || id.isEmpty) return;
+        // Con el flag de aportes prendido abre la hoja ("Registrar un
+        // aporte"): sin guardar hasta que el usuario toque Guardar. Apagado
+        // (o sin poder leerlo), el detalle de la meta, como antes.
+        var sheet = false;
+        try {
+          sheet = await ref.read(portyGoalContributionsEnabledProvider.future);
+        } catch (_) {}
+        if (!mounted) return;
+        if (sheet) {
+          final amount = step.prefill['amount'];
+          await goalContributionSheetShow(
+            context,
+            ref,
+            id,
+            prefill:
+                amount is num
+                    ? GoalContributionPrefill(amount: amount.toDouble())
+                    : null,
+          );
+        } else {
+          GoalsRouter.openDetail(context, id);
+        }
       case NextStepSheetKind.simulate:
         // El ticker ya pasó la regla del chip (nombrado por el usuario).
         await SimulateHoldingSheet.show(
@@ -218,7 +246,7 @@ class _NextStepChipsState extends ConsumerState<NextStepChips> {
       runSpacing: AppDimens.sp8,
       children: [
         for (final s in steps)
-          _Chip(
+          PortyChoiceChip(
             key: ValueKey('next_step_chip_${s.labelKey}'),
             label: _label(s),
             icon: _icon(s),
@@ -230,8 +258,10 @@ class _NextStepChipsState extends ConsumerState<NextStepChips> {
   }
 }
 
-class _Chip extends StatelessWidget {
-  const _Chip({
+/// El chip de la app (también lo usa la pregunta de aporte de la apertura:
+/// dos opciones del mismo peso).
+class PortyChoiceChip extends StatelessWidget {
+  const PortyChoiceChip({
     super.key,
     required this.label,
     required this.icon,

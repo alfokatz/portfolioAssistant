@@ -39,6 +39,7 @@ import 'package:portfolio_assistant/features/assistant/catalog/kit/qa_plan_scope
 import 'package:portfolio_assistant/features/assistant/catalog/widgets/reveal_step.dart';
 import 'package:portfolio_assistant/features/assistant/models/portfolio_qa_message.dart';
 import 'package:portfolio_assistant/features/assistant/providers/assistant_provider.dart';
+import 'package:portfolio_assistant/features/assistant/providers/goal_contribution_ask_provider.dart';
 import 'package:portfolio_assistant/features/assistant/services/assistant_openai_service.dart';
 import 'package:portfolio_assistant/features/assistant/services/chat_dictation.dart';
 import 'package:portfolio_assistant/features/assistant/states/assistant_state.dart';
@@ -89,6 +90,7 @@ import 'package:portfolio_assistant/features/porty_activity/domain/answer_feedba
 import 'package:portfolio_assistant/features/porty_activity/view/sample_consent_sheet.dart';
 import 'package:portfolio_assistant/features/subscription/config/conversion_flags.dart';
 import 'package:portfolio_assistant/features/assistant/services/episode_recorder.dart';
+import 'package:portfolio_assistant/features/assistant/view/widgets/goal_contribution_ask_card.dart';
 import 'package:portfolio_assistant/features/assistant/view/widgets/porty_opening_card.dart';
 import 'package:portfolio_assistant/features/porty_memory/providers/porty_episodes_provider.dart';
 import 'package:portfolio_assistant/features/porty_memory/view/remember_notice_card.dart';
@@ -1188,6 +1190,21 @@ class _AssistantScreenState extends BaseStatefulWidget<AssistantScreen>
                                       : null,
                             ),
                             const SizedBox(height: AppDimens.sp12),
+                            // B6.2: solo en la apertura, nunca por push. Sin
+                            // pregunta (flag apagado, sin compras nuevas) no
+                            // ocupa lugar.
+                            if (ref
+                                .watch(goalContributionAskProvider)
+                                .valueOrNull
+                                case final ask?) ...[
+                              GoalContributionAskCard(
+                                key: ValueKey(
+                                  'goal_contrib_ask_${ask.candidate.positionId}',
+                                ),
+                                ask: ask,
+                              ),
+                              const SizedBox(height: AppDimens.sp12),
+                            ],
                           ],
                           FadeSlideIn(
                             skipAnimation: state.introRevealed,

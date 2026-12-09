@@ -19,7 +19,9 @@ import 'package:portfolio_assistant/features/assistant/models/answer_feedback_ch
 import 'package:portfolio_assistant/features/assistant/view/widgets/answer_feedback_bar.dart';
 import 'package:portfolio_assistant/features/porty_activity/domain/answer_feedback.dart';
 import 'package:portfolio_assistant/features/assistant/view/widgets/porty_data_card.dart';
+import 'package:portfolio_assistant/features/performance/domain/price_performance.dart';
 import 'package:portfolio_assistant/features/portfolio_simulation/domain/holding_change_simulation.dart';
+import 'package:portfolio_assistant/domain/entities/price_candle.dart';
 import 'package:portfolio_assistant/presentation/base/theme/theme_data.dart';
 import 'package:portfolio_assistant/presentation/base/theme/theme_extension.dart';
 
@@ -56,6 +58,43 @@ SimResult get _sim =>
         priceAsOf: DateTime(2026, 12, 8),
       ),
     ).result!;
+
+/// B2: dos años de una posición con fecha y una sin fecha (cobertura < 100 %).
+Future<PricePerformance> _performance({bool annual = true}) {
+  final now = DateTime(2026, 12, 9);
+  return PricePerformanceBuilder.build(
+    PricePerformanceInputs(
+      lots: [
+        Position(
+          id: 'v',
+          ticker: 'VOO',
+          quantity: 10,
+          purchasePrice: 100,
+          purchaseDate: now.subtract(const Duration(days: 730)),
+          purchaseDateKnown: true,
+        ),
+        Position(
+          id: 'q',
+          ticker: 'QQQ',
+          quantity: 2,
+          purchasePrice: 100,
+          purchaseDate: now,
+          purchaseDateKnown: false,
+        ),
+      ],
+      priceUsd: const {'VOO': 121, 'QQQ': 100},
+      now: now,
+      annualAllowed: annual,
+      sp500Loader: () async => [
+        for (var i = 900; i >= 0; i--)
+          PriceCandle(
+            date: now.subtract(Duration(days: i)),
+            close: 4000 + (900 - i) * 2.0,
+          ),
+      ],
+    ),
+  );
+}
 
 Future<void> _pump(
   WidgetTester tester,
@@ -142,6 +181,54 @@ void main() {
             expect(t.style?.color, isNot(colors.profit));
             expect(t.style?.color, isNot(colors.loss));
           }
+          expect(tester.takeException(), isNull);
+        });
+      }
+
+      for (final dark in [false, true]) {
+        testWidgets('performance card (dark=$dark): required labels, S&P '
+            'basis, no verdict verbs, chips to the screen', (tester) async {
+          final data = await _performance();
+          await _pump(
+            tester,
+            PortyDataCardView(
+              card: PerformanceCard(data),
+              onAsk: (_) {},
+              heldTickers: const ['VOO', 'QQQ'],
+            ),
+            dark: dark,
+          );
+          final all = [
+            for (final t in tester.widgetList<Text>(find.byType(Text)))
+              t.data ?? t.textSpan?.toPlainText() ?? '',
+          ].join('\n');
+          expect(all, contains(lang == 'es' ? 'por precio' : 'price only'));
+          expect(all, isNot(contains(RegExp('real|really|de verdad'))));
+          expect(
+            find.byKey(const ValueKey('next_step_chip_next_step_open_performance')),
+            findsOneWidget,
+          );
+          // Una posición sin fecha: el segundo chip abre "sin fecha".
+          expect(
+            find.byKey(const ValueKey('next_step_chip_next_step_open_undated')),
+            findsOneWidget,
+          );
+          expect(tester.takeException(), isNull);
+        });
+
+        testWidgets('performance card (dark=$dark): the locked annual rate is '
+            'a lock, not "no data"', (tester) async {
+          final data = await _performance(annual: false);
+          expect(data.annual.status, PerfAnnualStatus.locked);
+          await _pump(
+            tester,
+            PortyDataCardView(
+              card: PerformanceCard(data),
+              onAsk: (_) {},
+            ),
+            dark: dark,
+          );
+          expect(find.byIcon(Icons.lock_outline), findsOneWidget);
           expect(tester.takeException(), isNull);
         });
       }

@@ -25,6 +25,7 @@ import 'package:portfolio_assistant/features/assistant/data/web/web_search_clien
 import 'package:portfolio_assistant/features/assistant/tools/answer_guide.dart';
 import 'package:portfolio_assistant/features/assistant/utils/user_named_tickers.dart';
 import 'package:portfolio_assistant/features/dividends/domain/dividend_estimate.dart';
+import 'package:portfolio_assistant/features/performance/domain/price_performance.dart';
 import 'package:portfolio_assistant/features/portfolio_diagnosis/domain/portfolio_xray.dart';
 import 'package:portfolio_assistant/features/portfolio_simulation/domain/holding_change_simulation.dart';
 import 'package:portfolio_assistant/features/daily_brief/domain/daily_brief_claim.dart';
@@ -164,6 +165,8 @@ class AssistantToolContext {
     this.dividendsEnabled = false,
     this.simulateEnabled = false,
     this.chatImportEnabled = false,
+    this.pricePerformanceEnabled = false,
+    this.loadPricePerformance,
     this.userTexts = const [],
     List<SymbolSearch>? symbolSearches,
     this.loadWhyMovedHeadlines,
@@ -326,6 +329,20 @@ class AssistantToolContext {
   final bool simulateEnabled;
   final bool chatImportEnabled;
 
+  // ----------------------------------------------------- tanda 3b (ola 3)
+
+  /// El flag `porty_price_performance` estaba prendido al abrir la
+  /// conversación: recién ahí existe `get_price_performance`. Apagado, la
+  /// lista de tools es la de antes.
+  final bool pricePerformanceEnabled;
+
+  /// Calcula "Tu rendimiento (por precio)" con las posiciones, las vendidas y
+  /// los precios de la app (`PricePerformanceRepository.load`). Con
+  /// `annualAllowed = false` ni se pide la serie del S&P 500. `null` fuera de
+  /// la app.
+  final Future<PricePerformance> Function({required bool annualAllowed})?
+  loadPricePerformance;
+
   /// Los mensajes que escribió el usuario en esta conversación (incluido el de
   /// este turno): de acá sale qué tickers nombró él (ver [UserNamedTickers]).
   final List<String> userTexts;
@@ -354,6 +371,7 @@ class AssistantToolContext {
   PortfolioXray? xrayResult;
   DividendEstimate? dividendResult;
   SimResult? simulationResult;
+  PricePerformance? pricePerformanceResult;
 
   /// El id del turno en curso (`x-porty-turn-id` de las funciones que cuentan
   /// búsquedas por turno); `null` fuera de la app.

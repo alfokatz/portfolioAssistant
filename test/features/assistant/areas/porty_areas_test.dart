@@ -42,6 +42,7 @@ void main() {
       dividendsEnabled: true,
       simulateEnabled: true,
       chatImportEnabled: true,
+      pricePerformanceEnabled: true,
     ),
   );
   final toolNames = [for (final t in tools) t.name];

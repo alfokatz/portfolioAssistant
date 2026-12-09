@@ -89,7 +89,7 @@ abstract final class AssistantToolset {
     // Tanda 3a: rayos X, simular, importar y dividendos, cada una con su flag
     // (`porty_xray`, `porty_simulate`, `porty_chat_import`,
     // `porty_dividends`) leído al abrir la conversación. Apagados, la lista
-    // es la de antes.
+    // es la de antes. Tanda 3b: `get_price_performance` (`porty_price_performance`).
     ...InsightTools.build(ctx),
   ];
 }
@@ -151,6 +151,7 @@ abstract final class AssistantTurnPolicy {
     final xray = ctx.xrayResult;
     final dividends = ctx.dividendResult;
     final sim = ctx.simulationResult;
+    final performance = ctx.pricePerformanceResult;
     return [
       if (xray != null && last(InsightTools.xray) == 'ok') XrayCard(xray),
       if (sim != null && last(InsightTools.simulate) == 'ok')
@@ -158,6 +159,8 @@ abstract final class AssistantTurnPolicy {
       if (last(InsightTools.importOffer) == 'ok') const ImportOfferCard(),
       if (dividends != null && last(InsightTools.dividends) == 'ok')
         DividendCard(dividends),
+      if (performance != null && last(InsightTools.pricePerformance) == 'ok')
+        PerformanceCard(performance),
     ];
   }
 

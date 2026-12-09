@@ -179,7 +179,8 @@ class PortyMessage {
   final String? feedback;
   final DateTime? expiresAt;
 
-  /// `'why_moved'` o `null` (mensaje común). Cualquier otro valor se ignora.
+  /// `'why_moved'`, `'goal_pace'` o `null` (mensaje común). Cualquier otro
+  /// valor se ignora.
   final String? variant;
 
   /// Hasta 3 titulares textuales, en el orden que se muestra.
@@ -190,8 +191,39 @@ class PortyMessage {
   final bool aiOrdered;
 
   static const whyMovedVariant = 'why_moved';
+  static const goalPaceVariant = 'goal_pace';
 
   bool get isWhyMoved => variant == whyMovedVariant;
+  bool get isGoalPace => variant == goalPaceVariant;
+
+  /// B6: el `goal_id` del chip de la hoja de aportes. El nombre de la meta
+  /// nunca viaja en el mensaje: la app lo busca con este id.
+  String? get goalPaceGoalId {
+    for (final c in chips) {
+      if (c is NextStepSheet && c.sheet == NextStepSheetKind.goalContribution) {
+        final id = c.prefill['goal_id'];
+        if (id is String && id.isNotEmpty) return id;
+      }
+    }
+    return null;
+  }
+
+  /// `(aportado, necesario)` de las últimas 4 semanas, de los datos `f1` y
+  /// `f2`; `null` si falta alguno.
+  ({double done, double needed})? get goalPaceAmounts {
+    double? at(String id) {
+      for (final f in facts) {
+        if (f.id == id && f.value is num) return (f.value as num).toDouble();
+      }
+      return null;
+    }
+
+    final done = at('f1');
+    final needed = at('f2');
+    return done == null || needed == null
+        ? null
+        : (done: done, needed: needed);
+  }
 
   /// El ticker del dato `ticker` de [facts] (el del movimiento), si viene.
   String? get whyMovedTicker {
@@ -244,7 +276,10 @@ class PortyMessage {
               ? feedback as String
               : null,
       expiresAt: at('expires_at'),
-      variant: row['variant'] == whyMovedVariant ? whyMovedVariant : null,
+      variant:
+          row['variant'] == whyMovedVariant || row['variant'] == goalPaceVariant
+              ? row['variant'] as String
+              : null,
       headlines: [
         if (row['variant'] == whyMovedVariant && row['headlines'] is List)
           for (final h in (row['headlines'] as List).take(maxHeadlines))
