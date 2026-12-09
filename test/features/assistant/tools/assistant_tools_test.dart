@@ -716,6 +716,8 @@ void main() {
         PlanFeature.heldNews: PaywallReason.heldNews,
         PlanFeature.ownPortfolio: PaywallReason.plans,
         PlanFeature.portfolioActions: PaywallReason.plans,
+        // No es una tool del chat; si alguna vez llega, va a Planes.
+        PlanFeature.portyHeartbeat: PaywallReason.plans,
       };
       for (final feature in PlanFeature.values) {
         expect(

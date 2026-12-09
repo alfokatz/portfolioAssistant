@@ -28,6 +28,14 @@ abstract final class ConversionFlags {
     'widget_teasers_android',
   );
   static final widgetTeasersIos = PortyRolloutFlag('widget_teasers_ios');
+
+  /// Porty agente, F2: la hoja de varias acciones, el recibo con "Deshacer"
+  /// y la pantalla "Lo que hizo Porty". Sale apagado (fila en 0 %).
+  static final portyActionBatch = PortyRolloutFlag('porty_action_batch');
+
+  /// Porty agente, F5a: "Útil" / "No era eso" debajo de cada respuesta y el
+  /// envío de muestras con consentimiento. Sale apagado (fila en 0 %).
+  static final portyAnswerFeedback = PortyRolloutFlag('porty_answer_feedback');
 }
 
 /// false sin sesión, sin red o sin la fila (falla cerrado).
@@ -72,4 +80,14 @@ final widgetTeasersAndroidEnabledProvider = FutureProvider<bool>(
 /// Avisos del widget de iOS. false sin sesión, sin red o sin la fila.
 final widgetTeasersIosEnabledProvider = FutureProvider<bool>(
   (ref) => _flagEnabled(ref, ConversionFlags.widgetTeasersIos),
+);
+
+/// La hoja de varias acciones, el recibo y "Lo que hizo Porty" (F2).
+final portyActionBatchEnabledProvider = FutureProvider<bool>(
+  (ref) => _flagEnabled(ref, ConversionFlags.portyActionBatch),
+);
+
+/// El feedback por respuesta y las muestras con consentimiento (F5a).
+final portyAnswerFeedbackEnabledProvider = FutureProvider<bool>(
+  (ref) => _flagEnabled(ref, ConversionFlags.portyAnswerFeedback),
 );

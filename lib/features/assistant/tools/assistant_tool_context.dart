@@ -382,6 +382,8 @@ class AssistantToolContext {
     PlanFeature.investSimulation => PaywallReason.simulations,
     PlanFeature.goals => PaywallReason.goals,
     PlanFeature.allocationPlan => PaywallReason.allocationPlan,
+    // El heartbeat no es una tool del chat: nunca llega bloqueada acá.
+    PlanFeature.portyHeartbeat => PaywallReason.plans,
     PlanFeature.benchmark => PaywallReason.benchmark,
     PlanFeature.unlimitedPositions => PaywallReason.positionLimit,
     PlanFeature.brokerSync => PaywallReason.brokerSync,

@@ -131,7 +131,29 @@ enum ProductEvent {
   /// `server`: tramos del proxy), `tools` (`name`, `ms`, `status`),
   /// `extra_round`, `retries`, `final_chars`, `region`. Nunca texto,
   /// tickers ni argumentos.
-  chatTurnTiming('chat_turn_timing');
+  chatTurnTiming('chat_turn_timing'),
+
+  /// Porty mostró una o más propuestas de acción en una respuesta. Props:
+  /// `n_actions` (cuántas pendientes). Nunca tickers ni montos.
+  assistantProposalShown('assistant_proposal_shown'),
+
+  /// Cómo terminó una respuesta con propuestas. Props: `n`, `approved`,
+  /// `failed`, `cancelled` (conteos; nunca tickers ni montos).
+  assistantProposalResult('assistant_proposal_result'),
+
+  /// El usuario deshizo una acción de Porty. Props: `kind`, `op`, `source`
+  /// (`receipt` | `activity`). Nunca tickers ni montos.
+  assistantActionUndone('assistant_action_undone'),
+
+  /// Calificó una respuesta. Props: `turn_id` (une con `ai_turn_usage`),
+  /// `rating` (`useful` | `not_it`), `reason` (`too_long` |
+  /// `didnt_understand` | `wrong_data` | `not_what_i_asked`; solo con
+  /// `not_it` y si lo eligió). Nunca el texto de la respuesta.
+  assistantFeedback('assistant_feedback'),
+
+  /// Repreguntó dentro de los 60 s de una respuesta: señal de que no
+  /// alcanzó. Props: `turn_id` (el turno repreguntado).
+  assistantRephrased('assistant_rephrased');
 
   const ProductEvent(this.wire, {this.once = false});
 

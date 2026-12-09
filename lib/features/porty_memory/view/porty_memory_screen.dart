@@ -1,6 +1,8 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:portfolio_assistant/features/porty_activity/nav/porty_activity_router.dart';
 import 'package:portfolio_assistant/presentation/shared/widgets/confirm_sheet.dart';
 import 'package:portfolio_assistant/features/assistant/view/widgets/porty_avatar.dart';
 import 'package:portfolio_assistant/features/porty_memory/domain/user_memory.dart';
@@ -175,6 +177,20 @@ class _PortyMemoryScreenState extends BaseStatefulWidget<PortyMemoryScreen> {
                     TellPortyPromptCards(onSelected: _tell),
                     const SizedBox(height: AppDimens.sp8),
                   ],
+                  // Las respuestas que mandó al equipo (S12): siempre se
+                  // pueden ver y borrar.
+                  Center(
+                    child: TextButton(
+                      onPressed:
+                          () => context.pushNamed(SentSamplesRouter.routeName),
+                      child: Text(
+                        'sent_samples_title'.tr(),
+                        style: tt.bodyMedium?.copyWith(
+                          color: colors.textSecondary,
+                        ),
+                      ),
+                    ),
+                  ),
                   if (memories.isNotEmpty || topics.isNotEmpty)
                     Center(
                       child: TextButton(
