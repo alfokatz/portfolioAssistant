@@ -72,6 +72,20 @@ class PortyActivityItem {
 
   bool get isChat => source == PortyActivitySource.chat;
 
+  /// La corrida de dreaming ("Ordené tu memoria").
+  bool get isDream =>
+      source == PortyActivitySource.background && kind == 'dream';
+
+  /// Cuántas memorias juntó / reescribió / borró el dreaming.
+  int get dreamMerged => _count('merged_from');
+  int get dreamUpdated => _count('updated');
+  int get dreamDeleted => _count('deleted');
+
+  int _count(String key) {
+    final n = labelArgs[key];
+    return n is num && n > 0 ? n.toInt() : 0;
+  }
+
   /// Una corrida que revisó y no tenía nada para avisar.
   bool get isSilentRun =>
       source == PortyActivitySource.background && status == 'silent';
@@ -91,9 +105,14 @@ class PortyActivityItem {
   /// Se ofrece "Deshacer" ahora: la base lo marcó vigente y la ventana sigue
   /// abierta a la hora [now].
   bool canUndo(DateTime now) =>
-      isChat && undoable && (undoUntil == null || now.isBefore(undoUntil!));
+      (isChat || isDream) &&
+      undoable && (undoUntil == null || now.isBefore(undoUntil!));
 
-  PortyActivityItem copyWith({String? status, bool? undoable}) =>
+  PortyActivityItem copyWith({
+    String? status,
+    String? reason,
+    bool? undoable,
+  }) =>
       PortyActivityItem(
         id: id,
         at: at,
@@ -102,7 +121,7 @@ class PortyActivityItem {
         labelKey: labelKey,
         labelArgs: labelArgs,
         status: status ?? this.status,
-        reason: reason,
+        reason: reason ?? this.reason,
         undoable: undoable ?? this.undoable,
         undoUntil: undoUntil,
       );

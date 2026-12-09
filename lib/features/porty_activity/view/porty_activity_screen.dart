@@ -4,7 +4,9 @@ import 'package:flutter/scheduler.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:portfolio_assistant/features/porty_activity/domain/porty_action_undoer.dart';
 import 'package:portfolio_assistant/features/porty_activity/domain/porty_activity_item.dart';
+import 'package:portfolio_assistant/features/porty_activity/data/porty_activity_repository.dart';
 import 'package:portfolio_assistant/features/porty_activity/providers/porty_activity_provider.dart';
+import 'package:portfolio_assistant/features/porty_activity/view/dream_summary.dart';
 import 'package:portfolio_assistant/presentation/base/alert/alert_provider.dart';
 import 'package:portfolio_assistant/presentation/base/theme/app_dimens.dart';
 import 'package:portfolio_assistant/presentation/base/theme/theme_extension.dart';
@@ -42,6 +44,7 @@ class _PortyActivityScreenState extends ConsumerState<PortyActivityScreen> {
   }
 
   Future<void> _undo(PortyActivityItem item) async {
+    if (item.isDream) return _undoDream(item);
     final result = await ref
         .read(portyActivityProvider.notifier)
         .undoItem(item, source: PortyUndoSource.activity);
@@ -53,6 +56,25 @@ class _PortyActivityScreenState extends ConsumerState<PortyActivityScreen> {
       case PortyUndoResult.changed:
         alerts.showError(message: 'porty_undo_changed'.tr());
       case PortyUndoResult.failed:
+        alerts.showError(message: 'porty_undo_failed'.tr());
+    }
+  }
+
+  Future<void> _undoDream(PortyActivityItem item) async {
+    final error = await ref
+        .read(portyActivityProvider.notifier)
+        .undoDream(item);
+    if (!mounted) return;
+    final alerts = ref.read(alertProvider.notifier);
+    switch (error) {
+      case null:
+        alerts.showSuccess(message: 'porty_undo_done'.tr());
+      case PortyDreamUndoError.notUndoable:
+        alerts.showError(message: 'porty_dream_not_undoable'.tr());
+      case PortyDreamUndoError.memoryLimitReached:
+        alerts.showError(message: 'porty_dream_undo_full'.tr());
+      case PortyDreamUndoError.unavailable:
+      case PortyDreamUndoError.requestFailed:
         alerts.showError(message: 'porty_undo_failed'.tr());
     }
   }
@@ -337,6 +359,7 @@ class _ItemRow extends StatelessWidget {
           ? 'porty_activity_action_generic'.tr()
           : text;
     }
+    if (item.isDream && item.status == 'done') return dreamSummary(item);
     return PortyRunLabels.known.contains(item.labelKey)
         ? item.labelKey.tr()
         : 'porty_activity_run_generic'.tr();
@@ -346,6 +369,9 @@ class _ItemRow extends StatelessWidget {
   String _status(BuildContext context) {
     final when = _when(context, item.at, now);
     final note = switch (item.status) {
+      'done' when item.isDream && item.reason == 'undone' =>
+        'porty_activity_undone'.tr(),
+      'done' when item.isDream && !canUndo => null,
       'undone' => 'porty_activity_undone'.tr(),
       'undo_failed' => 'porty_undo_changed'.tr(),
       'done' when item.isChat && !canUndo && item.undoUntil == null =>

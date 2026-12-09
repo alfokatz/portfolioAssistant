@@ -81,6 +81,9 @@ class PortyAgentSettings {
   /// exige la versión vigente, S2).
   static const currentRememberNoticeVersion = 1;
 
+  /// Tope de `style_notes` en la base.
+  static const maxStyleNotes = 140;
+
   /// Sin fila todavía: lo que el servidor asume.
   static const defaults = PortyAgentSettings();
 
@@ -177,6 +180,45 @@ class PortyAgentSettings {
     styleUpdatedAt: styleUpdatedAt,
     updatedAt: updatedAt,
   );
+
+  /// Estilo de respuesta editado por el usuario. Las cuatro en `null` = "que
+  /// decida Porty" (el servidor deja `style_source` en null); con alguna, el
+  /// trigger fuerza `user`. [styleUpdatedAt] lo calcula el servidor: acá se
+  /// aproxima con [now].
+  PortyAgentSettings withStyle({
+    PortyAnswerLength? length,
+    PortyAnswerLevel? level,
+    PortyAnswerTone? tone,
+    String? notes,
+    required DateTime now,
+  }) {
+    final trimmed = notes?.trim();
+    final cleanNotes = trimmed == null || trimmed.isEmpty ? null : trimmed;
+    final any =
+        length != null || level != null || tone != null || cleanNotes != null;
+    return PortyAgentSettings(
+      rememberConversations: rememberConversations,
+      heartbeatEnabled: heartbeatEnabled,
+      proactivePush: proactivePush,
+      timezone: timezone,
+      rememberNoticeVersion: rememberNoticeVersion,
+      rememberNoticeAt: rememberNoticeAt,
+      answerLength: length,
+      answerLevel: level,
+      answerTone: tone,
+      styleNotes: cleanNotes,
+      styleSource: any ? PortyStyleSource.user : null,
+      styleUpdatedAt: any ? now : null,
+      updatedAt: updatedAt,
+    );
+  }
+
+  /// Hay algún valor de estilo (de Porty o del usuario).
+  bool get hasStyle =>
+      answerLength != null ||
+      answerLevel != null ||
+      answerTone != null ||
+      styleNotes != null;
 
   @override
   bool operator ==(Object other) =>

@@ -18,6 +18,27 @@ class PortyActivityRequestFailed extends PortyActivityFailure {
   const PortyActivityRequestFailed();
 }
 
+/// Por qué `dream_undo` no se aplicó (contrato §13.3).
+enum PortyDreamUndoError {
+  /// Ya deshecha, vencida, ajena o sin cambios: refrescar la lista.
+  notUndoable,
+
+  /// Hoy hay más memorias y no entran las que se restauran: borrar alguna y
+  /// reintentar (no se aplicó nada).
+  memoryLimitReached,
+
+  /// Sin sesión o sin Supabase.
+  unavailable,
+
+  /// La base no contestó.
+  requestFailed,
+}
+
+class PortyDreamUndoFailure implements Exception {
+  const PortyDreamUndoFailure(this.error);
+  final PortyDreamUndoError error;
+}
+
 /// `porty_actions` en Supabase: el registro de lo que Porty hizo. RLS: cada
 /// usuario ve e inserta lo suyo; no hay update ni delete directos (el estado
 /// cambia por `porty_action_mark_undone`).
@@ -143,6 +164,31 @@ class PortyActivityRepository {
           : PortyActionRecord.fromRow(Map<String, dynamic>.from(row));
     } catch (_) {
       return null;
+    }
+  }
+
+  /// Deshace "Ordené tu memoria" (RPC `dream_undo`, solo corridas propias y
+  /// dentro de los 7 días). Tira [PortyDreamUndoFailure].
+  Future<void> undoDream(String runId) async {
+    final client = _signedIn;
+    if (client == null) {
+      throw const PortyDreamUndoFailure(PortyDreamUndoError.unavailable);
+    }
+    try {
+      await client.rpc('dream_undo', params: {'p_run_id': runId});
+    } on PostgrestException catch (e) {
+      final m = e.message;
+      throw PortyDreamUndoFailure(
+        m.contains('porty_dream_not_undoable')
+            ? PortyDreamUndoError.notUndoable
+            : m.contains('user_memory_limit_reached')
+            ? PortyDreamUndoError.memoryLimitReached
+            : m.contains('unauthorized')
+            ? PortyDreamUndoError.unavailable
+            : PortyDreamUndoError.requestFailed,
+      );
+    } catch (_) {
+      throw const PortyDreamUndoFailure(PortyDreamUndoError.requestFailed);
     }
   }
 

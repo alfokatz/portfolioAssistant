@@ -80,6 +80,29 @@ class PortyAgentSettingsRepository {
   Future<void> setProactivePush(bool value) =>
       _upsert({'proactive_push': value});
 
+  /// Estilo de respuesta. Siempre manda las **cuatro** columnas: con todas en
+  /// `null` vuelve a "que decida Porty". No manda `style_source` ni
+  /// `style_updated_at`: los fija el servidor (trigger).
+  Future<void> setStyle({
+    PortyAnswerLength? length,
+    PortyAnswerLevel? level,
+    PortyAnswerTone? tone,
+    String? notes,
+  }) {
+    final trimmed = notes?.trim();
+    return _upsert({
+      'answer_length': length?.wire,
+      'answer_level': level?.wire,
+      'answer_tone': tone?.wire,
+      'style_notes':
+          trimmed == null || trimmed.isEmpty
+              ? null
+              : (trimmed.length > PortyAgentSettings.maxStyleNotes
+                  ? trimmed.substring(0, PortyAgentSettings.maxStyleNotes)
+                  : trimmed),
+    });
+  }
+
   /// Upsert parcial: solo las columnas que se pasan (el resto queda como
   /// está o toma el default de la base).
   Future<void> _upsert(Map<String, Object?> changes) async {

@@ -131,6 +131,30 @@ class PortyAgentSettingsNotifier
     }
   }
 
+  /// Guarda el estilo de respuesta (las cuatro juntas; todas en null = que
+  /// decida Porty). Tira si no se pudo guardar: la pantalla avisa y queda lo
+  /// que había.
+  Future<void> setStyle({
+    PortyAnswerLength? length,
+    PortyAnswerLevel? level,
+    PortyAnswerTone? tone,
+    String? notes,
+  }) async {
+    await _repo.setStyle(length: length, level: level, tone: tone, notes: notes);
+    if (mounted) {
+      state = PortyAgentSettingsState(
+        settings: state.settings.withStyle(
+          length: length,
+          level: level,
+          tone: tone,
+          notes: notes,
+          now: DateTime.now(),
+        ),
+        loaded: true,
+      );
+    }
+  }
+
   Future<void> setProactivePush(bool value) async {
     await _repo.setProactivePush(value);
     if (mounted) {

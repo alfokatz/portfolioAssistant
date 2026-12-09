@@ -75,7 +75,49 @@ class PortyActivityNotifier extends StateNotifier<PortyActivityState> {
 
   bool canUndoRecord(PortyActionRecord r) => canUndo && r.canUndo(_clock());
 
-  bool canUndoItem(PortyActivityItem i) => canUndo && i.canUndo(_clock());
+  /// El dreaming se deshace por RPC: no necesita el undoer del chat.
+  bool canUndoItem(PortyActivityItem i) =>
+      i.isDream ? i.canUndo(_clock()) : canUndo && i.canUndo(_clock());
+
+  /// La última corrida de dreaming que se puede deshacer ahora, si hay.
+  PortyActivityItem? get undoableDream =>
+      state.items
+          .where((i) => i.isDream && i.status == 'done' && i.canUndo(_clock()))
+          .firstOrNull;
+
+  /// Deshace "Ordené tu memoria". `null` = quedó deshecha; si no, el motivo.
+  /// En `notUndoable` refresca la lista (ya no corresponde ofrecerlo). No
+  /// tira.
+  Future<PortyDreamUndoError?> undoDream(PortyActivityItem item) async {
+    if (!item.isDream || state.undoing.contains(item.id)) {
+      return PortyDreamUndoError.requestFailed;
+    }
+    if (mounted) state = state.copyWith(undoing: {...state.undoing, item.id});
+    PortyDreamUndoError? error;
+    try {
+      await _repo.undoDream(item.id);
+      if (mounted) {
+        state = state.copyWith(
+          items: [
+            for (final i in state.items)
+              i.id == item.id
+                  ? i.copyWith(undoable: false, reason: 'undone')
+                  : i,
+          ],
+        );
+      }
+    } on PortyDreamUndoFailure catch (e) {
+      error = e.error;
+    } catch (_) {
+      error = PortyDreamUndoError.requestFailed;
+    } finally {
+      if (mounted) {
+        state = state.copyWith(undoing: {...state.undoing}..remove(item.id));
+      }
+    }
+    if (error == PortyDreamUndoError.notUndoable) await load();
+    return error;
+  }
 
   Future<void> load() async {
     try {

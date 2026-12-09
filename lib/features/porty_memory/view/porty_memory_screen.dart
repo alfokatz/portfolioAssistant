@@ -2,7 +2,12 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:portfolio_assistant/features/porty_activity/data/porty_activity_repository.dart';
+import 'package:portfolio_assistant/features/porty_activity/domain/porty_activity_item.dart';
 import 'package:portfolio_assistant/features/porty_activity/nav/porty_activity_router.dart';
+import 'package:portfolio_assistant/features/porty_activity/providers/porty_activity_provider.dart';
+import 'package:portfolio_assistant/features/porty_agent/domain/porty_agent_settings.dart';
+import 'package:portfolio_assistant/features/porty_memory/view/porty_dream_widgets.dart';
 import 'package:portfolio_assistant/features/porty_agent/providers/porty_agent_settings_provider.dart';
 import 'package:portfolio_assistant/features/porty_memory/domain/porty_episode.dart';
 import 'package:portfolio_assistant/features/porty_memory/providers/porty_episodes_provider.dart';
@@ -43,7 +48,46 @@ class _PortyMemoryScreenState extends BaseStatefulWidget<PortyMemoryScreen> {
       ref.read(portyTopicsProvider.notifier).load();
       ref.read(portyEpisodesProvider.notifier).load();
       ref.read(portyAgentSettingsProvider.notifier).load();
+      ref.read(portyActivityProvider.notifier).load();
     });
+  }
+
+  /// "Deshacer" del ordenamiento. Al volver, la memoria se recarga.
+  Future<void> _undoDream(PortyActivityItem run) async {
+    final error = await ref.read(portyActivityProvider.notifier).undoDream(run);
+    if (!mounted) return;
+    final alerts = ref.read(alertProvider.notifier);
+    switch (error) {
+      case null:
+        await ref.read(userMemoryProvider.notifier).load();
+        alerts.showSuccess(message: 'porty_undo_done'.tr());
+      case PortyDreamUndoError.notUndoable:
+        alerts.showError(message: 'porty_dream_not_undoable'.tr());
+      case PortyDreamUndoError.memoryLimitReached:
+        alerts.showError(message: 'porty_dream_undo_full'.tr());
+      case PortyDreamUndoError.unavailable:
+      case PortyDreamUndoError.requestFailed:
+        alerts.showError(message: 'porty_undo_failed'.tr());
+    }
+  }
+
+  Future<void> _saveStyle({
+    PortyAnswerLength? length,
+    PortyAnswerLevel? level,
+    PortyAnswerTone? tone,
+    String? notes,
+  }) async {
+    try {
+      await ref
+          .read(portyAgentSettingsProvider.notifier)
+          .setStyle(length: length, level: level, tone: tone, notes: notes);
+    } catch (_) {
+      if (mounted) {
+        ref
+            .read(alertProvider.notifier)
+            .showError(message: 'porty_memory_error'.tr());
+      }
+    }
   }
 
   /// El interruptor "Recordar mis charlas". Al apagarlo, si ya hay
@@ -172,6 +216,15 @@ class _PortyMemoryScreenState extends BaseStatefulWidget<PortyMemoryScreen> {
     final memories = state.memories;
     final topics = ref.watch(portyTopicsProvider).topics;
     final episodes = ref.watch(portyEpisodesProvider).episodes;
+    final activity = ref.watch(portyActivityProvider);
+    final dreamRun = ref.read(portyActivityProvider.notifier).undoableDream;
+    final settings = ref.watch(portyAgentSettingsProvider).settings;
+    // El estilo se muestra con el flag prendido o si ya hay algo guardado
+    // (que el usuario pueda verlo y sacarlo). La edición no depende del
+    // contrato: son columnas propias con RLS.
+    final showStyle =
+        (ref.watch(portyDreamingEnabledProvider).valueOrNull ?? false) ||
+        settings.hasStyle;
     final remember = ref.watch(
       portyAgentSettingsProvider.select(
         (s) => s.settings.rememberConversations,
@@ -230,6 +283,14 @@ class _PortyMemoryScreenState extends BaseStatefulWidget<PortyMemoryScreen> {
                     ),
                   ),
                   const SizedBox(height: AppDimens.sp20),
+                  if (dreamRun != null) ...[
+                    PortyDreamNotice(
+                      run: dreamRun,
+                      busy: activity.undoing.contains(dreamRun.id),
+                      onUndo: () => _undoDream(dreamRun),
+                    ),
+                    const SizedBox(height: AppDimens.sp16),
+                  ],
                   // Sin nada anotado, las preguntas de Porty son lo primero.
                   if (memories.isEmpty) ...[
                     TellPortyPromptCards(onSelected: _tell),
@@ -249,6 +310,20 @@ class _PortyMemoryScreenState extends BaseStatefulWidget<PortyMemoryScreen> {
                     ],
                   if (topics.isNotEmpty) ...[
                     _TopicsCard(topics: topics, onDelete: _deleteTopic),
+                    const SizedBox(height: AppDimens.sp16),
+                  ],
+                  if (showStyle) ...[
+                    PortyStyleSection(
+                      settings: settings,
+                      onChanged:
+                          ({length, level, tone}) => _saveStyle(
+                            length: length,
+                            level: level,
+                            tone: tone,
+                            notes: settings.styleNotes,
+                          ),
+                      onReset: _saveStyle,
+                    ),
                     const SizedBox(height: AppDimens.sp16),
                   ],
                   if (showRemember) ...[
