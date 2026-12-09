@@ -35,4 +35,10 @@
 - Widget: orden/prioridad/histéresis en Dart; cambios por hora como `segments[{from, prio,...}]`; el nativo solo filtra, reordena estable y avanza un cursor propio (`porty_widget_cursor`, reset por `feed_rev`).
 - Interacción del widget sin abrir la app: AppIntent iOS 17+ / broadcast explícito al provider en Android; nunca los callbacks de `home_widget` que levantan Dart.
 - Preguntas/acciones desde el widget viajan como plantilla cerrada + `ref` a caché privada (nunca texto, ticker ni nombre de meta en la URL).
+- Trabajo del modelo fuera del chat: funciones propias (`porty-episode` con JWT, `porty-agent` por cron), prompts del servidor con JSON estricto + validadores (números ⊆ facts, compliance), gpt-6-luna estándar (sin fast); nunca en `ai-chat` ni `daily-jobs`.
+- `porty_runs` es el libro único de costo y decisiones de todo trabajo de fondo (episodios, agenda, heartbeat, dreaming, evals); topes por usuario y cortacircuito leen de ahí.
+- Runner de fondo: service role solo vía RPCs `security definer` con `p_user_id`, claim idempotente `unique (kind, source_id, due_at)` + lease + 3 intentos; plan releído en cada corrida.
+- Tools que crean algo en el chat se llaman `propose_*` (el prompt asume que es card a confirmar); agrupar varias propuestas o mostrar recibos va fuera del catálogo para no cambiar el hash.
+- Deshacer de acciones del chat: inverso capturado antes de escribir + precondición `expect`; ventas/borrados de posiciones no se deshacen sin auditar el esquema pre-CLI en prod.
+- Feedback por respuesta va en `product_events` (con `turn_id`); solo contenido consentido (muestras para evals) tiene tabla.
 - Selectores nativos con lógica: implementación de referencia en Dart que genera `feed_cases.json`; Kotlin con test JVM (junit + org.json) y Swift puro Foundation chequeado con `swiftc` fuera del target.
