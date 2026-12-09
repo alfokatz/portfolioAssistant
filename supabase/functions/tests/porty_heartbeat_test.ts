@@ -280,6 +280,8 @@ class HbStore implements AgentStore {
   g: AgentGuard | null = openGuard;
   budgetOk = true;
   pushBudgetOk = true;
+  modelBudgetOk = true;
+  outcomesCalls?: number;
   ctx: HeartbeatContext = ctxOf();
   claimed: HeartbeatItem[] = [];
   delivered: { runId: string; message: any; push: any }[] = [];
@@ -318,6 +320,22 @@ class HbStore implements AgentStore {
   }
   heartbeatPushOk() {
     return Promise.resolve(this.pushBudgetOk);
+  }
+  heartbeatModelOk() {
+    return Promise.resolve(this.modelBudgetOk);
+  }
+  attributeOutcomes() {
+    this.outcomesCalls = (this.outcomesCalls ?? 0) + 1;
+    return Promise.resolve(0);
+  }
+  evalCollect() {
+    return Promise.resolve(0);
+  }
+  evalPending() {
+    return Promise.resolve([]);
+  }
+  evalRecord() {
+    return Promise.resolve(true);
   }
   price() {
     return Promise.resolve(FALLBACK_PRICE);
@@ -446,6 +464,19 @@ Deno.test("runner: sin cupo semanal de avisos proactivos, bandeja con plantilla 
   assertEquals(s.finished[0].result.reason, "push_budget");
   // Igual cuenta como aviso (anota el ítem).
   assert(s.finished[0].result.watch?.fired);
+});
+
+Deno.test("runner: cupo semanal de corridas con modelo agotado (push apagado): plantilla sin modelo (push_budget)", async () => {
+  beforeEachReset();
+  const s = new HbStore();
+  withBigMove(s);
+  s.modelBudgetOk = false; // el cupo de push sigue libre: proactive_push=false nunca lo descuenta
+  const out = await processHeartbeat(s, depsFor(), { ...hb(), proactive_push: false });
+  assertEquals(out, "degraded");
+  assertEquals(llmCalls, 0);
+  assertEquals(s.delivered[0].push, null);
+  assertEquals(s.delivered[0].message.detail, null);
+  assertEquals(s.finished[0].result.reason, "push_budget");
 });
 
 Deno.test("runner: sin presupuesto de gasto (o cortacircuito): plantilla sin modelo, push si hay cupo", async () => {

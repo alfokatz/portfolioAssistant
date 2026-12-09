@@ -29,6 +29,7 @@ class FakeStore implements AgentStore {
   g: AgentGuard | null = openGuard;
   budgetOk = true;
   pushOk = true;
+  outcomesCalls?: number;
   items: ClaimedItem[] = [];
   events = new Map<string, ClaimedItem>();
   schedules: EventSchedule[] = [];
@@ -69,6 +70,22 @@ class FakeStore implements AgentStore {
     return Promise.resolve({ items: [], goals: [], alerts: [] });
   }
   heartbeatPushOk() {
+    return Promise.resolve(true);
+  }
+  heartbeatModelOk() {
+    return Promise.resolve(true);
+  }
+  attributeOutcomes() {
+    this.outcomesCalls = (this.outcomesCalls ?? 0) + 1;
+    return Promise.resolve(0);
+  }
+  evalCollect() {
+    return Promise.resolve(0);
+  }
+  evalPending() {
+    return Promise.resolve([]);
+  }
+  evalRecord() {
     return Promise.resolve(true);
   }
   price() {

@@ -237,3 +237,41 @@ Lectura, alta, edición y borrado **directos** con el JWT del usuario (RLS por `
 1. El heartbeat se reclama con su propio RPC `agent_claim_heartbeat` (no dentro de `agent_claim_due`) y su propio cron (`porty-agent-heartbeat`, job `heartbeat`); así un flag no depende del otro.
 2. `porty_runs.source_id` del heartbeat es el `user_id` (no null): `unique (kind, source_id, due_at)` no deduplica nulls y la corrida tiene que ser idempotente por ventana.
 3. Cada ítem fuerza un tope de 20 por usuario y `source in ('user','porty')` en el alta directa.
+
+## 12. F5b: "Lo que hizo Porty" (vista `porty_activity`)
+
+**Migración:** `20261209101000_porty_activity.sql` (todavía sin `db push`). La app solo lee esta vista; no escribe nada nuevo.
+
+Vista `public.porty_activity` (`security_invoker = on`: las políticas RLS de `porty_actions` y `porty_runs` filtran por `auth.uid()`; no hace falta filtrar por usuario, pero se puede). **Grant:** `select` sobre la vista a `authenticated` (y `service_role`); `anon` y `public` sin acceso. La vista solo expone las columnas de abajo, todas salen de columnas que `authenticated` ya puede leer: **no** se leen `undo`, `cost_usd`, `model`, tokens ni `attempts` (los `select *` sobre `porty_runs` siguen fallando; sobre la vista no).
+
+| Columna | Tipo | Significado |
+|---|---|---|
+| `user_id` | uuid | dueño (para filtrar si hace falta) |
+| `id` | uuid | id de la acción o de la corrida |
+| `at` | timestamptz | `porty_actions.created_at` / `porty_runs.created_at` |
+| `source` | text | `chat` (acción aprobada en el chat) o `background` (corrida de fondo) |
+| `kind` | text | acción: `buy`, `sell`, `delete`, `alert`, `watch`, `manage`; corrida: `followup`, `heartbeat`, `dream` |
+| `label_key` | text | clave i18n del rótulo (ver abajo) |
+| `label_args` | jsonb | argumentos del rótulo (siempre objeto) |
+| `status` | text | acción: `done`, `undone`, `undo_failed`; corrida: `silent`, `delivered`, `degraded`, `skipped`, `failed`, `done` |
+| `reason` | text null | corrida: `no_signal`, `cooldown`, `push_budget`, `budget`, `kill_switch`, `breaker_open`, `compliance_block`, `numbers_block`, `fallback_template`, `plan`, `error`; acción: null |
+| `undoable` | boolean | solo acciones: `status = 'done'` y con deshacer vigente (`undo_until` > ahora). Corridas: siempre `false` |
+| `undo_until` | timestamptz null | fin de la ventana de deshacer (solo acciones) |
+
+Orden: la app ordena (`order('at', ascending: false)`) y limita (`limit`); la vista no ordena. Las corridas `running`, las no visibles (`visible = false`) y las de tipo `episode` / `eval` no aparecen.
+
+**`label_key` de corridas** (la app traduce; clave desconocida: texto genérico):
+
+| `label_key` | Cuándo | `label_args` |
+|---|---|---|
+| `activity_run_silent` | `status = silent` | `{"items": n}` (cosas revisadas, 0 si no se sabe). La app las agrupa por semana: "Revisé N cosas de tu cartera; nada para avisarte" |
+| `activity_run_heartbeat` | heartbeat con aviso (`delivered`/`degraded`) | `{"message_id": uuid, "signal": "<check_kind>"?}` |
+| `activity_run_followup` | pedido agendado entregado | `{"message_id": uuid}` |
+| `activity_run_dream` | dreaming hecho | `{}` |
+| `activity_run_skipped` / `activity_run_failed` | corrida salteada / fallida | `{}` |
+
+**`label_key` de acciones:** el que guardó la app en `porty_actions.label_key`, con su `label_args`.
+
+**Resultados diferidos (sin cambios para la app):** `porty_runs.outcome` (columna ya legible) se completa por servidor con `push_sent_at`, `push_opened_at`, `message_read_at`, `message_feedback`, `undone_at`, `goal_contributed_7d_usd` (siempre `null`: ya no hay tabla de aportes). Son guardarraíles, no se muestran.
+
+**Desvíos de F5b:** (1) `undoable` de corridas es `false` hasta F6 (`porty_runs.undo` no es legible por la app); (2) el juez no crea una corrida `eval` visible: escribe `porty_eval_samples.grade` (booleanos `grounded`, `no_advice`, `useful`, `tone`, `language`) y deja su gasto en corridas `kind = 'eval'` con `visible = false`.

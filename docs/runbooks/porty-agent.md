@@ -181,3 +181,16 @@ Contrato para la app: `docs/superpowers/specs/2026-12-09-porty-agenda-contrato.m
 - **Apagar:** `update app_config set value = '{"percent": 0, "users": []}' where key = 'porty_heartbeat'`, o `agent_guard.features.heartbeat = false`.
 - **Deploy (solo con OK del usuario):** `db push` de las dos migraciones y `functions deploy porty-agent`.
 - **Verificación:** `deno test -A tests/porty_heartbeat_test.ts tests/porty_agent_test.ts`; SQL: `porty_agenda_plan_cap_db_test.sql`, `porty_heartbeat_db_test.sql` en PGlite.
+
+## Ola 2: arreglos de heartbeat y F5b (resultados, evals, "Lo que hizo Porty")
+
+- **Tope duro del heartbeat** (`20261209100900_porty_heartbeat_dedup.sql`): `agent_claim_heartbeat` no abre otra ventana si el usuario ya tuvo una corrida `heartbeat` con `due_at` en las últimas 20 h (daily) o 6 días (weekly). Cambiar `porty_agent_settings.timezone` ya no multiplica corridas.
+- **Cupo semanal antes del modelo:** `agent_heartbeat_model_budget(user)` cuenta corridas `heartbeat` con `cost_usd > 0` en 7 días contra `agent_proactive_push_per_week` (1/2/3). El runner lo exige junto con `agent_push_budget` (falla cerrado); sin cupo: plantilla sin modelo, `reason = push_budget`. Funciona con `proactive_push = false`.
+- **F5b** (`20261209101000_porty_activity.sql`):
+  - `porty_activity` (vista `security_invoker`, `select` a `authenticated`): contrato en la sección 12 de `2026-12-09-porty-agenda-contrato.md`.
+  - `porty_agent_weekly_metrics` (solo service role): silencio, `compliance_block`, `fallback_template`, apertura de push, "no me sirve", costo por corrida y por usuario, por semana y tipo. Consulta: `select * from porty_agent_weekly_metrics order by week desc;` (SQL editor).
+  - Job `daily` ahora también corre `agent_attribute_outcomes()` (completa `porty_runs.outcome`; una falla ahí no tumba el job). `goal_contributed_7d_usd` queda en null: ya no existe tabla de aportes.
+  - Job `eval` (cron `porty-agent-eval`, lunes 07:17 UTC): arma la muestra de fondo enmascarada (hasta 50 mensajes de la semana, números y fechas -> `#`), junta las muestras consentidas sin nota y las califica con el juez (`agent_guard().model`) con la rúbrica booleana `{grounded, no_advice, useful, tone, language}` -> `porty_eval_samples.grade`. **Cuesta plata y está apagado por defecto** (`agent_guard.evals = false`). Para prenderlo (solo el usuario): `agent_guard` con `evals: true`. Respeta `enabled`, `model_calls` y el cortacircuito de plan, que se relee antes de cada muestra. Cada llamada anota su costo en una corrida `eval` invisible (una por muestra y semana, idempotente), que `agent_guard` suma a los topes horario/diario y `agent_budget_status` no cuenta en el cupo del usuario.
+  - Las fallas del juez se convierten a mano en casos de `test/evals/` (rutina semanal de assistant-dev). El juez real no corre en tests (`tests/porty_eval_test.ts` usa un `fetch` falso).
+- **Deploy (solo con OK del usuario):** `db push` de las dos migraciones nuevas y `functions deploy porty-agent`.
+- **Verificación:** `SERVICE_ROLE_KEY=dummy ANON_KEY=dummy deno test -A tests/porty_eval_test.ts tests/porty_heartbeat_test.ts tests/porty_agent_test.ts`; SQL en PGlite: `porty_heartbeat_dedup_db_test.sql`, `porty_activity_db_test.sql` (más los anteriores).

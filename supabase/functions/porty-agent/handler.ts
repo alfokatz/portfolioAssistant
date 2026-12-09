@@ -2,7 +2,7 @@
 // Spec: docs/superpowers/specs/2026-12-09-porty-agente-base.md (F4a, F7b) y
 // docs/runbooks/porty-agent.md.
 //
-//   POST /functions/v1/porty-agent   (x-cron-secret)   body {"job": "tick" | "daily" | "heartbeat"}
+//   POST /functions/v1/porty-agent   (x-cron-secret)   body {"job": "tick" | "daily" | "heartbeat" | "eval"}
 //
 // tick: reclama las ocurrencias vencidas y, por cada una: plan -> guardas ->
 // datos reales -> texto de plantilla (compliance) -> detalle del modelo solo si
@@ -11,6 +11,7 @@
 // daily: mira la SEC por los pedidos `on_event` (resultados) y corre lo nuevo.
 // heartbeat: reclama la ventana semanal/diaria de cada usuario habilitado y mira
 // lo que vigila (`porty_watch_items`); sin señal no manda nada (F4b).
+// eval: juez semanal sobre una muestra (F5b); solo con `agent_guard.evals` prendido.
 // Sin interruptor general (`agent_guard.enabled` + fase `followups` o
 // `heartbeat`), no reclama.
 
@@ -37,6 +38,7 @@ import {
 } from "../_shared/porty_agent/templates.ts";
 import { computeInputs, localDay, type QuoteLite, scopeFor, symbolsFor, validateDetail } from "./checks.ts";
 import { buildDelivery, reviewBuilt } from "./deliver.ts";
+import { runEval } from "./eval.ts";
 import {
   type EarningsSoon,
   earningsSymbols,
@@ -224,7 +226,9 @@ export async function processHeartbeat(store: AgentStore, deps: AgentDeps, item:
       return "silent";
     }
 
-    const pushBudgetOk = await store.heartbeatPushOk(item.user_id);
+    // Cupo semanal del plan: push enviados (`agent_push_budget`) y corridas con
+    // gasto de modelo (cuenta aunque `proactive_push` esté apagado).
+    const pushBudgetOk = (await store.heartbeatPushOk(item.user_id)) && (await store.heartbeatModelOk(item.user_id));
     let detail: string | null = null;
     let degraded: string | null = null;
     const shown = best.built.facts.filter((f) => !f.private);
@@ -272,14 +276,24 @@ export async function handle(
   } catch {
     return typedError(400, "invalid_body", "Body is not valid JSON");
   }
-  if (job !== "tick" && job !== "daily" && job !== "heartbeat") return json(200, { status: "ignored", job });
+  if (job !== "tick" && job !== "daily" && job !== "heartbeat" && job !== "eval") return json(200, { status: "ignored", job });
 
   const store = storeFor(deps);
   const guard = await store.guard();
-  const phaseOn = job === "heartbeat" ? guard?.features.heartbeat : guard?.features.followups;
+  const phaseOn = job === "heartbeat"
+    ? guard?.features.heartbeat
+    : job === "eval"
+    ? guard?.features.evals
+    : guard?.features.followups;
   if (!guard || !guard.enabled || !phaseOn) {
     log({ event: "skipped", job, reason: "kill_switch" });
     return json(200, { status: "skipped", reason: "kill_switch" });
+  }
+
+  if (job === "eval") {
+    const summary = await runEval(store, deps);
+    log({ event: "done", job, ...summary });
+    return json(200, { status: "ok", job, ...summary });
   }
 
   if (job === "heartbeat") {
@@ -312,6 +326,15 @@ export async function handle(
           if (item) await run(item);
         }
       }
+    }
+  }
+  if (job === "daily") {
+    // Resultados diferidos de las corridas de 14 días (solo lecturas y un update; sin gasto).
+    try {
+      const attributed = await store.attributeOutcomes();
+      log({ event: "outcomes", attributed });
+    } catch (e) {
+      log({ event: "outcomes_error", error: e instanceof Error ? e.message : "unknown" });
     }
   }
   log({ event: "done", job, ...summary });

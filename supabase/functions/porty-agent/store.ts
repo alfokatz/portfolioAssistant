@@ -43,6 +43,18 @@ export type HeartbeatItem = {
   proactive_push: boolean;
 };
 
+/// Muestra que el juez tiene que calificar (`agent_eval_pending`). Sin id de usuario.
+export type EvalSample = {
+  id: string;
+  source: "chat_consented" | "background";
+  language: "es" | "en";
+  question: string | null;
+  answer: string;
+  tools: unknown[];
+};
+
+export type EvalGrade = { grounded: boolean; no_advice: boolean; useful: boolean; tone: boolean; language: boolean };
+
 export type EventSchedule = { schedule_id: string; user_id: string; ticker: string; since: string };
 
 export type FinishResult = {
@@ -66,6 +78,15 @@ export interface AgentStore {
   heartbeatContext(userId: string): Promise<HeartbeatContext>;
   /// Cupo semanal de avisos proactivos (push). Falla cerrado.
   heartbeatPushOk(userId: string): Promise<boolean>;
+  /** Corridas de heartbeat con gasto de modelo en 7 días contra el cupo semanal (falla cerrado). */
+  heartbeatModelOk(userId: string): Promise<boolean>;
+  /// Job `daily`: completa `porty_runs.outcome` de las corridas de 14 días.
+  attributeOutcomes(): Promise<number>;
+  /// Job `eval`: arma la muestra de fondo enmascarada y devuelve cuántas sumó.
+  evalCollect(limit: number): Promise<number>;
+  evalPending(limit: number): Promise<EvalSample[]>;
+  /// Guarda la nota (o solo el gasto si el juez falló: [grade] null). false = ya estaba hecho esta semana.
+  evalRecord(sampleId: string, grade: EvalGrade | null, model: string, usage: Usage, costUsd: number): Promise<boolean>;
   price(model: string): Promise<ModelPrice>;
   spend(runId: string, model: string, usage: Usage, costUsd: number): Promise<void>;
   deliver(runId: string, message: MessagePayload, push: PushPayload | null): Promise<{ messageId: string; pushed: boolean }>;
@@ -132,6 +153,43 @@ export function supabaseStore(db: SupabaseClient): AgentStore {
       } catch {
         return false;
       }
+    },
+    async heartbeatModelOk(userId) {
+      try {
+        const { data, error } = await db.rpc("agent_heartbeat_model_budget", { p_user_id: userId });
+        if (error) return false;
+        return (data as { ok?: unknown } | null)?.ok === true;
+      } catch {
+        return false;
+      }
+    },
+    async attributeOutcomes() {
+      const { data, error } = await db.rpc("agent_attribute_outcomes");
+      fail("attributeOutcomes", error);
+      return typeof data === "number" ? data : 0;
+    },
+    async evalCollect(limit) {
+      const { data, error } = await db.rpc("agent_eval_collect", { p_limit: limit });
+      fail("evalCollect", error);
+      return typeof data === "number" ? data : 0;
+    },
+    async evalPending(limit) {
+      const { data, error } = await db.rpc("agent_eval_pending", { p_limit: limit });
+      fail("evalPending", error);
+      return Array.isArray(data) ? (data as EvalSample[]) : [];
+    },
+    async evalRecord(sampleId, grade, model, usage, costUsd) {
+      const { data, error } = await db.rpc("agent_eval_record", {
+        p_sample_id: sampleId,
+        p_grade: grade,
+        p_model: model,
+        p_prompt: usage.promptTokens,
+        p_cached: usage.cachedTokens,
+        p_completion: usage.completionTokens,
+        p_cost: costUsd,
+      });
+      fail("evalRecord", error);
+      return data === true;
     },
     price: (model) => loadPrice(db, model),
     async spend(runId, model, usage, costUsd) {
