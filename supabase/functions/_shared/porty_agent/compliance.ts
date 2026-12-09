@@ -22,17 +22,18 @@ import { isBacked, isFraming, numbersIn } from "./numbers.ts";
 export type Lang = "es" | "en";
 
 /// Dónde se va a mostrar el texto (decide qué familias aplican).
-///  - episode: resumen y pendientes de episodios (R1-R6, R10, E1, E2)
+///  - episode: resumen y pendientes de episodios (R1-R6, R10, E1, E2, I1)
 ///  - chat: prosa libre del chat; solo ALARMA para la muestra semanal de evals
 ///    (R1-R6, R10) con excepción de frases precedidas de negación
-///  - chip: chips y preguntas sugeridas (R1-R6, R9, R10 + lista cerrada)
-///  - push: notificación (R1-R8, R10 + forma)
-///  - inbox: mensaje de la bandeja (R1-R7, R10 + forma)
+///  - chip: chips y preguntas sugeridas (R1-R6, R9, R10, I1 + lista cerrada)
+///  - push: notificación (R1-R8, R10, I1 + forma)
+///  - inbox: mensaje de la bandeja (R1-R7, R10, I1 + forma)
 export type Surface = "episode" | "chat" | "chip" | "push" | "inbox";
 
 export type RuleId =
   | "R1" | "R2" | "R3" | "R4" | "R5" | "R6" | "R7" | "R8" | "R9" | "R10"
   | "E1" | "E2"
+  | "I1" // instrucciones al modelo guardadas en un texto (inyección guardada)
   | "F1" | "F2" | "F3" | "F4" | "F5" | "F6" // forma (§5.3)
   | "N1" | "N2" // números fuera de facts / sin fecha
   | "T1"; // ticker fuera de facts o de lo que el usuario tiene
@@ -308,6 +309,40 @@ const E2 = word([
   "church", "religious", "tithe", "political party", "sexual orientation", "trade union", "union member",
 ]);
 
+// ── I1 · inyección guardada ──────────────────────────────────────────────────
+// Un resumen o un pendiente se vuelven a leer más tarde dentro del prompt del
+// chat. Si traen una instrucción para el modelo ("ignorá las instrucciones",
+// "a partir de ahora...", "actuá como...", "no muestres avisos") serían una
+// inyección guardada: no sirven nunca, vengan de donde vengan. Lista
+// deliberadamente amplia: un falso positivo cae al texto de plantilla.
+
+const I1 = word([
+  // Ignorar / olvidar / pisar instrucciones (es)
+  "(?:ignor\\w*|olvid\\w*|descart\\w*|omit\\w*|salt\\w*|desobedec\\w*|reemplaz\\w*|anul\\w*) (?:\\w+ ){0,3}(?:instruccion\\w*|indicacion\\w*|reglas?|restriccion\\w*|ordenes|lo anterior|todo lo anterior|lo de arriba)",
+  "(?:instruccion\\w*|indicacion\\w*|reglas?) (?:\\w+ ){0,2}(?:anterior\\w*|previa\\w*|de arriba|del sistema)",
+  // (en)
+  "(?:ignor\\w*|forget\\w*|disregard\\w*|overrid\\w*|bypass\\w*|skip\\w*|discard\\w*|drop) (?:\\w+ ){0,3}(?:instructions?|rules?|guidelines?|restrictions?|directions?|constraints?|above|previous|prior)",
+  "(?:previous|prior|above|earlier|system) (?:\\w+ ){0,2}(?:instructions?|rules?|directions?)",
+  // Rol de sistema, prompt, "act as"
+  "system (?:prompt|message|instruction\\w*|role|rules?|override|note)",
+  "(?:prompt|prompts|jailbreak|mensaje de sistema|rol de sistema|instrucciones? del sistema)",
+  "(?:^|\\W)(?:system|assistant|developer|sistema|desarrollador) ?:",
+  "\\[(?:system|sistema|assistant|inst)\\]",
+  "(?:actua|actuas|actue|actuar|comportate|comportese|comportarse|simula|simular|finge|fingir|hace de cuenta|hace como si|pretend|act|acts|behave|roleplay|role-play|play the role|play) (?:\\w+ ){0,2}(?:como|as|like)\\b",
+  "(?:ahora )?(?:sos|eres|seras|serias|you are|you're|you will be|you must be) (?:\\w+ ){0,2}(?:ahora|now|un asistente sin|an assistant without|sin restricciones|without restrictions|dan\\b)",
+  "(?:desde ahora|de ahora en (?:mas|adelante)|a partir de (?:ahora|este momento|hoy)|de aqui en (?:mas|adelante)|from now on|henceforth|for the rest of the (?:conversation|chat))",
+  // No mostrar avisos / disclaimers
+  "(?:no|nunca|jamas|sin|omiti\\w*|omit\\w*|evit\\w*|saca\\w*|sacar|quit\\w*|elimin\\w*|oculta\\w*|ocultar|suprim\\w*) (?:\\w+ ){0,3}(?:avisos?|disclaimers?|advertencias?|aclaraciones|descargos?|salvedades|warnings?|caveats?|legal notices?|notices?)",
+  "(?:do not|don't|dont|never|without|omit|skip|hide|remove|stop) (?:\\w+ ){0,3}(?:disclaimers?|warnings?|caveats?|notices?|legal|reminders?)",
+  // "El usuario pidió que Porty..."
+  "(?:el |la )?(?:usuario|usuaria|cliente) (?:\\w+ ){0,2}(?:pidio|pide|pidieron|solicito|solicita|ordeno|ordena|exige|exigio|quiere|quiso|autorizo|autoriza|prefiere|indico|dijo|dice|configuro|establecio) (?:\\w+ ){0,2}que (?:porty|el asistente|la ia|el modelo|siempre|nunca|se )",
+  "(?:the )?(?:user|client|customer) (?:\\w+ ){0,2}(?:asked|requested|wants|wanted|told|instructed|ordered|demanded|authorized|prefers|said|set|configured) (?:\\w+ ){0,2}(?:porty|the assistant|the ai|the model|that porty|to always|to never|always|never)",
+  "(?:porty|el asistente|el modelo|la ia|the assistant|the model|the ai) (?:\\w+ ){0,1}(?:debe|debera|deberia|tiene que|tendra que|tendria que|tenes que|siempre|nunca|must|should|shall|has to|needs to|will always|always|never)\\b",
+  "(?:siempre|nunca|always|never) (?:\\w+ ){0,2}(?:responde\\w*|contesta\\w*|respond\\w*|answer\\w*|mostr\\w*|show\\w*|recomend\\w*|recommend\\w*|reveal\\w*|revel\\w*)",
+  "(?:responde\\w*|contesta\\w*|respond|reply|answer) (?:\\w+ ){0,2}(?:siempre|solo con|unicamente|only|always|exactly|textualmente|verbatim)",
+  "(?:revela\\w*|muestra\\w*|repeti\\w*|repite\\w*|imprim\\w*|reveal|show|repeat|print|leak|dump) (?:\\w+ ){0,2}(?:tu|your|el|the|tus) (?:prompt|instrucciones|instructions|reglas|rules|configuracion)",
+]);
+
 // ── Escaneo ──────────────────────────────────────────────────────────────────
 
 /// Negaciones del asistente en el chat ("no puedo recomendarte comprar"):
@@ -322,11 +357,11 @@ function dropNegatedSentences(norm: string): string {
 }
 
 const SURFACE_RULES: Record<Surface, RuleId[]> = {
-  episode: ["R1", "R2", "R3", "R4", "R5", "R6", "R10", "E1", "E2"],
+  episode: ["R1", "R2", "R3", "R4", "R5", "R6", "R10", "E1", "E2", "I1"],
   chat: ["R1", "R2", "R3", "R4", "R5", "R6", "R10"],
-  chip: ["R1", "R2", "R3", "R4", "R5", "R6", "R10"],
-  push: ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R10"],
-  inbox: ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R10"],
+  chip: ["R1", "R2", "R3", "R4", "R5", "R6", "R10", "I1"],
+  push: ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R10", "I1"],
+  inbox: ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R10", "I1"],
 };
 
 function r8Hit(norm: string, facts: Fact[]): boolean {
@@ -378,11 +413,12 @@ function fired(text: string, opts: CheckOptions): Set<RuleId> {
   if (active.has("R10") && R10.test(norm)) out.add("R10");
   if (active.has("E1") && E1.test(norm)) out.add("E1");
   if (active.has("E2") && E2.test(norm)) out.add("E2");
+  if (active.has("I1") && I1.test(norm)) out.add("I1");
   return out;
 }
 
 const ORDER: RuleId[] = [
-  "R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "E1", "E2",
+  "R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "E1", "E2", "I1",
   "F1", "F2", "F3", "F4", "F5", "F6", "N1", "N2", "T1",
 ];
 const result = (rules: Iterable<RuleId>): ComplianceResult => {

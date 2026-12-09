@@ -67,7 +67,7 @@ Cada skip decidido por el servidor (guardas, `no_notice`, `daily_cap`, `too_shor
 
 ## Interruptores (los mueve el usuario, no un agente)
 
-- Todo el fondo: `app_config.porty_agent_guard` → `{"enabled": false}`. Solo episodios: `{"episodes": false}`. Sin modelo: `{"model_calls": false}`.
+- Guardas en `porty_agent_config` (clave `guard`; solo service_role, no se lee desde la app): todo el fondo `{"enabled": false}`, solo episodios `{"episodes": false}`, sin modelo `{"model_calls": false}`. El cortacircuito es por plan (`tier_caps`: free corta primero; el gasto de free no apaga Premium ni Gold).
 - Rollout: `app_config.porty_episodes` = `{"percent": N, "users": [...]}`.
 - **No prender `porty_episodes`** hasta que estén publicadas la Política de Privacidad y las etiquetas de las tiendas, y aceptado el DPA con OpenAI (revisión §6).
 

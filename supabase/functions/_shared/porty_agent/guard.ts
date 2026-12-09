@@ -21,7 +21,11 @@ export type AgentGuard = {
   maxHourlyUsd: number;
   maxDailyUsd: number;
   model: string;
+  /// Tope global sobre el gasto total (informativo: decide `breakers`).
   breakerOpen: boolean;
+  /// Cortacircuito por plan. El gasto de free no apaga a premium ni a gold.
+  /// Un plan que no figura se trata como free (el más estricto).
+  breakers: Record<"free" | "premium" | "gold", boolean>;
   spentHourUsd: number;
   spentDayUsd: number;
 };
@@ -60,6 +64,7 @@ export const CLOSED_GUARD: AgentGuard = {
   maxDailyUsd: 0,
   model: DEFAULT_MODEL,
   breakerOpen: true,
+  breakers: { free: true, premium: true, gold: true },
   spentHourUsd: 0,
   spentDayUsd: 0,
 };
@@ -91,9 +96,22 @@ export function parseGuard(raw: unknown): AgentGuard | null {
     model: typeof r.model === "string" && r.model.trim() !== "" ? r.model.trim() : DEFAULT_MODEL,
     // Si no viene el cálculo, el cortacircuito se considera abierto.
     breakerOpen: bool(r.breaker_open, true),
+    breakers: parseBreakers(r.breakers),
     spentHourUsd: money(r.spent_hour_usd, 0),
     spentDayUsd: money(r.spent_day_usd, 0),
   };
+}
+
+function parseBreakers(raw: unknown): AgentGuard["breakers"] {
+  const r = raw && typeof raw === "object" && !Array.isArray(raw) ? raw as Record<string, unknown> : {};
+  // Falta o viene mal: abierto (falla cerrado).
+  return { free: bool(r.free, true), premium: bool(r.premium, true), gold: bool(r.gold, true) };
+}
+
+/// Cortacircuito que le toca a un plan. Plan desconocido o sin dato: el de free.
+export function breakerFor(guard: AgentGuard, tier: string | null | undefined): boolean {
+  if (tier === "premium" || tier === "gold") return guard.breakers[tier];
+  return guard.breakers.free;
 }
 
 export function parseBudget(raw: unknown): BudgetStatus | null {
@@ -133,7 +151,7 @@ export async function readBudget(db: RpcClient, userId: string): Promise<BudgetS
 /// Decisión pura (sin red), para poder probar todas las combinaciones.
 ///
 /// - `enabled: false` o la fase apagada: nada (ni modelo ni push).
-/// - `model_calls: false` o cortacircuito abierto: sin modelo; el push
+/// - `model_calls: false` o cortacircuito abierto del plan del usuario: sin modelo; el push
 ///   determinista sigue si `push` está prendido.
 /// - Sin presupuesto del mes del usuario: sin modelo; el push sigue.
 /// - Sin lectura de la guarda: todo cerrado, motivo `error`.
@@ -155,7 +173,8 @@ export function decide(
   if (!guard.modelCalls) {
     return { allowModel: false, allowPush, reason: "kill_switch", guard, budget };
   }
-  if (guard.breakerOpen) {
+  // Cortacircuito por plan (el del tier del presupuesto; sin dato, el de free).
+  if (breakerFor(guard, budget?.tier)) {
     return { allowModel: false, allowPush, reason: "breaker_open", guard, budget };
   }
   if (needsBudget) {

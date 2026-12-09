@@ -38,6 +38,7 @@ const guardRaw = (over: Record<string, unknown> = {}) => ({
   spent_hour_usd: 0.1,
   spent_day_usd: 0.5,
   breaker_open: false,
+  breakers: { free: false, premium: false, gold: false },
   ...over,
 });
 const budgetRaw = (over: Record<string, unknown> = {}) => ({
@@ -135,8 +136,32 @@ Deno.test("decide: push=false deja solo la bandeja", () => {
 });
 
 Deno.test("decide: cortacircuito abierto se comporta como model_calls=false", () => {
-  const d = decide(g({ breaker_open: true }), b(), "episodes");
+  const open = { free: true, premium: true, gold: true };
+  const d = decide(g({ breakers: open }), b(), "episodes");
   assertEquals([d.allowModel, d.allowPush, d.reason], [false, true, "breaker_open"]);
+});
+
+Deno.test("decide: el cortacircuito es por plan (free cortado no apaga a premium ni a gold)", () => {
+  const freeOnly = g({ breaker_open: true, breakers: { free: true, premium: false, gold: false } });
+  assertEquals(decide(freeOnly, b({ tier: "free" }), "episodes").reason, "breaker_open");
+  assertEquals(decide(freeOnly, b({ tier: "premium" }), "episodes").allowModel, true);
+  assertEquals(decide(freeOnly, b({ tier: "gold" }), "episodes").allowModel, true);
+  const premiumOnly = g({ breakers: { free: false, premium: true, gold: false } });
+  assertEquals(decide(premiumOnly, b({ tier: "premium" }), "episodes").reason, "breaker_open");
+  assertEquals(decide(premiumOnly, b({ tier: "gold" }), "episodes").allowModel, true);
+  assertEquals(decide(premiumOnly, b({ tier: "free" }), "episodes").allowModel, true);
+});
+
+Deno.test("decide: plan desconocido o sin presupuesto usa el cortacircuito de free (el más estricto)", () => {
+  const freeOpen = g({ breakers: { free: true, premium: false, gold: false } });
+  assertEquals(decide(freeOpen, b({ tier: "platinum" }), "episodes").reason, "breaker_open");
+  assertEquals(decide(freeOpen, null, "evals", false).allowModel, false);
+});
+
+Deno.test("parseGuard: breakers ausentes o con tipo equivocado quedan abiertos (falla cerrado)", () => {
+  assertEquals(g({ breakers: undefined })!.breakers, { free: true, premium: true, gold: true });
+  assertEquals(g({ breakers: { free: "no", premium: false } })!.breakers, { free: true, premium: false, gold: true });
+  assertEquals(g({ breakers: [] })!.breakers, { free: true, premium: true, gold: true });
 });
 
 Deno.test("decide: sin presupuesto del mes → sin modelo, motivo budget", () => {
@@ -158,9 +183,10 @@ Deno.test("decide: guarda ok pero sin lectura del gasto → sin modelo (falla ce
 });
 
 Deno.test("decide: prioridad kill_switch > breaker_open > budget", () => {
-  const d = decide(g({ breaker_open: true }), b({ ok: false }), "episodes");
+  const open = { free: true, premium: true, gold: true };
+  const d = decide(g({ breakers: open }), b({ ok: false }), "episodes");
   assertEquals(d.reason, "breaker_open");
-  const k = decide(g({ enabled: false, breaker_open: true }), b({ ok: false }), "episodes");
+  const k = decide(g({ enabled: false, breakers: open }), b({ ok: false }), "episodes");
   assertEquals(k.reason, "kill_switch");
 });
 

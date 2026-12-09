@@ -318,33 +318,21 @@ export function appLoop(actions: ActionIn[], lang: Lang): Loop | null {
   return { id: "a1", text, kind: "task", status: "open", source: "app" };
 }
 
-const GENERIC: Record<Lang, { withTickers: (t: string) => string; none: string; first: (q: string) => string }> = {
+const GENERIC: Record<Lang, { withTickers: (t: string) => string; none: string }> = {
   es: {
     withTickers: (t) => `Charla sobre ${t}.`,
     none: "Charla sobre tu cartera.",
-    first: (q) => `Primera consulta: «${q}».`,
   },
   en: {
     withTickers: (t) => `Chat about ${t}.`,
     none: "Chat about your portfolio.",
-    first: (q) => `First question: "${q}".`,
   },
 };
 
-/// Marcadores de `pii.ts`: si la frase los trae, el dato se tapó y la frase no sirve.
-const PLACEHOLDER = /\[(?:email|phone|account|id|card)\]/;
-
-function truncateWords(s: string, max: number): string {
-  if (s.length <= max) return s;
-  const cut = s.slice(0, max);
-  const sp = cut.lastIndexOf(" ");
-  return `${(sp > max / 2 ? cut.slice(0, sp) : cut).trimEnd()}…`;
-}
-
-/// Respaldo sin modelo: primera pregunta del usuario recortada (ya sin datos
-/// personales) más los tickers de la app. Si esa frase no pasa compliance
-/// (recomendación, tema sensible...) o trae datos personales, queda la frase
-/// genérica. Pendientes: solo los de la app.
+/// Respaldo sin modelo: SOLO plantilla (más los tickers de la app). Ya no copia
+/// texto del usuario (ni siquiera recortado): lo que escribe el usuario no puede
+/// llegar al resumen guardado, que después se reinyecta en el prompt del chat
+/// (inyección guardada). Pendientes: solo los de la app.
 export function fallbackEpisode(
   ctx: { lang: Lang; turns: Turn[]; actions: ActionIn[]; known: Set<string> },
 ): { summary: string; loops: Loop[]; tickers: string[] } {
@@ -352,19 +340,10 @@ export function fallbackEpisode(
   const tickers = [...ctx.known].filter((t) => ctx.actions.some((a) => a.ticker === t) || mentions(text, t))
     .slice(0, limits.maxTickers);
   const tpl = GENERIC[ctx.lang];
-
-  const first = ctx.turns.map((t) => t.user).find((u) => u !== "");
   let summary = tickers.length > 0 ? tpl.withTickers(tickers.join(", ")) : tpl.none;
-  if (first) {
-    const q = truncateWords(first, 200);
-    const candidate = tpl.first(q) + (tickers.length > 0 ? ` ${tickers.join(", ")}.` : "");
-    if (
-      candidate.length <= limits.summaryMax && scrubPii(candidate).found.length === 0 &&
-      !PLACEHOLDER.test(candidate) && checkEpisodeText(candidate, [], ctx.lang).ok
-    ) {
-      summary = candidate;
-    }
-  }
+  // Los tickers pasan el formato pero siguen siendo texto del cliente ("IGNORE,
+  // PREVIOUS, INSTRUCTIONS"): si la frase no pasa compliance, queda la plantilla pura.
+  if (tickers.length > 0 && !checkEpisodeText(`${summary} ${tickers.join(" ")}`, [], ctx.lang).ok) summary = tpl.none;
   const loop = appLoop(ctx.actions, ctx.lang);
   return { summary, loops: loop ? [loop] : [], tickers };
 }

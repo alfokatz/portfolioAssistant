@@ -65,7 +65,7 @@ begin
   if public._rollout_on('porty_episodes', '00000000-0000-0000-0000-0000000a9e01') then
     raise exception 'porty_episodes tendría que estar apagado';
   end if;
-  if not exists (select 1 from public.app_config where key = 'porty_agent_guard'
+  if not exists (select 1 from public.porty_agent_config where key = 'guard'
       and (value ->> 'enabled')::boolean and (value ->> 'model_calls')::boolean
       and not (value ->> 'evals')::boolean and (value ->> 'max_hourly_usd')::numeric = 2.0
       and (value ->> 'max_daily_usd')::numeric = 20.0 and value ->> 'model' = 'gpt-6-luna') then
@@ -123,7 +123,7 @@ begin
 end $$;
 
 -- Bajar el tope diario por app_config lo abre; un valor con tipo equivocado no deja el tope sin efecto.
-update public.app_config set value = value || '{"max_daily_usd": 1.0}'::jsonb where key = 'porty_agent_guard';
+update public.porty_agent_config set value = value || '{"max_daily_usd": 1.0}'::jsonb where key = 'guard';
 do $$
 begin
   if (public.agent_guard() ->> 'breaker_open')::boolean is not true then
@@ -131,9 +131,9 @@ begin
   end if;
 end $$;
 
-update public.app_config
+update public.porty_agent_config
   set value = value || '{"max_daily_usd": "mucho", "max_hourly_usd": null, "enabled": "si", "model": 5}'::jsonb
-  where key = 'porty_agent_guard';
+  where key = 'guard';
 do $$
 declare
   g jsonb := public.agent_guard();
@@ -145,14 +145,14 @@ begin
 end $$;
 
 -- Sin la fila: defaults. Con enabled=false se respeta.
-delete from public.app_config where key = 'porty_agent_guard';
+delete from public.porty_agent_config where key = 'guard';
 do $$
 begin
   if (public.agent_guard() ->> 'enabled')::boolean is not true then
     raise exception 'sin fila tendría que devolver los defaults';
   end if;
 end $$;
-insert into public.app_config (key, value) values ('porty_agent_guard', '{"enabled": false, "push": false}'::jsonb);
+insert into public.porty_agent_config (key, value) values ('guard', '{"enabled": false, "push": false}'::jsonb);
 do $$
 declare
   g jsonb := public.agent_guard();
@@ -162,9 +162,9 @@ begin
     raise exception 'agent_guard no respetó enabled=false o no completó los defaults: %', g;
   end if;
 end $$;
-update public.app_config
+update public.porty_agent_config
   set value = '{"enabled": true, "model_calls": true, "push": true, "episodes": true, "followups": true, "heartbeat": true, "dreaming": true, "evals": false, "max_hourly_usd": 2.0, "max_daily_usd": 20.0, "model": "gpt-6-luna"}'::jsonb
-  where key = 'porty_agent_guard';
+  where key = 'guard';
 
 -- ── agent_budget_status ─────────────────────────────────────────────────────
 
@@ -462,12 +462,13 @@ begin
   if (select remember_notice_version from public.porty_agent_settings) <> 1 then
     raise exception 'no guardó el aviso reconocido';
   end if;
-  -- Una sin la otra no vale.
-  begin
-    update public.porty_agent_settings set remember_notice_version = null;
-    raise exception 'aceptó la fecha del aviso sin versión';
-  exception when check_violation then null;
-  end;
+  -- Una sin la otra no vale: sin versión la fecha se borra (la fija el servidor,
+  -- ver 20261209100400_porty_agent_hardening.sql) y al volver a reconocer se renueva.
+  update public.porty_agent_settings set remember_notice_version = null;
+  if (select remember_notice_at from public.porty_agent_settings) is not null then
+    raise exception 'sin versión del aviso la fecha tendría que quedar en null';
+  end if;
+  update public.porty_agent_settings set remember_notice_version = 1;
   begin
     update public.porty_agent_settings set timezone = 'Marte/Olympus';
     raise exception 'aceptó una zona horaria inválida';

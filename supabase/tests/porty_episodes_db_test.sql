@@ -148,20 +148,21 @@ begin
     raise exception 'los settings de a no se pueden filtrar a b';
   end if;
 
-  -- runs_today: solo episodios que llamaron al modelo (done, degraded, failed) de hoy (UTC), de ese usuario.
-  insert into public.porty_runs (user_id, kind, status, created_at) values
-    (a, 'episode', 'done', now()),
-    (a, 'episode', 'degraded', now()),
-    (a, 'episode', 'failed', now()),
-    (a, 'episode', 'skipped', now()),
-    (a, 'dream', 'done', now()),
-    (b, 'episode', 'done', now());
+  -- runs_today: episodios de hoy (UTC) de ese usuario que gastaron modelo
+  -- (cost_usd > 0), sea cual sea el status (ver 20261209100400_porty_agent_hardening.sql).
+  insert into public.porty_runs (user_id, kind, status, cost_usd, created_at) values
+    (a, 'episode', 'done', 0.001, now()),
+    (a, 'episode', 'degraded', 0.001, now()),
+    (a, 'episode', 'failed', 0.001, now()),
+    (a, 'episode', 'skipped', 0, now()),
+    (a, 'dream', 'done', 0.001, now()),
+    (b, 'episode', 'done', 0.001, now());
   if (public.porty_episode_gate(a, conv) ->> 'runs_today')::int <> 3 then
     raise exception 'runs_today de a tendría que ser 3: %', public.porty_episode_gate(a, conv);
   end if;
   -- Las de ayer (UTC) no cuentan.
-  insert into public.porty_runs (user_id, kind, status, created_at) values
-    (a, 'episode', 'done', date_trunc('day', now() at time zone 'utc') at time zone 'utc' - interval '1 minute');
+  insert into public.porty_runs (user_id, kind, status, cost_usd, created_at) values
+    (a, 'episode', 'done', 0.001, date_trunc('day', now() at time zone 'utc') at time zone 'utc' - interval '1 minute');
   if (public.porty_episode_gate(a, conv) ->> 'runs_today')::int <> 3 then
     raise exception 'las corridas de ayer no cuentan';
   end if;

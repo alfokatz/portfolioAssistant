@@ -72,14 +72,19 @@ const asInt = (v: unknown): number | null => (typeof v === "number" && Number.is
 export function supabaseStore(db: SupabaseClient): EpisodeStore {
   return {
     async rateLimitHit(userId, perMinute) {
-      const { data, error } = await db.rpc("rate_limit_hit", {
-        p_user_id: userId,
-        p_bucket: "porty_episode",
-        p_per_minute: perMinute,
-      });
-      // Si el contador falla no se frena a nadie (el tope diario sigue).
-      if (error) return true;
-      return data !== false;
+      try {
+        const { data, error } = await db.rpc("rate_limit_hit", {
+          p_user_id: userId,
+          p_bucket: "porty_episode",
+          p_per_minute: perMinute,
+        });
+        // Falla cerrado: si el contador no responde, no se llama al modelo (un
+        // límite que se abre cuando falla su RPC no limita nada).
+        if (error) return false;
+        return data === true;
+      } catch {
+        return false;
+      }
     },
     guard: (userId) => checkAgent(db, userId, "episodes"),
     async gate(userId, conversationId) {
