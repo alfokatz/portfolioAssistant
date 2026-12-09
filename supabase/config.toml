@@ -494,3 +494,7 @@ verify_jwt = false
 # función valida, aplica rate limit por IP y escribe con la service role.
 [functions.landing]
 verify_jwt = false
+
+# Episodios de Porty (F1): valida el JWT del usuario ella misma, como finnhub.
+[functions.porty-episode]
+verify_jwt = false

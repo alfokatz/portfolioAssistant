@@ -1,0 +1,132 @@
+# Porty agente: operación (F1 episodios hoy; las demás fases suman acá)
+
+Spec: `docs/superpowers/specs/2026-12-09-porty-agente-base.md` (con su adenda de compliance). Revisión: `docs/legal/reviews/2026-12-09-porty-agente.md`.
+
+## Piezas de F1
+
+| Qué | Dónde |
+|---|---|
+| Tabla, RPCs y retención | `supabase/migrations/20261209100300_porty_episodes.sql` |
+| Núcleo (corridas, ajustes, guardas, flags) | `supabase/migrations/20261209100000_porty_agent_core.sql` |
+| Función | `supabase/functions/porty-episode/` (`handler.ts` HTTP y orden, `episode.ts` validación y respaldo, `store.ts` base) |
+| Compartido | `_shared/porty_agent/{guard,llm,pricing,compliance,numbers,pii,prompts}.ts` |
+| Tests | `supabase/functions/tests/porty_episode_test.ts`, `supabase/tests/porty_episodes_db_test.sql`, fixture `tests/fixtures/porty_pii_cases.json` |
+
+## Contrato de `POST /functions/v1/porty-episode`
+
+JWT del usuario en `Authorization: Bearer`. Cuerpo JSON de hasta 48 KB.
+
+```json
+{
+  "conversation_id": "uuid",
+  "started_at": "2026-12-09T13:02:11Z",
+  "ended_at": "2026-12-09T13:09:40Z",
+  "language": "es",
+  "turn_count": 7,
+  "turns": [{"at": "…", "user": "≤ 500", "porty": "≤ 1200", "tools": ["get_quote"]}],
+  "actions": [{"kind": "alert", "op": null, "ticker": "MELI", "status": "confirmed"}],
+  "snapshot": {"as_of": "…", "total_value_usd": 12450.3,
+               "holdings": [{"ticker": "MELI", "price": 1720.5, "weight_pct": 18.2}]}
+}
+```
+
+- `turn_count` es **opcional** (entero ≥ 1, tope 200): el total de turnos de la conversación. Sin él vale `turns.length`. Hace falta cuando se mandan solo los últimos 30 turnos (charla larga), para que el servidor distinga una versión nueva de una vieja.
+- `turns`: se usan los últimos 30; los textos largos se recortan (no es error). `tools` se acepta y se ignora. `actions` hasta 10, `holdings` hasta 15. `kind`, `op` y `status` en `[a-z_]{1,30}`; `ticker` mayúsculas/minúsculas (se guarda en mayúsculas) o vacío.
+- `ended_at` no puede estar más de 10 minutos en el futuro ni antes de `started_at`.
+- El servidor tapa datos personales conocidos antes de mandar a OpenAI (`pii.ts`). La app hace la misma limpieza localmente con `porty_pii_cases.json`.
+
+Respuestas (siempre JSON):
+
+| HTTP | Cuerpo | Qué hacer en la app |
+|---|---|---|
+| 200 | `{"status":"ok","degraded":false,"episode":{"id","summary","open_loops":[{"id","text","kind","status","source"}],"tickers":[…]}}` | borrar la transcripción pendiente |
+| 200 | `{"status":"ok","degraded":true,"episode":{…}}` | igual; se guardó el respaldo determinista (el modelo falló o no pasó la validación) |
+| 200 | `{"status":"skipped","reason":"…"}` | borrar la pendiente salvo `daily_cap`/`budget`/`kill_switch` (reintentar otro día) |
+| 400 | `{"error":{"type":"invalid_body","message"}}` | bug de la app; no reintentar |
+| 401 | `unauthorized` | sesión vencida |
+| 413 | `body_too_large` | recortar y no reintentar igual |
+| 429 | `rate_limited` | reintentar más tarde |
+| 500 | `internal_error` | reintentar más tarde (la transcripción pendiente queda) |
+
+`reason` de `skipped`: `disabled` (flag apagado), `remember_off`, `no_notice` (aviso sin reconocer o versión vieja), `too_short`, `daily_cap` (20 por día UTC), `budget` (tope mensual del plan), `kill_switch` (interruptor, fase apagada, cortacircuito o guarda ilegible), `stale` (ya hay una versión con igual o más turnos).
+
+La app no tiene que mandar nada hasta que el usuario reconozca el aviso (S2/H1): escribe `porty_agent_settings.remember_notice_version = 1` y `remember_notice_at = now()` desde la tarjeta de primer uso. La versión vigente es `handlerConfig.noticeVersion` en `handler.ts`; si se sube, todos vuelven a `no_notice` hasta ver el aviso nuevo.
+
+## Orden de verificaciones (antes de llamar al modelo)
+
+1. JWT, límite de 6/min por usuario, tamaño y forma del pedido.
+2. Guardas globales y tope de gasto (`agent_guard`, `agent_budget_status`): interruptor, fase `episodes`, `model_calls`, cortacircuito, tope mensual.
+3. Flag `porty_episodes` (`_rollout_on`).
+4. `remember_conversations`.
+5. Aviso reconocido y versión vigente (S2).
+6. Tope de 20 episodios con modelo por usuario y día.
+7. Mínimo de texto del usuario (20 caracteres).
+8. Conversación ya guardada con igual o más turnos.
+
+Cada skip decidido por el servidor (guardas, `no_notice`, `daily_cap`, `too_short`) deja una fila en `porty_runs` (`status = skipped`, `visible = false`, sin costo). `disabled`, `remember_off` y `stale` no dejan fila (elección del usuario o reenvío).
+
+## Interruptores (los mueve el usuario, no un agente)
+
+- Todo el fondo: `app_config.porty_agent_guard` → `{"enabled": false}`. Solo episodios: `{"episodes": false}`. Sin modelo: `{"model_calls": false}`.
+- Rollout: `app_config.porty_episodes` = `{"percent": N, "users": [...]}`.
+- **No prender `porty_episodes`** hasta que estén publicadas la Política de Privacidad y las etiquetas de las tiendas, y aceptado el DPA con OpenAI (revisión §6).
+
+## Deploy (lo corre el usuario, con su OK)
+
+```bash
+supabase db push                              # migración 20261209100300_porty_episodes.sql
+supabase secrets set OPENAI_API_KEY=...       # solo en el entorno de la función
+supabase functions deploy porty-episode       # config.toml: verify_jwt = false (valida el JWT ella misma)
+```
+
+Después, con el flag en 0 %, probar con un usuario de la lista (`users`) antes de subir el porcentaje.
+
+## Retención (S6)
+
+- `porty_episodes`: **180 días** y como mucho **50 por usuario**, purga diaria `porty-episodes-retention` (06:23 UTC, `porty_episodes_purge()`). Motivo de los 180 días: el historial es visible para el usuario en "Charlas recientes" y lo borra cuando quiere. El usuario eligió 180; la revisión de compliance recomendaba 90 (el chat lee solo 30 días). Bajar el plazo es un cambio de una línea en la migración nueva.
+- `porty_runs`: `looked_at` y `outcome` se vacían a los 90 días y la fila se borra a los 13 meses (`porty_runs_purge()`, cron `porty-runs-retention`). Las corridas de episodio guardan solo conteos, nunca texto.
+- `porty_messages` (F4): todavía no existe; cuando exista, su purga (30 días después de `expires_at`) entra en la migración de F4.
+- Dispositivo: la app borra `porty_episode_pending` (SharedPreferences) al cerrar sesión y al eliminar la cuenta (tarea de la app).
+- Borrar la cuenta borra todo por `on delete cascade`; `supabase/tests/account_deletion_db_test.sql` lo vigila.
+- Backups de Supabase: lo borrado sale de las copias según el plan contratado. **A confirmar** y reflejar en la política.
+
+## Acceso y exportación (S16)
+
+Procedimiento manual hasta que haya exportación en la app. Plazos de la Ley 25.326: acceso en **10 días corridos** (art. 14.2); rectificación o supresión en **5 días hábiles** (art. 16.2). El pedido llega por mail a la casilla de privacidad (la casilla real todavía falta definirla).
+
+1. Verificar la identidad respondiendo desde el mail de la cuenta.
+2. Con acceso a la consola de Supabase con 2FA (máximo 2 personas nombradas del equipo), correr en el SQL editor con el `user_id` de la cuenta. **No pegar los resultados en chats, issues, Slack ni sesiones de asistentes de IA.**
+3. Anotar en la bitácora (quién, qué usuario, cuándo, tipo de pedido).
+
+```sql
+-- Episodios (resúmenes, pendientes, tickers, acciones, foto de cartera)
+select * from public.porty_episodes where user_id = '<uid>' order by ended_at;
+-- Corridas de fondo (sin costo ni modelo interno si se prefiere: ver columnas públicas)
+select id, kind, status, reason, looked_at, outcome, created_at
+from public.porty_runs where user_id = '<uid>' order by created_at;
+-- Preferencias y aviso reconocido
+select * from public.porty_agent_settings where user_id = '<uid>';
+-- Acciones registradas y muestras que el usuario mandó con consentimiento
+select * from public.porty_actions where user_id = '<uid>' order by created_at;
+select * from public.porty_eval_samples where user_id = '<uid>' order by created_at;
+```
+
+Entregar el resultado en CSV o JSON por el mismo mail. Supresión: el usuario puede borrar desde la app (`porty_episodes_clear()`); si lo pide por mail, `delete from public.porty_episodes where user_id = '<uid>';` y lo mismo para las demás tablas, y confirmar por escrito. Cuando existan `porty_messages`, `porty_schedules` y `porty_watch_items`, se suman a esta lista.
+
+## Riesgo R10: OpenAI conserva hasta 30 días
+
+`store: false` en Chat Completions **no** es "no se guarda": OpenAI puede conservar los registros de monitoreo de abuso hasta **30 días** (más si lo exige la ley), salvo que la cuenta tenga Zero Data Retention aprobado. Lo que sí es cierto: los datos de la API no se usan para entrenar modelos.
+
+- Nunca escribir "OpenAI no guarda tus charlas" ni "se borran al instante" (app, política, ficha de tiendas). Decir "no los usa para entrenar" y "puede conservarlos hasta 30 días para detectar abusos".
+- El servidor manda `store: false` igual (menos superficie) y solo lo mínimo: textos limpios de datos personales conocidos, sin fechas, sin foto de cartera, sin user id.
+- Para evaluar con el abogado: pedir Zero Data Retention a OpenAI para el flujo de episodios (necesita aprobación de OpenAI). Antes de prender el flag: aceptar el DPA con OpenAI y confirmar la región de Supabase (transferencia internacional, art. 12).
+- Tapar datos personales conocidos **no es anonimizar**: en los textos al usuario nunca decir "anónimo" ni "anonimizado".
+
+## Verificación local
+
+```bash
+cd supabase/functions
+deno check porty-episode/index.ts
+deno test --allow-net --allow-env --allow-read tests/porty_episode_test.ts   # puros: sin Supabase
+tools/verify/sql-tests.sh                                                      # con Supabase local: porty_episodes_db_test.sql
+```

@@ -1,0 +1,172 @@
+{
+ "_doc": "Casos de limpieza de datos personales (F1, H8). Los usa supabase/functions/tests/porty_episode_test.ts contra _shared/porty_agent/pii.ts y el test de Dart contra la limpieza local de la app. Marcadores fijos: [email] [phone] [account] [id] [card]. Todos los datos son inventados. 'scrub': el texto de entrada tiene que salir igual a 'expected' y con esos 'kinds'. 'untouched': tiene que salir idéntico (montos, fechas, períodos).",
+ "scrub": [
+  {
+   "name": "email",
+   "input": "Escribime a juan.perez@gmail.com por favor",
+   "expected": "Escribime a [email] por favor",
+   "kinds": [
+    "email"
+   ]
+  },
+  {
+   "name": "email en mayúsculas",
+   "input": "mi mail: JUAN@MAIL.COM.AR",
+   "expected": "mi mail: [email]",
+   "kinds": [
+    "email"
+   ]
+  },
+  {
+   "name": "celular internacional",
+   "input": "mi cel es +54 9 11 5555-1234 gracias",
+   "expected": "mi cel es [phone] gracias",
+   "kinds": [
+    "phone"
+   ]
+  },
+  {
+   "name": "teléfono con palabra clave",
+   "input": "llamame al 011 4567-8901",
+   "expected": "llamame al [phone]",
+   "kinds": [
+    "phone"
+   ]
+  },
+  {
+   "name": "teléfono con característica",
+   "input": "mi número: 11 5555-1234",
+   "expected": "mi número: [phone]",
+   "kinds": [
+    "phone"
+   ]
+  },
+  {
+   "name": "teléfono en inglés",
+   "input": "my phone: 5551234567",
+   "expected": "my phone: [phone]",
+   "kinds": [
+    "phone"
+   ]
+  },
+  {
+   "name": "CBU seguido",
+   "input": "Mi CBU es 0170099220000067797370 para el aporte",
+   "expected": "Mi CBU es [account] para el aporte",
+   "kinds": [
+    "account"
+   ]
+  },
+  {
+   "name": "CVU con espacios",
+   "input": "CVU 0000 0031 0000 0123 4567 89",
+   "expected": "CVU [account]",
+   "kinds": [
+    "account"
+   ]
+  },
+  {
+   "name": "DNI con puntos",
+   "input": "mi DNI es 12.345.678",
+   "expected": "mi DNI es [id]",
+   "kinds": [
+    "id"
+   ]
+  },
+  {
+   "name": "DNI sin puntos",
+   "input": "DNI 12345678",
+   "expected": "DNI [id]",
+   "kinds": [
+    "id"
+   ]
+  },
+  {
+   "name": "CUIT con guiones",
+   "input": "CUIT 20-12345678-6",
+   "expected": "CUIT [id]",
+   "kinds": [
+    "id"
+   ]
+  },
+  {
+   "name": "CUIL sin guiones",
+   "input": "mi cuil 20123456786",
+   "expected": "mi cuil [id]",
+   "kinds": [
+    "id"
+   ]
+  },
+  {
+   "name": "tarjeta con espacios",
+   "input": "pagué con 4111 1111 1111 1111 ayer",
+   "expected": "pagué con [card] ayer",
+   "kinds": [
+    "card"
+   ]
+  },
+  {
+   "name": "tarjeta con guiones",
+   "input": "tarjeta 4111-1111-1111-1111",
+   "expected": "tarjeta [card]",
+   "kinds": [
+    "card"
+   ]
+  },
+  {
+   "name": "varios datos",
+   "input": "mail a@b.com y tel 011 4567-8901",
+   "expected": "mail [email] y tel [phone]",
+   "kinds": [
+    "email",
+    "phone"
+   ]
+  }
+ ],
+ "untouched": [
+  {
+   "name": "montos con separadores",
+   "input": "Compré 12.450,30 de VOO a 1.234.567 pesos"
+  },
+  {
+   "name": "monto en dólares",
+   "input": "Tengo 1000 acciones de MELI a US$ 1720.5"
+  },
+  {
+   "name": "período de años con guion",
+   "input": "Entre 2025-2026 espero aportar 500 por mes"
+  },
+  {
+   "name": "período de años con espacio",
+   "input": "la temporada 2025 2026 fue buena"
+  },
+  {
+   "name": "fecha ISO",
+   "input": "El 2024-12-09 vendí QQQ"
+  },
+  {
+   "name": "CUIT con dígito verificador inválido",
+   "input": "Cuit 20-12345678-9 no es válido"
+  },
+  {
+   "name": "aporte mensual",
+   "input": "Aporto 5000 por mes durante 3 años"
+  },
+  {
+   "name": "varios números chicos",
+   "input": "VOO 100 1000 y QQQ 50 200"
+  },
+  {
+   "name": "palabra clave sin número",
+   "input": "el tel de mi amigo no lo tengo"
+  },
+  {
+   "name": "porcentajes",
+   "input": "MELI pesa 18,2 % y NVDA 12.5 % de mi cartera"
+  },
+  {
+   "name": "inglés sin datos",
+   "input": "Should I buy VOO or QQQ this month?"
+  }
+ ]
+}

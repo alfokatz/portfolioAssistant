@@ -29,7 +29,8 @@ insert into inventory values
   ('closed_positions', 'cascade'), ('etoro_connections', 'cascade'), ('etoro_oauth_states', 'cascade'),
   ('etoro_tokens', 'cascade'), ('first_full_imports', 'cascade'), ('investor_profiles', 'cascade'), ('market_tastes', 'cascade'), ('news_context_usage', 'cascade'),
   ('notification_log', 'cascade'), ('notification_outbox', 'cascade'), ('notification_preferences', 'cascade'),
-  ('porty_actions', 'cascade'), ('porty_agent_settings', 'cascade'), ('porty_eval_samples', 'cascade'),
+  ('porty_actions', 'cascade'), ('porty_agent_settings', 'cascade'), ('porty_episodes', 'cascade'),
+  ('porty_eval_samples', 'cascade'),
   ('porty_runs', 'cascade'), ('porty_topics', 'cascade'), ('positions', 'cascade'), ('price_alerts', 'cascade'),
   ('product_events', 'cascade'), ('push_devices', 'cascade'), ('snaptrade_connections', 'cascade'),
   ('snaptrade_users', 'cascade'), ('subscription_events', 'cascade'), ('user_goals', 'cascade'),
@@ -126,6 +127,8 @@ begin
   -- Porty agente: corridas, preferencias, acciones y muestras con consentimiento.
   insert into public.porty_runs (user_id, kind, status) values (u, 'episode', 'done');
   insert into public.porty_agent_settings (user_id) values (u);
+  insert into public.porty_episodes (user_id, conversation_id, started_at, ended_at, turn_count, language, summary)
+    values (u, gen_random_uuid(), now(), now(), 2, 'es', 'resumen de prueba');
   insert into public.porty_actions (user_id, proposal_id, kind, label_key) values (u, 'prop-' || tag, 'buy', 'action_label_buy');
   insert into public.porty_eval_samples (user_id, source, turn_id, question, answer, consent_version, consented_at)
     values (u, 'chat_consented', 'turn-eval-' || tag, 'q', 'a', 1, now());
