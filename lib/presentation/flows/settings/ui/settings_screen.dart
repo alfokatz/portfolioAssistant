@@ -17,6 +17,7 @@ import 'package:portfolio_assistant/features/display_currency/domain/display_cur
 import 'package:portfolio_assistant/features/display_currency/providers/display_currency_provider.dart';
 import 'package:portfolio_assistant/features/etoro/providers/etoro_connection_provider.dart';
 import 'package:portfolio_assistant/features/porty_activity/nav/porty_activity_router.dart';
+import 'package:portfolio_assistant/features/porty_agent/nav/porty_agent_router.dart';
 import 'package:portfolio_assistant/features/porty_memory/nav/porty_memory_router.dart';
 import 'package:portfolio_assistant/features/subscription/config/conversion_flags.dart';
 import 'package:portfolio_assistant/features/statement_import/nav/statement_import_router.dart';
@@ -333,6 +334,17 @@ class _SettingsScreenState extends BaseStatefulWidget<SettingsScreen> {
                     subtitle: 'settings_porty_activity_subtitle'.tr(),
                     onTap:
                         () => context.pushNamed(PortyActivityRouter.routeName),
+                  ),
+                ],
+                // Los pedidos agendados: solo con el flag de F4a prendido.
+                if (ref.watch(portyFollowupsEnabledProvider).valueOrNull ??
+                    false) ...[
+                  const SettingsDivider(),
+                  SettingsNavRow(
+                    icon: Icons.event_repeat_rounded,
+                    label: 'settings_porty_agenda'.tr(),
+                    subtitle: 'settings_porty_agenda_subtitle'.tr(),
+                    onTap: () => context.pushNamed(PortyAgentRouter.routeName),
                   ),
                 ],
                 const SettingsDivider(),

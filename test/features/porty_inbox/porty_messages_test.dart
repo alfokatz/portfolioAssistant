@@ -1,0 +1,398 @@
+// Mensajes de Porty en la bandeja: el notifier (leer, sacar, "¿Te sirvió?"),
+// la fila en la Home (van antes que los insights, tope de 3) y el detalle
+// con "de dónde sale". Repositorio falso a mano, tema real claro y oscuro,
+// 375 de ancho y textos en español.
+// Correr con: flutter test test/features/porty_inbox/porty_messages_test.dart
+import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:portfolio_assistant/domain/entities/subscription_tier.dart';
+import 'package:portfolio_assistant/features/assistant/view/widgets/porty_avatar.dart';
+import 'package:portfolio_assistant/features/porty_agent/data/porty_agent_repository.dart';
+import 'package:portfolio_assistant/features/porty_agent/domain/porty_message.dart';
+import 'package:portfolio_assistant/features/porty_inbox/domain/porty_insight.dart';
+import 'package:portfolio_assistant/features/porty_inbox/nav/porty_message_router.dart';
+import 'package:portfolio_assistant/features/porty_inbox/providers/porty_inbox_provider.dart';
+import 'package:portfolio_assistant/features/porty_inbox/providers/porty_messages_provider.dart';
+import 'package:portfolio_assistant/features/porty_inbox/view/porty_inbox_section.dart';
+import 'package:portfolio_assistant/features/porty_inbox/view/porty_message_screen.dart';
+import 'package:portfolio_assistant/features/subscription/config/conversion_flags.dart';
+import 'package:portfolio_assistant/features/subscription/providers/subscription_provider.dart';
+import 'package:portfolio_assistant/presentation/base/theme/theme_data.dart';
+
+import '../../helpers/load_spanish_translations.dart';
+import '../porty_agent/fakes/porty_agent_fakes.dart';
+
+class _Subscription extends StateNotifier<SubscriptionState>
+    implements SubscriptionNotifier {
+  _Subscription()
+    : super(
+        const SubscriptionState(
+          tier: SubscriptionTier.free,
+          queriesUsed: 0,
+          queriesLimit: 20,
+        ),
+      );
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+PortyMessage _message(
+  String id, {
+  String title = 'Cómo cerró tu semana',
+  String? question = '¿Por qué se movió NVDA?',
+  List<PortyFact> facts = const [],
+  DateTime? readAt,
+  String? feedback,
+}) => PortyMessage(
+  id: id,
+  kind: PortyMessageKind.followup,
+  title: title,
+  body: 'NVDA cerró la semana en USD 142,30.',
+  question: question,
+  facts: facts,
+  createdAt: DateTime.utc(2026, 12, 8, 12),
+  readAt: readAt,
+  feedback: feedback,
+);
+
+final _fact = PortyFact(
+  id: 'f1',
+  label: 'Precio de NVDA',
+  value: 142.3,
+  unit: 'usd',
+  asOf: DateTime.utc(2026, 12, 8, 20),
+  source: 'yahoo',
+);
+
+const _concentration = PortyInsight(
+  kind: PortyInsightKind.concentration,
+  subject: 'NVDA',
+  tone: PortyInsightTone.neutral,
+  score: 70,
+  ticker: 'NVDA',
+  numbers: {'weight': 45},
+);
+
+const _goal = PortyInsight(
+  kind: PortyInsightKind.goalBehind,
+  subject: 'g1',
+  tone: PortyInsightTone.attention,
+  score: 80,
+  goalLabel: 'Viaje',
+  numbers: {'required': 320, 'planned': 250},
+);
+
+ThemeData _theme(bool dark) {
+  final c = ProviderContainer();
+  addTearDown(c.dispose);
+  return c.read(dark ? themeDataDarkProvider : themeDataLightProvider);
+}
+
+void main() {
+  setUpAll(() async {
+    loadSpanishTranslations();
+    await initializeDateFormatting('es');
+    PortyAvatar.ambientMotion = false;
+  });
+  tearDownAll(() => PortyAvatar.ambientMotion = true);
+
+  group('PortyMessagesNotifier', () {
+    PortyMessagesNotifier build(FakeAgentRepo repo, {bool enabled = true}) =>
+        PortyMessagesNotifier(repo, () async => enabled);
+
+    test('load fills the list; with the flag off it asks nothing', () async {
+      final repo = FakeAgentRepo([])..messages = [_message('a')];
+      final on = build(repo);
+      await on.load();
+      expect(on.state.messages, hasLength(1));
+      expect(on.state.unread, hasLength(1));
+
+      final off = build(
+        FakeAgentRepo([])..failWith = const PortyAgentRequestFailed(),
+        enabled: false,
+      );
+      await off.load();
+      expect(off.state.loaded, isTrue);
+      expect(off.state.loadFailed, isFalse);
+      expect(off.state.messages, isEmpty);
+    });
+
+    test('a failed load is a flag', () async {
+      final n = build(
+        FakeAgentRepo([])..failWith = const PortyAgentRequestFailed(),
+      );
+      await n.load();
+      expect(n.state.loadFailed, isTrue);
+    });
+
+    test('markRead marks locally and on the server once', () async {
+      final repo = FakeAgentRepo([])..messages = [_message('a')];
+      final n = build(repo);
+      await n.load();
+      await n.markRead('a');
+      await n.markRead('a');
+      expect(n.state.unread, isEmpty);
+      expect(repo.marked, [('a', PortyMessageAction.read)]);
+    });
+
+    test('dismiss removes it; if the server fails it comes back', () async {
+      final repo = FakeAgentRepo([])..messages = [_message('a'), _message('b')];
+      final n = build(repo);
+      await n.load();
+      await n.dismiss('a');
+      expect(n.state.messages.map((m) => m.id), ['b']);
+      repo.failWith = const PortyAgentRequestFailed();
+      await expectLater(
+        n.dismiss('b'),
+        throwsA(isA<PortyAgentRequestFailed>()),
+      );
+      expect(n.state.messages.map((m) => m.id), ['b']);
+    });
+
+    test(
+      'rate stores the feedback; a failure throws and keeps it empty',
+      () async {
+        final repo = FakeAgentRepo([])..messages = [_message('a')];
+        final n = build(repo);
+        await n.load();
+        repo.failWith = const PortyAgentRequestFailed();
+        await expectLater(
+          n.rate('a', useful: true),
+          throwsA(isA<PortyAgentRequestFailed>()),
+        );
+        expect(n.state.messages.single.feedback, isNull);
+        repo.failWith = null;
+        await n.rate('a', useful: false);
+        expect(n.state.messages.single.feedback, 'not_useful');
+        expect(repo.marked.last, ('a', PortyMessageAction.notUseful));
+      },
+    );
+
+    test('find falls back to the server for a message from a push', () async {
+      final repo = FakeAgentRepo([])..messages = [_message('x')];
+      final n = build(repo);
+      expect((await n.find('x'))?.id, 'x');
+      expect(await n.find('nope'), isNull);
+      expect(n.state.messages.map((m) => m.id), ['x']);
+    });
+  });
+
+  group('PortyInboxSection with messages', () {
+    Future<ProviderContainer> pump(
+      WidgetTester tester, {
+      required List<PortyMessage> messages,
+      List<PortyInsight> insights = const [],
+      bool dark = false,
+      FakeAgentRepo? repo,
+    }) async {
+      await tester.binding.setSurfaceSize(const Size(375, 800));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final fake = repo ?? (FakeAgentRepo([])..messages = messages);
+      final container = ProviderContainer(
+        overrides: [
+          subscriptionProvider.overrideWith((ref) => _Subscription()),
+          portyAgentRepositoryProvider.overrideWithValue(fake),
+          portyFollowupsEnabledProvider.overrideWith((ref) async => true),
+          portyInsightsProvider.overrideWith((ref) => insights),
+        ],
+      );
+      addTearDown(container.dispose);
+      final router = GoRouter(
+        routes: [
+          GoRoute(
+            path: '/',
+            builder:
+                (_, _) => const Scaffold(
+                  body: SingleChildScrollView(child: PortyInboxSection()),
+                ),
+          ),
+          GoRoute(
+            name: PortyMessageRouter.routeName,
+            path: PortyMessageRouter.path,
+            builder:
+                (_, s) =>
+                    Scaffold(body: Text('detalle:${s.pathParameters['id']}')),
+          ),
+        ],
+      );
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp.router(
+            routerConfig: router,
+            theme: _theme(dark),
+            locale: const Locale('es', 'ES'),
+            supportedLocales: const [Locale('es', 'ES')],
+            localizationsDelegates: GlobalMaterialLocalizations.delegates,
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+      return container;
+    }
+
+    for (final dark in [false, true]) {
+      testWidgets('unread messages go before the insights, 3 in total '
+          '(${dark ? 'dark' : 'light'}, 375)', (tester) async {
+        await pump(
+          tester,
+          dark: dark,
+          messages: [_message('a'), _message('b', title: 'Resultados de MELI')],
+          insights: const [_goal, _concentration],
+        );
+        expect(find.text('Hoy te marco 3 cosas'), findsOneWidget);
+        expect(find.text('Cómo cerró tu semana'), findsOneWidget);
+        expect(find.text('Resultados de MELI'), findsOneWidget);
+        // Tope de 3: de los dos insights entra solo el primero.
+        expect(find.byType(Dismissible), findsNWidgets(3));
+        final titleY = tester.getTopLeft(find.text('Cómo cerró tu semana')).dy;
+        final insightY =
+            tester.getTopLeft(find.textContaining('Viaje').first).dy;
+        expect(titleY, lessThan(insightY));
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    testWidgets('read messages are not shown; with nothing there is no row', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        messages: [_message('a', readAt: DateTime.utc(2026, 12, 9))],
+      );
+      expect(find.byType(PortyInboxSection), findsOneWidget);
+      expect(tester.getSize(find.byType(PortyInboxSection)).height, 0);
+    });
+
+    testWidgets('tapping a message opens its detail by id', (tester) async {
+      await pump(tester, messages: [_message('abc')]);
+      await tester.tap(find.text('Cómo cerró tu semana'));
+      await tester.pumpAndSettle();
+      expect(find.text('detalle:abc'), findsOneWidget);
+    });
+
+    testWidgets('swiping a message takes it out of the inbox', (tester) async {
+      final repo = FakeAgentRepo([])..messages = [_message('a')];
+      await pump(tester, messages: const [], repo: repo);
+      await tester.drag(
+        find.text('Cómo cerró tu semana'),
+        const Offset(-400, 0),
+      );
+      await tester.pumpAndSettle();
+      expect(repo.marked, [('a', PortyMessageAction.dismiss)]);
+      expect(find.text('Cómo cerró tu semana'), findsNothing);
+    });
+  });
+
+  group('PortyMessageScreen', () {
+    Future<(ProviderContainer, FakeAgentRepo)> pump(
+      WidgetTester tester,
+      FakeAgentRepo repo, {
+      String id = 'a',
+      bool dark = false,
+    }) async {
+      await tester.binding.setSurfaceSize(const Size(375, 800));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final container = ProviderContainer(
+        overrides: [
+          subscriptionProvider.overrideWith((ref) => _Subscription()),
+          portyAgentRepositoryProvider.overrideWithValue(repo),
+          portyFollowupsEnabledProvider.overrideWith((ref) async => true),
+        ],
+      );
+      addTearDown(container.dispose);
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            theme: _theme(dark),
+            locale: const Locale('es', 'ES'),
+            supportedLocales: const [Locale('es', 'ES')],
+            localizationsDelegates: GlobalMaterialLocalizations.delegates,
+            home: PortyMessageScreen(messageId: id),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 800));
+      return (container, repo);
+    }
+
+    for (final dark in [false, true]) {
+      testWidgets('shows the text, where each number comes from and marks it '
+          'read (${dark ? 'dark' : 'light'}, 375)', (tester) async {
+        final repo = FakeAgentRepo([])
+          ..messages = [
+            _message('a', facts: [_fact]),
+          ];
+        await pump(tester, repo, dark: dark);
+        expect(find.text('Cómo cerró tu semana'), findsOneWidget);
+        expect(find.textContaining('USD 142,30'), findsOneWidget);
+        expect(find.text('De dónde sale'), findsOneWidget);
+        expect(find.text('Precio de NVDA'), findsOneWidget);
+        expect(find.textContaining('yahoo'), findsOneWidget);
+        expect(find.text('Preguntale a Porty'), findsOneWidget);
+        expect(find.textContaining('no una recomendación'), findsOneWidget);
+        expect(repo.marked, [('a', PortyMessageAction.read)]);
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    testWidgets('without question there is no ask button; without facts no '
+        'source section', (tester) async {
+      final repo = FakeAgentRepo([])
+        ..messages = [_message('a', question: null)];
+      await pump(tester, repo);
+      expect(find.text('Preguntale a Porty'), findsNothing);
+      expect(find.text('De dónde sale'), findsNothing);
+    });
+
+    testWidgets('"¿Te sirvió?" sends the rating and then thanks', (
+      tester,
+    ) async {
+      final repo = FakeAgentRepo([])..messages = [_message('a')];
+      await pump(tester, repo);
+      await tester.ensureVisible(find.text('Sí'));
+      await tester.tap(find.text('Sí'));
+      await tester.pump();
+      expect(repo.marked.last, ('a', PortyMessageAction.useful));
+      expect(find.text('Gracias, lo tengo en cuenta.'), findsOneWidget);
+      expect(find.text('Sí'), findsNothing);
+    });
+
+    testWidgets('a message that is gone says so', (tester) async {
+      await pump(tester, FakeAgentRepo([]), id: 'nope');
+      expect(find.text('Ese mensaje ya no está'), findsOneWidget);
+    });
+
+    testWidgets('a failure offers to retry', (tester) async {
+      final repo = FakeAgentRepo([])
+        ..failWith = const PortyAgentRequestFailed();
+      await pump(tester, repo);
+      expect(find.text('No pude abrir el mensaje'), findsOneWidget);
+      repo.failWith = null;
+      repo.messages = [_message('a')];
+      await tester.tap(find.text('Reintentar'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 800));
+      expect(find.text('Cómo cerró tu semana'), findsOneWidget);
+    });
+  });
+
+  group('PortyFactFormat', () {
+    test('formats by unit', () {
+      PortyFact f(Object v, String? unit) =>
+          PortyFact(id: 'x', label: 'x', value: v, unit: unit);
+      expect(PortyFactFormat.value(f('hoy', null)), 'hoy');
+      expect(PortyFactFormat.value(f(12.5, 'pct')), '+12.5%');
+      expect(PortyFactFormat.value(f(3, 'shares')), '3');
+    });
+  });
+}

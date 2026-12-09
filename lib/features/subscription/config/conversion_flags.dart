@@ -46,6 +46,12 @@ abstract final class ConversionFlags {
   /// Porty agente, F3: la tarjeta de apertura y los próximos pasos del chat.
   /// Sale apagado (fila en 0 %).
   static final portyOpening = PortyRolloutFlag('porty_opening');
+
+  /// Porty agente, F4a: los pedidos agendados ("avisame cada lunes…"), la
+  /// bandeja con los mensajes de Porty y "Avisos de Porty" en Notificaciones.
+  /// Lo decide también el servidor (trigger de alta y runner). Sale apagado
+  /// (fila en 0 %).
+  static final portyFollowups = PortyRolloutFlag('porty_followups');
 }
 
 /// false sin sesión, sin red o sin la fila (falla cerrado).
@@ -110,4 +116,9 @@ final portyEpisodesEnabledProvider = FutureProvider<bool>(
 /// La apertura proactiva del chat (F3).
 final portyOpeningEnabledProvider = FutureProvider<bool>(
   (ref) => _flagEnabled(ref, ConversionFlags.portyOpening),
+);
+
+/// Los pedidos agendados y la bandeja de mensajes de Porty (F4a).
+final portyFollowupsEnabledProvider = FutureProvider<bool>(
+  (ref) => _flagEnabled(ref, ConversionFlags.portyFollowups),
 );
