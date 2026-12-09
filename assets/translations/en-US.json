@@ -863,6 +863,7 @@
   "porty_memory_title": "What I know about you",
   "porty_memory_body": "I take note of what you tell me in the chat so my answers fit you. You can delete anything.",
   "porty_memory_empty": "The more I know about you, the better I can help. Pick a question and answer by typing or talking: I'll keep it in mind in the chat.",
+  "porty_memory_episodes_error": "I couldn't load your saved chats.",
   "porty_memory_save": "Save",
   "porty_memory_added": "Done, noted",
   "porty_memory_clear": "Delete everything",

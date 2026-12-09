@@ -217,6 +217,31 @@ void main() {
       expect(find.text('Charlas recientes'), findsNothing);
       expect(tester.takeException(), isNull);
     });
+
+    testWidgets('saved chats fail to load: notice with retry, not silence', (
+      tester,
+    ) async {
+      await _pump(tester, episodesFlag: true, offline: true);
+      expect(
+        find.byKey(const Key('porty_memory_episodes_error')),
+        findsOneWidget,
+      );
+      expect(
+        find.text('No pude cargar tus charlas guardadas.'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Reintentar'));
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('flag off: no load-error notice', (tester) async {
+      await _pump(tester, offline: true);
+      expect(
+        find.byKey(const Key('porty_memory_episodes_error')),
+        findsNothing,
+      );
+    });
   });
 
   group('PortyMemoryScreen in English', () {

@@ -863,6 +863,7 @@
   "porty_memory_title": "Lo que sé de vos",
   "porty_memory_body": "Voy anotando lo que me contás en el chat para que mis respuestas sean para vos. Podés borrar lo que quieras.",
   "porty_memory_empty": "Cuanto más sepa de vos, mejor te voy a poder ayudar. Elegí una pregunta y contestame escribiendo o hablando: lo que me cuentes lo voy a tener en cuenta en el chat.",
+  "porty_memory_episodes_error": "No pude cargar tus charlas guardadas.",
   "porty_memory_save": "Guardar",
   "porty_memory_added": "Listo, lo anoté",
   "porty_memory_clear": "Borrar todo",

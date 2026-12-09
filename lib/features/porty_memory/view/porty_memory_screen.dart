@@ -215,7 +215,8 @@ class _PortyMemoryScreenState extends BaseStatefulWidget<PortyMemoryScreen> {
     final state = ref.watch(userMemoryProvider);
     final memories = state.memories;
     final topics = ref.watch(portyTopicsProvider).topics;
-    final episodes = ref.watch(portyEpisodesProvider).episodes;
+    final episodesState = ref.watch(portyEpisodesProvider);
+    final episodes = episodesState.episodes;
     final activity = ref.watch(portyActivityProvider);
     final dreamRun = ref.read(portyActivityProvider.notifier).undoableDream;
     final settings = ref.watch(portyAgentSettingsProvider).settings;
@@ -339,6 +340,35 @@ class _PortyMemoryScreenState extends BaseStatefulWidget<PortyMemoryScreen> {
                       onDelete: _deleteEpisode,
                       onDismissLoop: _dismissLoop,
                       onDeleteAll: _deleteAllEpisodes,
+                    ),
+                    const SizedBox(height: AppDimens.sp16),
+                  ],
+                  // Si falló la carga y no hay nada que mostrar, se avisa con
+                  // reintento en vez de esconder la sección.
+                  if (episodes.isEmpty &&
+                      episodesState.loadFailed &&
+                      (ref.watch(portyEpisodesEnabledProvider).valueOrNull ??
+                          false)) ...[
+                    Row(
+                      key: const Key('porty_memory_episodes_error'),
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'porty_memory_episodes_error'.tr(),
+                            style: tt.bodyMedium?.copyWith(
+                              color: colors.textSecondary,
+                            ),
+                          ),
+                        ),
+                        TextButton(
+                          onPressed:
+                              () =>
+                                  ref
+                                      .read(portyEpisodesProvider.notifier)
+                                      .load(),
+                          child: Text('retry'.tr()),
+                        ),
+                      ],
                     ),
                     const SizedBox(height: AppDimens.sp16),
                   ],
