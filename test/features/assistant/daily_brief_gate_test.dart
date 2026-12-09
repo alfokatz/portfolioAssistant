@@ -31,10 +31,11 @@ const _allowlist = 'supabase/functions/ai-chat/allowed_system_prompts.json';
 // más las definiciones de tools de Gold (medidas en el commit base 8e7ccf58).
 // 2026-12-09: los dos hashes cambiaron por [W:RESUME] (F1, memoria de
 // charlas), que va en las reglas base; los viejos siguen en el allowlist.
+// 2026-12-09 (F4b): cambiaron otra vez por la regla de lo que Porty vigila.
 const _baseClassic =
-    '5d7c5db0e76f62d9e1686be95538a518f46067c4d3cde325e613c6d86474df47';
+    '772e46eb49471ba3f9a521277ebb2b898ecb527bc639f9157e1b8e9d23314d03';
 const _baseLean =
-    'a0c51797bdd4c753b3a568ef591c1e7a6f87735ce24ea68055890868dda9ae71';
+    '05ed825c4636506ac8cf242323a80adb85fea724b22675d35643e56777c6908d';
 const _baseTools =
     'f232dc97efad09d9ffc71377812492e714387b4b208f15204c8f6abe7781932b';
 

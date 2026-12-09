@@ -76,7 +76,15 @@ enum ManageOp {
   scheduleResume('schedule_resume'),
 
   /// Cancelar un aviso agendado: deja de correr y sale de la lista.
-  scheduleCancel('schedule_cancel');
+  scheduleCancel('schedule_cancel'),
+
+  /// Que Porty empiece a vigilar algo ("lo que vigilo", F4b): `params`
+  /// lleva `check_kind` y los `params` del ítem (ver `ProposeFollowupTool`).
+  /// Lo crea `PortyWatchNotifier.add`.
+  watchAdd('watch_add'),
+
+  /// Que Porty deje de vigilar algo ([ManageTarget.id] = el ítem).
+  watchRemove('watch_remove');
 
   const ManageOp(this.wire);
 
@@ -97,7 +105,8 @@ enum ManageOp {
     goalDelete ||
     memoryClear ||
     brokerDisconnect ||
-    scheduleCancel => true,
+    scheduleCancel ||
+    watchRemove => true,
     _ => false,
   };
 
@@ -114,7 +123,9 @@ enum ManageOp {
     scheduleCreate ||
     schedulePause ||
     scheduleResume ||
-    scheduleCancel => ManageLink.agenda,
+    scheduleCancel ||
+    watchAdd ||
+    watchRemove => ManageLink.agenda,
   };
 
   /// El rótulo de arriba de la card.
@@ -133,6 +144,7 @@ enum ManageOp {
     schedulePause ||
     scheduleResume ||
     scheduleCancel => 'qa_ma_eyebrow_schedule'.tr(),
+    watchAdd || watchRemove => 'qa_ma_eyebrow_vigil'.tr(),
   };
 
   /// Qué va a pasar, antes de confirmar.
@@ -174,6 +186,8 @@ enum ManageOp {
     schedulePause => 'qa_ma_d_schedule_pause'.tr(namedArgs: {'label': '${t.label}'}),
     scheduleResume => 'qa_ma_d_schedule_resume'.tr(namedArgs: {'label': '${t.label}'}),
     scheduleCancel => 'qa_ma_d_schedule_cancel'.tr(namedArgs: {'label': '${t.label}'}),
+    watchAdd => 'qa_ma_d_watch_add'.tr(namedArgs: {'label': '${t.label}'}),
+    watchRemove => 'qa_ma_d_watch_remove'.tr(namedArgs: {'label': '${t.label}'}),
   };
 
   /// El botón para confirmar.
@@ -200,6 +214,8 @@ enum ManageOp {
     schedulePause => 'qa_ma_c_schedule_pause'.tr(),
     scheduleResume => 'qa_ma_c_schedule_resume'.tr(),
     scheduleCancel => 'qa_ma_c_schedule_cancel'.tr(),
+    watchAdd => 'qa_ma_c_watch_add'.tr(),
+    watchRemove => 'qa_ma_c_watch_remove'.tr(),
   };
 
   /// Cómo queda la card después de confirmar.
@@ -238,6 +254,8 @@ enum ManageOp {
     schedulePause => 'qa_ma_o_schedule_pause'.tr(namedArgs: {'label': '${t.label}'}),
     scheduleResume => 'qa_ma_o_schedule_resume'.tr(namedArgs: {'label': '${t.label}'}),
     scheduleCancel => 'qa_ma_o_schedule_cancel'.tr(namedArgs: {'label': '${t.label}'}),
+    watchAdd => 'qa_ma_o_watch_add'.tr(namedArgs: {'label': '${t.label}'}),
+    watchRemove => 'qa_ma_o_watch_remove'.tr(namedArgs: {'label': '${t.label}'}),
   };
 
   /// La etiqueta de la card resuelta.
@@ -248,10 +266,12 @@ enum ManageOp {
     memoryClear ||
     brokerSync ||
     brokerConnect ||
-    brokerDisconnect => 'qa_ma_tag_done'.tr(),
+    brokerDisconnect ||
+    watchRemove => 'qa_ma_tag_done'.tr(),
     watchNotifyOn || alertResume || scheduleResume => 'qa_ma_tag_on'.tr(),
     watchNotifyOff || alertPause || schedulePause => 'qa_ma_tag_paused'.tr(),
     scheduleCreate => 'qa_ma_tag_scheduled'.tr(),
+    watchAdd => 'qa_ma_tag_watching'.tr(),
     scheduleCancel => 'qa_ma_tag_cancelled'.tr(),
     goalAchieved => 'qa_ma_tag_achieved'.tr(),
     goalHoldings ||

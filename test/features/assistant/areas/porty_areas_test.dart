@@ -36,6 +36,7 @@ void main() {
       data: fakeDataSources(),
       dailyBriefStatus: const DailyBriefStatus(enabled: true),
       followupsEnabled: true,
+      heartbeatEnabled: true,
     ),
   );
   final toolNames = [for (final t in tools) t.name];

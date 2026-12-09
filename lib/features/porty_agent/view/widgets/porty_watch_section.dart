@@ -324,6 +324,8 @@ abstract final class PortyWatchCopy {
     'default_goal_pace',
     'default_plan_drift',
     'default_alert_near',
+    // Lo sumó Porty a pedido del usuario en el chat.
+    'chat',
   };
 
   static String title(PortyWatchItem item) {

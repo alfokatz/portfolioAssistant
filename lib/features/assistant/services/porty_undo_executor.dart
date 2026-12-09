@@ -12,7 +12,9 @@ import 'package:portfolio_assistant/features/notifications/providers/price_alert
 import 'package:portfolio_assistant/features/porty_activity/domain/porty_action_record.dart';
 import 'package:portfolio_assistant/features/porty_activity/domain/porty_action_undoer.dart';
 import 'package:portfolio_assistant/features/porty_agent/domain/porty_schedule.dart';
+import 'package:portfolio_assistant/features/porty_agent/domain/porty_watch_item.dart';
 import 'package:portfolio_assistant/features/porty_agent/providers/porty_agent_provider.dart';
+import 'package:portfolio_assistant/features/porty_agent/providers/porty_watch_provider.dart';
 import 'package:portfolio_assistant/features/watchlist/domain/watchlist_item.dart';
 import 'package:portfolio_assistant/features/watchlist/providers/watchlist_provider.dart';
 import 'package:portfolio_assistant/infraestructure/repositories/position_repository_impl.dart';
@@ -49,6 +51,8 @@ class PortyUndoExecutor implements PortyActionUndoer {
         UndoOp.restoreSettings => await _restoreSettings(inverse),
         UndoOp.deleteSchedule => await _deleteSchedule(inverse),
         UndoOp.setScheduleStatus => await _setScheduleStatus(inverse),
+        UndoOp.deleteWatch => await _deleteWatch(inverse),
+        UndoOp.restoreWatch => await _restoreWatch(inverse),
       };
     } on Object {
       return PortyUndoResult.failed;
@@ -325,6 +329,63 @@ class PortyUndoExecutor implements PortyActionUndoer {
     await (u.args['active'] == true
         ? notifier.resume(schedule.id)
         : notifier.pause(schedule.id));
+    return PortyUndoResult.done;
+  }
+
+  // ------------------------------------------------------ lo que vigilo
+
+  /// Lo que Porty vigila hoy. Una lista que no se pudo traer es una falla
+  /// (no "ya cambió").
+  Future<List<PortyWatchItem>> _watching() async {
+    final notifier = _ref.read(portyWatchProvider.notifier);
+    await notifier.load();
+    final state = _ref.read(portyWatchProvider);
+    if (state.loadFailed) throw StateError('watch_unavailable');
+    return state.items;
+  }
+
+  Future<PortyUndoResult> _deleteWatch(ActionUndo u) async {
+    final id = u.args['watch_id'];
+    final items = await _watching();
+    final found = items.where((i) => i.id == id).firstOrNull;
+    if (found == null || !u.expectationMet({'exists': true})) {
+      return PortyUndoResult.changed;
+    }
+    await _ref.read(portyWatchProvider.notifier).remove(found.id);
+    return PortyUndoResult.done;
+  }
+
+  Future<PortyUndoResult> _restoreWatch(ActionUndo u) async {
+    final kind = PortyWatchKind.parse(u.args['kind']);
+    final params = u.args['params'];
+    if (kind == null || params is! Map) return PortyUndoResult.failed;
+    final reasonArgs = u.args['reason_args'];
+    final draft = PortyWatchDraft(
+      kind: kind,
+      params: Map<String, Object?>.from(params),
+      source:
+          PortyWatchSource.parse(u.args['source']) == PortyWatchSource.user
+              ? PortyWatchSource.user
+              : PortyWatchSource.porty,
+      reasonKey: u.args['reason_key'] as String?,
+      reasonArgs: {
+        if (reasonArgs is Map)
+          for (final e in reasonArgs.entries) '${e.key}': '${e.value}',
+      },
+      cooldownDays:
+          (u.args['cooldown_days'] as num?)?.toInt() ??
+          PortyWatchItem.defaultCooldownDays,
+    );
+    // Si lo volvió a pedir él, no se duplica.
+    final items = await _watching();
+    if (!u.expectationMet({
+      'present': items.any((i) => i.identity == draft.identity),
+    })) {
+      return PortyUndoResult.changed;
+    }
+    final notifier = _ref.read(portyWatchProvider.notifier);
+    final saved = await notifier.add(draft);
+    if (u.args['enabled'] == false) await notifier.setEnabled(saved.id, false);
     return PortyUndoResult.done;
   }
 

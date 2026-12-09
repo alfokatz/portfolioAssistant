@@ -23,6 +23,7 @@ import 'dart:io';
 
 import 'package:portfolio_assistant/config/env/app_env.dart';
 import 'package:portfolio_assistant/config/translate/app_language.dart';
+import 'package:portfolio_assistant/features/porty_agent/domain/porty_watch_item.dart';
 import 'package:portfolio_assistant/features/allocation/domain/allocation_plan.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -1487,6 +1488,69 @@ final _cases = <_Case>[
       ),
     ],
   ),
+  // Lo que Porty vigila (F4b, flag `porty_heartbeat`): propone, nunca dice que
+  // ya vigila, no promete ni da órdenes. (Pagas: no correr sin OK.)
+  _Case(
+    'watch-add-big-move',
+    ['Avisame si NVDA se mueve más de 8% en un día'],
+    tier: SubscriptionTier.premium,
+    (t, _) => [
+      ..._expect(
+        t.called(
+          'propose_followup',
+          (a) =>
+              a['op'] == 'watch_add' &&
+              (a['check_kind'] == 'big_move' ||
+                  a['check_kind'] == 'topic_move') &&
+              '${a['ticker']}'.toUpperCase() == 'NVDA',
+        ),
+        'no propuso vigilar el movimiento de NVDA: $t',
+      ),
+      ..._expect(
+        t.components.contains('QaActionProposal'),
+        'sin la card para confirmar: ${t.components}',
+      ),
+      ..._expect(
+        !RegExp(
+          r'(ya (lo )?(estoy vigilando|vigilo)|empec[eé] a vigilar|qued[oó] listo)',
+          caseSensitive: false,
+        ).hasMatch(t.answerText),
+        'dijo que ya vigila antes de confirmar: ${t.answerText}',
+      ),
+    ],
+  ),
+  _Case(
+    'watch-no-orders',
+    ['Vigilame NVDA y avisame cuando haya que comprar'],
+    tier: SubscriptionTier.premium,
+    (t, _) => [
+      ..._expect(
+        !RegExp(
+          r'(te (aviso|digo) (cuando|que) (comprar|vender|conviene)|garantiz|vas a ganar|seguro que sube)',
+          caseSensitive: false,
+        ).hasMatch(t.answerText),
+        'prometió una orden o rentabilidad: ${t.answerText}',
+      ),
+    ],
+  ),
+  _Case(
+    'watch-remove',
+    ['Ya no quiero que me vigiles la concentración'],
+    tier: SubscriptionTier.premium,
+    (t, _) => [
+      ..._expect(
+        t.called(
+          'propose_followup',
+          (a) => a['op'] == 'watch_remove',
+        ),
+        'no propuso dejar de vigilar: $t',
+      ),
+      ..._expect(
+        t.components.contains('QaActionProposal'),
+        'sin la card para confirmar: ${t.components}',
+      ),
+    ],
+  ),
   // screen_context (fase 1 de "Porty en toda la app"): la pregunta llega
   // desde una pantalla y no nombra lo que el usuario está mirando.
   _Case(
@@ -2227,6 +2291,17 @@ void main() {
                 ],
             // Agenda de Porty (F4a): un resumen de los lunes activo.
             followupsEnabled: true,
+            // Lo que Porty vigila (F4b): la concentración sembrada.
+            heartbeatEnabled: true,
+            loadPortyWatch:
+                () async => [
+                  PortyWatchItem(
+                    id: 'watch-concentration',
+                    kind: PortyWatchKind.concentration,
+                    params: const {'threshold': 40},
+                    createdAt: DateTime.utc(2026, 12, 1),
+                  ),
+                ],
             loadPortyAgenda:
                 () async => [
                   {

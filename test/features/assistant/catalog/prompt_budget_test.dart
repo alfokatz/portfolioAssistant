@@ -36,7 +36,11 @@ const _budgets = {
   // 2026-12-09: 9795 → 9990 por [W:FOLLOWUP] y su sección (F4a, pedidos
   // agendados): ~185 tokens medidos; con el prompt lean la sección viaja
   // diferida con el resultado de propose_followup.
-  'rules': (tokens: 9990, charsPerToken: 3.78),
+  // 2026-12-09: 9990 → 10030 por "vigilá…" en [W:FOLLOWUP] y la regla de
+  // lo que Porty vigila (F4b: nunca promete ni da órdenes de compra o
+  // venta); ~30 tokens, medido 10020. La regla va en la sección diferida;
+  // la guía del resultado ya repite lo que no admite espera.
+  'rules': (tokens: 10030, charsPerToken: 3.78),
   // 2026-10-23: 9400 → 9600 por QaWatchlist, QaWeeklyReport (sin props) y
   // QaInfoList (la card genérica): casi todo es lo fijo de cada item.
   'schemas': (tokens: 9600, charsPerToken: 4.17),
@@ -60,7 +64,8 @@ const _budgets = {
 const _baseBudgets = {
   // 2026-12-09: 9650 → 9710 por [W:RESUME] (ver arriba); medido 9703.
   // 2026-12-09: 9710 → 9905 por [W:FOLLOWUP] (ver arriba); medido 9894.
-  'rules': (tokens: 9905, charsPerToken: 3.78),
+  // 2026-12-09: 9905 → 9945 por lo mismo (F4b); medido 9934.
+  'rules': (tokens: 9945, charsPerToken: 3.78),
   'schemas': (tokens: 9600, charsPerToken: 4.17),
   'genui': (tokens: 1250, charsPerToken: 4.59),
   'tools': (tokens: 6880, charsPerToken: 4.19),

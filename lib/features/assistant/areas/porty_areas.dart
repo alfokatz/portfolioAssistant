@@ -280,7 +280,12 @@ abstract final class PortyAreas {
       area: PortyArea.agenda,
       tools: {'propose_followup', 'get_porty_agenda'},
       widgets: {},
-      budgetTokens: 480,
+      // F4b (2026-12-09): 480 → 610 por watch_add / watch_remove en
+      // propose_followup (op, check_kind, ticker, threshold, watch_id y su
+      // descripción; medido 602). Solo existen con `porty_heartbeat`
+      // prendido: sin el flag el área sigue en 457. No pueden diferirse: son
+      // el esquema de la tool.
+      budgetTokens: 610,
       deferred: [
         DeferredSpec(
           tool: 'propose_followup',

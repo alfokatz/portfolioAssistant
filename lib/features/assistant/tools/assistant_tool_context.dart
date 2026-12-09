@@ -25,6 +25,7 @@ import 'package:portfolio_assistant/features/assistant/data/web/web_search_clien
 import 'package:portfolio_assistant/features/assistant/tools/answer_guide.dart';
 import 'package:portfolio_assistant/features/daily_brief/domain/daily_brief_claim.dart';
 import 'package:portfolio_assistant/features/goals/domain/user_goal.dart';
+import 'package:portfolio_assistant/features/porty_agent/domain/porty_watch_item.dart';
 import 'package:portfolio_assistant/features/porty_memory/domain/user_memory.dart';
 import 'package:portfolio_assistant/features/subscription/providers/subscription_provider.dart';
 import 'package:portfolio_assistant/infraestructure/repositories/gdelt_headlines_repository_impl.dart';
@@ -152,6 +153,8 @@ class AssistantToolContext {
     this.dailyBriefStatus = DailyBriefStatus.off,
     this.followupsEnabled = false,
     this.loadPortyAgenda,
+    this.heartbeatEnabled = false,
+    this.loadPortyWatch,
     this.userMemories = const [],
     this.saveMemory,
     this.deleteMemory,
@@ -283,6 +286,15 @@ class AssistantToolContext {
   /// el formato de `get_porty_agenda` (`AgendaTools.scheduleToMap`); `null`
   /// fuera de la app.
   final Future<List<Map<String, Object?>>> Function()? loadPortyAgenda;
+
+  /// El flag `porty_heartbeat` ("lo que vigilo", F4b) estaba prendido al
+  /// abrir la conversación: recién ahí `propose_followup` acepta
+  /// `watch_add` / `watch_remove` y `get_porty_agenda` lista lo que Porty
+  /// vigila. Solo tiene efecto con [followupsEnabled] (son las mismas tools).
+  final bool heartbeatEnabled;
+
+  /// Lo que Porty vigila del usuario; `null` fuera de la app.
+  final Future<List<PortyWatchItem>> Function()? loadPortyWatch;
 
   /// El id del turno en curso (`x-porty-turn-id` de las funciones que cuentan
   /// búsquedas por turno); `null` fuera de la app.
@@ -434,7 +446,7 @@ class AssistantToolContext {
     PlanFeature.investSimulation => PaywallReason.simulations,
     PlanFeature.goals => PaywallReason.goals,
     PlanFeature.allocationPlan => PaywallReason.allocationPlan,
-    // El heartbeat no es una tool del chat: nunca llega bloqueada acá.
+    // `propose_followup` con `watch_add` (Free no tiene heartbeat).
     PlanFeature.portyHeartbeat => PaywallReason.plans,
     PlanFeature.benchmark => PaywallReason.benchmark,
     PlanFeature.unlimitedPositions => PaywallReason.positionLimit,

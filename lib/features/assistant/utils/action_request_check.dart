@@ -165,13 +165,14 @@ abstract final class ActionRequestCheck {
     r'olvid|forget|borr|clear|erase|delete|memoria|memory|\bsab[eo]s|\bknow',
   );
   // Avisos agendados: pedirlos ("avisame cada lunes", "recordame…", "remind
-  // me every…") o gestionarlos (pausar, reactivar, cancelar, borrar).
+  // me every…") o gestionarlos (pausar, reactivar, cancelar, borrar); y lo
+  // que Porty vigila ("vigilá…", "keep an eye on…", "dejá de vigilar").
   static final _agendaCue = RegExp(
     r'avis|recuerd|record[ae]|agend|program|notific|\bcada\b|todos los|'
     r'todas las|diari|seman|mensual|\bremind|schedule|notify|\bevery\b|'
     r'\beach\b|daily|weekly|monthly|\bping\b|let me know|'
     r'paus|reactiv|resum|cancel|borr|elimin|delet|remov|\bsac[aeo]|quit|'
-    r'detener|\bstop',
+    r'detener|\bstop|vigil|monitor|\bwatch|eye on|dej[aeá] de|no me avis',
   );
   static final _brokerCue = RegExp(
     r'sincron|actualiz|\bsync|conect|connect|desconect|disconnect|broker|'

@@ -3,12 +3,16 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:portfolio_assistant/domain/entities/subscription_tier.dart';
 import 'package:portfolio_assistant/features/assistant/models/action_proposal.dart';
+import 'package:portfolio_assistant/domain/entities/investor_profile.dart';
+import 'package:portfolio_assistant/features/assistant/data/plan/savings_plan_calculator.dart';
 import 'package:portfolio_assistant/features/assistant/models/manage_action.dart';
 import 'package:portfolio_assistant/features/assistant/tools/action_tools.dart';
 import 'package:portfolio_assistant/features/assistant/tools/agenda_tools.dart';
 import 'package:portfolio_assistant/features/assistant/tools/answer_guide.dart';
 import 'package:portfolio_assistant/features/assistant/tools/assistant_tool_context.dart';
 import 'package:portfolio_assistant/features/assistant/tools/assistant_toolset.dart';
+import 'package:portfolio_assistant/features/goals/domain/user_goal.dart';
+import 'package:portfolio_assistant/features/porty_agent/domain/porty_watch_item.dart';
 
 import '../fakes/assistant_fakes.dart';
 
@@ -28,10 +32,16 @@ AssistantToolContext _ctx({
   bool enabled = true,
   List<Map<String, Object?>> agenda = const [],
   bool failAgenda = false,
+  bool heartbeat = false,
+  List<PortyWatchItem> watching = const [],
+  bool failWatch = false,
 }) => AssistantToolContext(
   tier: tier,
   data: fakeDataSources(),
   followupsEnabled: enabled,
+  heartbeatEnabled: heartbeat,
+  loadPortyWatch:
+      failWatch ? () async => throw StateError('boom') : () async => watching,
   now: DateTime(2026, 12, 9, 10, 0),
   loadPortyAgenda:
       failAgenda ? () async => throw StateError('boom') : () async => agenda,
@@ -296,6 +306,299 @@ void main() {
         (await GetPortyAgendaTool(_ctx(enabled: false)).run({}))['reason'],
         'not_available',
       );
+    });
+  });
+
+  group('watch_add / watch_remove', () {
+    PortyWatchItem item(
+      String id,
+      PortyWatchKind kind, {
+      Map<String, Object?> params = const {},
+      bool enabled = true,
+    }) => PortyWatchItem(
+      id: id,
+      kind: kind,
+      params: params,
+      enabled: enabled,
+      createdAt: DateTime.utc(2026, 12, 1),
+    );
+
+    AssistantToolContext ctx({
+      SubscriptionTier tier = SubscriptionTier.premium,
+      List<PortyWatchItem> watching = const [],
+      bool heartbeat = true,
+    }) => _ctx(tier: tier, heartbeat: heartbeat, watching: watching);
+
+    Future<Map<String, Object?>> go(
+      AssistantToolContext c,
+      Map<String, Object?> a,
+    ) => _run(c, {'op': 'watch_add', ...a});
+
+    test('the schema and description grow only with the heartbeat flag', () {
+      final off = ProposeFollowupTool(ctx(heartbeat: false));
+      final on = ProposeFollowupTool(ctx());
+      final offProps = off.parameters['properties']! as Map;
+      final onProps = on.parameters['properties']! as Map;
+      expect(offProps.keys, isNot(contains('check_kind')));
+      expect(onProps.keys, containsAll(['check_kind', 'ticker', 'watch_id']));
+      expect(
+        ((onProps['op']! as Map)['enum']! as List),
+        containsAll(['watch_add', 'watch_remove']),
+      );
+      expect(
+        ((offProps['op']! as Map)['enum']! as List),
+        isNot(contains('watch_add')),
+      );
+      expect(off.description, isNot(contains('watch_add')));
+      expect(on.description, contains('watch_add'));
+    });
+
+    test(
+      'watch_add ok: a proposal that never writes, with its params',
+      () async {
+        final r = await go(ctx(), {
+          'check_kind': 'big_move',
+          'ticker': 'nvda',
+          'threshold': 8,
+        });
+        expect(r['status'], 'ok');
+        expect(r[AnswerGuide.key], AgendaGuides.okWatch);
+        final p = ActionProposal.fromToolResult(r)!;
+        expect(p.manageOp, ManageOp.watchAdd);
+        expect(p.params['check_kind'], 'big_move');
+        expect(p.params['params'], {'ticker': 'NVDA', 'threshold': 8});
+        expect(p.targetLabel, contains('NVDA'));
+        expect(p.targetLabel, contains('8'));
+        final draft = AgendaTools.watchDraftOf(p.params)!;
+        expect(draft.kind, PortyWatchKind.bigMove);
+        expect(draft.source, PortyWatchSource.porty);
+        expect(draft.reasonKey, AgendaTools.watchReasonKey);
+        expect(draft.params, {'ticker': 'NVDA', 'threshold': 8});
+      },
+    );
+
+    test(
+      'kinds without ticker or threshold drop what they do not use',
+      () async {
+        final r = await go(ctx(), {
+          'check_kind': 'plan_drift',
+          'ticker': 'AAPL',
+          'threshold': 20,
+        });
+        expect(ActionProposal.fromToolResult(r)!.params['params'], isEmpty);
+      },
+    );
+
+    test(
+      'needs_input: kind, ticker for topic_move, goal for goal_pace',
+      () async {
+        expect((await go(ctx(), {}))['missing'], ['check_kind']);
+        expect((await go(ctx(), {'check_kind': 'topic_move'}))['missing'], [
+          'ticker',
+        ]);
+        expect((await go(ctx(), {'check_kind': 'goal_pace'}))['missing'], [
+          'goal_id',
+        ]);
+      },
+    );
+
+    test('invalid: threshold range, ticker, unknown goal', () async {
+      final r = await go(ctx(), {
+        'check_kind': 'big_move',
+        'ticker': 'NVDA',
+        'threshold': 50,
+      });
+      expect(r['reason'], 'invalid_threshold');
+      expect([r['min'], r['max']], [2, 30]);
+      expect(
+        (await go(ctx(), {
+          'check_kind': 'concentration',
+          'threshold': 5,
+        }))['reason'],
+        'invalid_threshold',
+      );
+      expect(
+        (await go(ctx(), {
+          'check_kind': 'big_move',
+          'ticker': 'no es un ticker',
+        }))['reason'],
+        'invalid_ticker',
+      );
+      expect(
+        (await go(ctx(), {
+          'check_kind': 'goal_pace',
+          'goal_id': 'g9',
+        }))['reason'],
+        'unknown_goal_id',
+      );
+    });
+
+    test('goal_pace resolves the brief ref to the real goal id', () async {
+      final goal = UserGoal(
+        id: 'uuid-1',
+        label: 'Casa',
+        type: GoalType.purchase,
+        targetAmount: 1000,
+        targetDate: DateTime(2030, 1, 1),
+        snapshot: GoalPlanSnapshot(
+          inputs: SavingsPlanInputs(
+            targetAmount: 1000,
+            months: 12,
+            currentAmount: 0,
+            risk: RiskTolerance.moderate,
+            startDate: DateTime(2026, 1, 1),
+            shortTerm: true,
+          ),
+        ),
+        status: GoalStatus.active,
+        createdAt: DateTime(2026, 1, 1),
+      );
+      final c = AssistantToolContext(
+        tier: SubscriptionTier.premium,
+        data: fakeDataSources(),
+        followupsEnabled: true,
+        heartbeatEnabled: true,
+        loadPortyWatch: () async => const [],
+        savedGoals: [goal],
+      );
+      final r = await go(c, {'check_kind': 'goal_pace', 'goal_id': 'g1'});
+      expect(ActionProposal.fromToolResult(r)!.params['params'], {
+        'goal_id': 'uuid-1',
+      });
+    });
+
+    test('Free is locked (no heartbeat in the plan), Premium is not', () async {
+      final r = await go(ctx(tier: SubscriptionTier.free), {
+        'check_kind': 'plan_drift',
+      });
+      expect(r['status'], 'locked');
+      expect(r['required_plan'], 'premium');
+    });
+
+    test(
+      'no_change when it is already watched (default threshold counts)',
+      () async {
+        final on = ctx(
+          watching: [
+            item('w1', PortyWatchKind.concentration, params: {'threshold': 40}),
+          ],
+        );
+        final same = await go(on, {'check_kind': 'concentration'});
+        expect(same['status'], 'no_change');
+        expect(same['state'], 'watching');
+        final other = await go(on, {
+          'check_kind': 'concentration',
+          'threshold': 30,
+        });
+        expect(other['status'], 'ok');
+        final off = ctx(
+          watching: [item('w2', PortyWatchKind.planDrift, enabled: false)],
+        );
+        expect(
+          (await go(off, {'check_kind': 'plan_drift'}))['state'],
+          'watching_but_off',
+        );
+      },
+    );
+
+    test('limit_reached at 20 items says scope watch', () async {
+      final full = ctx(
+        watching: [
+          for (var i = 0; i < 20; i++)
+            item('w$i', PortyWatchKind.bigMove, params: {'ticker': 'T$i'}),
+        ],
+      );
+      final r = await go(full, {'check_kind': 'plan_drift'});
+      expect(r['status'], 'limit_reached');
+      expect(r['scope'], 'watch');
+      expect(r['limit'], 20);
+      expect(r[AnswerGuide.key], AgendaGuides.watchLimit);
+    });
+
+    test('flag off and unreadable list', () async {
+      final off = await go(ctx(heartbeat: false), {'check_kind': 'plan_drift'});
+      expect(off['reason'], 'not_available');
+      final broken = await ProposeFollowupTool(
+        _ctx(heartbeat: true, failWatch: true),
+      ).run({'op': 'watch_add', 'check_kind': 'plan_drift'});
+      expect(broken['status'], 'failed');
+    });
+
+    test(
+      'watch_remove by id, by kind and ticker, ambiguous, unknown',
+      () async {
+        final c = ctx(
+          watching: [
+            item('a', PortyWatchKind.bigMove, params: {'ticker': 'NVDA'}),
+            item('b', PortyWatchKind.bigMove, params: {'ticker': 'AAPL'}),
+            item('c', PortyWatchKind.planDrift),
+          ],
+        );
+        Future<Map<String, Object?>> rm(Map<String, Object?> a) =>
+            _run(c, {'op': 'watch_remove', ...a});
+        final byId = await rm({'watch_id': 'b'});
+        final p = ActionProposal.fromToolResult(byId)!;
+        expect(p.manageOp, ManageOp.watchRemove);
+        expect(p.targetId, 'b');
+        expect(p.targetLabel, contains('AAPL'));
+        final byKind = await rm({'check_kind': 'big_move', 'ticker': 'nvda'});
+        expect(ActionProposal.fromToolResult(byKind)!.targetId, 'a');
+        final both = await rm({'check_kind': 'big_move'});
+        expect(both['status'], 'needs_input');
+        expect(both['missing'], ['watch_id']);
+        expect(both['matches'], hasLength(2));
+        expect((await rm({'watch_id': 'zzz'}))['reason'], 'unknown_watch');
+        expect((await rm({}))['missing'], ['watch_id']);
+        expect(ManageOp.watchRemove.destructive, isTrue);
+      },
+    );
+  });
+
+  group('get_porty_agenda with what Porty watches', () {
+    final w = PortyWatchItem(
+      id: 'w1',
+      kind: PortyWatchKind.bigMove,
+      params: const {'ticker': 'NVDA', 'threshold': 8},
+      source: PortyWatchSource.porty,
+      createdAt: DateTime.utc(2026, 12, 1),
+    );
+
+    test('lists watching next to the schedules', () async {
+      final r = await GetPortyAgendaTool(
+        _ctx(agenda: [_row('a')], heartbeat: true, watching: [w]),
+      ).run({});
+      expect(r['status'], 'ok');
+      expect(r['watch_limit'], 20);
+      final row = (r['watching']! as List).single as Map;
+      expect(row['watch_id'], 'w1');
+      expect(row['check_kind'], 'big_move');
+      expect(row['params'], {'ticker': 'NVDA', 'threshold': 8});
+      expect(row['source'], 'porty');
+    });
+
+    test('only watched items is still ok; nothing at all is empty', () async {
+      final only = await GetPortyAgendaTool(
+        _ctx(heartbeat: true, watching: [w]),
+      ).run({});
+      expect(only['status'], 'ok');
+      expect(only['schedules'], isEmpty);
+      final none = await GetPortyAgendaTool(_ctx(heartbeat: true)).run({});
+      expect(none['status'], 'empty');
+    });
+
+    test('without the heartbeat flag the answer is the F4a one', () async {
+      final r = await GetPortyAgendaTool(
+        _ctx(agenda: [_row('a')], watching: [w]),
+      ).run({});
+      expect(r.containsKey('watching'), isFalse);
+      expect(r.containsKey('watch_limit'), isFalse);
+    });
+
+    test('a watch list that fails makes the whole call fail', () async {
+      final r = await GetPortyAgendaTool(
+        _ctx(agenda: [_row('a')], heartbeat: true, failWatch: true),
+      ).run({});
+      expect(r['status'], 'failed');
     });
   });
 

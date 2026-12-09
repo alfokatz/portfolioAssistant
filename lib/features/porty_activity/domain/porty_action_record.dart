@@ -84,6 +84,8 @@ abstract final class PortyActionLabels {
     'schedule_pause',
     'schedule_resume',
     'schedule_cancel',
+    'watch_add',
+    'watch_remove',
   ];
 
   static final _pattern = RegExp(r'^[a-z0-9_]{3,80}$');

@@ -41,7 +41,15 @@ enum UndoOp {
 
   /// Aviso pausado o reactivado: vuelve al estado anterior (`schedule_id`,
   /// `active`).
-  setScheduleStatus('set_schedule_status');
+  setScheduleStatus('set_schedule_status'),
+
+  /// Vigilancia sumada en el chat: la saca (`watch_id`).
+  deleteWatch('delete_watch'),
+
+  /// Vigilancia sacada en el chat: se vuelve a sumar con los mismos campos
+  /// (`kind`, `params`, `source`, `reason_key`, `reason_args`,
+  /// `cooldown_days`, `enabled`). El id es nuevo.
+  restoreWatch('restore_watch');
 
   const UndoOp(this.wire);
 

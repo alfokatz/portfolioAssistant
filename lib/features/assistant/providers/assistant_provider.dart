@@ -100,7 +100,9 @@ import 'package:portfolio_assistant/features/assistant/utils/answer_prose.dart';
 import 'package:portfolio_assistant/features/assistant/utils/recent_episodes.dart';
 import 'package:portfolio_assistant/features/porty_agent/data/porty_agent_repository.dart';
 import 'package:portfolio_assistant/features/porty_agent/domain/porty_schedule.dart';
+import 'package:portfolio_assistant/features/porty_agent/domain/porty_watch_item.dart';
 import 'package:portfolio_assistant/features/porty_agent/providers/porty_agent_provider.dart';
+import 'package:portfolio_assistant/features/porty_agent/providers/porty_watch_provider.dart';
 import 'package:portfolio_assistant/features/porty_agent/providers/porty_agent_settings_provider.dart';
 import 'package:portfolio_assistant/features/porty_memory/data/porty_episodes_repository.dart';
 import 'package:portfolio_assistant/features/porty_memory/domain/porty_episode.dart';
@@ -558,9 +560,11 @@ class AssistantProvider extends StateNotifier<AssistantState> {
     final leanF = _leanPromptForConversation();
     final briefStatusF = _dailyBriefStatusForConversation();
     final followupsF = _followupsForConversation();
+    final heartbeatF = _heartbeatForConversation();
     _leanPrompt = await leanF;
     _dailyBriefStatus = await briefStatusF;
     _followupsOn = await followupsF;
+    _heartbeatOn = await heartbeatF;
     // Para ofrecer retomar la última charla en el chat vacío.
     unawaited(ref.read(portyTopicsProvider.notifier).ensureLoaded());
     // La transcripción que quedó sin mandar de una sesión anterior (F1).
@@ -694,6 +698,19 @@ class AssistantProvider extends StateNotifier<AssistantState> {
   /// cambia entre turnos. Apagado, o ante cualquier falla, el chat es el de
   /// antes de la agenda (sin `propose_followup` ni `get_porty_agenda`).
   bool _followupsOn = false;
+
+  /// El flag `porty_heartbeat` ("lo que vigilo") de esta conversación: con
+  /// [_followupsOn] prendido, `propose_followup` suma `watch_add` /
+  /// `watch_remove`. Mismo criterio: se decide al abrir el chat.
+  bool _heartbeatOn = false;
+
+  Future<bool> _heartbeatForConversation() async {
+    try {
+      return await ref.read(portyHeartbeatEnabledProvider.future);
+    } catch (_) {
+      return false;
+    }
+  }
 
   Future<bool> _followupsForConversation() async {
     try {
@@ -874,6 +891,8 @@ class AssistantProvider extends StateNotifier<AssistantState> {
             service.dailyBrief ? _dailyBriefStatus : DailyBriefStatus.off,
         followupsEnabled: _followupsOn,
         loadPortyAgenda: _followupsOn ? _agendaForTool : null,
+        heartbeatEnabled: _followupsOn && _heartbeatOn,
+        loadPortyWatch: _followupsOn && _heartbeatOn ? _watchForTool : null,
         turnId: () => service.log.currentTurn?.id,
         userMemories: await memoriesF,
         saveMemory: _saveMemory,
@@ -1526,6 +1545,15 @@ class AssistantProvider extends StateNotifier<AssistantState> {
     // Porty lo propuso, o ser el tercero de una hoja).
     final scheduleGate = await _scheduleGate(draft, tier);
     if (scheduleGate != null) return scheduleGate;
+    // Lo que Porty vigila corre con el heartbeat, que Free no tiene.
+    if (draft.manageOp == ManageOp.watchAdd &&
+        !PlanMatrix.allows(tier, PlanFeature.portyHeartbeat)) {
+      return const ActionNeedsPlan(
+        reason: PaywallReason.plans,
+        source: PaywallSource.heartbeat,
+        feature: PlanFeature.portyHeartbeat,
+      );
+    }
     // Registrar operaciones es de todos los planes; lo que Free no puede es
     // pasar el tope de posiciones con un ticker nuevo (se vuelve a mirar
     // acá: pudo cambiar desde que Porty lo propuso).
@@ -2074,6 +2102,8 @@ class AssistantProvider extends StateNotifier<AssistantState> {
             ManageOp.scheduleResume ||
             ManageOp.scheduleCancel:
           return await _manageSchedule(draft, op, sink);
+        case ManageOp.watchAdd || ManageOp.watchRemove:
+          return await _manageWatch(draft, op, sink);
       }
       return null;
     } on GoalsFailure {
@@ -2094,6 +2124,13 @@ class AssistantProvider extends StateNotifier<AssistantState> {
           },
         ),
         PortyAgentDisabled() => 'qa_pv_schedule_disabled'.tr(),
+        PortyHeartbeatDisabled() => 'qa_pv_watch_disabled'.tr(),
+        PortyHeartbeatLocked() => 'qa_pv_watch_locked'.tr(),
+        PortyWatchLimitReached(:final limit) => 'qa_pv_watch_limit'.tr(
+          namedArgs: {'limit': '$limit'},
+        ),
+        PortyWatchAlreadyExists() => 'qa_pv_watch_exists'.tr(),
+        PortyWatchInvalid() => 'qa_pv_watch_invalid'.tr(),
         _ => 'qa_pv_connect_failed'.tr(),
       };
     }
@@ -2151,6 +2188,52 @@ class AssistantProvider extends StateNotifier<AssistantState> {
       default:
         await agent.cancel(id);
     }
+    return null;
+  }
+
+  /// Suma o saca algo de "lo que Porty vigila" con el mismo notifier que la
+  /// pantalla. Devuelve el error para el usuario. Sumar deja su inverso (se
+  /// saca); sacar deja el suyo (se vuelve a sumar con los mismos campos).
+  Future<String?> _manageWatch(
+    ActionDraft draft,
+    ManageOp op,
+    _UndoSink? sink,
+  ) async {
+    final notifier = ref.read(portyWatchProvider.notifier);
+    if (op == ManageOp.watchAdd) {
+      final watch = AgendaTools.watchDraftOf(draft.params);
+      if (watch == null) return 'qa_pv_watch_invalid'.tr();
+      final saved = await notifier.add(watch);
+      sink?.undo = ActionUndo(
+        op: UndoOp.deleteWatch,
+        args: {'watch_id': saved.id},
+        expect: const {'exists': true},
+      );
+      return null;
+    }
+    final id = draft.targetId;
+    if (id == null) return 'qa_pv_watch_gone'.tr();
+    if (!ref.read(portyWatchProvider).loaded) await notifier.load();
+    final found =
+        ref.read(portyWatchProvider).items.where((i) => i.id == id).firstOrNull;
+    if (found == null) return 'qa_pv_watch_gone'.tr();
+    await notifier.remove(id);
+    sink?.undo = ActionUndo(
+      op: UndoOp.restoreWatch,
+      args: {
+        'kind': found.kind.wire,
+        'params': found.params,
+        'source':
+            found.source == PortyWatchSource.user
+                ? PortyWatchSource.user.wire
+                : PortyWatchSource.porty.wire,
+        'reason_key': found.reasonKey,
+        'reason_args': found.reasonArgs,
+        'cooldown_days': found.cooldownDays,
+        'enabled': found.enabled,
+      },
+      expect: {'present': false},
+    );
     return null;
   }
 
@@ -2534,6 +2617,16 @@ class AssistantProvider extends StateNotifier<AssistantState> {
     final agent = ref.read(portyAgentProvider);
     if (agent.loadFailed) throw const PortyAgentRequestFailed();
     return [for (final s in agent.schedules) AgendaTools.scheduleToMap(s)];
+  }
+
+  /// Lo que Porty vigila del usuario, para `get_porty_agenda` y
+  /// `propose_followup` (`watch_add` / `watch_remove`).
+  Future<List<PortyWatchItem>> _watchForTool() async {
+    final notifier = ref.read(portyWatchProvider.notifier);
+    await notifier.load();
+    final watch = ref.read(portyWatchProvider);
+    if (watch.loadFailed) throw const PortyAgentRequestFailed();
+    return watch.items;
   }
 
   void clearPaywall() {
