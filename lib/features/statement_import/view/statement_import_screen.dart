@@ -14,6 +14,7 @@ import 'package:portfolio_assistant/features/statement_import/data/statement_imp
 import 'package:portfolio_assistant/domain/entities/position.dart';
 import 'package:portfolio_assistant/features/statement_import/domain/holding_change.dart';
 import 'package:portfolio_assistant/features/statement_import/domain/import_row.dart';
+import 'package:portfolio_assistant/features/statement_import/domain/statement_import_result.dart';
 import 'package:portfolio_assistant/features/statement_import/providers/statement_import_provider.dart';
 import 'package:portfolio_assistant/features/statement_import/view/import_ai_notice.dart';
 import 'package:portfolio_assistant/features/statement_import/view/import_row_edit_sheet.dart';
@@ -34,7 +35,14 @@ import 'package:portfolio_assistant/presentation/shared/widgets/porty_says.dart'
 /// lo que encontró (cada fila se corrige o se descarta) y celebra al
 /// terminar. Si algo falla, lo dice él con qué hacer.
 class StatementImportScreen extends ConsumerStatefulWidget {
-  const StatementImportScreen({super.key, this.startWriting = false});
+  const StatementImportScreen({
+    super.key,
+    this.startWriting = false,
+    this.source = StatementImportSource.app,
+  });
+
+  /// `chat`: al cerrar devuelve un [StatementImportResult] (y nada más).
+  final StatementImportSource source;
 
   /// Abre directo en "Escribilo" (desde el onboarding: "Contale a Porty qué
   /// tenés").
@@ -46,6 +54,25 @@ class StatementImportScreen extends ConsumerStatefulWidget {
 }
 
 class _StatementImportScreenState extends ConsumerState<StatementImportScreen> {
+  int _saved = 0;
+  bool _capped = false;
+  int? _max;
+
+  bool get _fromChat => widget.source == StatementImportSource.chat;
+
+  /// Cierra la pantalla. Desde el chat devuelve solo el resumen (O4).
+  void _finish() {
+    if (_fromChat) {
+      context.pop(
+        StatementImportResult(saved: _saved, capped: _capped, max: _max),
+      );
+    } else if (context.canPop()) {
+      context.pop();
+    } else {
+      context.goNamed(HomeRouter.homeRouteName);
+    }
+  }
+
   @override
   void initState() {
     super.initState();
@@ -73,6 +100,15 @@ class _StatementImportScreenState extends ConsumerState<StatementImportScreen> {
   Widget build(BuildContext context) {
     final state = ref.watch(statementImportProvider);
     final notifier = ref.read(statementImportProvider.notifier);
+    ref.listen(statementImportProvider, (prev, next) {
+      if (next.phase == ImportPhase.done && prev?.phase != ImportPhase.done) {
+        _saved += next.importedCount;
+      }
+      if (next.exceedsLimit && next.positionLimit != null) {
+        _capped = true;
+        _max = next.positionLimit;
+      }
+    });
     // Los avatares de ticker leen la paleta del chat.
     QaColors.resolve(Theme.of(context).brightness);
 
@@ -97,39 +133,41 @@ class _StatementImportScreenState extends ConsumerState<StatementImportScreen> {
         changes: !state.onlyAdds,
         failed: state.failedTickers,
         onAnother: notifier.reset,
+        onFinish: _fromChat ? _finish : null,
       ),
     };
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text('import_title'.tr()),
-        leading: IconButton(
-          tooltip: 'import_close'.tr(),
-          icon: const Icon(Icons.close_rounded),
-          onPressed: () {
-            if (context.canPop()) {
-              context.pop();
-            } else {
-              context.goNamed(HomeRouter.homeRouteName);
-            }
-          },
+    return PopScope(
+      // Desde el chat, atrás también devuelve el resumen (una sola salida).
+      canPop: !_fromChat || state.phase != ImportPhase.done,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _fromChat) _finish();
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text('import_title'.tr()),
+          leading: IconButton(
+            tooltip: 'import_close'.tr(),
+            icon: const Icon(Icons.close_rounded),
+            onPressed: _finish,
+          ),
         ),
-      ),
-      body: SafeArea(
-        top: false,
-        child: AnimatedSwitcher(
-          duration:
-              MediaQuery.disableAnimationsOf(context)
-                  ? Duration.zero
-                  : const Duration(milliseconds: 220),
-          // Importando sigue siendo la vista previa (con el botón cargando).
-          child: KeyedSubtree(
-            key: ValueKey(
-              state.phase == ImportPhase.importing
-                  ? ImportPhase.preview
-                  : state.phase,
+        body: SafeArea(
+          top: false,
+          child: AnimatedSwitcher(
+            duration:
+                MediaQuery.disableAnimationsOf(context)
+                    ? Duration.zero
+                    : const Duration(milliseconds: 220),
+            // Importando sigue siendo la vista previa (con el botón cargando).
+            child: KeyedSubtree(
+              key: ValueKey(
+                state.phase == ImportPhase.importing
+                    ? ImportPhase.preview
+                    : state.phase,
+              ),
+              child: body,
             ),
-            child: body,
           ),
         ),
       ),
@@ -1320,7 +1358,11 @@ class _Done extends StatelessWidget {
     required this.failed,
     required this.onAnother,
     this.changes = false,
+    this.onFinish,
   });
+
+  /// Desde el chat: cierra devolviendo el resumen en vez de ir a la Home.
+  final VoidCallback? onFinish;
 
   final int imported;
   final List<String> importedTickers;
@@ -1340,6 +1382,10 @@ class _Done extends StatelessWidget {
         FadeSlideIn(delay: Duration(milliseconds: 60 * order++), child: child);
     void goHome() {
       PortyHapticsService.maybeOf(context)?.selectionTap();
+      if (onFinish != null) {
+        onFinish!();
+        return;
+      }
       context.goNamed(HomeRouter.homeRouteName);
     }
 

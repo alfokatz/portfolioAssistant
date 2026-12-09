@@ -3036,6 +3036,7 @@
   "why_moved_sector": "{ticker} {dir} {pct} y {etf} {dir2} {pct2} entre el {date1} y el {date2}.",
   "why_moved_dir_up": "subió",
   "why_moved_dir_down": "bajó",
+  "why_moved_ordered_by_porty": "Ordenado por Porty",
   "why_moved_footer": "Titulares de terceros, solo informativos. No son una recomendación.",
   "why_moved_free": "Ver las notas publicadas sobre {ticker} es parte de Premium.",
   "push_big_move": "{ticker} {dir} {pct} {when}.",

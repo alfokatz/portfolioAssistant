@@ -3,6 +3,7 @@ import 'package:portfolio_assistant/features/display_currency/domain/display_cur
 import 'package:portfolio_assistant/features/porty_memory/domain/porty_episode.dart';
 import 'package:portfolio_assistant/features/porty_opening/domain/next_step.dart';
 import 'package:portfolio_assistant/features/porty_opening/domain/porty_opening.dart';
+import 'package:portfolio_assistant/features/subscription/config/paywall_source.dart';
 
 /// Una tenencia de hoy (con su precio actual).
 class OpeningHolding {
@@ -58,6 +59,15 @@ class OpeningGoalBehind {
   final DisplayCurrency currency;
 }
 
+/// La fecha ex-dividendo de una tenencia del usuario (nunca de la watchlist
+/// ni de un ticker que no tiene: revisión de compliance, B5).
+class OpeningExDividend {
+  const OpeningExDividend({required this.ticker, required this.date});
+
+  final String ticker;
+  final DateTime date;
+}
+
 /// Todo lo que el builder necesita, ya leído. Puro: ni red ni providers.
 class PortyOpeningInput {
   const PortyOpeningInput({
@@ -70,6 +80,8 @@ class PortyOpeningInput {
     this.triggeredAlerts = const [],
     this.planDrift,
     this.goalsBehind = const [],
+    this.exDividends = const [],
+    this.whyMovedLocked = false,
     this.unreadPortyMessages = 0,
     this.loopShown = const {},
   });
@@ -94,6 +106,15 @@ class PortyOpeningInput {
   final List<OpeningAlert> triggeredAlerts;
   final OpeningPlanDrift? planDrift;
   final List<OpeningGoalBehind> goalsBehind;
+
+  /// Fechas ex-dividendo de tenencias; entra la más próxima dentro de
+  /// [PortyOpeningBuilder.exDividendWindow].
+  final List<OpeningExDividend> exDividends;
+
+  /// Free con el flag `porty_why_moved` prendido (O8): la línea de una
+  /// tenencia que se movió lleva `why_moved_free` en vez del chip de
+  /// "¿por qué se movió?".
+  final bool whyMovedLocked;
 
   /// Mensajes de Porty sin leer en la bandeja (F4; hasta entonces 0).
   final int unreadPortyMessages;
@@ -120,6 +141,9 @@ abstract final class PortyOpeningBuilder {
   /// Cuántas tenencias en movimiento como máximo.
   static const maxMoves = 3;
 
+  /// La línea de ex-dividendo entra si la fecha cae dentro de este plazo.
+  static const exDividendWindow = Duration(days: 7);
+
   /// Desde cuándo se nombra el día con la fecha y no con el día de la
   /// semana ("desde el jueves" deja de ser claro).
   static const weekdayWindow = Duration(days: 6);
@@ -141,15 +165,19 @@ abstract final class PortyOpeningBuilder {
       if (moves.isNotEmpty) moves[0].line,
       _plan(input.planDrift),
       _goal(input.goalsBehind),
+      _exDividend(input),
       if (moves.length > 1) moves[1].line,
       if (moves.length > 2) moves[2].line,
       _messages(input.unreadPortyMessages),
     ];
-    final lines =
+    var lines =
         [
           for (final l in candidates)
             if (l != null) l,
         ].take(PortyOpening.maxLines).toList();
+    if (input.whyMovedLocked) {
+      lines = _lockWhyMoved(lines);
+    }
 
     return PortyOpening(
       since: since,
@@ -158,6 +186,30 @@ abstract final class PortyOpeningBuilder {
       chips: _chips(lines, moves, input),
       quietArgs: {'day': _day(since, input)},
     );
+  }
+
+  /// O8: la primera línea de movimiento lleva el texto de Premium.
+  static List<OpeningLine> _lockWhyMoved(List<OpeningLine> lines) {
+    var done = false;
+    return [
+      for (final l in lines)
+        if (!done && l.kind == OpeningKind.holdingMove)
+          () {
+            done = true;
+            return OpeningLine(
+              kind: l.kind,
+              textKey: l.textKey,
+              args: l.args,
+              upsell: OpeningUpsell(
+                textKey: 'why_moved_free',
+                args: {'ticker': l.args['ticker']!},
+                paywallSource: PaywallSource.whyMoved,
+              ),
+            );
+          }()
+        else
+          l,
+    ];
   }
 
   static List<_Move> _moves(
@@ -243,6 +295,28 @@ abstract final class PortyOpeningBuilder {
     );
   }
 
+  /// La fecha ex-dividendo más próxima de una tenencia, de hoy a 7 días.
+  /// Plantilla sin "pronto" ni "no te lo pierdas" (B5, compliance).
+  static OpeningLine? _exDividend(PortyOpeningInput input) {
+    final today = DateTime(input.now.year, input.now.month, input.now.day);
+    final limit = today.add(exDividendWindow);
+    OpeningExDividend? best;
+    for (final e in input.exDividends) {
+      final d = DateTime(e.date.year, e.date.month, e.date.day);
+      if (d.isBefore(today) || d.isAfter(limit)) continue;
+      if (best == null || e.date.isBefore(best.date)) best = e;
+    }
+    if (best == null) return null;
+    return OpeningLine(
+      kind: OpeningKind.exDividend,
+      textKey: 'div_exdate_line',
+      args: {
+        'ticker': best.ticker,
+        'date': DateFormat.MMMd(input.language).format(best.date),
+      },
+    );
+  }
+
   static OpeningLine? _messages(int unread) {
     if (unread <= 0) return null;
     return OpeningLine(
@@ -280,10 +354,14 @@ abstract final class PortyOpeningBuilder {
     final steps = <NextStep>[];
     for (final line in lines) {
       final step = switch (line.kind) {
-        OpeningKind.holdingMove => NextSteps.askWhyMoved(line.args['ticker']!),
+        OpeningKind.holdingMove =>
+          line.upsell != null
+              ? null
+              : NextSteps.askWhyMoved(line.args['ticker']!),
         OpeningKind.alertTriggered => NextSteps.openAlerts(),
         OpeningKind.planDrift => NextSteps.openAllocation(),
         OpeningKind.goalBehind => _goalChip(input.goalsBehind),
+        OpeningKind.exDividend => null,
         OpeningKind.portyMessages => null,
       };
       if (step != null && steps.every((s) => s.labelKey != step.labelKey)) {

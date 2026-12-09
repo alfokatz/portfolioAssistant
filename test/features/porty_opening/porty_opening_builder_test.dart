@@ -51,6 +51,8 @@ PortyOpeningInput _input({
   List<OpeningAlert> alerts = const [],
   OpeningPlanDrift? drift,
   List<OpeningGoalBehind> goals = const [],
+  List<OpeningExDividend> exDividends = const [],
+  bool whyMovedLocked = false,
   int unread = 0,
   Map<String, int> shown = const {},
   String language = 'es',
@@ -65,6 +67,8 @@ PortyOpeningInput _input({
   triggeredAlerts: alerts,
   planDrift: drift,
   goalsBehind: goals,
+  exDividends: exDividends,
+  whyMovedLocked: whyMovedLocked,
   unreadPortyMessages: unread,
   loopShown: shown,
 );
@@ -336,6 +340,130 @@ void main() {
       ]);
       expect(o.chips, hasLength(2));
       expect(o.chips.map((c) => c.labelKey).toSet(), hasLength(2));
+    });
+  });
+
+  group('Free: why_moved_free instead of the ask chip (O8)', () {
+    test('the moving holding line gets the calm Premium text, no chip', () {
+      final o =
+          PortyOpeningBuilder.build(
+            _input(
+              whyMovedLocked: true,
+              holdings: const [
+                OpeningHolding(ticker: 'MELI', price: 1200),
+                OpeningHolding(ticker: 'VOO', price: 500),
+              ],
+            ),
+          )!;
+      final moved = o.lines.firstWhere(
+        (l) => l.kind == OpeningKind.holdingMove,
+      );
+      expect(moved.upsell?.textKey, 'why_moved_free');
+      expect(moved.upsell?.paywallSource, 'why_moved');
+      expect(moved.upsell?.args['ticker'], moved.args['ticker']);
+      expect(
+        o.chips.map((c) => c.labelKey),
+        isNot(contains('next_step_ask_why_moved_chip')),
+      );
+      expect(
+        o.lines.where((l) => l.upsell != null).length,
+        1,
+        reason: 'only one upsell, never repeated',
+      );
+    });
+
+    test('paid plans keep the chip and no upsell', () {
+      final o =
+          PortyOpeningBuilder.build(
+            _input(
+              holdings: const [
+                OpeningHolding(ticker: 'MELI', price: 1200),
+                OpeningHolding(ticker: 'VOO', price: 500),
+              ],
+            ),
+          )!;
+      expect(o.lines.every((l) => l.upsell == null), isTrue);
+      expect(
+        o.chips.map((c) => c.labelKey),
+        contains('next_step_ask_why_moved_chip'),
+      );
+    });
+  });
+
+  group('ex-dividend line', () {
+    test('a holding with its ex date within 7 days gets the template', () {
+      final o =
+          PortyOpeningBuilder.build(
+            _input(
+              exDividends: [
+                OpeningExDividend(
+                  ticker: 'KO',
+                  date: _now.add(const Duration(days: 3)),
+                ),
+              ],
+            ),
+          )!;
+      final line = o.lines.single;
+      expect(line.kind, OpeningKind.exDividend);
+      expect(line.textKey, 'div_exdate_line');
+      expect(line.args['ticker'], 'KO');
+      expect(
+        o.chips.map((c) => c.labelKey),
+        isNot(contains('next_step_ask_why_moved')),
+      );
+    });
+
+    test(
+      'past dates and dates beyond 7 days do not show; the nearest wins',
+      () {
+        final far = OpeningExDividend(
+          ticker: 'PEP',
+          date: _now.add(const Duration(days: 9)),
+        );
+        final past = OpeningExDividend(
+          ticker: 'T',
+          date: _now.subtract(const Duration(days: 1)),
+        );
+        expect(
+          PortyOpeningBuilder.build(_input(exDividends: [far, past]))!.quiet,
+          isTrue,
+        );
+        final o =
+            PortyOpeningBuilder.build(
+              _input(
+                exDividends: [
+                  OpeningExDividend(
+                    ticker: 'KO',
+                    date: _now.add(const Duration(days: 5)),
+                  ),
+                  OpeningExDividend(
+                    ticker: 'JNJ',
+                    date: _now.add(const Duration(days: 2)),
+                  ),
+                ],
+              ),
+            )!;
+        expect(o.lines.single.args['ticker'], 'JNJ');
+      },
+    );
+
+    test('the template has no urgency or imperative in either language', () {
+      for (final f in ['es-ES', 'en-US']) {
+        final m =
+            jsonDecode(File('assets/translations/$f.json').readAsStringSync())
+                as Map<String, dynamic>;
+        expect(
+          m['div_exdate_line'],
+          isNot(
+            matches(
+              RegExp(
+                r'pronto|soon|no te lo pierdas|miss|cobr',
+                caseSensitive: false,
+              ),
+            ),
+          ),
+        );
+      }
     });
   });
 

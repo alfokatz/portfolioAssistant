@@ -7,6 +7,7 @@ import 'package:portfolio_assistant/features/assistant/view/widgets/next_step_ch
 import 'package:portfolio_assistant/features/assistant/view/widgets/porty_avatar.dart';
 import 'package:portfolio_assistant/features/porty_agent/domain/porty_message.dart';
 import 'package:portfolio_assistant/features/porty_inbox/providers/porty_messages_provider.dart';
+import 'package:portfolio_assistant/features/product_events/data/product_events.dart';
 import 'package:portfolio_assistant/presentation/base/alert/alert_provider.dart';
 import 'package:portfolio_assistant/presentation/base/theme/app_dimens.dart';
 import 'package:portfolio_assistant/presentation/base/theme/theme_extension.dart';
@@ -15,6 +16,7 @@ import 'package:portfolio_assistant/presentation/shared/formatting/app_number_fo
 import 'package:portfolio_assistant/presentation/shared/loading/loader_timing.dart';
 import 'package:portfolio_assistant/presentation/shared/loading/porty_loader.dart';
 import 'package:portfolio_assistant/presentation/shared/widgets/porty_status_message.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 /// Un mensaje de Porty: lo que dice, de dónde sale cada número, los
 /// próximos pasos, "¿Te sirvió?" y "Preguntale a Porty" (que abre el chat
@@ -50,6 +52,11 @@ class _PortyMessageScreenState extends ConsumerState<PortyMessageScreen> {
         return;
       }
       setState(() => _phase = _Phase.ready);
+      if (message.isWhyMoved) {
+        ref.read(productEventsProvider).log(ProductEvent.whyMovedOpened, {
+          'surface': 'inbox',
+        });
+      }
       await notifier.markRead(message.id);
     } catch (_) {
       if (mounted) setState(() => _phase = _Phase.failed);
@@ -203,6 +210,10 @@ class _MessageBody extends StatelessWidget {
             fontFeatures: const [FontFeature.tabularFigures()],
           ),
         ),
+        if (message.isWhyMoved) ...[
+          const SizedBox(height: AppDimens.sectionGap),
+          WhyMovedSection(message: message),
+        ],
         if (message.chips.isNotEmpty) ...[
           const SizedBox(height: AppDimens.sp20),
           NextStepChips(
@@ -243,6 +254,128 @@ class _MessageBody extends StatelessWidget {
               padding: EdgeInsets.zero,
             ),
             child: Text('porty_message_dismiss'.tr()),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Cómo se abre el enlace de un titular (se reemplaza en tests).
+final whyMovedLinkOpenerProvider = Provider<Future<bool> Function(Uri)>(
+  (ref) => (uri) => launchUrl(uri, mode: LaunchMode.externalApplication),
+);
+
+/// B1: lo que se publicó sobre lo que se movió. Titulares textuales con su
+/// medio y su hora, sin explicar el movimiento (O6); el enlace abre afuera.
+/// Si el orden lo eligió el modelo, el rótulo dice "Ordenado por Porty".
+class WhyMovedSection extends ConsumerWidget {
+  const WhyMovedSection({super.key, required this.message});
+
+  final PortyMessage message;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final colors = context.customColors;
+    final tt = Theme.of(context).textTheme;
+    final locale = Localizations.localeOf(context).toLanguageTag();
+    final ticker = message.whyMovedTicker;
+    final moveDay =
+        message.facts.where((f) => f.asOf != null).firstOrNull?.asOf ??
+        message.createdAt;
+    final since = moveDay.toLocal().subtract(const Duration(hours: 48));
+    final headlines = message.headlines;
+
+    Future<void> open(PortyHeadline h) async {
+      final ok = await ref.read(whyMovedLinkOpenerProvider)(h.url);
+      if (!ok && context.mounted) {
+        ref
+            .read(alertProvider.notifier)
+            .showError(message: 'porty_message_error'.tr());
+      }
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (headlines.isEmpty)
+          Text(
+            'why_moved_none'.tr(namedArgs: {'ticker': ticker ?? message.title}),
+            style: tt.bodyMedium?.copyWith(
+              color: colors.textPrimary,
+              height: 1.45,
+            ),
+          )
+        else ...[
+          if (ticker != null)
+            Text(
+              'why_moved_intro'.tr(
+                namedArgs: {
+                  'ticker': ticker,
+                  'date': DateFormat.MMMd(locale).format(since),
+                },
+              ),
+              style: tt.bodyMedium?.copyWith(
+                color: colors.textSecondary,
+                height: 1.45,
+              ),
+            ),
+          if (message.aiOrdered) ...[
+            const SizedBox(height: AppDimens.sp8),
+            Text(
+              'why_moved_ordered_by_porty'.tr(),
+              style: tt.labelMedium?.copyWith(color: colors.textSecondary),
+            ),
+          ],
+          const SizedBox(height: AppDimens.sp8),
+          for (final (i, h) in headlines.indexed) ...[
+            if (i > 0) Divider(height: 1, thickness: 1, color: colors.border),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: AppDimens.sp12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'why_moved_source'.tr(
+                      namedArgs: {
+                        'outlet': h.source,
+                        'time':
+                            h.publishedAt == null
+                                ? ''
+                                : DateFormat.MMMd(
+                                  locale,
+                                ).add_Hm().format(h.publishedAt!.toLocal()),
+                        'headline': h.title,
+                      },
+                    ),
+                    style: tt.bodyMedium?.copyWith(
+                      color: colors.textPrimary,
+                      height: 1.45,
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () => open(h),
+                    style: TextButton.styleFrom(
+                      foregroundColor: colors.accentBlue,
+                      minimumSize: const Size(0, AppDimens.touchTarget),
+                      padding: EdgeInsets.zero,
+                      alignment: Alignment.centerLeft,
+                    ),
+                    child: Text(
+                      'why_moved_open_link'.tr(namedArgs: {'outlet': h.source}),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ],
+        const SizedBox(height: AppDimens.sp8),
+        Text(
+          'why_moved_footer'.tr(),
+          style: tt.bodySmall?.copyWith(
+            color: colors.textSecondary,
+            height: 1.4,
           ),
         ),
       ],

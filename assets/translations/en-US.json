@@ -3036,6 +3036,7 @@
   "why_moved_sector": "{ticker} {dir} {pct} and {etf} {dir2} {pct2} between {date1} and {date2}.",
   "why_moved_dir_up": "rose",
   "why_moved_dir_down": "fell",
+  "why_moved_ordered_by_porty": "Ordered by Porty",
   "why_moved_footer": "Third-party headlines, for information only. Not a recommendation.",
   "why_moved_free": "Seeing the stories published about {ticker} is part of Premium.",
   "push_big_move": "{ticker} {dir} {pct} {when}.",

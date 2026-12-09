@@ -39,6 +39,7 @@ class PortyFact {
     this.asOf,
     this.source,
     this.isPrivate = false,
+    this.ticker,
   });
 
   final String id;
@@ -54,6 +55,9 @@ class PortyFact {
 
   /// Un monto del usuario (marca lo que no sale en un push sin montos).
   final bool isPrivate;
+
+  /// El activo del dato (p. ej. el de un movimiento), si lo tiene.
+  final String? ticker;
 
   static PortyFact? fromJson(Object? raw) {
     if (raw is! Map) return null;
@@ -76,6 +80,60 @@ class PortyFact {
               : null,
       source: raw['source'] is String ? raw['source'] as String : null,
       isPrivate: raw['private'] == true,
+      ticker: raw['ticker'] is String ? raw['ticker'] as String : null,
+    );
+  }
+}
+
+/// Un titular textual de "lo que se publicó sobre lo que se te movió"
+/// (B1). La app lo muestra tal cual salió: título, medio, hora y enlace.
+class PortyHeadline {
+  const PortyHeadline({
+    required this.id,
+    required this.title,
+    required this.source,
+    required this.url,
+    this.publishedAt,
+  });
+
+  final String id;
+  final String title;
+
+  /// El medio ("Reuters").
+  final String source;
+
+  /// Siempre `https` (si no, el titular se descarta al leerlo).
+  final Uri url;
+
+  /// UTC; la pantalla lo muestra en hora local.
+  final DateTime? publishedAt;
+
+  static PortyHeadline? fromJson(Object? raw) {
+    if (raw is! Map) return null;
+    final id = raw['id'];
+    final title = raw['title'];
+    final source = raw['source'];
+    final url =
+        raw['url'] is String ? Uri.tryParse(raw['url'] as String) : null;
+    if (id is! String ||
+        title is! String ||
+        title.trim().isEmpty ||
+        source is! String ||
+        source.trim().isEmpty ||
+        url == null ||
+        url.scheme != 'https' ||
+        url.host.isEmpty) {
+      return null;
+    }
+    return PortyHeadline(
+      id: id,
+      title: title.trim(),
+      source: source.trim(),
+      url: url,
+      publishedAt:
+          raw['published_at'] is String
+              ? DateTime.tryParse(raw['published_at'] as String)
+              : null,
     );
   }
 }
@@ -96,6 +154,9 @@ class PortyMessage {
     this.dismissedAt,
     this.feedback,
     this.expiresAt,
+    this.variant,
+    this.headlines = const [],
+    this.aiOrdered = false,
   });
 
   final String id;
@@ -117,6 +178,28 @@ class PortyMessage {
   /// `useful` | `not_useful` | `null`.
   final String? feedback;
   final DateTime? expiresAt;
+
+  /// `'why_moved'` o `null` (mensaje común). Cualquier otro valor se ignora.
+  final String? variant;
+
+  /// Hasta 3 titulares textuales, en el orden que se muestra.
+  final List<PortyHeadline> headlines;
+
+  /// `true`: el modelo eligió y ordenó los titulares. El rótulo lo pone la
+  /// pantalla ("Ordenado por Porty"); el servidor no manda texto de marca.
+  final bool aiOrdered;
+
+  static const whyMovedVariant = 'why_moved';
+
+  bool get isWhyMoved => variant == whyMovedVariant;
+
+  /// El ticker del dato `ticker` de [facts] (el del movimiento), si viene.
+  String? get whyMovedTicker {
+    for (final f in facts) {
+      if (f.ticker != null) return f.ticker;
+    }
+    return null;
+  }
 
   bool get isUnread => readAt == null && dismissedAt == null;
 
@@ -161,8 +244,17 @@ class PortyMessage {
               ? feedback as String
               : null,
       expiresAt: at('expires_at'),
+      variant: row['variant'] == whyMovedVariant ? whyMovedVariant : null,
+      headlines: [
+        if (row['variant'] == whyMovedVariant && row['headlines'] is List)
+          for (final h in (row['headlines'] as List).take(maxHeadlines))
+            if (PortyHeadline.fromJson(h) case final headline?) headline,
+      ],
+      aiOrdered: row['ai_ordered'] == true,
     );
   }
+
+  static const maxHeadlines = 3;
 
   /// Los chips del JSON de `porty_messages.chips` (contrato F3). Sin
   /// rótulo de la lista cerrada, sin ruta o sin hoja conocida: se descarta.
@@ -243,5 +335,8 @@ class PortyMessage {
     dismissedAt: dismissedAt ?? this.dismissedAt,
     feedback: feedback ?? this.feedback,
     expiresAt: expiresAt,
+    variant: variant,
+    headlines: headlines,
+    aiOrdered: aiOrdered,
   );
 }

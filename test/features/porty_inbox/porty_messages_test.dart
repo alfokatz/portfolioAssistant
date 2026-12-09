@@ -291,6 +291,9 @@ void main() {
   });
 
   group('PortyMessageScreen', () {
+    final opened = <Uri>[];
+    setUp(opened.clear);
+
     Future<(ProviderContainer, FakeAgentRepo)> pump(
       WidgetTester tester,
       FakeAgentRepo repo, {
@@ -304,6 +307,10 @@ void main() {
           subscriptionProvider.overrideWith((ref) => _Subscription()),
           portyAgentRepositoryProvider.overrideWithValue(repo),
           portyFollowupsEnabledProvider.overrideWith((ref) async => true),
+          whyMovedLinkOpenerProvider.overrideWithValue((uri) async {
+            opened.add(uri);
+            return true;
+          }),
         ],
       );
       addTearDown(container.dispose);
@@ -344,6 +351,110 @@ void main() {
         expect(tester.takeException(), isNull);
       });
     }
+
+    PortyMessage whyMoved({bool aiOrdered = false, int n = 2}) => PortyMessage(
+      id: 'a',
+      kind: PortyMessageKind.heartbeat,
+      title: 'NVDA hoy',
+      body: 'NVDA bajó 6,1 % hoy.',
+      createdAt: DateTime.utc(2026, 12, 9, 15),
+      variant: 'why_moved',
+      aiOrdered: aiOrdered,
+      facts: [
+        PortyFact(
+          id: 'f1',
+          label: 'NVDA change',
+          value: 6.1,
+          unit: 'pct',
+          asOf: DateTime.utc(2026, 12, 9),
+          ticker: 'NVDA',
+        ),
+      ],
+      headlines: [
+        for (var i = 0; i < n; i++)
+          PortyHeadline(
+            id: 'h$i',
+            title: 'Titular número $i',
+            source: 'Reuters',
+            url: Uri.parse('https://example.com/$i'),
+            publishedAt: DateTime.utc(2026, 12, 9, 14, 32),
+          ),
+      ],
+    );
+
+    for (final dark in [false, true]) {
+      testWidgets('why_moved: quoted headlines with outlet, link opens outside '
+          '(${dark ? 'dark' : 'light'}, 375)', (tester) async {
+        final repo = FakeAgentRepo([])..messages = [whyMoved()];
+        await pump(tester, repo, dark: dark);
+        expect(find.textContaining('Según Reuters'), findsNWidgets(2));
+        expect(find.textContaining('«Titular número 0»'), findsOneWidget);
+        expect(find.textContaining('No podemos confirmar'), findsOneWidget);
+        expect(find.textContaining('Titulares de terceros'), findsOneWidget);
+        // Sin orden del modelo no hay rótulo de marca.
+        expect(find.text('Ordenado por Porty'), findsNothing);
+        await tester.ensureVisible(find.text('Abrir la nota en Reuters').first);
+        await tester.tap(find.text('Abrir la nota en Reuters').first);
+        await tester.pump();
+        expect(opened, [Uri.parse('https://example.com/0')]);
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    testWidgets('why_moved: model-ordered shows "Ordenado por Porty", never '
+        'the word IA', (tester) async {
+      final repo = FakeAgentRepo([])..messages = [whyMoved(aiOrdered: true)];
+      await pump(tester, repo);
+      expect(find.text('Ordenado por Porty'), findsOneWidget);
+      expect(find.textContaining(RegExp(r'\bIA\b')), findsNothing);
+    });
+
+    testWidgets('why_moved without headlines says so, with no causes', (
+      tester,
+    ) async {
+      final repo = FakeAgentRepo([])..messages = [whyMoved(n: 0)];
+      await pump(tester, repo);
+      expect(find.textContaining('No encontramos un titular'), findsOneWidget);
+      expect(find.textContaining('Según'), findsNothing);
+    });
+
+    test('PortyMessage.fromRow keeps only https headlines, max 3, and '
+        'ignores unknown variants', () {
+      Map<String, dynamic> row(Object? variant, List<Object?> headlines) => {
+        'id': 'a',
+        'kind': 'heartbeat',
+        'title': 't',
+        'body': 'b',
+        'created_at': '2026-12-09T15:00:00Z',
+        'variant': variant,
+        'headlines': headlines,
+        'ai_ordered': true,
+      };
+      Map<String, Object?> h(String id, String url) => {
+        'id': id,
+        'title': 'T$id',
+        'source': 'Reuters',
+        'url': url,
+        'published_at': '2026-12-09T14:32:00Z',
+      };
+      final m =
+          PortyMessage.fromRow(
+            row('why_moved', [
+              h('h1', 'https://a.com/1'),
+              h('h2', 'http://a.com/2'),
+              h('h3', 'https://a.com/3'),
+              h('h4', 'https://a.com/4'),
+              h('h5', 'https://a.com/5'),
+            ]),
+          )!;
+      expect(m.isWhyMoved, isTrue);
+      expect(m.aiOrdered, isTrue);
+      expect(m.headlines.map((x) => x.id), ['h1', 'h3']);
+      final other =
+          PortyMessage.fromRow(row('other', [h('h1', 'https://a.com')]))!;
+      expect(other.variant, isNull);
+      expect(other.headlines, isEmpty);
+    });
 
     testWidgets('without question there is no ask button; without facts no '
         'source section', (tester) async {

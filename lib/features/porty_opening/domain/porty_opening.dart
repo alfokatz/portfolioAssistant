@@ -5,6 +5,7 @@ enum OpeningKind {
   alertTriggered,
   planDrift,
   goalBehind,
+  exDividend,
   portyMessages,
 }
 
@@ -16,11 +17,29 @@ class OpeningLine {
     required this.kind,
     required this.textKey,
     this.args = const {},
+    this.upsell,
   });
 
   final OpeningKind kind;
   final String textKey;
   final Map<String, String> args;
+
+  /// Solo en Free (O8): en vez del chip `askWhyMoved`, un texto sobrio con
+  /// acceso tranquilo a Premium. Sin urgencia, sin cuenta regresiva.
+  final OpeningUpsell? upsell;
+}
+
+/// El texto `why_moved_free` y a qué paywall lleva (`PaywallSource.whyMoved`).
+class OpeningUpsell {
+  const OpeningUpsell({
+    required this.textKey,
+    required this.args,
+    required this.paywallSource,
+  });
+
+  final String textKey;
+  final Map<String, String> args;
+  final String paywallSource;
 }
 
 /// Un pendiente de la última charla ("Quedó pendiente: ... ¿Lo retomamos?").

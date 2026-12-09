@@ -35,3 +35,4 @@
 - Triggers que dependen de quién escribe (estilo `user` vs `dream`): marcar la transacción con `set_config('porty.dream_mode', 'apply'|'restore', true)` desde la RPC security definer; en tests de una sola transacción `now()` es constante (simular dos corridas editando el `applied_at` de la imagen).
 - `before insert` con límite (`enforce_user_memory_limit`) corre aunque haya `on conflict`: al restaurar filas, separar update (existentes) de insert (borradas).
 - `deno test` viejos que usan un job como "desconocido" (`dream`) se rompen al volverlo válido: buscar `ignored` en tests/porty_agent_test.ts.
+- Ola 3a B1: los titulares entran por `AgentDeps.headlines` (inyectable) y el modelo solo elige ids validados contra candidatos; `why_moved_free` choca con R7 en bandeja/push a propósito (se revisa como `chip`); tests que leen `assets/` desde `supabase/functions/tests` necesitan `../../../assets`.

@@ -10,7 +10,8 @@ abstract final class PortyAgendaContract {
   /// un `select *` da 42501.
   static const messageColumns =
       'id,user_id,schedule_id,kind,title,body,detail,question_key,question,'
-      'facts,chips,language,created_at,read_at,dismissed_at,feedback,expires_at';
+      'facts,chips,language,created_at,read_at,dismissed_at,feedback,expires_at,'
+      'variant,headlines,ai_ordered';
 
   /// Insert y update directos están revocados: se escribe por RPC.
   static const createScheduleRpc = 'porty_schedule_create';

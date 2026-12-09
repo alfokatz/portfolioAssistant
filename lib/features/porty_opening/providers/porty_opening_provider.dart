@@ -15,7 +15,10 @@ import 'package:portfolio_assistant/features/porty_memory/providers/porty_episod
 import 'package:portfolio_assistant/features/porty_memory/providers/porty_topics_provider.dart';
 import 'package:portfolio_assistant/features/porty_opening/domain/porty_opening.dart';
 import 'package:portfolio_assistant/features/porty_opening/domain/porty_opening_builder.dart';
+import 'package:portfolio_assistant/domain/subscription/plan_matrix.dart';
+import 'package:portfolio_assistant/domain/subscription/subscription_policy.dart';
 import 'package:portfolio_assistant/features/subscription/config/conversion_flags.dart';
+import 'package:portfolio_assistant/features/subscription/providers/subscription_provider.dart';
 import 'package:portfolio_assistant/infraestructure/managers/preferences_manager_impl.dart';
 import 'package:portfolio_assistant/presentation/flows/home/providers/home_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -119,8 +122,18 @@ final portyOpeningInputProvider =
         allocationProvider.select((s) => s.saved.driftThreshold),
       );
 
+      // O8: Free ve el texto sobrio de Premium (solo con el flag de B1).
+      var whyMovedLocked = false;
+      try {
+        final tier = ref.read(subscriptionProvider).tier;
+        whyMovedLocked =
+            !SubscriptionPolicy.allows(tier, PlanFeature.heldNews) &&
+            await ref.watch(portyWhyMovedEnabledProvider.future);
+      } catch (_) {}
+
       return PortyOpeningInput(
         now: now,
+        whyMovedLocked: whyMovedLocked,
         language: AppLanguage.code,
         useEpisodes: useEpisodes,
         episodes: episodes,
