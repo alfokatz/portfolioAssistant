@@ -31,7 +31,7 @@ insert into inventory values
   ('notification_log', 'cascade'), ('notification_outbox', 'cascade'), ('notification_preferences', 'cascade'),
   ('porty_actions', 'cascade'), ('porty_agent_settings', 'cascade'), ('porty_episodes', 'cascade'),
   ('porty_eval_samples', 'cascade'),
-  ('porty_runs', 'cascade'), ('porty_topics', 'cascade'), ('positions', 'cascade'), ('price_alerts', 'cascade'),
+  ('porty_messages', 'cascade'), ('porty_runs', 'cascade'), ('porty_schedules', 'cascade'), ('porty_topics', 'cascade'), ('positions', 'cascade'), ('price_alerts', 'cascade'),
   ('product_events', 'cascade'), ('push_devices', 'cascade'), ('snaptrade_connections', 'cascade'),
   ('snaptrade_users', 'cascade'), ('subscription_events', 'cascade'), ('user_goals', 'cascade'),
   ('user_memories', 'cascade'), ('user_news_sources', 'cascade'), ('user_news_topics', 'cascade'),
@@ -128,6 +128,10 @@ begin
   -- Porty agente: corridas, preferencias, acciones y muestras con consentimiento.
   insert into public.porty_runs (user_id, kind, status) values (u, 'episode', 'done');
   insert into public.porty_agent_settings (user_id) values (u);
+  update public.app_config set value = '{"percent": 100, "users": []}' where key = 'porty_followups';
+  insert into public.porty_schedules (user_id, template, title, cadence, timezone, params)
+    values (u, 'reminder', 'recordatorio', 'daily', 'UTC', '{}');
+  insert into public.porty_messages (user_id, kind, title, body) values (u, 'followup', 't', 'b');
   insert into public.porty_episodes (user_id, conversation_id, started_at, ended_at, turn_count, language, summary)
     values (u, gen_random_uuid(), now(), now(), 2, 'es', 'resumen de prueba');
   insert into public.porty_actions (user_id, proposal_id, kind, label_key) values (u, 'prop-' || tag, 'buy', 'action_label_buy');

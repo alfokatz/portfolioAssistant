@@ -658,3 +658,19 @@ export function checkChip(label: string, ctx: ChipContext): ComplianceResult {
   }
   return result(all);
 }
+
+// ── Detalle que redacta el modelo (F4a) ──────────────────────────────────────
+
+/// Tickers del texto que no están en [allowed] (en mayúsculas). Sirve para el
+/// detalle que escribe el modelo: no puede nombrar un activo que no está en
+/// los datos que recibió.
+export function tickersOutside(text: string, allowed: Iterable<string>): string[] {
+  const ok = upperSet(allowed);
+  const out = new Set<string>();
+  for (const m of text.matchAll(TICKER_RE)) {
+    const t = m[0].toUpperCase();
+    if (NOT_TICKER.has(t) || ok.has(t)) continue;
+    out.add(t);
+  }
+  return [...out];
+}

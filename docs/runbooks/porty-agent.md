@@ -130,3 +130,45 @@ deno check porty-episode/index.ts
 deno test --allow-net --allow-env --allow-read tests/porty_episode_test.ts   # puros: sin Supabase
 tools/verify/sql-tests.sh                                                      # con Supabase local: porty_episodes_db_test.sql
 ```
+
+---
+
+# F4a: pedidos agendados (`porty-agent`) y gobierno de avisos (F7b-2)
+
+Contrato para la app: `docs/superpowers/specs/2026-12-09-porty-agenda-contrato.md`. Todo va detrás del flag `porty_followups` (0 %).
+
+## Piezas
+
+| Qué | Dónde |
+|---|---|
+| Gobierno (topes de push, prefs `porty_followup`/`porty_heartbeat`, kinds, `push_dispatch_context`) | `supabase/migrations/20261209100500_porty_agent_governance.sql` |
+| Agenda (tablas, trigger, RPCs, crons, retención) | `supabase/migrations/20261209100600_porty_agenda.sql` |
+| Runner | `supabase/functions/porty-agent/{index,handler,checks,deliver,store}.ts` |
+| Plantillas, prompt del detalle | `_shared/porty_agent/{templates,prompts}.ts` |
+| Push | `notify-dispatch/{kinds,templates,dispatch,store,porty_recheck}.ts` |
+| Tests | `tests/porty_agent_test.ts`, `tests/porty_agent_templates_test.ts`, `tests/notify_dispatch_test.ts`, `supabase/tests/porty_agenda_db_test.sql`, `porty_agent_governance_db_test.sql` |
+
+## Cómo corre
+
+- `porty-agent-tick` (cada 15 min) y `porty-agent-daily` (04:30 UTC) llaman a `porty-agent` con `x-cron-secret`. No llaman a nada mientras `porty_followups` esté en 0 % para todos.
+- `tick`: `agent_claim_due` (lease 5 min, 3 intentos con espera lease x 3^n, recurrentes con más de 24 h de atraso se saltean) -> plan -> guardas -> datos y cotizaciones -> texto de plantilla + compliance -> detalle del modelo (solo con presupuesto, nunca en reintentos ni `reminder`) -> `agent_deliver` (mensaje + push atómico e idempotente) -> `agent_finish_run`.
+- `daily`: resultados nuevos en la SEC para pedidos `on_event` (8-K ítem 2.02, solo emisores locales).
+- El texto del aviso es de plantilla (H14); el modelo solo redacta el "detalle" dentro de la app, con números y tickers acotados a los datos no privados. Los montos privados nunca salen hacia OpenAI.
+- Push: tope diario `agent_followup_push_per_day` (3), semanal de heartbeat 1/2/3; `notify-dispatch` vuelve a pasar el filtro (`skip compliance_block`), mira el interruptor (`skip agent_push_off`) y el tope semanal (`skip weekly_budget`).
+
+## Interruptores (los mueve el usuario)
+
+- Cortar todo el fondo: guarda `enabled: false` (ver sección de interruptores arriba). `push: false` deja solo la bandeja. `model_calls: false` deja solo plantillas.
+- Apagar pedidos: `update app_config set value = '{"percent": 0, "users": []}' where key = 'porty_followups'` (no se crean ni corren; los existentes quedan).
+
+## Deploy (solo con OK del usuario)
+
+`supabase db push` (dos migraciones nuevas), `supabase functions deploy porty-agent` y `notify-dispatch`. Secrets: `CRON_SECRET`, `OPENAI_API_KEY`, `FCM_SERVICE_ACCOUNT` (ya existen los dos últimos). `[functions.porty-agent] verify_jwt = false` ya está en `config.toml`.
+
+## Retención
+
+`porty_messages_purge()` (cron 06:31 UTC): mensajes 30 días después de vencer; pedidos terminados, cancelados o fallidos 180 días (decisión del backend, a confirmar con compliance).
+
+## Verificación local
+
+`cd supabase/functions && SERVICE_ROLE_KEY=dummy ANON_KEY=dummy deno test --allow-net --allow-env --allow-read tests/porty_agent_test.ts tests/porty_agent_templates_test.ts tests/notify_dispatch_test.ts`; los SQL en PGlite (no hay Docker).

@@ -1,0 +1,172 @@
+# Contrato para la app: agenda de Porty (F4a) y bandeja de mensajes
+
+**Fecha:** 2026-12-09 · **Autor:** porty-backend-dev · **Para:** `porty-flutter-dev` y `porty-assistant-dev`.
+**Spec madre:** `docs/superpowers/specs/2026-12-09-porty-agente-base.md` (F4a, F7b). Esto es lo que el backend publica; si algo choca con la spec, **manda este documento** (los desvíos están al final).
+**Estado:** el backend todavía no está desplegado ni migrado en remoto. Todo va detrás del flag `porty_followups` (en 0 %): con el flag apagado el alta falla con `porty_followups_disabled` y el runner no corre.
+
+La app **nunca** llama a la función `porty-agent` (es solo cron). Todo pasa por tablas, una vista y RPCs de Supabase con el JWT del usuario.
+
+## 1. Reglas generales
+
+- **Fechas:** la app no escribe `next_run_at`, `status`, contadores ni timestamps de entrega. Los calcula el servidor. La app solo manda lo que el usuario eligió (día, hora local, fecha de un pedido único).
+- **Zona horaria:** el servidor usa `porty_agent_settings.timezone` (la app ya la actualiza al abrir). Si el usuario no tiene fila de ajustes, usa `p.timezone` del alta (zona IANA válida). Una zona inválida falla con `porty_schedule_invalid` / `invalid_timezone`. La zona queda fija en el pedido al crearlo.
+- **Día de la semana:** `weekday` es `0 = domingo … 6 = sábado` (igual que `extract(dow)`); lunes = 1. `monthday` va de 1 a 28.
+- **Hora:** `local_time` en `"HH:MM"` al escribir; al leer, Postgres devuelve `"HH:MM:SS"`. Hora local del pedido, minutos libres.
+- **Idioma:** `language` (`es` | `en`) es el idioma del pedido y de los mensajes que genere. La app manda `AppLanguage.code`.
+- **Contar pedidos:** el tope es por pedidos `status = 'active'` (los pausados, terminados, cancelados y fallidos no cuentan). Tope por plan: Free 1, Premium 10, Gold 30 (`plan_limits.agent_schedules`, manda el servidor).
+- **Marca de IA (H16):** todo mensaje de `porty_inbox` se muestra con "Escrito por Porty (IA)". Lo pone la app.
+
+## 2. Errores tipados de las RPCs
+
+Todas las RPCs y triggers cortan con `errcode P0001` (PostgREST: HTTP 400). La app distingue por `error.message` (igual que `alert_limit_reached`). Datos extra van en `error.details` como JSON de texto y/o `error.hint`.
+
+| `message` | `details` / `hint` | Falla tipada sugerida | Cuándo |
+|---|---|---|---|
+| `porty_followups_disabled` | | `disabled` | flag `porty_followups` apagado para este usuario |
+| `porty_schedule_limit_reached` | `details = {"limit": 10}` | `limitReached(limit)` -> paywall `followupLimit` | ya tiene el tope de pedidos activos de su plan (al crear y al reanudar) |
+| `porty_schedule_plan_locked` | `details = {"required_plan": "gold"}` | `locked(requiredPlan)` | la plantilla pide un plan que no tiene |
+| `porty_schedule_invalid` | `hint = <reason>` | `invalid(reason)` | datos inválidos (ver razones abajo) |
+| `porty_schedule_not_found` | | `notFound` | el id no existe o no es del usuario |
+| `porty_message_not_found` | | `notFound` | idem para mensajes |
+| `porty_message_invalid_action` | | bug de la app | acción de `porty_message_mark` desconocida |
+| `not_authenticated` | | sesión vencida | sin JWT de usuario |
+
+`reason` de `porty_schedule_invalid`: `invalid_template`, `invalid_cadence`, `title_required`, `title_too_long`, `note_too_long`, `invalid_time`, `invalid_weekday`, `invalid_monthday`, `invalid_cadence_fields` (campos que no corresponden a la cadencia), `past_date` (pedido único en el pasado), `ticker_required`, `too_many_tickers` (máx. 5; `on_event` exige exactamente 1), `invalid_ticker`, `goal_required`, `goal_not_found`, `invalid_event`, `invalid_timezone`, `invalid_params`, `invalid_status` (transición no permitida, p. ej. reanudar un pedido terminado), `invalid_action`.
+
+Mapeo a los resultados de `propose_followup` (spec F4a): `porty_followups_disabled` -> `failed` + `reason: not_available`; `limit_reached` + `limit`; `locked` + `required_plan`; `invalid` + `reason`. `needs_input` lo decide la app antes de llamar (faltan campos).
+
+## 3. `porty_schedules` (pedidos agendados)
+
+Lectura: `select` directo (RLS: solo los propios). Borrado: `delete` directo (RLS propio). **Insert y update directos están revocados** (columnas internas): se escribe por RPC.
+
+| Columna | Tipo | Notas |
+|---|---|---|
+| `id` | uuid | |
+| `user_id` | uuid | |
+| `template` | text | `reminder` · `weekly_recap` · `earnings_recap` · `goal_check` · `plan_check` · `ticker_check` |
+| `title` | text | 1 a 80, lo ve el usuario |
+| `note` | text | hasta 280 |
+| `params` | jsonb | `{"tickers": ["NVDA"], "goal_id": "<uuid>"|null}` (tickers en mayúsculas, hasta 5) |
+| `cadence` | text | `once` · `daily` · `weekly` · `monthly` · `on_event` |
+| `weekday` | int? | solo `weekly` |
+| `monthday` | int? | solo `monthly` |
+| `local_time` | time | hora local |
+| `run_on` | date? | solo `once` |
+| `event` | text? | solo `on_event`: `earnings_release` |
+| `timezone` | text | IANA, fija |
+| `language` | text | `es` · `en` |
+| `next_run_at` | timestamptz? | próxima ejecución (UTC); null si `on_event` o terminado |
+| `ends_on` | date? | reservado (no se usa todavía) |
+| `status` | text | `active` · `paused` · `done` · `cancelled` · `failed` |
+| `status_reason` | text? | `user` · `plan` · `failures` |
+| `run_count` | int | |
+| `consecutive_failures` | int | con 3 seguidas pasa a `failed` |
+| `last_run_at` | timestamptz? | |
+| `source` | text | `chat` · `user` |
+| `created_at`, `updated_at` | timestamptz | |
+
+Plantillas y requisitos (el servidor los valida; la app los usa para `needs_input`):
+
+| `template` | Plan mínimo | Requiere |
+|---|---|---|
+| `reminder` | free | nada (el texto es `title` + `note`) |
+| `weekly_recap` | free | cadencia `weekly` o `monthly` o `daily` |
+| `goal_check` | premium | `goal_id` de una meta propia |
+| `plan_check` | premium | nada (usa su plan de cartera) |
+| `ticker_check` | premium | 1 a 5 tickers |
+| `earnings_recap` | gold | exactamente 1 ticker; cadencia `on_event` + `event = earnings_release` |
+
+Si el plan baja, el servidor pasa el pedido a `paused` con `status_reason = 'plan'`. Reanudar con un plan que no alcanza falla con `porty_schedule_plan_locked`.
+
+### RPC `porty_schedule_create(p jsonb) returns porty_schedules`
+
+`authenticated`. Devuelve la fila creada (un objeto, columnas de arriba).
+
+```json
+{
+  "template": "weekly_recap",
+  "title": "Cómo cerró tu semana",
+  "note": "Resumen de los lunes",
+  "tickers": ["NVDA"],
+  "goal_id": null,
+  "cadence": "weekly",
+  "weekday": 1,
+  "monthday": null,
+  "local_time": "09:00",
+  "run_on": null,
+  "event": null,
+  "language": "es",
+  "timezone": "America/Argentina/Buenos_Aires",
+  "source": "chat"
+}
+```
+
+Obligatorios: `template`, `title`, `cadence`. `timezone` es solo respaldo (si hay ajustes manda `porty_agent_settings.timezone`). `local_time` por defecto `09:00`; `language` por defecto `es`; `source` por defecto `chat`.
+
+### RPC `porty_schedule_update(p_id uuid, p jsonb) returns porty_schedules`
+
+Solo cambian `title`, `note`, `local_time`, `weekday`, `monthday`, `run_on` (los que apliquen a su cadencia). Para otra plantilla, cadencia o tickers: cancelar y crear. Recalcula `next_run_at`.
+
+### RPC `porty_schedule_set_status(p_id uuid, p_action text) returns porty_schedules`
+
+`p_action`: `pause` (de `active`), `resume` (de `paused` o `failed`; vuelve a chequear tope y plan; limpia `consecutive_failures`), `cancel` (desde cualquier estado menos `cancelled`; el pedido queda en la lista como cancelado). Otra cosa: `porty_schedule_invalid` / `invalid_action`; transición imposible: `invalid_status`. Pausa del usuario deja `status_reason = 'user'`.
+
+Borrar del todo: `from('porty_schedules').delete().eq('id', id)` (es el inverso de crear: `delete_schedule` del deshacer).
+
+## 4. Bandeja: `porty_messages` y vista `porty_inbox`
+
+Los mensajes los escribe solo el servidor (runner). El usuario los lee, los marca y los borra.
+
+**Lista de la bandeja:** vista `porty_inbox` (solo no descartados y no vencidos, sin leer o leídos, `order by created_at desc`; ordená en el cliente por `created_at desc`). `select ... from porty_inbox limit 20`. Sin leer = `read_at is null`.
+**Detalle por id (aunque esté descartado):** `from('porty_messages').select(...).eq('id', id)`.
+**Borrar:** `from('porty_messages').delete().eq('id', id)` (borrado real; para solo ocultarlo usar `dismiss`).
+
+| Columna | Tipo | Notas |
+|---|---|---|
+| `id` | uuid | |
+| `kind` | text | `followup` hoy; `heartbeat` y `dream_note` más adelante |
+| `title` | text | 1 a 80 |
+| `body` | text | 1 a 600 |
+| `question` | text? | texto de la pregunta cerrada, en el idioma del mensaje (ej. "¿Querés ver qué pasó?") |
+| `detail` | text? | detalle que se ve dentro de la app: lo redacta el modelo (validado) o es la nota del usuario en un recordatorio; el push nunca lo lleva. El `body` es de plantilla (H14) |
+| `question_key` | text? | `q_see_what_happened` · `q_see_details` · `q_see_goal_impact` · `q_review_with_porty` (clave estable para analítica). **El modelo no escribe preguntas** (S11): vienen de lista cerrada |
+| `facts` | jsonb | evidencia de cada número: `[{"id":"f1","label":"NVDA price","value":142.3,"unit":"usd","as_of":"2026-12-09","source":"yahoo","private":false,"ticker":"NVDA"}]` |
+| `chips` | jsonb | `[]` en F4a (reservado para los chips de F3) |
+| `language` | text | `es` · `en` |
+| `schedule_id` | uuid? | el pedido que lo originó (null si se borró) |
+| `created_at` | timestamptz | |
+| `read_at`, `dismissed_at` | timestamptz? | los escribe `porty_message_mark` |
+| `feedback` | text? | `useful` · `not_useful` |
+| `expires_at` | timestamptz | 14 días desde que se crea |
+
+"Preguntale a Porty" abre el chat con `question` solo si el mensaje la trae **y la app la manda como un turno normal** (consume una consulta y lo muestra, como cualquier `ask`). `run_id` no es legible desde la app.
+
+### RPC `porty_message_mark(p_id uuid, p_action text) returns void`
+
+`authenticated`. `p_action`: `read` | `dismiss` | `useful` | `not_useful` (`useful`/`not_useful` también marcan leído; se puede cambiar de opinión). Mensaje ajeno o inexistente: `porty_message_not_found`. Acción inválida: `porty_message_invalid_action`.
+
+## 5. Preferencias de aviso (push)
+
+- `notification_preferences.porty_followup boolean` (default **true**): avisos de pedidos que el usuario hizo. Los edita la app con el upsert de siempre de `notification_preferences`.
+- `notification_preferences.porty_heartbeat boolean` (default **false**, opt-in): avisos que Porty decide solo (F4b; la columna ya existe).
+- `porty_agent_settings.proactive_push` y `heartbeat_enabled` (default false) siguen siendo los opt-in del heartbeat (F4b). **Los push de pedidos del usuario no los necesitan**: solo `porty_followup`, el interruptor general de notificaciones y que haya un dispositivo registrado.
+- Tope de push de pedidos: `plan_limits.agent_followup_push_per_day` (3 por 24 h móviles). Lo que pasa el tope va solo a la bandeja (el mensaje sigue creándose). Tope de avisos proactivos por semana: Free 1, Premium 2, Gold 3.
+
+**Contenido del push:** sin montos ni cantidades del usuario, sin URLs ni ofertas (H15). El cuerpo sale de una plantilla del servidor.
+**Ruta al tocarlo:** `kind = porty_followup`, `route = porty_message`, `message_id = <uuid>` (llega en el `data` del FCM junto con `log_id`). Abrir el detalle de `porty_messages` por ese id y llamar `porty_message_mark(id, 'read')`. Canal Android: `reports`.
+
+## 6. Qué hace el servidor (para entender lo que ve la app)
+
+1. Cada 15 min el runner toma los pedidos con `next_run_at <= now()` y avanza `next_run_at` en la misma transacción (un pedido trabado no frena el siguiente). Recurrentes que llegan con más de 24 h de atraso se saltean (no se acumulan).
+2. `reminder` nunca usa modelo. El resto, a lo sumo una llamada sin tools con tope de gasto por plan; si no hay presupuesto o falla la validación, sale una plantilla determinista. **Un pedido del usuario nunca se pierde en silencio.**
+3. Siempre crea el mensaje en la bandeja; el push es opcional (ver 5).
+4. Tres fallas seguidas: el pedido pasa a `failed` (`status_reason = failures`) y llega un mensaje determinista "No pude completar ..." (sin push). Se reintenta desde la pantalla con `resume`.
+5. `on_event` (resultados): lo evalúa el job diario contra la SEC (8-K ítem 2.02); solo para emisores locales de EE.UU.
+
+## 7. Desvíos respecto de la spec (decisiones del backend)
+
+1. **Escritura por RPC, no por insert/update directo** en `porty_schedules`: una columna `status`/`next_run_at`/`run_count` escrita por el cliente rompería el tope y la idempotencia. El borrado sí es directo.
+2. **`porty_followup` no exige `proactive_push`** (la spec lo pedía en el paso 6): el pedido lo hizo el usuario (transaccional, revisión legal H15). `proactive_push` queda para el heartbeat.
+3. **Columnas nuevas** que la spec no listaba: `porty_schedules.language`; `porty_messages.language`, `question_key`, `schedule_id`. `porty_messages.question` ya no lo escribe el modelo.
+4. **Vista `porty_inbox`** (no estaba): la app no puede filtrar por `expires_at > now()` sin su propio reloj.
+5. Las preferencias `porty_followup`/`porty_heartbeat` y los `kind` del outbox entran en la migración de gobierno (`20261209100500_porty_agent_governance.sql`), no en la de agenda: el despacho las necesita antes.

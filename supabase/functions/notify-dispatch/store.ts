@@ -33,6 +33,10 @@ export type Prefs = {
   /// Opcional: una base sin la migración del resumen de la mañana no la
   /// tiene (y sin dato, se manda).
   morning_brief?: boolean;
+  /// Opcionales por lo mismo. `porty_followup` (pedidos del usuario) sin dato
+  /// se manda; `porty_heartbeat` (lo que Porty decide solo) sin dato NO: opt-in.
+  porty_followup?: boolean;
+  porty_heartbeat?: boolean;
   big_move_sensitivity: "low" | "normal" | "high";
   quiet_start: string;
   quiet_end: string;
@@ -45,6 +49,11 @@ export type UserContext = {
   /// Del más reciente al más viejo (la zona del primero manda).
   devices: Device[];
   automaticLast24h: number;
+  /// Avisos de heartbeat enviados en 7 días móviles y tope semanal del plan
+  /// (`plan_limits.agent_proactive_push_per_week`). Sin dato (base sin la
+  /// migración de gobierno): tope 0, o sea no se manda (falla cerrado).
+  portyHeartbeat7d: number;
+  portyHeartbeatCap: number;
 };
 
 export type PushConfig = {
@@ -62,6 +71,9 @@ export interface DispatchStore {
   beginLog(outboxId: number): Promise<number>;
   complete(outboxId: number, logId: number, deviceCount: number): Promise<void>;
   deleteDevices(ids: string[]): Promise<void>;
+  /// ¿El agente de fondo puede mandar push? (`agent_guard`: interruptor
+  /// general y `push`). Falla cerrado: si no se puede leer, false.
+  agentPushAllowed(): Promise<boolean>;
 }
 
 export function readPushConfig(value: unknown): PushConfig {
@@ -100,6 +112,8 @@ export function supabaseDispatchStore(db: SupabaseClient): DispatchStore {
           prefs: r.prefs as Prefs,
           devices: (r.devices as Device[]) ?? [],
           automaticLast24h: (r.automatic_last_24h as number) ?? 0,
+          portyHeartbeat7d: (r.porty_heartbeat_7d as number) ?? 0,
+          portyHeartbeatCap: (r.porty_heartbeat_cap as number) ?? 0,
         });
       }
       return out;
@@ -130,6 +144,16 @@ export function supabaseDispatchStore(db: SupabaseClient): DispatchStore {
       if (ids.length === 0) return;
       const { error } = await db.from("push_devices").delete().in("id", ids);
       fail("deleteDevices", error);
+    },
+    async agentPushAllowed() {
+      try {
+        const { data, error } = await db.rpc("agent_guard");
+        if (error || !data || typeof data !== "object") return false;
+        const g = data as Record<string, unknown>;
+        return g.enabled === true && g.push === true;
+      } catch {
+        return false;
+      }
     },
   };
 }
