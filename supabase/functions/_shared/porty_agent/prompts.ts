@@ -9,7 +9,7 @@
 // Cada cambio al texto sube EPISODE_PROMPT_VERSION (se guarda en
 // `porty_episodes.prompt_version`).
 
-export const EPISODE_PROMPT_VERSION = 1;
+export const EPISODE_PROMPT_VERSION = 2;
 
 export type EpisodeLanguage = "es" | "en";
 
@@ -42,6 +42,7 @@ export function episodeSystemPrompt(lang: EpisodeLanguage): string {
     "5. No urgency, no hype, no emojis, no exclamation marks, no promotional text.",
     "6. Placeholders such as [email] or [phone] mean data was removed: do not mention them.",
     "7. If the conversation has nothing worth remembering, write one neutral sentence about the topic.",
+    "8. Never create an open loop about simulating, adding, buying or selling a holding. You may say in the summary that the user asked how their portfolio would look with a ticker, and nothing more.",
   ].join("\n");
 }
 

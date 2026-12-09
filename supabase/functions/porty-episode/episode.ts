@@ -3,7 +3,7 @@
 // determinista. Las reglas de contenido (S4, H8, H9) viven en
 // `_shared/porty_agent/compliance.ts`; acá solo se las aplica.
 
-import { checkEpisodeText, type Lang, reasonFor } from "../_shared/porty_agent/compliance.ts";
+import { checkEpisodeText, type Lang, normalize, reasonFor } from "../_shared/porty_agent/compliance.ts";
 import { numbersIn, unbackedNumbers } from "../_shared/porty_agent/numbers.ts";
 import { scrubPii } from "../_shared/porty_agent/pii.ts";
 
@@ -236,6 +236,16 @@ export type ValidModel = {
 
 const LOOP_KINDS: LoopKind[] = ["question", "decision", "task"];
 
+/// Ola 3a (B3): un pendiente sobre simular, sumar, comprar o vender una
+/// tenencia no se guarda nunca (T7: nada que empuje a operar vuelve al prompt).
+/// Se descarta el pendiente, no el episodio. Sobre texto normalizado (sin tildes).
+const TRADE_LOOP = new RegExp(
+  "(?<![a-z0-9])(?:simul\\w*|sum(?:ar|ando|arlo|arla|a|ame|e|emos)|compr(?:a|ar|ando|arlo|arla|e|es|o|amos)|" +
+    "vend(?:er|iendo|erlo|erla|e|o|amos)|vent(?:a|as)|buy\\w*|sell\\w*|add|adding|purchas\\w*|trim\\w*)(?![a-z0-9])",
+  "u",
+);
+export const isTradeLoop = (text: string): boolean => TRADE_LOOP.test(normalize(text));
+
 /// Valida lo que devolvió el modelo (largos, forma, datos personales, S4/H8/H9
 /// por compliance, números ⊆ lo que escribió el usuario, tickers). Cualquier
 /// falla → respaldo determinista (nunca se guarda a medias).
@@ -296,7 +306,11 @@ export function validateModel(
     }
   }
 
-  return { ok: true, summary, loops, tickers, resolved };
+  // Ola 3a: los pendientes de simular/sumar/comprar/vender se descartan (después
+  // de compliance, así un imperativo sigue bloqueando el episodio entero).
+  const kept = loops.filter((l) => !isTradeLoop(l.text)).map((l, i) => ({ ...l, id: `l${i + 1}` }));
+
+  return { ok: true, summary, loops: kept, tickers, resolved };
 }
 
 // ── Pendientes de la app y respaldo determinista ─────────────────────────────

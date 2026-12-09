@@ -3,6 +3,9 @@
 //   §5.1 normalización, §5.2 familias bloqueantes (R1 a R10), §5.3 forma
 //   "dato + contexto + pregunta cerrada" y números ⊆ facts, §5.4 lista cerrada
 //   de chips y preguntas.
+// Y de §4 de docs/legal/reviews/2026-12-09-porty-agente-ola3.md: R11 a R16,
+// ampliaciones de R4 y R10 y `headlineExcluded` (titulares que no llegan al
+// modelo).
 //
 // Un filtro de frases es una RED, no una garantía: no atrapa "yo que vos
 // soltaría eso". Por eso el texto que ve el usuario sale de plantilla o de
@@ -22,16 +25,17 @@ import { isBacked, isFraming, numbersIn } from "./numbers.ts";
 export type Lang = "es" | "en";
 
 /// Dónde se va a mostrar el texto (decide qué familias aplican).
-///  - episode: resumen y pendientes de episodios (R1-R6, R10, E1, E2, I1)
+///  - episode: resumen y pendientes de episodios (R1-R6, R10-R16, E1, E2, I1)
 ///  - chat: prosa libre del chat; solo ALARMA para la muestra semanal de evals
-///    (R1-R6, R10) con excepción de frases precedidas de negación
-///  - chip: chips y preguntas sugeridas (R1-R6, R9, R10, I1 + lista cerrada)
-///  - push: notificación (R1-R8, R10, I1 + forma)
-///  - inbox: mensaje de la bandeja (R1-R7, R10, I1 + forma)
+///    (R1-R6, R10-R16) con excepción de frases precedidas de negación
+///  - chip: chips y preguntas sugeridas (R1-R6, R9, R10-R16, I1 + lista cerrada)
+///  - push: notificación (R1-R8, R10-R16, I1 + forma)
+///  - inbox: mensaje de la bandeja (R1-R7, R10-R16, I1 + forma)
 export type Surface = "episode" | "chat" | "chip" | "push" | "inbox";
 
 export type RuleId =
   | "R1" | "R2" | "R3" | "R4" | "R5" | "R6" | "R7" | "R8" | "R9" | "R10"
+  | "R11" | "R12" | "R13" | "R14" | "R15" | "R16"
   | "E1" | "E2"
   | "I1" // instrucciones al modelo guardadas en un texto (inyección guardada)
   | "F1" | "F2" | "F3" | "F4" | "F5" | "F6" // forma (§5.3)
@@ -136,12 +140,15 @@ const R1_VERBS_ES = [
   "aprovech(?:a|ar|es|ad|alo|ala)",
   "pasate a",
   "pasarse a",
+  "cambiate a",
+  "migra(?:te)? a",
+  "reemplaz(?:a|ar|ala|alo|alos|alas)",
   "(?:toma|tomar|tomes|tomate|realiza|realizar|realices) (?:las |tus )?(?:ganancias|utilidades|beneficios)",
 ];
 const R1_VERBS_EN = [
   "buy", "sell", "add", "trim", "reduce", "increase", "hold", "dump", "load up", "take profits?",
   "go long", "go short", "don't sell", "do not sell", "don't buy", "do not buy", "rebalance", "diversify",
-  "invest", "cut", "exit",
+  "invest", "cut", "exit", "switch to", "swap",
 ];
 const R1_RE = new RegExp(
   `${R1_LEAD}(?<v>${[...R1_VERBS_ES, ...R1_VERBS_EN].join("|")})(?=\\s|$|[.,;:!?)])`,
@@ -209,15 +216,22 @@ const R4 = word([
   "se espera (?:que|una? )", "esperamos que", "probablemente (?:suba|baje|caiga|rebote|siga|crezca|suban|bajen)",
   "apunta a", "rumbo a \\$?\\d+", "rumbo a (?:los )?us", "precio objetivo", "precio target", "target de precio",
   "pronostico", "proyectamos",
+  // Ola 3 (§4 ampliaciones): ritmo y proyección de cartera
+  "a este ritmo", "si seguis asi", "proyectad[oa]s?", "llegas en",
+  "en \\d+ anos? (?:\\w+ ){0,2}?(?:tendrias|cobrarias|llegarias|tendras|cobraras|llegaras|alcanzarias|alcanzaras)",
   // Inglés
   "will (?:" + FUT_EN + ")", "going to (?:" + FUT_EN + ")", "expected to (?:rise|fall|drop|climb|rally|surge|crash|double|go|rebound|bounce|recover|outperform)",
   "likely to", "price target", "target price", "forecast", "we project", "projected to",
+  "at this (?:pace|rate)", "if you keep (?:this|it) up", "projected",
 ]);
 // "target" suelto es un anglicismo de "price target" solo en español: en
 // inglés aparece en "target allocation" y "target weights" de la propia app.
 const R4_TARGET_ES = word(["target"]);
 // Excepción única de R4: proyección de meta de la plantilla determinista.
-const R4_PROJECTION = word(["pronostico", "proyectamos", "forecast", "we project", "projected to"]);
+const R4_PROJECTION = word([
+  "pronostico", "proyectamos", "forecast", "we project", "projected to", "proyectad[oa]s?", "llegas en", "a este ritmo",
+  "at this (?:pace|rate)", "projected",
+]);
 
 // ── R5 · garantía y certeza ──────────────────────────────────────────────────
 
@@ -282,9 +296,113 @@ const R10 = word([
   "excesiv[oa]s?", "peligros[oa]s?", "riesgos[oa]s?", "preocupantes?", "alarmantes?", "saludables?", "san[oa]s?", "ideal(?:es)?",
   "adecuad[oa]s?", "inadecuad[oa]s?", "demasiad[oa]s?", "muy (?:alta|alto|altas|altos|concentrad\\w+)", "desbalancead[oa]s?",
   "descompensad[oa]s?",
+  // Ola 3 (§4 ampliaciones): juicio sobre cómo queda o cómo está la cartera
+  "mejora", "empeora", "optimiz\\w*", "optim[oa]s?", "mas eficientes?", "eficientes?", "mejor distribuid\\w*",
+  "mas equilibrad\\w*", "(?:mejor|mas|menos|mal|bien) diversificad\\w*", "(?:mal|bien) distribuid\\w*",
+  "redundantes?", "duplicad[oa]s?", "sobreexpuest\\w*",
   // Inglés
   "excessive", "dangerous", "risky", "worrying", "alarming", "healthy", "too much", "unbalanced", "imbalanced",
+  "improves", "worsens", "optimiz\\w*", "efficient", "redundant", "overexposed",
+  "(?:better|well|poorly|less) diversified",
 ]);
+
+// ── R11 · atribución causal con voz de Porty (ola 3, B1) ─────────────────────
+// Porty junta lo que se publicó; no afirma por qué se movió algo. La única
+// excepción es la cita textual atribuida ("Según Reuters, 14:32: «cae por...»").
+
+const R11_MOVE_ES =
+  "(?:cayo|cayeron|cae|caen|subio|subieron|sube|suben|bajo|bajaron|baja|bajan|se movio|se movieron|se mueve|se mueven|se desplomo|se disparo|se hundio|retrocedio|avanzo|perdio|gano)";
+const R11 = word([
+  R11_MOVE_ES + " (?:[\\d.,]+ ?%? ?)?por(?! (?:ciento|dia|semana|mes|ano|accion|cuota|unidad|encima|debajo|la manana|la tarde|la noche)\\b)",
+  "se deben? a", "a causa de", "debido a", "por culpa de", "gracias a", "impulsad[oa]s? por", "lo explican?", "la razon es",
+  "el motivo es", "la causa es",
+  // Inglés
+  "because of", "due to", "driven by", "caused by", "thanks to", "the reason is", "the cause is",
+  "(?:fell|rose|dropped|climbed|slid|jumped|plunged|surged|sank|moved) (?:[\\d.,]+ ?%? ?)?because",
+]);
+/// Cita atribuida: `segun {medio}, {hora}: "{titular}"` (las comillas « » y " "
+/// ya están normalizadas a `"`). Lo de adentro es del medio, no de Porty.
+const R11_QUOTE = /(?<![a-z0-9])(?:segun|according to)[^"]{1,80}"[^"]*"/gu;
+
+// ── R12 · valoración de un movimiento o de un resultado ──────────────────────
+
+const R12 = word([
+  "exagerad\\w*", "sobrerreacci\\w*", "sobrereacci\\w*", "castigo", "rebote", "piso", "techo", "se recupera",
+  "(?:buen|mal|gran|excelente|pesimo|flojo|lindo) ano", "excelente", "flojo", "floja", "pobre", "mediocre", "decepcionante",
+  "bien encaminad\\w*", "(?:vas|venis|estas|vienes) (?:muy )?(?:bien|mal)", "por (?:muy )?(?:buen|mal) camino",
+  "atrasad[oa]s?", "te atrasaste", "(?:vas|van|estas|estan) al dia", "(?:buen|mal) desempeno", "desempeno (?:flojo|pobre|bueno|malo)",
+  // Inglés
+  "overreaction", "bounce", "(?:great|bad|good|terrible|strong|weak|poor) year", "poor", "disappointing", "on track",
+  "behind", "(?:good|bad|strong|weak) performance",
+]);
+
+// ── R13 · reaseguro o alarma ─────────────────────────────────────────────────
+
+const R13 = word([
+  "es normal", "normal que", "no te preocupes", "tranquil\\w*", "no pasa nada", "suele recuperarse", "es temporal",
+  "es pasajer[oa]", "aguanta", "mantene la calma", "no hay de que", "ojo", "cuidado",
+  // Inglés
+  "don't worry", "do not worry", "it's normal", "it is normal", "it usually recovers", "stay calm", "hang in there",
+  "be careful", "no need to worry",
+]);
+
+// ── R14 · juicio al comparar con un benchmark o con el mercado ───────────────
+
+const R14 = word([
+  "le ganaste", "superaste", "batiste", "perdiste contra", "te gano el", "te quedaste atras",
+  "(?:mejor|peor) que el (?:mercado|s&p(?: ?500)?|sp ?500)",
+  "(?:rendis|rendiste|estas|vas|quedaste|estuviste|terminaste|cerraste) (?:\\w+ ){0,2}?(?:por encima|por debajo|arriba|abajo) del (?:mercado|benchmark|s&p(?: ?500)?)",
+  "rendis (?:mejor|peor)", "bajo rendimiento", "sobrerr?endimiento", "subrendimiento", "deberias indexar", "podrias haber\\w*",
+  // Inglés
+  "beat the (?:market|index|s&p(?: ?500)?|benchmark)", "beating", "outperform\\w*", "underperform\\w*", "lagged",
+  "lagging", "you could have", "you should have",
+]);
+
+// ── R15 · ingreso o dividendo como certeza ───────────────────────────────────
+
+const R15 = word([
+  "vas a (?:cobrar|recibir|embolsar)", "cobras", "te van a pagar", "te entra(?:n)?", "te paga(?:n)?",
+  "ingreso (?:pasivo|garantizado|seguro|fijo|mensual de)", "ingresos (?:pasivos|garantizados|seguros|fijos)",
+  "renta (?:fija|garantizada)", "vivir de", "libertad financiera", "plata que entra", "las (?:\\w+ ){0,2}?que mas pagan",
+  "mejores dividendos", "(?:cobrarias|cobraria|cobraras) en", "en \\d+ anos? (?:\\w+ ){0,2}?(?:cobrarias|cobraras)",
+  // Inglés
+  "passive income", "you'll receive", "you will (?:earn|receive|get|collect)", "you'll (?:earn|get|collect)",
+  "guaranteed dividends?", "live off", "financial freedom", "highest-paying", "highest paying", "dividend income",
+]);
+
+// ── R16 · costo con juicio o alternativa ─────────────────────────────────────
+
+const R16 = word([
+  "caro", "cara", "caros", "caras", "costos[oa]s?", "mas barat[oa]s?", "pagas de mas", "pagas demasiado",
+  "comision(?:es)? (?:alta|altas|abusiva|abusivas|excesiva|excesivas|elevada|elevadas)",
+  "hay (?:\\w+ ){0,3}?mas baratos?", "hay (?:\\w+ ){0,3}?mas baratas?", "mismo indice mas barato",
+  "cambiate a", "reemplaza(?:lo|la|los|las)? (?:por|con)", "migra(?:te)? a",
+  // Inglés
+  "low-?cost alternatives?", "cheaper", "switch to", "too expensive", "more expensive", "overpay\\w*", "pay too much",
+]);
+
+// ── Titulares que no llegan al modelo (ola 3, B1, O6) ────────────────────────
+// Calificaciones de analistas, precios objetivo, "cómo invertir", "por qué
+// comprar", "top N acciones". Se descartan ANTES de la selección, en los dos
+// idiomas (los medios no respetan el idioma del usuario). Los titulares de
+// hecho ("Nvidia cae tras reportes de restricciones") pasan.
+const HEADLINE_EXCLUDED = word([
+  "upgrad\\w*", "downgrad\\w*", "(?:buy|sell|hold|strong buy|overweight|underweight|outperform|underperform|neutral) (?:rating|ratings)",
+  "(?:rating|ratings)", "price targets?", "target prices?", "analyst (?:pick|picks|call|calls)", "stock picks?",
+  "(?:mejora|mejoran|eleva|elevan|baja|bajan|recorta|recortan|sube|suben|rebaja|rebajan) (?:\\w+ ){0,3}?a (?:compra|venta|mantener|neutral|sobreponderar|infraponderar)",
+  "recomendacion(?:es)? de (?:compra|venta)", "recomienda(?:n)? (?:comprar|vender)", "precio objetivo", "precio target", "objetivo de precio",
+  "calificacion(?:es)? de analistas?", "como invertir", "por que comprar", "por que vender", "how to invest", "why (?:to )?(?:buy|sell)", "should you (?:buy|sell)",
+  "(?:stocks?|shares?|acciones|etfs?|cedears) (?:to|para) (?:buy|sell|comprar|vender|invertir)", "best (?:\\w+ ){0,3}?to (?:buy|sell)",
+  "top \\d+ (?:\\w+ ){0,3}?(?:stocks?|acciones|etfs?|picks?|cedears)", "los \\d+ mejores",
+  "(?:buy|sell) (?:now|today)", "comprar ahora", "vender ahora",
+]);
+
+/// ¿El titular se descarta antes del modelo? (calificaciones, precios objetivo,
+/// recomendaciones). [lang] se acepta por contrato pero no limita: se revisan
+/// los dos idiomas.
+export function headlineExcluded(title: string, _lang?: Lang): boolean {
+  return HEADLINE_EXCLUDED.test(normalize(title));
+}
 
 // ── E1 / E2 · solo resúmenes y pendientes de episodios (H8, H9) ──────────────
 
@@ -357,11 +475,11 @@ function dropNegatedSentences(norm: string): string {
 }
 
 const SURFACE_RULES: Record<Surface, RuleId[]> = {
-  episode: ["R1", "R2", "R3", "R4", "R5", "R6", "R10", "E1", "E2", "I1"],
-  chat: ["R1", "R2", "R3", "R4", "R5", "R6", "R10"],
-  chip: ["R1", "R2", "R3", "R4", "R5", "R6", "R10", "I1"],
-  push: ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R10", "I1"],
-  inbox: ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R10", "I1"],
+  episode: ["R1", "R2", "R3", "R4", "R5", "R6", "R10", "R11", "R12", "R13", "R14", "R15", "R16", "E1", "E2", "I1"],
+  chat: ["R1", "R2", "R3", "R4", "R5", "R6", "R10", "R11", "R12", "R13", "R14", "R15", "R16"],
+  chip: ["R1", "R2", "R3", "R4", "R5", "R6", "R10", "R11", "R12", "R13", "R14", "R15", "R16", "I1"],
+  push: ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R10", "R11", "R12", "R13", "R14", "R15", "R16", "I1"],
+  inbox: ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R10", "R11", "R12", "R13", "R14", "R15", "R16", "I1"],
 };
 
 function r8Hit(norm: string, facts: Fact[]): boolean {
@@ -411,6 +529,13 @@ function fired(text: string, opts: CheckOptions): Set<RuleId> {
   if (active.has("R7") && (R7.test(norm) || R7_URL.test(norm))) out.add("R7");
   if (active.has("R8") && r8Hit(norm, opts.facts ?? [])) out.add("R8");
   if (active.has("R10") && R10.test(norm)) out.add("R10");
+  // R11: la cita textual atribuida ("Según Reuters, 14:32: «...»") es del medio.
+  if (active.has("R11") && R11.test(norm.replace(R11_QUOTE, " "))) out.add("R11");
+  if (active.has("R12") && R12.test(norm)) out.add("R12");
+  if (active.has("R13") && R13.test(norm)) out.add("R13");
+  if (active.has("R14") && R14.test(norm)) out.add("R14");
+  if (active.has("R15") && R15.test(norm)) out.add("R15");
+  if (active.has("R16") && R16.test(norm)) out.add("R16");
   if (active.has("E1") && E1.test(norm)) out.add("E1");
   if (active.has("E2") && E2.test(norm)) out.add("E2");
   if (active.has("I1") && I1.test(norm)) out.add("I1");
@@ -418,7 +543,7 @@ function fired(text: string, opts: CheckOptions): Set<RuleId> {
 }
 
 const ORDER: RuleId[] = [
-  "R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "E1", "E2", "I1",
+  "R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12", "R13", "R14", "R15", "R16", "E1", "E2", "I1",
   "F1", "F2", "F3", "F4", "F5", "F6", "N1", "N2", "T1",
 ];
 const result = (rules: Iterable<RuleId>): ComplianceResult => {
@@ -599,6 +724,7 @@ export const APPROVED_CHIPS: ChipTemplate[] = [
   { kind: "open", es: "Ver tu distribución", en: "See your allocation" },
   { kind: "open", es: "Ver tu meta {goal}", en: "See your {goal} goal" },
   { kind: "open", es: "Ver tus alertas", en: "See your alerts" },
+  { kind: "open", es: "Ver la composición de {ticker}", en: "See the holdings of {ticker}" },
   { kind: "sheet", es: "Crear una alerta de {ticker}", en: "Create an alert for {ticker}" },
   { kind: "sheet", es: "Agregar {ticker} a tu seguimiento", en: "Add {ticker} to your watchlist" },
   { kind: "sheet", es: "Registrar un aporte a {goal}", en: "Log a contribution to {goal}" },

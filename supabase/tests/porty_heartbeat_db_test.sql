@@ -164,11 +164,11 @@ do $$
 declare n int;
 begin
   n := public.porty_watch_seed('00000000-0000-0000-0000-0000000d8002');
-  if n <> 4 then raise exception 'siembra: esperaba 4 (concentración, 1 meta, plan, alertas) y fueron %', n; end if;
+  if n <> 5 then raise exception 'siembra: esperaba 5 (concentración, big_move, 1 meta, plan, alertas) y fueron %', n; end if;
   if public.porty_watch_seed('00000000-0000-0000-0000-0000000d8002') <> 0 then raise exception 'la siembra no es idempotente'; end if;
   if (select count(*) from public.porty_watch_items
       where user_id = '00000000-0000-0000-0000-0000000d8002' and source = 'default'
-        and check_kind in ('concentration', 'goal_pace', 'plan_drift', 'alert_near')) <> 4 then
+        and check_kind in ('concentration', 'big_move', 'goal_pace', 'plan_drift', 'alert_near')) <> 5 then
     raise exception 'ítems sembrados mal';
   end if;
   if exists (select 1 from public.porty_watch_items where user_id = '00000000-0000-0000-0000-0000000d8002'
@@ -410,7 +410,7 @@ declare c jsonb;
 begin
   c := public.agent_heartbeat_context('00000000-0000-0000-0000-0000000d8002');
   if jsonb_array_length(c -> 'goals') <> 1 or jsonb_array_length(c -> 'alerts') <> 1
-     or jsonb_array_length(c -> 'items') <> 4 or c -> 'plan' is null or c -> 'holdings' is null then
+     or jsonb_array_length(c -> 'items') <> 5 or c -> 'plan' is null or c -> 'holdings' is null then
     raise exception 'contexto mal: %', c;
   end if;
   if (c -> 'alerts' -> 0 ->> 'symbol') <> 'AAPL' then raise exception 'alertas mal'; end if;

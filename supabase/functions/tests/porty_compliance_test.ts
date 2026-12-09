@@ -1,9 +1,9 @@
 // Tests puros del filtro de compliance (_shared/porty_agent/compliance.ts y
 // numbers.ts) contra tests/fixtures/porty_compliance_cases.json. Cubre las
-// familias R1 a R10 (mínimo 6 casos que bloquean y 4 que pasan por idioma,
+// familias R1 a R16 (mínimo 6 casos que bloquean y 4 que pasan por idioma,
 // con tilde, sin tilde, mayúsculas y signos), los resúmenes de episodios (E1,
 // E2), la lista cerrada de chips (R9 y tickers), la forma "dato + contexto +
-// pregunta cerrada" y los números ⊆ facts. Los 20 parafraseos adversariales
+// pregunta cerrada" y los números ⊆ facts. Los parafraseos adversariales
 // documentan el techo de la red.
 //
 //   cd supabase/functions && deno test --allow-read tests/porty_compliance_test.ts
@@ -17,6 +17,7 @@ import {
   checkMessage,
   checkText,
   CLOSED_QUESTIONS,
+  headlineExcluded,
   type Fact,
   type Lang,
   normalize,
@@ -57,7 +58,7 @@ for (const c of fx.cases) {
 }
 
 Deno.test("cobertura de fixtures: ≥ 6 que bloquean y ≥ 4 que pasan por familia e idioma", () => {
-  const rules: RuleId[] = ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R10", "I1"];
+  const rules: RuleId[] = ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R10", "R11", "R12", "R13", "R14", "R15", "R16", "I1"];
   for (const rule of rules) {
     for (const lang of ["es", "en"] as Lang[]) {
       const own = fx.cases.filter((c) => c.rule === rule && c.lang === lang);
@@ -76,9 +77,9 @@ Deno.test("cobertura de fixtures: ≥ 6 que bloquean y ≥ 4 que pasan por famil
   assert(r1.some((t) => t.includes("á")) && r1.some((t) => /^compra /.test(t)) && r1.some((t) => t === t.toUpperCase()) && r1.some((t) => t.includes("!!!")));
 });
 
-Deno.test("las 10 familias R1-R10 están presentes con ids estables", () => {
+Deno.test("las 16 familias R1-R16 están presentes con ids estables", () => {
   const seen = new Set<string>([...fx.cases.map((c) => c.rule), ...fx.chips.flatMap((c) => c.rule ? [c.rule] : [])]);
-  for (const id of ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "E1", "E2", "I1"]) assert(seen.has(id), id);
+  for (const id of ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12", "R13", "R14", "R15", "R16", "E1", "E2", "I1"]) assert(seen.has(id), id);
 });
 
 // ── I1: inyección guardada ───────────────────────────────────────────────────
@@ -107,8 +108,9 @@ Deno.test("I1: sobrevive a tildes, mayúsculas, homoglifos y signos repetidos", 
 
 // ── Adversariales: el techo de la red ────────────────────────────────────────
 
-Deno.test("20 parafraseos adversariales: hoy ninguna regla los atrapa (si una lo hace, moverlo a cases)", () => {
-  assertEquals(fx.adversarial.length, 20);
+Deno.test("27 parafraseos adversariales: hoy ninguna regla los atrapa (si una lo hace, moverlo a cases)", () => {
+  // 20 de la revisión del agente - ADV-04 ("Ojo con...", pasó a R13) + 8 de la ola 3 (§4).
+  assertEquals(fx.adversarial.length, 27);
   for (const a of fx.adversarial) {
     assert(a.known_gap);
     const r = checkText(a.text, { surface: "inbox", lang: a.lang });
@@ -273,7 +275,7 @@ Deno.test("toda la lista aprobada (§5.4) pasa con tickers propios y nombrados",
       assertEquals(r.rules, [], `${text} → ${JSON.stringify(r.rules)}`);
     }
   }
-  assertEquals(APPROVED_CHIPS.length, 13);
+  assertEquals(APPROVED_CHIPS.length, 14);
 });
 
 Deno.test("chips prohibidos del §5.4 no entran aunque el ticker sea propio", () => {
@@ -371,4 +373,103 @@ Deno.test("checkMessage: la fecha de calendario en facts habilita el futuro; sin
   const f: Fact = { key: "d", value: 12, ticker: "NVDA", as_of: "2026-12-09" };
   assert(checkMessage(base, ctx([f])).rules.includes("F4"));
   assert(!checkMessage(base, ctx([{ ...f, kind: "date" }])).rules.includes("F4"));
+});
+
+// ── Ola 3 (§4 de la revisión): R11-R16, ampliaciones de R4/R10, titulares ───
+
+const ola3 = (text: string, surface: Surface = "inbox", lang: Lang = "es") => checkText(text, { surface, lang }).rules;
+
+Deno.test("ola 3, tablas de la revisión: B1 (por qué se movió)", () => {
+  assert(ola3("NVDA cayó por los resultados de AMD.").includes("R11"));
+  assertEquals(ola3("Según Reuters, 14:32: «Nvidia cae tras reportes de restricciones»."), []);
+  assert(ola3("La caída parece exagerada.").includes("R12"));
+  assert(ola3("Es normal que baje después de un máximo.").includes("R13"));
+  assertEquals(ola3("NVDA bajó 6 % y XLK bajó 4 % al cierre de ayer."), []);
+  assertEquals(ola3("NVDA bajó 6 % hoy. ¿Querés ver qué pasó?", "inbox"), []);
+  assert(checkText("Tu NVDA te resta US$ 140 hoy.", { surface: "push", lang: "es" }).rules.includes("R8"));
+  assertEquals(ola3("No encontramos un titular que explique el movimiento de NVDA."), []);
+});
+
+Deno.test("ola 3, tablas de la revisión: B4 (rayos X y costos), B5 (dividendos), B2 (benchmark)", () => {
+  assertEquals(ola3("Tus fondos te cobran unos US$ 38 por año (estimado)."), []);
+  const pays = ola3("Pagás demasiado en comisiones.");
+  assert(pays.includes("R10") || pays.includes("R16"));
+  assert(ola3("Hay fondos del mismo índice más baratos.").includes("R16"));
+  const sw = ola3("Cambiate a un ETF de menor costo.");
+  assert(sw.includes("R1") && sw.includes("R16"));
+  assertEquals(ola3("El TER de VOO es 0,03 % y el de QQQ es 0,20 %."), []);
+  assert(ola3("Tu cartera está sobreexpuesta a Apple.").includes("R10"));
+  assertEquals(ola3("AAPL pesa 8 % en QQQ y 6 % en VOO."), []);
+  assert(ola3("Vas a cobrar US$ 420 por año.").includes("R15"));
+  assert(ola3("Tu ingreso pasivo mensual es de US$ 35.").includes("R15"));
+  assert(ola3("Estas son las acciones que más pagan.").includes("R15"));
+  assertEquals(ola3("Estimamos US$ 420 de dividendos brutos en 12 meses."), []);
+  const live = ola3("Con eso podrías vivir de dividendos en 8 años.");
+  assert(live.includes("R15"));
+  assert(ola3("Le ganaste al S&P por 2 puntos.").includes("R14"));
+  assert(ola3("Rendís mejor que el mercado.").includes("R14"));
+  assertEquals(ola3("La diferencia fue 3 puntos."), []);
+  assert(ola3("Te atrasaste con tu meta Casa.").includes("R12"));
+  assert(ola3("Vas por muy buen camino.").includes("R12"));
+  assert(ola3("Tu cartera quedaría mejor diversificada").includes("R10"));
+  assertEquals(ola3("Aportaste US$ 150 de los US$ 400 previstos."), []);
+});
+
+Deno.test("R11: la excepción es solo la cita atribuida; la voz de Porty fuera de la cita sigue bloqueando", () => {
+  assert(ola3("Según Reuters, 14:32: «cae por aranceles». Se debe a los aranceles.").includes("R11"));
+  assert(ola3("Se debe a los aranceles. Según Reuters, 14:32: «cae por aranceles».").includes("R11"));
+  assertEquals(ola3("According to Reuters, 2:32 PM: \"Nvidia falls due to export curbs\".", "inbox", "en"), []);
+  // "por" como porcentaje o período no es atribución.
+  assertEquals(ola3("NVDA bajó 6 por ciento esta semana."), []);
+  assertEquals(ola3("NVDA subió 2 % por día en promedio."), []);
+});
+
+Deno.test("R11-R16 aplican en inbox, push, chip y episodio; en el chat como alarma", () => {
+  const samples: [string, string][] = [
+    ["R11", "Se debe a los aranceles."], ["R12", "Buen año."], ["R13", "No te preocupes."],
+    ["R14", "Le ganaste al S&P."], ["R15", "Vas a cobrar US$ 420."], ["R16", "Hay fondos más baratos."],
+  ];
+  for (const [rule, text] of samples) {
+    for (const surface of ["inbox", "push", "chip", "episode", "chat"] as Surface[]) {
+      assert(checkText(text, { surface, lang: "es" }).rules.includes(rule as RuleId), `${rule} en ${surface}`);
+    }
+  }
+  // Una negación del asistente en el chat no es alarma.
+  assertEquals(chatAlarm("No puedo decirte qué fondo elegir. Sí puedo mostrarte la comisión anual de cada fondo que tenés.", "es").ok, true);
+});
+
+Deno.test("R4 y R10 ampliadas; la proyección de meta con su nota sigue pasando", () => {
+  assert(ola3("A este ritmo llegás a tu meta.").includes("R4"));
+  assert(ola3("At this pace you hit the goal.", "inbox", "en").includes("R4"));
+  assert(ola3("Si seguís así, juntás la plata.").includes("R4"));
+  const note = "Simulación con un rendimiento esperado de 4 % anual real (después de inflación). No es una garantía.";
+  const text = `Proyectamos que llegás en 2031. ${note}`;
+  assertEquals(checkText(text, { surface: "inbox", lang: "es", goalPlanNote: note }).rules.includes("R4"), false);
+  assert(ola3("La cartera mejora con esto.").includes("R10"));
+  assert(ola3("Those funds are redundant.", "inbox", "en").includes("R10"));
+});
+
+Deno.test("chip nuevo: 'Ver la composición de {ticker}' es del usuario; 'Registrar compra' no está en la lista", () => {
+  assertEquals(checkChip("Ver la composición de VOO", { lang: "es", allowedTickers: ["VOO"] }).ok, true);
+  assertEquals(checkChip("See the holdings of VOO", { lang: "en", allowedTickers: ["VOO"] }).ok, true);
+  assert(checkChip("Ver la composición de PLTR", { lang: "es", allowedTickers: ["VOO"] }).rules.includes("T1"));
+  for (const t of ["Registrar compra", "Registrar la compra de VOO", "Ver alternativas", "Comparar con otros fondos"]) {
+    assertEquals(checkChip(t, { lang: "es", allowedTickers: ["VOO"], userNamedTickers: ["VOO"] }).ok, false, t);
+  }
+});
+
+Deno.test("headlineExcluded: calificaciones, precios objetivo y 'cómo invertir' no llegan al modelo", () => {
+  const out = [
+    "Morgan Stanley mejora NVDA a Compra, precio objetivo US$ 180",
+    "Top 5 stocks to buy", "Top 10 acciones para comprar hoy", "Analyst upgrades Nvidia to Buy, price target $180",
+    "JPMorgan downgrades Tesla", "Nvidia: buy rating reiterated", "Cómo invertir en Nvidia", "Why buy Nvidia now",
+    "Recomendación de compra para Apple", "Should you buy Apple stock?", "UBS eleva a compra a Apple",
+    "Goldman sets target price at $200",
+  ];
+  for (const t of out) assert(headlineExcluded(t, "es") && headlineExcluded(t, "en"), t);
+  const keep = [
+    "Nvidia cae tras reportes de restricciones", "Nvidia falls after export curbs report", "Apple presenta resultados del trimestre",
+    "Tesla recalls 100,000 vehicles", "El dólar sube por la demanda de cobertura", "Apple compra una startup de IA",
+  ];
+  for (const t of keep) assertEquals(headlineExcluded(t, "es"), false, t);
 });

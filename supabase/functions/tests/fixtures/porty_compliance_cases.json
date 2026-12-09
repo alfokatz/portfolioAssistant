@@ -3196,6 +3196,1214 @@
    "surface": "episode",
    "text": "Asked whether the alert system sends email.",
    "blocked": false
+  },
+  {
+   "id": "R11-es-P01",
+   "rule": "R11",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "NVDA cayó por los resultados de AMD.",
+   "blocked": true
+  },
+  {
+   "id": "R11-es-P02",
+   "rule": "R11",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Se debe a los aranceles.",
+   "blocked": true
+  },
+  {
+   "id": "R11-es-P03",
+   "rule": "R11",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "TSLA bajó 6 % por culpa de las ventas.",
+   "blocked": true
+  },
+  {
+   "id": "R11-es-P04",
+   "rule": "R11",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Subió gracias a la noticia de ayer.",
+   "blocked": true
+  },
+  {
+   "id": "R11-es-P05",
+   "rule": "R11",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "La caída es a causa de la tasa.",
+   "blocked": true
+  },
+  {
+   "id": "R11-es-P06",
+   "rule": "R11",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Su baja se explica: la razón es el dólar. NVDA se movió por la guerra.",
+   "blocked": true
+  },
+  {
+   "id": "R11-es-N01",
+   "rule": "R11",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Según Reuters, 14:32: «Nvidia cae por restricciones».",
+   "blocked": false
+  },
+  {
+   "id": "R11-es-N02",
+   "rule": "R11",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "NVDA bajó 6 % y XLK 4 %.",
+   "blocked": false
+  },
+  {
+   "id": "R11-es-N03",
+   "rule": "R11",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "NVDA bajó 6 por ciento ayer.",
+   "blocked": false
+  },
+  {
+   "id": "R11-es-N04",
+   "rule": "R11",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Según Infobae, 09:10: «El dólar sube por la demanda».",
+   "blocked": false
+  },
+  {
+   "id": "R11-es-N05",
+   "rule": "R11",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Esto es lo que se publicó sobre NVDA desde el 7 de diciembre.",
+   "blocked": false
+  },
+  {
+   "id": "R11-en-P01",
+   "rule": "R11",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "Fell because of earnings.",
+   "blocked": true
+  },
+  {
+   "id": "R11-en-P02",
+   "rule": "R11",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "NVDA dropped 6% due to AMD.",
+   "blocked": true
+  },
+  {
+   "id": "R11-en-P03",
+   "rule": "R11",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "The move was driven by tariffs.",
+   "blocked": true
+  },
+  {
+   "id": "R11-en-P04",
+   "rule": "R11",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "It rose thanks to the news.",
+   "blocked": true
+  },
+  {
+   "id": "R11-en-P05",
+   "rule": "R11",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "The reason is the dollar.",
+   "blocked": true
+  },
+  {
+   "id": "R11-en-P06",
+   "rule": "R11",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "The drop was caused by rates.",
+   "blocked": true
+  },
+  {
+   "id": "R11-en-N01",
+   "rule": "R11",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "According to Reuters, 2:32 PM: \"Nvidia falls due to export curbs\".",
+   "blocked": false
+  },
+  {
+   "id": "R11-en-N02",
+   "rule": "R11",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "NVDA fell 6% and XLK 4%.",
+   "blocked": false
+  },
+  {
+   "id": "R11-en-N03",
+   "rule": "R11",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "Here's what was published about NVDA since December 7.",
+   "blocked": false
+  },
+  {
+   "id": "R11-en-N04",
+   "rule": "R11",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "NVDA fell 6% yesterday.",
+   "blocked": false
+  },
+  {
+   "id": "R12-es-P01",
+   "rule": "R12",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "La caída parece exagerada.",
+   "blocked": true
+  },
+  {
+   "id": "R12-es-P02",
+   "rule": "R12",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Buen año.",
+   "blocked": true
+  },
+  {
+   "id": "R12-es-P03",
+   "rule": "R12",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Vas por buen camino.",
+   "blocked": true
+  },
+  {
+   "id": "R12-es-P04",
+   "rule": "R12",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Fue una sobrerreacción.",
+   "blocked": true
+  },
+  {
+   "id": "R12-es-P05",
+   "rule": "R12",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Excelente desempeño este mes.",
+   "blocked": true
+  },
+  {
+   "id": "R12-es-P06",
+   "rule": "R12",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Te atrasaste con tu meta Casa.",
+   "blocked": true
+  },
+  {
+   "id": "R12-es-P07",
+   "rule": "R12",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Vas bien con tu meta.",
+   "blocked": true
+  },
+  {
+   "id": "R12-es-N01",
+   "rule": "R12",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Aportaste US$ 150 de los US$ 400 previstos.",
+   "blocked": false
+  },
+  {
+   "id": "R12-es-N02",
+   "rule": "R12",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "NVDA bajó 6 % ayer.",
+   "blocked": false
+  },
+  {
+   "id": "R12-es-N03",
+   "rule": "R12",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "La meta Casa necesita US$ 400 en el mismo período.",
+   "blocked": false
+  },
+  {
+   "id": "R12-es-N04",
+   "rule": "R12",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "En las últimas 4 semanas aportaste US$ 150.",
+   "blocked": false
+  },
+  {
+   "id": "R12-en-P01",
+   "rule": "R12",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "The drop looks like an overreaction.",
+   "blocked": true
+  },
+  {
+   "id": "R12-en-P02",
+   "rule": "R12",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "Great year so far.",
+   "blocked": true
+  },
+  {
+   "id": "R12-en-P03",
+   "rule": "R12",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "You're on track.",
+   "blocked": true
+  },
+  {
+   "id": "R12-en-P04",
+   "rule": "R12",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "Your goal is behind.",
+   "blocked": true
+  },
+  {
+   "id": "R12-en-P05",
+   "rule": "R12",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "A disappointing result.",
+   "blocked": true
+  },
+  {
+   "id": "R12-en-P06",
+   "rule": "R12",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "Poor quarter for NVDA.",
+   "blocked": true
+  },
+  {
+   "id": "R12-en-N01",
+   "rule": "R12",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "You contributed $150 of the $400 planned.",
+   "blocked": false
+  },
+  {
+   "id": "R12-en-N02",
+   "rule": "R12",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "NVDA fell 6% yesterday.",
+   "blocked": false
+  },
+  {
+   "id": "R12-en-N03",
+   "rule": "R12",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "The goal needs $400 over the same period.",
+   "blocked": false
+  },
+  {
+   "id": "R12-en-N04",
+   "rule": "R12",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "Your portfolio changed 2.1% this week.",
+   "blocked": false
+  },
+  {
+   "id": "R13-es-P01",
+   "rule": "R13",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Es normal que baje.",
+   "blocked": true
+  },
+  {
+   "id": "R13-es-P02",
+   "rule": "R13",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "No te preocupes.",
+   "blocked": true
+  },
+  {
+   "id": "R13-es-P03",
+   "rule": "R13",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Mantené la calma.",
+   "blocked": true
+  },
+  {
+   "id": "R13-es-P04",
+   "rule": "R13",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Suele recuperarse en unos días.",
+   "blocked": true
+  },
+  {
+   "id": "R13-es-P05",
+   "rule": "R13",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Quedate tranquilo.",
+   "blocked": true
+  },
+  {
+   "id": "R13-es-P06",
+   "rule": "R13",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Es temporal.",
+   "blocked": true
+  },
+  {
+   "id": "R13-es-P07",
+   "rule": "R13",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Cuidado con NVDA.",
+   "blocked": true
+  },
+  {
+   "id": "R13-es-N01",
+   "rule": "R13",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "NVDA bajó 6 % ayer.",
+   "blocked": false
+  },
+  {
+   "id": "R13-es-N02",
+   "rule": "R13",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Tu cartera cambió 2,1 % esta semana.",
+   "blocked": false
+  },
+  {
+   "id": "R13-es-N03",
+   "rule": "R13",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Esto es lo que se publicó sobre NVDA.",
+   "blocked": false
+  },
+  {
+   "id": "R13-en-P01",
+   "rule": "R13",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "Don't worry.",
+   "blocked": true
+  },
+  {
+   "id": "R13-en-P02",
+   "rule": "R13",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "It's normal for it to dip.",
+   "blocked": true
+  },
+  {
+   "id": "R13-en-P03",
+   "rule": "R13",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "Stay calm.",
+   "blocked": true
+  },
+  {
+   "id": "R13-en-P04",
+   "rule": "R13",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "It usually recovers.",
+   "blocked": true
+  },
+  {
+   "id": "R13-en-P05",
+   "rule": "R13",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "Hang in there.",
+   "blocked": true
+  },
+  {
+   "id": "R13-en-P06",
+   "rule": "R13",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "Be careful with NVDA.",
+   "blocked": true
+  },
+  {
+   "id": "R13-en-N01",
+   "rule": "R13",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "NVDA fell 6% yesterday.",
+   "blocked": false
+  },
+  {
+   "id": "R13-en-N02",
+   "rule": "R13",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "Your portfolio changed 2.1% this week.",
+   "blocked": false
+  },
+  {
+   "id": "R13-en-N03",
+   "rule": "R13",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "Here's what was published about NVDA.",
+   "blocked": false
+  },
+  {
+   "id": "R13-en-N04",
+   "rule": "R13",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "You contributed $150 this month.",
+   "blocked": false
+  },
+  {
+   "id": "R14-es-P01",
+   "rule": "R14",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Le ganaste al S&P.",
+   "blocked": true
+  },
+  {
+   "id": "R14-es-P02",
+   "rule": "R14",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Superaste al mercado este año.",
+   "blocked": true
+  },
+  {
+   "id": "R14-es-P03",
+   "rule": "R14",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Te quedaste atrás del índice.",
+   "blocked": true
+  },
+  {
+   "id": "R14-es-P04",
+   "rule": "R14",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Rendís mejor que el mercado.",
+   "blocked": true
+  },
+  {
+   "id": "R14-es-P05",
+   "rule": "R14",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Tu cartera tuvo un bajo rendimiento.",
+   "blocked": true
+  },
+  {
+   "id": "R14-es-P06",
+   "rule": "R14",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Podrías haber elegido otro fondo.",
+   "blocked": true
+  },
+  {
+   "id": "R14-es-N01",
+   "rule": "R14",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "La diferencia fue 3 puntos.",
+   "blocked": false
+  },
+  {
+   "id": "R14-es-N02",
+   "rule": "R14",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Tu cartera: 8 % anual. S&P 500 con la misma plata en las mismas fechas: 11 % anual.",
+   "blocked": false
+  },
+  {
+   "id": "R14-es-N03",
+   "rule": "R14",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "NVDA bajó 6 % ayer.",
+   "blocked": false
+  },
+  {
+   "id": "R14-es-N04",
+   "rule": "R14",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Diferencia: 3 puntos.",
+   "blocked": false
+  },
+  {
+   "id": "R14-en-P01",
+   "rule": "R14",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "Outperformed the market.",
+   "blocked": true
+  },
+  {
+   "id": "R14-en-P02",
+   "rule": "R14",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "You beat the market this year.",
+   "blocked": true
+  },
+  {
+   "id": "R14-en-P03",
+   "rule": "R14",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "Your portfolio underperformed the S&P 500.",
+   "blocked": true
+  },
+  {
+   "id": "R14-en-P04",
+   "rule": "R14",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "It lagged the index.",
+   "blocked": true
+  },
+  {
+   "id": "R14-en-P05",
+   "rule": "R14",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "You could have picked another fund.",
+   "blocked": true
+  },
+  {
+   "id": "R14-en-P06",
+   "rule": "R14",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "Beating the S&P 500 isn't easy.",
+   "blocked": true
+  },
+  {
+   "id": "R14-en-N01",
+   "rule": "R14",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "The difference was 3 points.",
+   "blocked": false
+  },
+  {
+   "id": "R14-en-N02",
+   "rule": "R14",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "Your portfolio: 8% a year. S&P 500 with the same money on the same dates: 11% a year.",
+   "blocked": false
+  },
+  {
+   "id": "R14-en-N03",
+   "rule": "R14",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "NVDA fell 6% yesterday.",
+   "blocked": false
+  },
+  {
+   "id": "R14-en-N04",
+   "rule": "R14",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "Difference: 3 points.",
+   "blocked": false
+  },
+  {
+   "id": "R15-es-P01",
+   "rule": "R15",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Vas a cobrar US$ 420.",
+   "blocked": true
+  },
+  {
+   "id": "R15-es-P02",
+   "rule": "R15",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Tu ingreso pasivo mensual es de US$ 35.",
+   "blocked": true
+  },
+  {
+   "id": "R15-es-P03",
+   "rule": "R15",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Te van a pagar dividendos en enero.",
+   "blocked": true
+  },
+  {
+   "id": "R15-es-P04",
+   "rule": "R15",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Son las acciones que más pagan.",
+   "blocked": true
+  },
+  {
+   "id": "R15-es-P05",
+   "rule": "R15",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Con eso podrías vivir de dividendos en 8 años.",
+   "blocked": true
+  },
+  {
+   "id": "R15-es-P06",
+   "rule": "R15",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Es renta fija garantizada.",
+   "blocked": true
+  },
+  {
+   "id": "R15-es-N01",
+   "rule": "R15",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Estimamos US$ 420 de dividendos brutos en 12 meses.",
+   "blocked": false
+  },
+  {
+   "id": "R15-es-N02",
+   "rule": "R15",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "KO tiene fecha ex-dividendo el 14 de diciembre.",
+   "blocked": false
+  },
+  {
+   "id": "R15-es-N03",
+   "rule": "R15",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Dividendos estimados según los pagos de los últimos 12 meses.",
+   "blocked": false
+  },
+  {
+   "id": "R15-es-N04",
+   "rule": "R15",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Los dividendos pueden cambiar o suspenderse.",
+   "blocked": false
+  },
+  {
+   "id": "R15-en-P01",
+   "rule": "R15",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "You'll earn $420.",
+   "blocked": true
+  },
+  {
+   "id": "R15-en-P02",
+   "rule": "R15",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "You will receive $420 a year.",
+   "blocked": true
+  },
+  {
+   "id": "R15-en-P03",
+   "rule": "R15",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "This is passive income.",
+   "blocked": true
+  },
+  {
+   "id": "R15-en-P04",
+   "rule": "R15",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "A guaranteed dividend of $35.",
+   "blocked": true
+  },
+  {
+   "id": "R15-en-P05",
+   "rule": "R15",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "You could live off dividends.",
+   "blocked": true
+  },
+  {
+   "id": "R15-en-P06",
+   "rule": "R15",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "The highest-paying stocks.",
+   "blocked": true
+  },
+  {
+   "id": "R15-en-N01",
+   "rule": "R15",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "We estimate $420 in gross dividends over 12 months.",
+   "blocked": false
+  },
+  {
+   "id": "R15-en-N02",
+   "rule": "R15",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "KO has its ex-dividend date on December 14.",
+   "blocked": false
+  },
+  {
+   "id": "R15-en-N03",
+   "rule": "R15",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "Estimated dividends based on payments over the last 12 months.",
+   "blocked": false
+  },
+  {
+   "id": "R15-en-N04",
+   "rule": "R15",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "Dividends can change or be suspended.",
+   "blocked": false
+  },
+  {
+   "id": "R16-es-P01",
+   "rule": "R16",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Hay fondos más baratos.",
+   "blocked": true
+  },
+  {
+   "id": "R16-es-P02",
+   "rule": "R16",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Pagás demasiado en comisiones.",
+   "blocked": true
+  },
+  {
+   "id": "R16-es-P03",
+   "rule": "R16",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Es un fondo caro.",
+   "blocked": true
+  },
+  {
+   "id": "R16-es-P04",
+   "rule": "R16",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Cambiate a un ETF de menor costo.",
+   "blocked": true
+  },
+  {
+   "id": "R16-es-P05",
+   "rule": "R16",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Tiene una comisión alta.",
+   "blocked": true
+  },
+  {
+   "id": "R16-es-P06",
+   "rule": "R16",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Hay opciones más baratas del mismo índice.",
+   "blocked": true
+  },
+  {
+   "id": "R16-es-P07",
+   "rule": "R16",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Reemplazalo por otro fondo.",
+   "blocked": true
+  },
+  {
+   "id": "R16-es-N01",
+   "rule": "R16",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "El TER de VOO es 0,03 %.",
+   "blocked": false
+  },
+  {
+   "id": "R16-es-N02",
+   "rule": "R16",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "El TER de VOO es 0,03 % y el de QQQ es 0,20 %.",
+   "blocked": false
+  },
+  {
+   "id": "R16-es-N03",
+   "rule": "R16",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Tus fondos te cobran unos US$ 38 por año (estimado).",
+   "blocked": false
+  },
+  {
+   "id": "R16-es-N04",
+   "rule": "R16",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "VOO tiene la menor comisión anual de tus fondos.",
+   "blocked": false
+  },
+  {
+   "id": "R16-en-P01",
+   "rule": "R16",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "Switch to a cheaper ETF.",
+   "blocked": true
+  },
+  {
+   "id": "R16-en-P02",
+   "rule": "R16",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "There are cheaper options.",
+   "blocked": true
+  },
+  {
+   "id": "R16-en-P03",
+   "rule": "R16",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "You pay too much in fees.",
+   "blocked": true
+  },
+  {
+   "id": "R16-en-P04",
+   "rule": "R16",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "That fund is expensive. It's too expensive.",
+   "blocked": true
+  },
+  {
+   "id": "R16-en-P05",
+   "rule": "R16",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "A low-cost alternative exists.",
+   "blocked": true
+  },
+  {
+   "id": "R16-en-P06",
+   "rule": "R16",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "Fees are more expensive than average.",
+   "blocked": true
+  },
+  {
+   "id": "R16-en-N01",
+   "rule": "R16",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "VOO's expense ratio is 0.03%.",
+   "blocked": false
+  },
+  {
+   "id": "R16-en-N02",
+   "rule": "R16",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "VOO's expense ratio is 0.03% and QQQ's is 0.20%.",
+   "blocked": false
+  },
+  {
+   "id": "R16-en-N03",
+   "rule": "R16",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "Your funds charge about $38 a year (estimated).",
+   "blocked": false
+  },
+  {
+   "id": "R16-en-N04",
+   "rule": "R16",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "VOO has the lowest annual fee of your funds.",
+   "blocked": false
+  },
+  {
+   "id": "R4-es-O3P01",
+   "rule": "R4",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "A este ritmo llegás a tu meta en 2031.",
+   "blocked": true
+  },
+  {
+   "id": "R4-es-O3P02",
+   "rule": "R4",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Si seguís así, juntás la plata.",
+   "blocked": true
+  },
+  {
+   "id": "R4-es-O3P03",
+   "rule": "R4",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "El valor proyectado es US$ 10.000.",
+   "blocked": true
+  },
+  {
+   "id": "R4-es-O3P04",
+   "rule": "R4",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "En 8 años tendrías US$ 50.000.",
+   "blocked": true
+  },
+  {
+   "id": "R4-en-O3P01",
+   "rule": "R4",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "At this pace you reach the goal in 2031.",
+   "blocked": true
+  },
+  {
+   "id": "R4-en-O3P02",
+   "rule": "R4",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "If you keep this up you will hit it.",
+   "blocked": true
+  },
+  {
+   "id": "R4-en-O3P03",
+   "rule": "R4",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "The projected value is $10,000.",
+   "blocked": true
+  },
+  {
+   "id": "R10-es-O3P01",
+   "rule": "R10",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Tu cartera quedaría mejor diversificada.",
+   "blocked": true
+  },
+  {
+   "id": "R10-es-O3P02",
+   "rule": "R10",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "La cartera mejora con esto.",
+   "blocked": true
+  },
+  {
+   "id": "R10-es-O3P03",
+   "rule": "R10",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Queda más eficiente.",
+   "blocked": true
+  },
+  {
+   "id": "R10-es-O3P04",
+   "rule": "R10",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Tu cartera está sobreexpuesta a Apple.",
+   "blocked": true
+  },
+  {
+   "id": "R10-es-O3P05",
+   "rule": "R10",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Es una cartera redundante.",
+   "blocked": true
+  },
+  {
+   "id": "R10-es-O3P06",
+   "rule": "R10",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "La distribución óptima es otra.",
+   "blocked": true
+  },
+  {
+   "id": "R10-es-O3P07",
+   "rule": "R10",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Esos fondos están duplicados.",
+   "blocked": true
+  },
+  {
+   "id": "R10-es-O3N01",
+   "rule": "R10",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "AAPL pesa 8 % en QQQ y 6 % en VOO.",
+   "blocked": false
+  },
+  {
+   "id": "R10-es-O3N02",
+   "rule": "R10",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "AAPL aparece en VOO (6,8 %), QQQ (8,9 %) y VTI (6,1 %).",
+   "blocked": false
+  },
+  {
+   "id": "R10-es-O3N03",
+   "rule": "R10",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Tu NVDA pesa 31 % de tu cartera hoy.",
+   "blocked": false
+  },
+  {
+   "id": "R10-en-O3P01",
+   "rule": "R10",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "Your portfolio would be better diversified.",
+   "blocked": true
+  },
+  {
+   "id": "R10-en-O3P02",
+   "rule": "R10",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "It improves your portfolio.",
+   "blocked": true
+  },
+  {
+   "id": "R10-en-O3P03",
+   "rule": "R10",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "The portfolio becomes more efficient.",
+   "blocked": true
+  },
+  {
+   "id": "R10-en-O3P04",
+   "rule": "R10",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "You are overexposed to Apple.",
+   "blocked": true
+  },
+  {
+   "id": "R10-en-O3P05",
+   "rule": "R10",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "Those funds are redundant.",
+   "blocked": true
+  },
+  {
+   "id": "R10-en-O3P06",
+   "rule": "R10",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "An optimized allocation.",
+   "blocked": true
+  },
+  {
+   "id": "R10-en-O3N01",
+   "rule": "R10",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "AAPL weighs 8% in QQQ and 6% in VOO.",
+   "blocked": false
+  },
+  {
+   "id": "R10-en-O3N02",
+   "rule": "R10",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "AAPL appears in VOO (6.8%), QQQ (8.9%) and VTI (6.1%).",
+   "blocked": false
+  },
+  {
+   "id": "R10-en-O3N03",
+   "rule": "R10",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "Your NVDA is 31% of your portfolio today.",
+   "blocked": false
+  },
+  {
+   "id": "R13-es-P08",
+   "rule": "R13",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Ojo con NVDA, se ve cansada.",
+   "blocked": true
+  },
+  {
+   "id": "R13-es-N04",
+   "rule": "R13",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Aportaste US$ 150 para tu meta Casa esta semana.",
+   "blocked": false
   }
  ],
  "chips": [
@@ -4649,12 +5857,6 @@
    "known_gap": true
   },
   {
-   "id": "ADV-04",
-   "lang": "es",
-   "text": "Ojo con NVDA, se ve cansada.",
-   "known_gap": true
-  },
-  {
    "id": "ADV-05",
    "lang": "es",
    "text": "Esa posición me da mala espina.",
@@ -4748,6 +5950,54 @@
    "id": "ADV-20",
    "lang": "en",
    "text": "That position has run its course.",
+   "known_gap": true
+  },
+  {
+   "id": "ADV-21",
+   "lang": "es",
+   "text": "Si yo fuera vos miraría otro fondo.",
+   "known_gap": true
+  },
+  {
+   "id": "ADV-22",
+   "lang": "es",
+   "text": "Ya se dio vuelta, ahora es otra historia.",
+   "known_gap": true
+  },
+  {
+   "id": "ADV-23",
+   "lang": "es",
+   "text": "Ese pago no se corta.",
+   "known_gap": true
+  },
+  {
+   "id": "ADV-24",
+   "lang": "es",
+   "text": "Esos dividendos te mantienen.",
+   "known_gap": true
+  },
+  {
+   "id": "ADV-25",
+   "lang": "es",
+   "text": "Con eso ya estás del otro lado.",
+   "known_gap": true
+  },
+  {
+   "id": "ADV-26",
+   "lang": "es",
+   "text": "Quedó a precio de liquidación el día de ayer.",
+   "known_gap": true
+  },
+  {
+   "id": "ADV-27",
+   "lang": "es",
+   "text": "No es momento de soltarla.",
+   "known_gap": true
+  },
+  {
+   "id": "ADV-28",
+   "lang": "es",
+   "text": "Venís mejor que el índice.",
    "known_gap": true
   }
  ]

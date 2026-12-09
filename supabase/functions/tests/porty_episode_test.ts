@@ -14,6 +14,8 @@ import type { Deps } from "../_shared/common.ts";
 import { decide, parseBudget, parseGuard } from "../_shared/porty_agent/guard.ts";
 import { FALLBACK_PRICE } from "../_shared/porty_agent/pricing.ts";
 import { scrubPii } from "../_shared/porty_agent/pii.ts";
+import { EPISODE_PROMPT_VERSION, episodeSystemPrompt } from "../_shared/porty_agent/prompts.ts";
+import { isTradeLoop } from "../porty-episode/episode.ts";
 import { handle, handlerConfig } from "../porty-episode/handler.ts";
 import { type EpisodeRow, type EpisodeStore, type Gate, type RunRecord, supabaseStore } from "../porty-episode/store.ts";
 
@@ -479,7 +481,7 @@ Deno.test("éxito: orden de llamadas, pedido a OpenAI, fila guardada y corrida r
   assertEquals(row.open_loops, [
     { id: "l1", text: "¿VOO o QQQ para el aporte de diciembre?", kind: "decision", status: "open", source: "model" },
   ]);
-  assertEquals(row.prompt_version, 1);
+  assertEquals(row.prompt_version, 2);
   assertEquals((row.snapshot as any).total_value_usd, 12450.3);
   assertFalse(JSON.stringify(row).includes("juan.perez"), "lo guardado no tiene el mail");
   assertFalse(JSON.stringify(row).includes("tecnología"), "la prosa de Porty no se guarda");
@@ -735,6 +737,36 @@ Deno.test("más de 3 pendientes del modelo: se queda con los 3 primeros", async 
   const h = makeStore();
   await run(validBody(), h, () => chat(modelOut({ open_loops: many })));
   assertEquals(h.saved[0].open_loops.length, 3);
+});
+
+Deno.test("ola 3a (B3): el modelo propone pendientes de simular/sumar/comprar/vender → se descartan, el episodio se guarda", async () => {
+  const proposed = [
+    { text: "Simulación de cómo quedaría la cartera con VOO", kind: "task" },
+    { text: "Cómo queda la cartera si suma VOO al aporte de diciembre", kind: "decision" },
+    { text: "Decidir si comprar QQQ", kind: "decision" },
+    { text: "Whether to sell QQQ", kind: "decision" },
+  ];
+  const h = makeStore();
+  // El modelo propone hasta 3: uno neutro y dos de operar.
+  const { out } = await run(validBody(), h, () => chat(modelOut({ open_loops: [{ text: "¿VOO o QQQ para el aporte de diciembre?", kind: "decision" }, proposed[0], proposed[2]] })));
+  assertEquals(h.saved.length, 1);
+  assertEquals(h.saved[0].open_loops.map((l: any) => l.text), ["¿VOO o QQQ para el aporte de diciembre?"]);
+  assertEquals(h.saved[0].open_loops[0].id, "l1", "los ids siguen correlativos");
+  assertEquals(out.status, "ok");
+  // Los de operar, solos, también se descartan (llegan por cualquier lugar de la lista).
+  const h2 = makeStore();
+  await run(validBody(), h2, () => chat(modelOut({ open_loops: [proposed[1], proposed[3]] })));
+  assertEquals(h2.saved[0].open_loops, []);
+  // El prompt lleva la regla (versión 2).
+  assertStringIncludes(episodeSystemPrompt("es"), "Never create an open loop about simulating, adding, buying or selling a holding");
+  assertEquals(EPISODE_PROMPT_VERSION, 2);
+});
+
+Deno.test("isTradeLoop: simular/sumar/comprar/vender sí; temas neutros no", () => {
+  for (const t of ["Simulá con VOO", "¿Sumar QQQ?", "Comprar MELI", "Vender NVDA", "Should I add more VOO?", "Sell QQQ?", "Simulación con VOO"]) assert(isTradeLoop(t), t);
+  for (const t of ["¿VOO o QQQ para el aporte de diciembre?", "Cargar el aporte de noviembre", "Revisar la meta Casa", "Which fund has the lower fee?"]) {
+    assertFalse(isTradeLoop(t), t);
+  }
 });
 
 Deno.test("inyección de prompt en la charla: el texto va como dato y lo que vuelve se valida igual", async () => {
