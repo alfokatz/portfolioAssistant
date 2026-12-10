@@ -164,11 +164,6 @@ abstract final class AssistantTurnPolicy {
     ];
   }
 
-  /// "Mandar esta respuesta" (muestras consentidas) no se ofrece en un turno
-  /// donde corrió `offer_statement_import` (O4).
-  static bool offersSample(TurnOutcome outcome) =>
-      !outcome.ran(InsightTools.importOffer);
-
   /// Paywall a mostrar en vez de responder: solo si todo lo que pidió el
   /// modelo en la primera ronda está fuera del plan y alguna de esas cosas
   /// tiene una hoja de upgrade. Si parte sí se pudo traer, el turno sigue y
