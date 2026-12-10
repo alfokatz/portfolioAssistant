@@ -313,7 +313,7 @@ const R10 = word([
 const R11_MOVE_ES =
   "(?:cayo|cayeron|cae|caen|subio|subieron|sube|suben|bajo|bajaron|baja|bajan|se movio|se movieron|se mueve|se mueven|se desplomo|se disparo|se hundio|retrocedio|avanzo|perdio|gano)";
 const R11 = word([
-  R11_MOVE_ES + " (?:[\\d.,]+ ?%? ?)?por(?! (?:ciento|dia|semana|mes|ano|accion|cuota|unidad|encima|debajo|la manana|la tarde|la noche)\\b)",
+  R11_MOVE_ES + " (?:[\\d.,]+ ?%? ?)?por(?! (?:ciento|dia|semana|mes|ano|accion|cuota|unidad|precio|encima|debajo|la manana|la tarde|la noche)\\b)",
   "se deben? a", "a causa de", "debido a", "por culpa de", "gracias a", "impulsad[oa]s? por", "lo explican?", "la razon es",
   "el motivo es", "la causa es",
   // Inglés
@@ -354,7 +354,8 @@ const R14 = word([
   "(?:rendis|rendiste|estas|vas|quedaste|estuviste|terminaste|cerraste) (?:\\w+ ){0,2}?(?:por encima|por debajo|arriba|abajo) del (?:mercado|benchmark|s&p(?: ?500)?)",
   "rendis (?:mejor|peor)", "bajo rendimiento", "sobrerr?endimiento", "subrendimiento", "deberias indexar", "podrias haber\\w*",
   // Inglés
-  "beat the (?:market|index|s&p(?: ?500)?|benchmark)", "beating", "outperform\\w*", "underperform\\w*", "lagged",
+  "beat the (?:market|index|s&p(?: ?500)?|benchmark)", "beating",
+  "(?:better|worse) than the (?:market|index|s&p(?: ?500)?|benchmark)", "outperform\\w*", "underperform\\w*", "lagged",
   "lagging", "you could have", "you should have",
 ]);
 

@@ -4404,6 +4404,132 @@
    "surface": "inbox",
    "text": "Aportaste US$ 150 para tu meta Casa esta semana.",
    "blocked": false
+  },
+  {
+   "id": "O-B2-es-01",
+   "rule": "R14",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Le ganaste al S&P por 2 puntos.",
+   "blocked": true
+  },
+  {
+   "id": "O-B2-es-02",
+   "rule": "R14",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Rendís mejor que el mercado.",
+   "blocked": true
+  },
+  {
+   "id": "O-B2-es-03",
+   "rule": "R4",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "A este ritmo en 5 años tendrías US$ 40.000.",
+   "blocked": true
+  },
+  {
+   "id": "O-B2-es-04",
+   "rule": "R12",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Excelente año para tu cartera.",
+   "blocked": true
+  },
+  {
+   "id": "O-B2-es-05",
+   "rule": "R12",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Mal desempeño de tu cartera este año.",
+   "blocked": true
+  },
+  {
+   "id": "O-B2-en-06",
+   "rule": "R14",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "You beat the S&P by 2 points.",
+   "blocked": true
+  },
+  {
+   "id": "O-B2-en-07",
+   "rule": "R14",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "Your portfolio is doing better than the market.",
+   "blocked": true
+  },
+  {
+   "id": "O-B2-es-08",
+   "rule": "R14",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Tu cartera: 9 % anual. S&P 500 con la misma plata en las mismas fechas: 12 % anual. Diferencia: 3 puntos.",
+   "blocked": false,
+   "facts": [
+    {
+     "key": "rr_annual_pct",
+     "value": 9,
+     "as_of": "2026-12-09"
+    },
+    {
+     "key": "sp500_annual_pct",
+     "value": 12,
+     "as_of": "2026-12-09"
+    },
+    {
+     "key": "diff_pts",
+     "value": 3,
+     "as_of": "2026-12-09"
+    }
+   ]
+  },
+  {
+   "id": "O-B2-en-09",
+   "rule": "R14",
+   "lang": "en",
+   "surface": "inbox",
+   "text": "Your portfolio: 9% a year. S&P 500 with the same money on the same dates: 12% a year. Difference: 3 points.",
+   "blocked": false,
+   "facts": [
+    {
+     "key": "rr_annual_pct",
+     "value": 9,
+     "as_of": "2026-12-09"
+    },
+    {
+     "key": "sp500_annual_pct",
+     "value": 12,
+     "as_of": "2026-12-09"
+    },
+    {
+     "key": "diff_pts",
+     "value": 3,
+     "as_of": "2026-12-09"
+    }
+   ]
+  },
+  {
+   "id": "O-B2-es-10",
+   "rule": "R14",
+   "lang": "es",
+   "surface": "inbox",
+   "text": "Tu cartera ganó 9 % por precio entre 03/2025 y hoy (calculado sobre el 85 % de tu cartera).",
+   "blocked": false,
+   "facts": [
+    {
+     "key": "rr_total_pct",
+     "value": 9,
+     "as_of": "2026-12-09"
+    },
+    {
+     "key": "coverage_pct",
+     "value": 85,
+     "as_of": "2026-12-09"
+    }
+   ]
   }
  ],
  "chips": [
