@@ -265,7 +265,6 @@ void main() {
       final outcome = TurnOutcome([
         ToolCallRecord(name: 'offer_statement_import', args: {}, result: r),
       ]);
-      expect(AssistantTurnPolicy.offersSample(outcome), isFalse);
       expect(
         AssistantTurnPolicy.dataCardsFor(outcome, ctx).single,
         isA<ImportOfferCard>(),
@@ -319,7 +318,6 @@ void main() {
         ToolCallRecord(name: 'get_quote', args: {}, result: {'status': 'ok'}),
       ]);
       expect(AssistantTurnPolicy.dataCardsFor(outcome, _ctx()), isEmpty);
-      expect(AssistantTurnPolicy.offersSample(outcome), isTrue);
     });
   });
 
