@@ -5,7 +5,9 @@ import 'package:portfolio_assistant/features/allocation/domain/allocation_plan.d
 import 'package:portfolio_assistant/features/allocation/providers/allocation_provider.dart';
 import 'package:portfolio_assistant/features/assistant/models/action_undo.dart';
 import 'package:portfolio_assistant/features/assistant/services/app_settings_gateway.dart';
+import 'package:portfolio_assistant/features/goals/data/goal_contributions_repository.dart';
 import 'package:portfolio_assistant/features/goals/domain/user_goal.dart';
+import 'package:portfolio_assistant/features/goals/providers/goal_contributions_provider.dart';
 import 'package:portfolio_assistant/features/goals/providers/goals_provider.dart';
 import 'package:portfolio_assistant/features/notifications/domain/price_alert.dart';
 import 'package:portfolio_assistant/features/notifications/providers/price_alerts_provider.dart';
@@ -53,6 +55,7 @@ class PortyUndoExecutor implements PortyActionUndoer {
         UndoOp.setScheduleStatus => await _setScheduleStatus(inverse),
         UndoOp.deleteWatch => await _deleteWatch(inverse),
         UndoOp.restoreWatch => await _restoreWatch(inverse),
+        UndoOp.deleteGoalContribution => await _deleteGoalContribution(inverse),
       };
     } on Object {
       return PortyUndoResult.failed;
@@ -241,6 +244,31 @@ class PortyUndoExecutor implements PortyActionUndoer {
     }
     if (fields['external_savings'] case final num amount) {
       await goals.setExternalSavings(goal.id, amount.toDouble());
+    }
+    return PortyUndoResult.done;
+  }
+
+  /// Borra el aporte que Porty anotó. Si el usuario ya lo borró, o si sacarlo
+  /// dejaría el saldo de afuera en negativo (`savings_changed`), no se escribe
+  /// nada. Una lista que no se pudo traer es una falla (no "ya cambió").
+  Future<PortyUndoResult> _deleteGoalContribution(ActionUndo u) async {
+    final id = u.args['contribution_id'];
+    final goalId = u.args['goal_id'];
+    if (id is! String || goalId is! String) return PortyUndoResult.failed;
+    final items = await _ref
+        .read(goalContributionsRepositoryProvider)
+        .list(goalId, limit: 200);
+    if (!u.expectationMet({'exists': items.any((c) => c.id == id)})) {
+      return PortyUndoResult.changed;
+    }
+    try {
+      await _ref.read(goalContributionActionsProvider).delete(goalId, id);
+    } on GoalContributionFailure catch (e) {
+      return switch (e.type) {
+        GoalContributionFailureType.notFound ||
+        GoalContributionFailureType.savingsChanged => PortyUndoResult.changed,
+        _ => PortyUndoResult.failed,
+      };
     }
     return PortyUndoResult.done;
   }

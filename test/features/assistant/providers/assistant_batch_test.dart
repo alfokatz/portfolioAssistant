@@ -36,6 +36,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:portfolio_assistant/features/notifications/domain/price_alert.dart';
 import 'package:portfolio_assistant/features/porty_activity/data/porty_activity_repository.dart';
 import 'package:portfolio_assistant/features/porty_activity/domain/porty_action_record.dart';
+import 'package:portfolio_assistant/features/goals/data/goal_contributions_repository.dart';
+import 'package:portfolio_assistant/features/goals/domain/goal_contribution.dart';
+import 'package:portfolio_assistant/features/goals/providers/goals_provider.dart';
 import 'package:portfolio_assistant/features/product_events/data/product_events.dart';
 import 'package:portfolio_assistant/features/snaptrade/data/snaptrade_repository.dart';
 import 'package:portfolio_assistant/features/snaptrade/providers/snaptrade_provider.dart';
@@ -50,6 +53,7 @@ import 'package:portfolio_assistant/presentation/flows/home/providers/home_provi
 import 'package:portfolio_assistant/presentation/flows/home/states/home_state.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../goals/goal_contributions_fakes.dart';
 import '../../subscription/paywall_test_harness.dart' show FakeProductEvents;
 import '../fakes/assistant_fakes.dart';
 
@@ -287,6 +291,9 @@ class _Harness {
     int held = 2,
     bool snaptradeThrows = false,
     SharedPreferences? prefs,
+    this.goals,
+    this.contributions,
+    bool contributionsFlag = true,
   }) : watch = _WatchRepo(watched) {
     final subs = _Subscriptions(tier);
     final tracker = AiUsageTracker(repository: subs);
@@ -313,6 +320,13 @@ class _Harness {
         watchlistProvider.overrideWith(
           (ref) => WatchlistNotifier(watch, () => _Quotes()),
         ),
+        if (goals != null) goalsProvider.overrideWith((ref) => goals!),
+        if (contributions != null) ...[
+          goalContributionsRepositoryProvider.overrideWithValue(contributions!),
+          portyGoalContributionsEnabledProvider.overrideWith(
+            (ref) async => contributionsFlag,
+          ),
+        ],
         portyActionBatchEnabledProvider.overrideWith((_) async => true),
         portyActivityRepositoryProvider.overrideWithValue(activity),
         productEventsProvider.overrideWithValue(events),
@@ -336,6 +350,8 @@ class _Harness {
   final _WatchRepo watch;
   final activity = _ActivityRepo();
   final events = FakeProductEvents();
+  final FakeGoals? goals;
+  final FakeContributionsRepo? contributions;
   late _Home home;
   late final ProviderContainer container;
 
@@ -639,6 +655,150 @@ void main() {
       await Future.wait([first, second]);
 
       expect(_order, ['buy:VOO']);
+    });
+  });
+
+  group('add_contribution (B6)', () {
+    ActionBatch contributionBatch() => ActionBatch(
+      id: 'batch-1',
+      surfaceId: 's1',
+      turnId: 'turn-12345678',
+      items: const [
+        BatchItem(
+          proposal: ActionProposal(
+            id: 'p-contrib',
+            kind: ActionKind.manage,
+            ticker: '',
+            manageOp: ManageOp.goalContribution,
+          ),
+          line: BatchLine.requested,
+        ),
+      ],
+    );
+
+    ActionDraft draft(Map<String, Object?> params) => ActionDraft(
+      proposalId: 'p-contrib',
+      kind: ActionKind.manage,
+      ticker: '',
+      manageOp: ManageOp.goalContribution,
+      targetId: 'g1',
+      targetLabel: 'Auto',
+      params: params,
+    );
+
+    _Harness harness({bool flag = true}) => _Harness(
+      goals: FakeGoals([contribGoal()]),
+      contributions: FakeContributionsRepo(),
+      contributionsFlag: flag,
+    );
+
+    test('only when the user confirms: it writes with the porty source, '
+        'leaves the undo and logs the event without amounts', () async {
+      h = harness();
+      h.notifier.registerBatch(contributionBatch());
+      // Registrar la tarjeta no escribe nada.
+      expect(h.contributions!.adds, isEmpty);
+
+      await h.notifier.executeBatch('batch-1', [
+        draft({
+          'amount': 200,
+          'kind': 'outside',
+          'date': '2026-12-05',
+          'note': 'sueldo',
+          'currency': 'USD',
+        }),
+      ]);
+
+      expect(
+        h.state.actionProgress('p-contrib').status,
+        ActionProposalStatus.done,
+      );
+      final call = h.contributions!.adds.single;
+      expect(call.goalId, 'g1');
+      expect(call.amount, 200);
+      expect(call.kind, GoalContributionKind.outside);
+      expect(call.source, GoalContributionSource.porty);
+      expect(call.on, DateTime(2026, 12, 5));
+      expect(call.note, 'sueldo');
+      expect(call.positionId, isNull);
+      final saved = h.activity.saved.single;
+      expect(saved.op, 'goal_contribution');
+      expect(saved.labelKey, 'porty_action_goal_contribution');
+      expect(saved.undo!['op'], UndoOp.deleteGoalContribution.wire);
+      expect(saved.undo!['contribution_id'], 'new');
+      expect(saved.undo!['goal_id'], 'g1');
+      expect(saved.undo!['expect'], {'exists': true});
+      // Sin montos ni nombre de la meta en lo que se guarda en el recibo.
+      expect(saved.labelArgs.values.join(' '), isNot(contains('200')));
+    });
+
+    test('invested keeps its kind and without a date goes as today', () async {
+      h = harness();
+      h.notifier.registerBatch(contributionBatch());
+      await h.notifier.executeBatch('batch-1', [
+        draft({'amount': 50, 'kind': 'invested', 'currency': 'USD'}),
+      ]);
+      final call = h.contributions!.adds.single;
+      expect(call.kind, GoalContributionKind.invested);
+      expect(call.on, isNull);
+      expect(call.note, isNull);
+    });
+
+    test('flag off: nothing is written, the card fails', () async {
+      h = harness(flag: false);
+      h.notifier.registerBatch(contributionBatch());
+      await h.notifier.executeBatch('batch-1', [
+        draft({'amount': 200, 'kind': 'outside', 'currency': 'USD'}),
+      ]);
+      expect(h.contributions!.adds, isEmpty);
+      expect(
+        h.state.actionProgress('p-contrib').status,
+        ActionProposalStatus.failed,
+      );
+      expect(h.activity.saved, isEmpty);
+    });
+
+    test('a withdrawal bigger than the balance fails with its message and '
+        'leaves no undo', () async {
+      h = harness();
+      h.contributions!.addFailure = const GoalContributionFailure(
+        GoalContributionFailureType.insufficientSavings,
+      );
+      h.notifier.registerBatch(contributionBatch());
+      await h.notifier.executeBatch('batch-1', [
+        draft({'amount': -900, 'kind': 'outside', 'currency': 'USD'}),
+      ]);
+      final progress = h.state.actionProgress('p-contrib');
+      expect(progress.status, ActionProposalStatus.failed);
+      expect(
+        progress.errorMessage,
+        'Ese retiro es más de lo que tenés registrado afuera.',
+      );
+      expect(h.activity.saved, isEmpty);
+      expect(h.events.of(ProductEvent.goalContribLogged), isEmpty);
+    });
+
+    test('goal_contrib_logged carries only source and kind, never an amount '
+        'or a name', () async {
+      h = harness();
+      h.notifier.registerBatch(contributionBatch());
+      await h.notifier.executeBatch('batch-1', [
+        draft({
+          'amount': 1234.5,
+          'kind': 'invested',
+          'note': 'bono',
+          'currency': 'USD',
+        }),
+      ]);
+      expect(h.events.of(ProductEvent.goalContribLogged), [
+        {'source': 'porty', 'kind': 'invested'},
+      ]);
+      // Es de un chat, no de una pregunta de la sincronización.
+      expect(h.events.of(ProductEvent.goalContribAskAnswered), isEmpty);
+      final wire = h.events.logged.map((e) => '${e.$1.wire} ${e.$2}').join();
+      expect(wire, isNot(contains('1234')));
+      expect(wire, isNot(contains('Auto')));
+      expect(wire, isNot(contains('bono')));
     });
   });
 }

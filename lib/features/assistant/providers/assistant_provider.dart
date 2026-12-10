@@ -82,7 +82,11 @@ import 'package:portfolio_assistant/features/genui_core/utils/gen_ui_surface_rea
 import 'package:portfolio_assistant/features/investor_profile/providers/investor_profile_provider.dart';
 import 'package:portfolio_assistant/features/notifications/domain/price_alert.dart';
 import 'package:portfolio_assistant/features/notifications/providers/price_alerts_provider.dart';
+import 'package:portfolio_assistant/features/goals/data/goal_contributions_repository.dart';
 import 'package:portfolio_assistant/features/goals/data/goals_repository.dart';
+import 'package:portfolio_assistant/features/goals/domain/goal_contribution.dart';
+import 'package:portfolio_assistant/features/goals/domain/goal_contribution_pace.dart';
+import 'package:portfolio_assistant/features/goals/providers/goal_contributions_provider.dart';
 import 'package:portfolio_assistant/features/goals/domain/user_goal.dart';
 import 'package:portfolio_assistant/features/goals/providers/goals_provider.dart';
 import 'package:portfolio_assistant/features/porty_memory/domain/user_memory.dart';
@@ -683,6 +687,9 @@ class AssistantProvider extends StateNotifier<AssistantState> {
     _pricePerformanceOn = await _flagForConversation(
       portyPricePerformanceEnabledProvider,
     );
+    _goalContributionsOn = await _flagForConversation(
+      portyGoalContributionsEnabledProvider,
+    );
     _whyMovedOn = await _flagForConversation(portyWhyMovedEnabledProvider);
     // Para ofrecer retomar la última charla en el chat vacío.
     unawaited(ref.read(portyTopicsProvider.notifier).ensureLoaded());
@@ -833,6 +840,7 @@ class AssistantProvider extends StateNotifier<AssistantState> {
 
   /// Flag de la tanda 3b (`porty_price_performance`): mismo criterio.
   bool _pricePerformanceOn = false;
+  bool _goalContributionsOn = false;
   bool _whyMovedOn = false;
 
   /// `search_symbol` resueltos en la conversación (ver `UserNamedTickers`).
@@ -973,6 +981,7 @@ class AssistantProvider extends StateNotifier<AssistantState> {
       final profileF = _profileForTurn();
       final memoriesF = _memoriesForTurn();
       final goalsF = _goalsForTurn();
+      final paceF = _goalPaceForTurn(goalsF);
       final topicsF = _topicsForTurn();
       final episodesF = _episodesForTurn();
       final styleF = _answerStyleForTurn();
@@ -1040,6 +1049,8 @@ class AssistantProvider extends StateNotifier<AssistantState> {
         simulateEnabled: _simulateOn,
         chatImportEnabled: _chatImportOn,
         pricePerformanceEnabled: _pricePerformanceOn,
+        goalContributionsEnabled: _goalContributionsOn,
+        goalPace: await paceF,
         loadPricePerformance:
             _pricePerformanceOn ? _pricePerformanceForTool : null,
         userTexts: [
@@ -2183,7 +2194,8 @@ class AssistantProvider extends StateNotifier<AssistantState> {
         case ManageOp.goalDelete ||
             ManageOp.goalAchieved ||
             ManageOp.goalHoldings ||
-            ManageOp.goalOutsideSavings:
+            ManageOp.goalOutsideSavings ||
+            ManageOp.goalContribution:
           final goals = ref.read(goalsProvider.notifier);
           await goals.ensureLoaded();
           final id = draft.targetId;
@@ -2216,6 +2228,8 @@ class AssistantProvider extends StateNotifier<AssistantState> {
                 expect: {'exists': true, 'linked_tickers': next},
               );
               await goals.setLinkedTickers(id, target.tickers.toSet());
+            case ManageOp.goalContribution:
+              return await _addContribution(id, target, sink);
             default:
               final next = target.amount ?? 0;
               sink?.undo = ActionUndo(
@@ -2272,6 +2286,15 @@ class AssistantProvider extends StateNotifier<AssistantState> {
           return await _manageWatch(draft, op, sink);
       }
       return null;
+    } on GoalContributionFailure catch (e) {
+      return switch (e.type) {
+        GoalContributionFailureType.insufficientSavings =>
+          'goal_contrib_err_savings'.tr(),
+        GoalContributionFailureType.futureDate =>
+          'goal_contrib_err_future'.tr(),
+        GoalContributionFailureType.goalNotFound => 'qa_pv_goal_gone'.tr(),
+        _ => 'goal_contrib_err_generic'.tr(),
+      };
     } on GoalsFailure {
       return 'qa_pv_connect_failed'.tr();
     } on WatchlistFailure {
@@ -2300,6 +2323,44 @@ class AssistantProvider extends StateNotifier<AssistantState> {
         _ => 'qa_pv_connect_failed'.tr(),
       };
     }
+  }
+
+  /// Anota el aporte que el usuario confirmó en la card, con el mismo camino
+  /// que la hoja de la meta (`goalContributionActionsProvider.add`: RPC, saldo
+  /// de afuera, evento sin montos). Nunca llega acá sin la confirmación. Deja
+  /// su inverso en [sink]: borrar ese aporte (la RPC resta el saldo si era de
+  /// afuera).
+  Future<String?> _addContribution(
+    String goalId,
+    ManageTarget target,
+    _UndoSink? sink,
+  ) async {
+    final amount = target.amount;
+    if (amount == null ||
+        amount == 0 ||
+        !await _flagForConversation(portyGoalContributionsEnabledProvider)) {
+      return 'goal_contrib_err_generic'.tr();
+    }
+    final invested = target.params['kind'] == 'invested';
+    final added = await ref
+        .read(goalContributionActionsProvider)
+        .add(
+          goalId: goalId,
+          amount: amount,
+          on: DateTime.tryParse('${target.params['date'] ?? ''}'),
+          kind:
+              invested
+                  ? GoalContributionKind.invested
+                  : GoalContributionKind.outside,
+          note: target.params['note'] as String?,
+          source: GoalContributionSource.porty,
+        );
+    sink?.undo = ActionUndo(
+      op: UndoOp.deleteGoalContribution,
+      args: {'contribution_id': added.id, 'goal_id': goalId},
+      expect: const {'exists': true},
+    );
+    return null;
   }
 
   /// Agenda, pausa, reactiva o cancela un aviso de Porty con el mismo
@@ -2966,6 +3027,34 @@ class AssistantProvider extends StateNotifier<AssistantState> {
       return ref.read(goalsProvider).active;
     } catch (_) {
       return const [];
+    }
+  }
+
+  /// Lo aportado en 28 días de cada meta contra lo que pide su plan (B6),
+  /// para `saved_goals`. Solo con el flag de aportes; cualquier falla deja el
+  /// brief como estaba (sin esos dos campos).
+  Future<Map<String, GoalContributionPace>> _goalPaceForTurn(
+    Future<List<UserGoal>> goalsF,
+  ) async {
+    if (!_goalContributionsOn) return const {};
+    try {
+      final goals = await goalsF;
+      final repo = ref.read(goalContributionsRepositoryProvider);
+      final now = DateTime.now();
+      final out = <String, GoalContributionPace>{};
+      for (final g in goals) {
+        final monthly = g.snapshot.inputs.monthlyContribution;
+        if (monthly == null || monthly <= 0) continue;
+        final pace = GoalContributionPace.of(
+          await repo.list(g.id, limit: 100),
+          monthlyNeeded: monthly,
+          now: now,
+        );
+        if (pace != null) out[g.id] = pace;
+      }
+      return out;
+    } catch (_) {
+      return const {};
     }
   }
 

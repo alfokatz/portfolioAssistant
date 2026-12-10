@@ -1,5 +1,7 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:portfolio_assistant/config/translate/app_language.dart';
+import 'package:portfolio_assistant/features/display_currency/domain/display_currency.dart';
+import 'package:portfolio_assistant/features/goals/view/goal_money.dart';
 import 'package:portfolio_assistant/presentation/shared/formatting/app_number_format.dart';
 
 /// Operaciones de "gestión" que Porty propone y el usuario confirma en la
@@ -40,6 +42,14 @@ enum ManageOp {
 
   /// Lo que tiene para una meta fuera de la app (`params.amount`, total).
   goalOutsideSavings('goal_outside_savings'),
+
+  /// Un aporte a una meta (B6, flag `porty_goal_contributions`):
+  /// `params.amount` (en la moneda de la meta; negativo solo con `outside`),
+  /// `params.kind` (`outside` | `invested`), `params.date` (`YYYY-MM-DD`,
+  /// opcional), `params.note` (solo si la dictó el usuario) y
+  /// `params.currency`. No es el saldo de lo que tiene afuera
+  /// ([goalOutsideSavings]): suma una fila a la historia de la meta.
+  goalContribution('goal_contribution'),
 
   /// Guardar el plan de cartera: `params.targets` ({TICKER: %}, suman 100)
   /// y, si cambian, `params.threshold`, `params.notify`, `params.frequency`.
@@ -115,7 +125,10 @@ enum ManageOp {
     unwatch || watchNotifyOn || watchNotifyOff => ManageLink.watchlist,
     alertPause || alertResume || alertDelete => ManageLink.alerts,
     goalDelete => ManageLink.goals,
-    goalAchieved || goalHoldings || goalOutsideSavings => ManageLink.goal,
+    goalAchieved ||
+    goalHoldings ||
+    goalOutsideSavings ||
+    goalContribution => ManageLink.goal,
     allocationSave => ManageLink.allocation,
     settingsChange => ManageLink.settings,
     memoryClear => ManageLink.memory,
@@ -133,8 +146,11 @@ enum ManageOp {
     unwatch => 'qa_ma_eyebrow_unwatch'.tr(),
     watchNotifyOn || watchNotifyOff => 'qa_ma_eyebrow_watch'.tr(),
     alertPause || alertResume || alertDelete => 'qa_ma_eyebrow_alert'.tr(),
-    goalDelete || goalAchieved || goalHoldings || goalOutsideSavings =>
-      'qa_ma_eyebrow_goal'.tr(),
+    goalDelete ||
+    goalAchieved ||
+    goalHoldings ||
+    goalOutsideSavings ||
+    goalContribution => 'qa_ma_eyebrow_goal'.tr(),
     allocationSave => 'qa_ma_eyebrow_allocation'.tr(),
     settingsChange => 'qa_ma_eyebrow_settings'.tr(),
     memoryClear => 'qa_ma_eyebrow_memory'.tr(),
@@ -163,6 +179,7 @@ enum ManageOp {
           : 'qa_ma_d_holdings'.tr(namedArgs: {'label': '${t.label}', 'list': _list(t.tickers)}),
     goalOutsideSavings =>
       'qa_ma_d_outside'.tr(namedArgs: {'amount': AppNumberFormat.money(t.amount ?? 0), 'label': '${t.label}'}),
+    goalContribution => _contributionText('qa_ma_d_contribution', t),
     allocationSave =>
       t.targets.isEmpty
           ? _onlyReminder(t)
@@ -201,6 +218,7 @@ enum ManageOp {
     goalDelete => 'qa_ma_c_goal_delete'.tr(),
     goalAchieved => 'qa_ma_c_goal_achieved'.tr(),
     goalHoldings || goalOutsideSavings => 'qa_ma_c_save'.tr(),
+    goalContribution => 'qa_ma_c_contribution'.tr(),
     allocationSave => 'qa_ma_c_save_plan'.tr(),
     settingsChange => 'qa_ma_c_save_changes'.tr(),
     memoryClear => 'qa_ma_c_memory'.tr(),
@@ -234,6 +252,7 @@ enum ManageOp {
           : 'qa_ma_o_holdings'.tr(namedArgs: {'label': '${t.label}', 'list': _list(t.tickers)}),
     goalOutsideSavings =>
       'qa_ma_o_outside'.tr(namedArgs: {'amount': AppNumberFormat.money(t.amount ?? 0), 'label': '${t.label}'}),
+    goalContribution => _contributionText('qa_ma_o_contribution', t),
     allocationSave =>
       t.targets.isEmpty
           ? _onlyReminder(t)
@@ -276,9 +295,43 @@ enum ManageOp {
     goalAchieved => 'qa_ma_tag_achieved'.tr(),
     goalHoldings ||
     goalOutsideSavings ||
+    goalContribution ||
     allocationSave ||
     settingsChange => 'qa_ma_tag_saved'.tr(),
   };
+}
+
+/// "Anoto un aporte de $200 (plata de afuera de la app, hoy) a "Casa"." El
+/// monto va en la moneda de la meta ([ManageTarget.params] `currency`); un
+/// retiro (negativo, solo `outside`) se dice como retiro. La nota, solo si el
+/// usuario la dictó (la tool descarta la que inventa el modelo).
+String _contributionText(String key, ManageTarget t) {
+  final p = t.params;
+  final amount = ((p['amount'] as num?) ?? 0).toDouble();
+  final currency = DisplayCurrency.fromCode(p['currency'] as String?);
+  final invested = p['kind'] == 'invested';
+  final date = DateTime.tryParse('${p['date'] ?? ''}');
+  final now = DateTime.now();
+  final isToday =
+      date == null ||
+      (date.year == now.year && date.month == now.month && date.day == now.day);
+  final note = '${p['note'] ?? ''}'.trim();
+  return key.tr(
+    namedArgs: {
+      'what':
+          amount < 0
+              ? 'qa_ma_contrib_what_out'.tr()
+              : 'qa_ma_contrib_what_in'.tr(),
+      'amount': goalMoney(currency, amount.abs()),
+      'label': '${t.label}',
+      'kind':
+          invested
+              ? 'qa_ma_contrib_kind_invested'.tr()
+              : 'qa_ma_contrib_kind_outside'.tr(),
+      'when': isToday ? 'qa_ma_contrib_today'.tr() : _shortDate('${p['date']}'),
+      'note': note.isEmpty ? '' : ' ${'qa_ma_contrib_note'.tr(namedArgs: {'note': note})}',
+    },
+  );
 }
 
 /// "Cada lunes a las 09:00": cuándo corre el aviso de [t] (`params` de

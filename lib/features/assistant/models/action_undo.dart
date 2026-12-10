@@ -49,7 +49,11 @@ enum UndoOp {
   /// Vigilancia sacada en el chat: se vuelve a sumar con los mismos campos
   /// (`kind`, `params`, `source`, `reason_key`, `reason_args`,
   /// `cooldown_days`, `enabled`). El id es nuevo.
-  restoreWatch('restore_watch');
+  restoreWatch('restore_watch'),
+
+  /// Aporte anotado en el chat (B6): lo borra (`contribution_id`, `goal_id`).
+  /// Con el saldo de afuera que el aporte sumó: la RPC lo resta.
+  deleteGoalContribution('delete_goal_contribution');
 
   const UndoOp(this.wire);
 

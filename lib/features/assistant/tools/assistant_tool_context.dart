@@ -29,6 +29,7 @@ import 'package:portfolio_assistant/features/performance/domain/price_performanc
 import 'package:portfolio_assistant/features/portfolio_diagnosis/domain/portfolio_xray.dart';
 import 'package:portfolio_assistant/features/portfolio_simulation/domain/holding_change_simulation.dart';
 import 'package:portfolio_assistant/features/daily_brief/domain/daily_brief_claim.dart';
+import 'package:portfolio_assistant/features/goals/domain/goal_contribution_pace.dart';
 import 'package:portfolio_assistant/features/goals/domain/user_goal.dart';
 import 'package:portfolio_assistant/features/porty_agent/domain/porty_watch_item.dart';
 import 'package:portfolio_assistant/features/porty_memory/domain/user_memory.dart';
@@ -166,6 +167,8 @@ class AssistantToolContext {
     this.simulateEnabled = false,
     this.chatImportEnabled = false,
     this.pricePerformanceEnabled = false,
+    this.goalContributionsEnabled = false,
+    this.goalPace = const {},
     this.loadPricePerformance,
     this.userTexts = const [],
     List<SymbolSearch>? symbolSearches,
@@ -335,6 +338,17 @@ class AssistantToolContext {
   /// conversación: recién ahí existe `get_price_performance`. Apagado, la
   /// lista de tools es la de antes.
   final bool pricePerformanceEnabled;
+
+  /// El flag `porty_goal_contributions` estaba prendido al abrir la
+  /// conversación: recién ahí `propose_goal_change` acepta `add_contribution`
+  /// y `saved_goals` trae el ritmo de aportes. Apagado, el esquema de la tool
+  /// y el brief son los de antes.
+  final bool goalContributionsEnabled;
+
+  /// Lo aportado en 28 días contra lo que pide el plan, por id de meta
+  /// (`UserGoal.id`). Solo metas con aporte mensual en el plan y algún aporte
+  /// en 90 días (las mismas cuentas que `goal_pace` v2). Vacío sin el flag.
+  final Map<String, GoalContributionPace> goalPace;
 
   /// Calcula "Tu rendimiento (por precio)" con las posiciones, las vendidas y
   /// los precios de la app (`PricePerformanceRepository.load`). Con

@@ -43,6 +43,7 @@ void main() {
       simulateEnabled: true,
       chatImportEnabled: true,
       pricePerformanceEnabled: true,
+      goalContributionsEnabled: true,
     ),
   );
   final toolNames = [for (final t in tools) t.name];

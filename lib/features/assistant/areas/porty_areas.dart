@@ -242,7 +242,12 @@ abstract final class PortyAreas {
       },
       // QaGoalStatus se queda: sale del brief, sin tool.
       widgets: {'QaSavingsPlan', 'QaBuyPlan', 'QaGoalStatus'},
-      budgetTokens: 1700,
+      // Tanda 3b (2026-12-09): 1700 → 1720 por `add_contribution` en
+      // propose_goal_change (~73 tokens: el valor del enum, 4 parámetros y la
+      // frase que lo distingue de set_outside_savings). Solo existe con
+      // `porty_goal_contributions` prendido: sin el flag el área sigue en
+      // ~1640. Es el esquema de la tool, no puede diferirse.
+      budgetTokens: 1720,
       deferred: [
         DeferredSpec(tool: 'get_goal_projection', widgets: ['QaSavingsPlan']),
         DeferredSpec(tool: 'get_monthly_buy_plan', widgets: ['QaBuyPlan']),

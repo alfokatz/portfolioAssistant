@@ -74,6 +74,7 @@ abstract final class PortyActionLabels {
     'goal_achieved',
     'goal_holdings',
     'goal_outside_savings',
+    'goal_contribution',
     'allocation_save',
     'settings_change',
     'memory_clear',

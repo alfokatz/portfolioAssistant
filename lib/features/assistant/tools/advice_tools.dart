@@ -668,6 +668,12 @@ abstract final class GoalTools {
             ctx.holdingsByTicker,
           ),
         ).toBrief(),
+        // B6: lo aportado de verdad en 28 días contra lo que pide el plan
+        // (mismas cuentas que `goal_pace` v2). Sin notas ni fechas.
+        if (ctx.goalContributionsEnabled && ctx.goalPace[g.id] != null) ...{
+          'contributed_last_28d': ctx.goalPace[g.id]!.done.round(),
+          'needed_28d': ctx.goalPace[g.id]!.needed.round(),
+        },
       },
   ];
 }

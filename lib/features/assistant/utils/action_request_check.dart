@@ -73,6 +73,10 @@ abstract final class ActionRequestCheck {
       case ManageOp.goalOutsideSavings:
         final amount = target.amount;
         return amount != null && _hasNumber(numbers, amount);
+      case ManageOp.goalContribution:
+        // El monto lo escribió el usuario (el signo no: "saqué 50" es -50).
+        final amount = target.amount;
+        return amount != null && _hasNumber(numbers, amount.abs());
       case ManageOp.settingsChange:
         final changes = target.changes;
         return changes.isNotEmpty &&
@@ -150,7 +154,7 @@ abstract final class ActionRequestCheck {
   );
   static final _goalCue = RegExp(
     r'\bmeta|\bgoal|objetivo|cumpl|logr|achiev|inversion|holding|ahorr|saving|'
-    r'cuent[ao]|vincul|asoci|link',
+    r'cuent[ao]|vincul|asoci|link|aport|contribut|deposit|\bpus[eo]\b|\bput\b',
   );
   static final _allocationCue = RegExp(
     r'\bplan\b|reparto|distribuc|allocation|rebalanc|cartera objetivo|'
