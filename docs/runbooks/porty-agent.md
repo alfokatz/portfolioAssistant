@@ -223,3 +223,25 @@ Contrato para la app: sección 13 de `docs/superpowers/specs/2026-12-09-porty-ag
 - **Dreaming:** episodios y elegibilidad respetan `remember_conversations = false` (sin episodios en la entrada ni como señal para ser elegible). `style.notes` también pasa por `scrubPii` antes del modelo.
 - **`dream_undo`:** ahora devuelve `jsonb` `{restored, skipped}` (antes `void`; los clientes viejos que ignoran el resultado siguen andando). Restaura una memoria solo si su `updated_at` sigue siendo el que dejó el dreaming (`porty_runs.finished_at`); las editadas por el usuario después se saltean. `outcome` de la corrida guarda `restored` y `skipped`.
 - **Verificación:** `SERVICE_ROLE_KEY=dummy ANON_KEY=dummy deno test -A tests/porty_eval_test.ts tests/porty_dream_test.ts`; SQL en PGlite: `porty_security_fixes_db_test.sql` (y `porty_dreaming_db_test.sql`, `porty_activity_db_test.sql`).
+
+## Ola 3b: "Tu rendimiento (por precio)" (B2) y aportes a metas (B6)
+
+Spec: `docs/superpowers/specs/2026-12-09-porty-agente-ola3b.md` (contrato en §4 y "Implementación backend de B6"). Revisión legal: `docs/legal/reviews/2026-12-09-porty-agente-ola3.md` (O1, O2, O5, O10). QA: `docs/qa/2026-12-09-porty-agente-ola3b.md`.
+
+| Qué | Dónde |
+|---|---|
+| Tablas `goal_contributions`, `goal_contribution_asks`, 5 RPC, flags sembrados en 0 | `supabase/migrations/20261209120000_porty_goal_contributions.sql` |
+| Aviso `goal_pace` v2 (heartbeat, texto fijo) | `porty-agent/heartbeat.ts`, `_shared/porty_agent/{templates,compliance}.ts` (`GOAL_PACE_*`) |
+| Re-chequeo del push | `notify-dispatch/porty_recheck.ts` (camino `template = goal_pace`, literal) |
+| B2 en la app (sin backend) | `lib/features/performance/**`; tool `get_price_performance` en `lib/features/assistant/tools/insight_tools.dart` |
+| B6 en la app | `lib/features/goals/**`; op `goal_contribution` de `propose_goal_change`, `UndoOp.deleteGoalContribution` |
+| Tests | `tests/porty_goal_pace_v2_test.ts`, `tests/porty_ola3b_templates_test.ts`, `supabase/tests/goal_contributions_db_test.sql`, `test/features/{performance,goals}`, `test/features/assistant/**/goal_contribution*` |
+
+- **Interruptores:** `porty_price_performance` (solo app: tarjeta, pantalla, tool) y `porty_goal_contributions` (app y servidor: `goal_contribution_candidates` devuelve `[]` y el heartbeat no arma `goal_pace` si está apagado). Las RPC de escritura no miran el flag: un usuario solo toca sus metas.
+- **Planes:** B2 total para todos; tasa anual y S&P solo con `PlanFeature.benchmark` (la serie del S&P ni se pide sin plan). B6 para todos.
+- **Cortes de B2 (O2):** sin tasa anual con < 365 días o cobertura < 70 %; lotes sin fecha fuera de la tasa. Los tickers que no cotizan en dólares (`QuoteCurrency`: sufijo de mercado de Yahoo como `.BA`, par contra otra moneda) quedan fuera de los totales y se nombran aparte; v1 no convierte moneda.
+- **Aporte detectado:** se pregunta solo en la apertura del chat y nunca se guarda sin confirmar; "No fue un aporte" y visto van por `goal_contribution_ask_mark`.
+- **Push `goal_pace` (O5):** título y cuerpo fijos, sin montos, sin nombre de meta y sin tickers; solo cuando cambia el tramo de ritmo. Sin llamada al modelo.
+- **Apagar:** `update app_config set value = '{"percent": 0, "users": []}' where key in ('porty_price_performance','porty_goal_contributions')`. Los aportes guardados quedan y se pueden borrar desde la meta.
+- **Deploy (solo con OK del usuario):** `db push` de la migración, `functions deploy porty-agent` y `notify-dispatch`. `ai-chat` no cambia por esta tanda (allowlist igual).
+- **Verificación:** `SERVICE_ROLE_KEY=dummy ANON_KEY=dummy deno test -A tests/porty_*_test.ts tests/notify_dispatch_test.ts`; SQL en PGlite: `goal_contributions_db_test.sql`, `account_deletion_db_test.sql`; `flutter test test/features/performance test/features/goals test/features/assistant --timeout 60s`.
