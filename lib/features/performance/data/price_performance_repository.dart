@@ -4,6 +4,7 @@ import 'package:portfolio_assistant/domain/repositories/closed_position_reposito
 import 'package:portfolio_assistant/domain/repositories/position_repository.dart';
 import 'package:portfolio_assistant/domain/repositories/quote_repository.dart';
 import 'package:portfolio_assistant/features/performance/domain/price_performance.dart';
+import 'package:portfolio_assistant/features/performance/domain/quote_currency.dart';
 import 'package:portfolio_assistant/infraestructure/repositories/closed_position_repository_impl.dart';
 import 'package:portfolio_assistant/infraestructure/repositories/position_repository_impl.dart';
 import 'package:portfolio_assistant/infraestructure/repositories/quote_repository_impl.dart';
@@ -38,12 +39,9 @@ class PricePerformanceRepository {
   /// [annualAllowed]: `SubscriptionPolicy.allows(tier, PlanFeature.benchmark)`.
   /// Sin plan, la serie del S&P ni se pide.
   ///
-  /// [nonUsdTickers]: la app todavía no sabe en qué moneda cotiza cada
-  /// ticker (S3 de la spec); hasta que lo sepa, queda vacío.
-  Future<PricePerformance> load({
-    required bool annualAllowed,
-    Set<String> nonUsdTickers = const {},
-  }) async {
+  /// Los tickers que no cotizan en dólares ([QuoteCurrency]) quedan fuera
+  /// de los totales y se nombran aparte (S3 de la spec).
+  Future<PricePerformance> load({required bool annualAllowed}) async {
     final positionsResult = await _positions.getPositions();
     if (positionsResult.isLeft()) throw const PricePerformanceUnavailable();
     final closedResult = await _closed.getClosedPositions();
@@ -69,7 +67,10 @@ class PricePerformanceRepository {
       PricePerformanceInputs(
         lots: positions,
         priceUsd: prices,
-        nonUsdTickers: nonUsdTickers,
+        nonUsdTickers: QuoteCurrency.nonUsd([
+          ...tickers,
+          for (final c in closed) c.ticker,
+        ]),
         closed: closed,
         annualAllowed: annualAllowed,
         sp500Loader: _loadSp500,
