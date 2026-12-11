@@ -1,4 +1,19 @@
-# Memoria de porty-architect
+# Notas que guardaban los agentes anteriores
+
+## De porty-product-owner
+
+- Registro de decisiones en `docs/product/decisions.md`; roadmap en `docs/product/roadmap.md`; briefs en `docs/product/briefs/`.
+- 2026-10-26 (usuario): aha completo en Free, sin prueba de Gold "por ahora"; primera importación de eToro gratis.
+- 2026-11-02: no hay datos de conversión; paywall → compra no se medía (PaywallSourceLog en memoria). Primera línea de base esperada el 23/11.
+- 2026-11-02: volumen bajo → sin A/B; interruptores en `app_config` + cohortes + `source` por paywall.
+- 2026-11-02: la prueba de Gold se propone al usuario para diciembre, aislada; no prenderla junto con otros cambios.
+- 2026-11-02: IOL MCP (27/08) volvió commodity el "chat sobre tu cartera"; diferenciar por multi-bróker, exactitud con fuente y contenido recurrente.
+- 2026-11-02: antes de priorizar algo que se publica, chequear los bloqueos de tienda (borrado de cuenta 5.1.1(v), Términos/Privacidad 3.1.2). El borrado faltaba y me lo marcó compliance después del roadmap.
+- 2026-11-05: widget de inicio decidido por el usuario (gratis, montos ocultables); brief en `docs/specs/home-widget-product.md`. No hay evento de apertura de app: hoy no se puede medir frecuencia/hábito (propuse `app_opened{source}`).
+- 2026-11-05: widget v1 ampliado con noticias/earnings gateados (sección "Ampliación" del mismo brief). Primer aviso de pago fuera de la app; si Free saca el widget, apagar `widget_teasers`.
+- Costo de IA no es el freno (~US$0,006/turno, supuesto); vigilar p99 de Gold pago por búsquedas.
+
+## De porty-architect
 
 - Interruptores de producto: fila en `app_config` con formato `PortyRolloutFlag` (`{"percent","users"}`); en la app se leen desde `lib/features/subscription/config/conversion_flags.dart` (flutter-dev) importando `PortyRolloutFlag` de assistant/data sin editarlo.
 - Eventos de producto: siempre `product_events` vía `ProductEvents.log` (enum `ProductEvent`); nunca tablas de eventos nuevas. Tests con fake que extiende `ProductEvents` (ver `first_portfolio_watcher_test.dart`).

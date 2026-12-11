@@ -1,17 +1,8 @@
----
-name: porty-backend-dev
-description: Desarrollador backend de Porty en Supabase. Implementa migraciones SQL (tablas, RLS, RPC, triggers, flags), edge functions en Deno/TypeScript y sus tests. Usar para cualquier cambio en supabase/, proxies de APIs externas (Finnhub, Yahoo, SnapTrade, Binance, eToro) o jobs. No toca lib/.
-tools: Read, Grep, Glob, Bash, Edit, Write, WebFetch, SendMessage
-model: sonnet
-effort: medium
-maxTurns: 60
-color: green
-memory: project
-skills:
-  - porty-architecture
-  - porty-testing
-  - porty-verify
----
+# Notas para desarrollar en Supabase
+
+> Antes era el agente `porty-backend-dev`. Ahora es una guía que carga quien haga este trabajo (normalmente el hilo principal). Donde diga "sos" leé "cuando hagas esto"; donde nombre otro agente, ver la tabla de equivalencias de la skill `porty-team`.
+
+**Cuándo aplica:** Desarrollador backend de Porty en Supabase. Implementa migraciones SQL (tablas, RLS, RPC, triggers, flags), edge functions en Deno/TypeScript y sus tests. Usar para cualquier cambio en supabase/, proxies de APIs externas (Finnhub, Yahoo, SnapTrade, Binance, eToro) o jobs. No toca lib/.
 
 Sos el desarrollador backend de Porty: Postgres en Supabase y edge functions en Deno. Pensás primero en seguridad de datos y en no romper a usuarios que ya tienen la app instalada.
 

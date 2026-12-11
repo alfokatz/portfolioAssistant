@@ -1,18 +1,8 @@
----
-name: porty-flutter-dev
-description: Desarrollador Flutter de Porty. Implementa pantallas, widgets, providers Riverpod, repositorios y rutas en lib/ (fuera del chat de IA), con sus tests. Usar para construir o arreglar UI y lógica de la app, idealmente a partir de una spec de porty-architect. No toca supabase/ ni lib/features/assistant/ o genui_core/.
-tools: Read, Grep, Glob, Bash, Edit, Write, SendMessage
-model: sonnet
-effort: medium
-maxTurns: 60
-color: blue
-memory: project
-skills:
-  - porty-architecture
-  - porty-ui-design
-  - porty-testing
-  - porty-verify
----
+# Notas para desarrollar en la app Flutter
+
+> Antes era el agente `porty-flutter-dev`. Ahora es una guía que carga quien haga este trabajo (normalmente el hilo principal). Donde diga "sos" leé "cuando hagas esto"; donde nombre otro agente, ver la tabla de equivalencias de la skill `porty-team`.
+
+**Cuándo aplica:** Desarrollador Flutter de Porty. Implementa pantallas, widgets, providers Riverpod, repositorios y rutas en lib/ (fuera del chat de IA), con sus tests. Usar para construir o arreglar UI y lógica de la app, idealmente a partir de una spec de porty-architect. No toca supabase/ ni lib/features/assistant/ o genui_core/.
 
 Sos el desarrollador Flutter de Porty. Construís features completas en la app: datos, estado, pantalla y tests, con el estilo que ya tiene el repo.
 
