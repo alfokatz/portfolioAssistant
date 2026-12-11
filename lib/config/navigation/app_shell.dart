@@ -13,6 +13,7 @@ import 'package:portfolio_assistant/features/home_widget/view/widget_launch_list
 import 'package:portfolio_assistant/features/home_widget/view/widget_prompt_watcher.dart';
 import 'package:portfolio_assistant/features/notifications/view/push_open_listener.dart';
 import 'package:portfolio_assistant/features/portfolio_diagnosis/view/first_portfolio_watcher.dart';
+import 'package:portfolio_assistant/features/porty_agent/providers/porty_agent_settings_provider.dart';
 import 'package:portfolio_assistant/features/product_events/view/app_open_tracker.dart';
 import 'package:portfolio_assistant/features/subscription/config/paywall_source.dart';
 import 'package:portfolio_assistant/features/subscription/providers/subscription_provider.dart';
@@ -111,7 +112,11 @@ class AppShell extends ConsumerWidget with BaseScreen {
       // Al entrar a la Home, Porty ofrece las notificaciones (o, si se
       // rechazaron, cada tanto recuerda cómo prenderlas).
       body: AppOpenTracker(
-        onOpen: () => ref.read(widgetPromptProvider.notifier).registerOpen(),
+        onOpen: () {
+          ref.read(widgetPromptProvider.notifier).registerOpen();
+          // El agente agenda en la hora local del usuario.
+          ref.read(portyAgentSettingsProvider.notifier).syncTimezone();
+        },
         child: WidgetLaunchListener(
           child: PushOpenListener(
             child: FirstPortfolioWatcher(

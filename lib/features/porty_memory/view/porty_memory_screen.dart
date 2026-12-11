@@ -1,6 +1,17 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:portfolio_assistant/features/porty_activity/data/porty_activity_repository.dart';
+import 'package:portfolio_assistant/features/porty_activity/domain/porty_activity_item.dart';
+import 'package:portfolio_assistant/features/porty_activity/nav/porty_activity_router.dart';
+import 'package:portfolio_assistant/features/porty_activity/providers/porty_activity_provider.dart';
+import 'package:portfolio_assistant/features/porty_agent/domain/porty_agent_settings.dart';
+import 'package:portfolio_assistant/features/porty_memory/view/porty_dream_widgets.dart';
+import 'package:portfolio_assistant/features/porty_agent/providers/porty_agent_settings_provider.dart';
+import 'package:portfolio_assistant/features/porty_memory/domain/porty_episode.dart';
+import 'package:portfolio_assistant/features/porty_memory/providers/porty_episodes_provider.dart';
+import 'package:portfolio_assistant/features/subscription/config/conversion_flags.dart';
 import 'package:portfolio_assistant/presentation/shared/widgets/confirm_sheet.dart';
 import 'package:portfolio_assistant/features/assistant/view/widgets/porty_avatar.dart';
 import 'package:portfolio_assistant/features/porty_memory/domain/user_memory.dart';
@@ -35,7 +46,111 @@ class _PortyMemoryScreenState extends BaseStatefulWidget<PortyMemoryScreen> {
     runAfterPostFrameCallback(() {
       ref.read(userMemoryProvider.notifier).load();
       ref.read(portyTopicsProvider.notifier).load();
+      ref.read(portyEpisodesProvider.notifier).load();
+      ref.read(portyAgentSettingsProvider.notifier).load();
+      ref.read(portyActivityProvider.notifier).load();
     });
+  }
+
+  /// "Deshacer" del ordenamiento. Al volver, la memoria se recarga.
+  Future<void> _undoDream(PortyActivityItem run) async {
+    final error = await ref.read(portyActivityProvider.notifier).undoDream(run);
+    if (!mounted) return;
+    final alerts = ref.read(alertProvider.notifier);
+    switch (error) {
+      case null:
+        await ref.read(userMemoryProvider.notifier).load();
+        alerts.showSuccess(message: 'porty_undo_done'.tr());
+      case PortyDreamUndoError.notUndoable:
+        alerts.showError(message: 'porty_dream_not_undoable'.tr());
+      case PortyDreamUndoError.memoryLimitReached:
+        alerts.showError(message: 'porty_dream_undo_full'.tr());
+      case PortyDreamUndoError.unavailable:
+      case PortyDreamUndoError.requestFailed:
+        alerts.showError(message: 'porty_undo_failed'.tr());
+    }
+  }
+
+  Future<void> _saveStyle({
+    PortyAnswerLength? length,
+    PortyAnswerLevel? level,
+    PortyAnswerTone? tone,
+    String? notes,
+  }) async {
+    try {
+      await ref
+          .read(portyAgentSettingsProvider.notifier)
+          .setStyle(length: length, level: level, tone: tone, notes: notes);
+    } catch (_) {
+      if (mounted) {
+        ref
+            .read(alertProvider.notifier)
+            .showError(message: 'porty_memory_error'.tr());
+      }
+    }
+  }
+
+  /// El interruptor "Recordar mis charlas". Al apagarlo, si ya hay
+  /// resúmenes, pregunta si los borra también (revisión de compliance §4.1);
+  /// cerrar la hoja sin elegir los conserva.
+  Future<void> _toggleRemember(bool value) async {
+    final settings = ref.read(portyAgentSettingsProvider.notifier);
+    try {
+      await settings.setRememberConversations(value);
+      if (value) return;
+      if (ref.read(portyEpisodesProvider).episodes.isEmpty || !mounted) return;
+      final delete = await ConfirmSheet.show(
+        context,
+        title: 'remember_off_dialog_title'.tr(),
+        body: 'remember_off_dialog_body'.tr(),
+        confirmLabel: 'remember_off_dialog_delete'.tr(),
+        cancelLabel: 'remember_off_dialog_keep'.tr(),
+      );
+      if (delete) await ref.read(portyEpisodesProvider.notifier).clear();
+    } catch (_) {
+      ref
+          .read(alertProvider.notifier)
+          .showError(message: 'porty_memory_error'.tr());
+    }
+  }
+
+  Future<void> _deleteEpisode(PortyEpisode episode) async {
+    try {
+      await ref.read(portyEpisodesProvider.notifier).remove(episode.id);
+    } catch (_) {
+      ref
+          .read(alertProvider.notifier)
+          .showError(message: 'porty_memory_error'.tr());
+    }
+  }
+
+  Future<void> _dismissLoop(PortyEpisode episode, PortyOpenLoop loop) async {
+    try {
+      await ref
+          .read(portyEpisodesProvider.notifier)
+          .dismissLoop(episode.id, loop.id);
+    } catch (_) {
+      ref
+          .read(alertProvider.notifier)
+          .showError(message: 'porty_memory_error'.tr());
+    }
+  }
+
+  Future<void> _deleteAllEpisodes() async {
+    final confirmed = await ConfirmSheet.show(
+      context,
+      title: 'remember_delete_all_title'.tr(),
+      body: 'remember_delete_all_body'.tr(),
+      confirmLabel: 'remember_delete_all'.tr(),
+    );
+    if (!confirmed) return;
+    try {
+      await ref.read(portyEpisodesProvider.notifier).clear();
+    } catch (_) {
+      ref
+          .read(alertProvider.notifier)
+          .showError(message: 'porty_memory_error'.tr());
+    }
   }
 
   Future<void> _deleteTopic(PortyTopic topic) async {
@@ -100,6 +215,27 @@ class _PortyMemoryScreenState extends BaseStatefulWidget<PortyMemoryScreen> {
     final state = ref.watch(userMemoryProvider);
     final memories = state.memories;
     final topics = ref.watch(portyTopicsProvider).topics;
+    final episodesState = ref.watch(portyEpisodesProvider);
+    final episodes = episodesState.episodes;
+    final activity = ref.watch(portyActivityProvider);
+    final dreamRun = ref.read(portyActivityProvider.notifier).undoableDream;
+    final settings = ref.watch(portyAgentSettingsProvider).settings;
+    // El estilo se muestra con el flag prendido o si ya hay algo guardado
+    // (que el usuario pueda verlo y sacarlo). La edición no depende del
+    // contrato: son columnas propias con RLS.
+    final showStyle =
+        (ref.watch(portyDreamingEnabledProvider).valueOrNull ?? false) ||
+        settings.hasStyle;
+    final remember = ref.watch(
+      portyAgentSettingsProvider.select(
+        (s) => s.settings.rememberConversations,
+      ),
+    );
+    // El interruptor aparece con el flag prendido o si ya hay resúmenes que
+    // el usuario tiene que poder ver y borrar.
+    final showRemember =
+        (ref.watch(portyEpisodesEnabledProvider).valueOrNull ?? false) ||
+        episodes.isNotEmpty;
 
     return Scaffold(
       appBar: AppBar(),
@@ -148,6 +284,14 @@ class _PortyMemoryScreenState extends BaseStatefulWidget<PortyMemoryScreen> {
                     ),
                   ),
                   const SizedBox(height: AppDimens.sp20),
+                  if (dreamRun != null) ...[
+                    PortyDreamNotice(
+                      run: dreamRun,
+                      busy: activity.undoing.contains(dreamRun.id),
+                      onUndo: () => _undoDream(dreamRun),
+                    ),
+                    const SizedBox(height: AppDimens.sp16),
+                  ],
                   // Sin nada anotado, las preguntas de Porty son lo primero.
                   if (memories.isEmpty) ...[
                     TellPortyPromptCards(onSelected: _tell),
@@ -169,12 +313,85 @@ class _PortyMemoryScreenState extends BaseStatefulWidget<PortyMemoryScreen> {
                     _TopicsCard(topics: topics, onDelete: _deleteTopic),
                     const SizedBox(height: AppDimens.sp16),
                   ],
+                  if (showStyle) ...[
+                    PortyStyleSection(
+                      settings: settings,
+                      onChanged:
+                          ({length, level, tone}) => _saveStyle(
+                            length: length,
+                            level: level,
+                            tone: tone,
+                            notes: settings.styleNotes,
+                          ),
+                      onReset: _saveStyle,
+                    ),
+                    const SizedBox(height: AppDimens.sp16),
+                  ],
+                  if (showRemember) ...[
+                    _RememberSwitch(
+                      value: remember,
+                      onChanged: _toggleRemember,
+                    ),
+                    const SizedBox(height: AppDimens.sp16),
+                  ],
+                  if (episodes.isNotEmpty) ...[
+                    _EpisodesSection(
+                      episodes: episodes,
+                      onDelete: _deleteEpisode,
+                      onDismissLoop: _dismissLoop,
+                      onDeleteAll: _deleteAllEpisodes,
+                    ),
+                    const SizedBox(height: AppDimens.sp16),
+                  ],
+                  // Si falló la carga y no hay nada que mostrar, se avisa con
+                  // reintento en vez de esconder la sección.
+                  if (episodes.isEmpty &&
+                      episodesState.loadFailed &&
+                      (ref.watch(portyEpisodesEnabledProvider).valueOrNull ??
+                          false)) ...[
+                    Row(
+                      key: const Key('porty_memory_episodes_error'),
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'porty_memory_episodes_error'.tr(),
+                            style: tt.bodyMedium?.copyWith(
+                              color: colors.textSecondary,
+                            ),
+                          ),
+                        ),
+                        TextButton(
+                          onPressed:
+                              () =>
+                                  ref
+                                      .read(portyEpisodesProvider.notifier)
+                                      .load(),
+                          child: Text('retry'.tr()),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: AppDimens.sp16),
+                  ],
                   if (memories.isNotEmpty) ...[
                     const SizedBox(height: AppDimens.sp8),
                     _SectionLabel('tell_porty_more'.tr()),
                     TellPortyPromptCards(onSelected: _tell),
                     const SizedBox(height: AppDimens.sp8),
                   ],
+                  // Las respuestas que mandó al equipo (S12): siempre se
+                  // pueden ver y borrar.
+                  Center(
+                    child: TextButton(
+                      onPressed:
+                          () => context.pushNamed(SentSamplesRouter.routeName),
+                      child: Text(
+                        'sent_samples_title'.tr(),
+                        style: tt.bodyMedium?.copyWith(
+                          color: colors.textSecondary,
+                        ),
+                      ),
+                    ),
+                  ),
                   if (memories.isNotEmpty || topics.isNotEmpty)
                     Center(
                       child: TextButton(
@@ -217,7 +434,7 @@ class _CategoryCard extends StatelessWidget {
             bottom: AppDimens.sp8,
           ),
           child: Text(
-            'porty_memory_category_${category.storageValue}'.tr().toUpperCase(),
+            'porty_memory_category_${category.storageValue}'.tr(),
             style: tt.labelSmall?.copyWith(
               color: colors.textSecondary,
               fontWeight: FontWeight.w700,
@@ -371,6 +588,208 @@ class _TopicsCard extends StatelessWidget {
   }
 }
 
+/// "Recordar mis charlas" (revisión de compliance §4.1). Fila editorial,
+/// sin card: título, explicación y el interruptor.
+class _RememberSwitch extends StatelessWidget {
+  const _RememberSwitch({required this.value, required this.onChanged});
+
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.customColors;
+    final tt = Theme.of(context).textTheme;
+    return MergeSemantics(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: AppDimens.sp8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'remember_switch_title'.tr(),
+                    style: tt.titleSmall?.copyWith(
+                      color: colors.textPrimary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: AppDimens.sp4),
+                  Text(
+                    'remember_switch_subtitle'.tr(),
+                    style: tt.bodySmall?.copyWith(
+                      color: colors.textSecondary,
+                      height: 1.4,
+                    ),
+                  ),
+                  if (!value) ...[
+                    const SizedBox(height: AppDimens.sp4),
+                    Text(
+                      'remember_switch_off_hint'.tr(),
+                      style: tt.bodySmall?.copyWith(
+                        color: colors.textSecondary,
+                        height: 1.4,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(width: AppDimens.sp12),
+          Switch.adaptive(
+            value: value,
+            onChanged: onChanged,
+            activeTrackColor: colors.accentBlue,
+            activeThumbColor: colors.surfaceCard,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// "Charlas recientes": el resumen de cada charla y sus pendientes. Se
+/// borran de a una o todas juntas.
+class _EpisodesSection extends StatelessWidget {
+  const _EpisodesSection({
+    required this.episodes,
+    required this.onDelete,
+    required this.onDismissLoop,
+    required this.onDeleteAll,
+  });
+
+  final List<PortyEpisode> episodes;
+  final ValueChanged<PortyEpisode> onDelete;
+  final void Function(PortyEpisode episode, PortyOpenLoop loop) onDismissLoop;
+  final VoidCallback onDeleteAll;
+
+  /// Cuántos se muestran: el resto sigue guardado (hasta 50).
+  static const visible = 10;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.customColors;
+    final tt = Theme.of(context).textTheme;
+    final locale = Localizations.localeOf(context).toLanguageTag();
+    final shown = episodes.take(visible).toList();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(bottom: AppDimens.sp4),
+          child: Semantics(
+            header: true,
+            child: Text(
+              'remember_episodes_title'.tr(),
+              style: tt.titleSmall?.copyWith(
+                color: colors.textPrimary,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ),
+        Column(
+          children: [
+            for (final (i, episode) in shown.indexed) ...[
+              if (i > 0) Divider(height: 1, thickness: 1, color: colors.border),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: AppDimens.sp12),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            DateFormat.MMMd(
+                              locale,
+                            ).format(episode.endedAt.toLocal()),
+                            style: tt.bodyMedium?.copyWith(
+                              color: colors.textPrimary,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            episode.summary,
+                            style: tt.bodySmall?.copyWith(
+                              color: colors.textSecondary,
+                              height: 1.4,
+                            ),
+                          ),
+                          for (final loop in episode.activeLoops)
+                            Padding(
+                              padding: const EdgeInsets.only(
+                                top: AppDimens.sp8,
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    '${'remember_loop_prefix'.tr()} ${loop.text}',
+                                    style: tt.bodySmall?.copyWith(
+                                      color: colors.textPrimary,
+                                      height: 1.4,
+                                    ),
+                                  ),
+                                  TextButton(
+                                    onPressed:
+                                        () => onDismissLoop(episode, loop),
+                                    style: TextButton.styleFrom(
+                                      foregroundColor: colors.textSecondary,
+                                      padding: EdgeInsets.zero,
+                                      alignment: Alignment.centerLeft,
+                                      minimumSize: const Size(
+                                        AppDimens.touchTarget,
+                                        AppDimens.touchTarget,
+                                      ),
+                                      tapTargetSize:
+                                          MaterialTapTargetSize.shrinkWrap,
+                                    ),
+                                    child: Text('remember_loop_dismiss'.tr()),
+                                  ),
+                                ],
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'porty_memory_delete'.tr(),
+                      onPressed: () => onDelete(episode),
+                      icon: Icon(
+                        Icons.close_rounded,
+                        size: AppDimens.iconMd,
+                        color: colors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ],
+        ),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton(
+            onPressed: onDeleteAll,
+            style: TextButton.styleFrom(padding: EdgeInsets.zero),
+            child: Text(
+              'remember_delete_all'.tr(),
+              style: tt.bodyMedium?.copyWith(color: colors.textSecondary),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _SectionLabel extends StatelessWidget {
   const _SectionLabel(this.text);
 
@@ -380,7 +799,7 @@ class _SectionLabel extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(left: AppDimens.sp4, bottom: AppDimens.sp8),
     child: Text(
-      text.toUpperCase(),
+      text,
       style: Theme.of(context).textTheme.labelSmall?.copyWith(
         color: context.customColors.textSecondary,
         fontWeight: FontWeight.w700,

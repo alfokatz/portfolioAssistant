@@ -43,6 +43,9 @@ enum PortyArea {
   /// Lo que Porty recuerda del usuario.
   memory,
 
+  /// Los pedidos agendados de Porty (solo con el flag `porty_followups`).
+  agenda,
+
   /// El informe semanal.
   report,
 
@@ -121,7 +124,12 @@ abstract final class PortyAreas {
     ),
     PortyAreaSpec(
       area: PortyArea.portfolio,
-      tools: {'get_portfolio_details'},
+      tools: {
+        'get_portfolio_details',
+        'get_portfolio_xray',
+        'get_dividend_estimate',
+        'get_price_performance',
+      },
       widgets: {
         'QaPositionsSnapshot',
         'QaPeriodChange',
@@ -132,7 +140,13 @@ abstract final class PortyAreas {
         'QaPositionList',
         'QaComparisonRow',
       },
-      budgetTokens: 1650,
+      // Tanda 3b (2026-12-09): 1650 → 1760 por get_price_performance (su
+      // definición, medida ~146 tokens). Solo existe con
+      // `porty_price_performance` prendido: sin el flag el área sigue en
+      // ~1600. Es el esquema de la tool (incluye la regla de nombre "por
+      // precio", O1): no puede diferirse. La regla de respuesta viaja en el
+      // `answer_guide`.
+      budgetTokens: 1760,
     ),
     PortyAreaSpec(
       area: PortyArea.market,
@@ -202,11 +216,15 @@ abstract final class PortyAreas {
     ),
     PortyAreaSpec(
       area: PortyArea.invest,
-      tools: {'get_invest_candidates'},
+      tools: {'get_invest_candidates', 'simulate_holding_change'},
       // QaInvestConfirm se queda en el prompt: el usuario confirma en un
       // turno posterior, sin volver a llamar a la tool.
       widgets: {'QaInvestOption', 'QaBudgetSplit', 'QaInvestConfirm'},
-      budgetTokens: 820,
+      // Tanda 3a (2026-12-09): 820 → 1050 por simulate_holding_change (su
+      // definición, medida 217 tokens). Solo existe con `porty_simulate`
+      // prendido: sin el flag el área sigue en 820. Es el esquema de la tool,
+      // no puede diferirse; sus reglas viajan en el `answer_guide`.
+      budgetTokens: 1050,
       deferred: [
         DeferredSpec(
           tool: 'get_invest_candidates',
@@ -224,7 +242,12 @@ abstract final class PortyAreas {
       },
       // QaGoalStatus se queda: sale del brief, sin tool.
       widgets: {'QaSavingsPlan', 'QaBuyPlan', 'QaGoalStatus'},
-      budgetTokens: 1700,
+      // Tanda 3b (2026-12-09): 1700 → 1720 por `add_contribution` en
+      // propose_goal_change (~73 tokens: el valor del enum, 4 parámetros y la
+      // frase que lo distingue de set_outside_savings). Solo existe con
+      // `porty_goal_contributions` prendido: sin el flag el área sigue en
+      // ~1640. Es el esquema de la tool, no puede diferirse.
+      budgetTokens: 1720,
       deferred: [
         DeferredSpec(tool: 'get_goal_projection', widgets: ['QaSavingsPlan']),
         DeferredSpec(tool: 'get_monthly_buy_plan', widgets: ['QaBuyPlan']),
@@ -250,9 +273,12 @@ abstract final class PortyAreas {
         'get_app_settings',
         'propose_settings_change',
         'propose_broker_action',
+        'offer_statement_import',
       },
       widgets: {'QaActionProposal'},
-      budgetTokens: 1400,
+      // Tanda 3a: 1400 → 1470 por offer_statement_import (solo con
+      // `porty_chat_import`; medido 1452 con todo prendido).
+      budgetTokens: 1470,
     ),
     PortyAreaSpec(
       area: PortyArea.alerts,
@@ -269,6 +295,28 @@ abstract final class PortyAreas {
       tools: {'remember_about_user', 'forget_about_user'},
       widgets: {},
       budgetTokens: 540,
+    ),
+    // F4a (2026-12-09): solo existen con el flag `porty_followups` prendido
+    // (`AssistantToolContext.followupsEnabled`). La regla de respuesta viaja
+    // con el resultado de `propose_followup` en el prompt lean.
+    PortyAreaSpec(
+      area: PortyArea.agenda,
+      tools: {'propose_followup', 'get_porty_agenda'},
+      widgets: {},
+      // F4b (2026-12-09): 480 → 610 por watch_add / watch_remove en
+      // propose_followup (op, check_kind, ticker, threshold, watch_id y su
+      // descripción; medido 602). Solo existen con `porty_heartbeat`
+      // prendido: sin el flag el área sigue en 457. No pueden diferirse: son
+      // el esquema de la tool.
+      budgetTokens: 610,
+      deferred: [
+        DeferredSpec(
+          tool: 'propose_followup',
+          ruleSections: [
+            'FOLLOW-UPS ([W:FOLLOWUP]) — propose_followup / get_porty_agenda',
+          ],
+        ),
+      ],
     ),
     PortyAreaSpec(
       area: PortyArea.report,

@@ -23,8 +23,15 @@ import 'package:portfolio_assistant/features/assistant/data/plan/savings_plan_st
 import 'package:portfolio_assistant/features/assistant/data/web/source_compare_fetcher.dart';
 import 'package:portfolio_assistant/features/assistant/data/web/web_search_client.dart';
 import 'package:portfolio_assistant/features/assistant/tools/answer_guide.dart';
+import 'package:portfolio_assistant/features/assistant/utils/user_named_tickers.dart';
+import 'package:portfolio_assistant/features/dividends/domain/dividend_estimate.dart';
+import 'package:portfolio_assistant/features/performance/domain/price_performance.dart';
+import 'package:portfolio_assistant/features/portfolio_diagnosis/domain/portfolio_xray.dart';
+import 'package:portfolio_assistant/features/portfolio_simulation/domain/holding_change_simulation.dart';
 import 'package:portfolio_assistant/features/daily_brief/domain/daily_brief_claim.dart';
+import 'package:portfolio_assistant/features/goals/domain/goal_contribution_pace.dart';
 import 'package:portfolio_assistant/features/goals/domain/user_goal.dart';
+import 'package:portfolio_assistant/features/porty_agent/domain/porty_watch_item.dart';
 import 'package:portfolio_assistant/features/porty_memory/domain/user_memory.dart';
 import 'package:portfolio_assistant/features/subscription/providers/subscription_provider.dart';
 import 'package:portfolio_assistant/infraestructure/repositories/gdelt_headlines_repository_impl.dart';
@@ -145,10 +152,27 @@ class AssistantToolContext {
     this.screenContext,
     this.userQuestion,
     this.recentTopics = const [],
+    this.recentEpisodes = const [],
+    this.answerStyle,
     this.loadWeeklyReport,
     this.loadDailyBrief,
     this.turnId,
     this.dailyBriefStatus = DailyBriefStatus.off,
+    this.followupsEnabled = false,
+    this.loadPortyAgenda,
+    this.heartbeatEnabled = false,
+    this.loadPortyWatch,
+    this.xrayEnabled = false,
+    this.dividendsEnabled = false,
+    this.simulateEnabled = false,
+    this.chatImportEnabled = false,
+    this.pricePerformanceEnabled = false,
+    this.goalContributionsEnabled = false,
+    this.goalPace = const {},
+    this.loadPricePerformance,
+    this.userTexts = const [],
+    List<SymbolSearch>? symbolSearches,
+    this.loadWhyMovedHeadlines,
     this.userMemories = const [],
     this.saveMemory,
     this.deleteMemory,
@@ -158,7 +182,8 @@ class AssistantToolContext {
     this.newsProvider = NewsProvider.legacy,
     String? appLanguage,
     DateTime? now,
-  }) : appLanguage = appLanguage ?? AppLanguage.code,
+  }) : symbolSearches = symbolSearches ?? <SymbolSearch>[],
+       appLanguage = appLanguage ?? AppLanguage.code,
        now = now ?? DateTime.now(),
        heldTickers = {
          for (final v in summary?.valuations ?? const [])
@@ -244,6 +269,17 @@ class AssistantToolContext {
   /// Tickers de los que habló en charlas anteriores (`PortyTopic.toBrief`).
   final List<Map<String, Object?>> recentTopics;
 
+  /// Resúmenes de charlas anteriores para `recent_episodes` del brief
+  /// (`RecentEpisodes.brief`). Son texto derivado de lo que escribió el
+  /// usuario: viajan como datos no confiables. Vacío con "Recordar mis
+  /// charlas" apagado, sin aviso reconocido o con el flag apagado (S3).
+  final List<Map<String, Object?>> recentEpisodes;
+
+  /// Cómo le gusta al usuario que le respondan (`AnswerStyle.brief`) para
+  /// `answer_style` del brief (F6). Null sin preferencia. Las notas son texto
+  /// no confiable: van solo como dato (ver `[W:STYLE]`).
+  final Map<String, Object?>? answerStyle;
+
   /// El informe semanal de esta semana tal como lo ve el usuario (`null`
   /// si todavía no está); la función es `null` fuera de la app.
   final Future<Map<String, Object?>?> Function()? loadWeeklyReport;
@@ -263,6 +299,93 @@ class AssistantToolContext {
 
   /// `compare_sources` existe: interruptor y pieza `compare` prendidos.
   bool get hasCompareSourcesTool => dailyBriefStatus.piece('compare');
+
+  /// El flag `porty_followups` (pedidos agendados) estaba prendido al abrir
+  /// la conversación: recién ahí existen `propose_followup` y
+  /// `get_porty_agenda`. Apagado (el default), la lista de tools es la de
+  /// antes de la agenda.
+  final bool followupsEnabled;
+
+  /// Los pedidos agendados del usuario (activos, pausados y fallidos), ya en
+  /// el formato de `get_porty_agenda` (`AgendaTools.scheduleToMap`); `null`
+  /// fuera de la app.
+  final Future<List<Map<String, Object?>>> Function()? loadPortyAgenda;
+
+  /// El flag `porty_heartbeat` ("lo que vigilo", F4b) estaba prendido al
+  /// abrir la conversación: recién ahí `propose_followup` acepta
+  /// `watch_add` / `watch_remove` y `get_porty_agenda` lista lo que Porty
+  /// vigila. Solo tiene efecto con [followupsEnabled] (son las mismas tools).
+  final bool heartbeatEnabled;
+
+  /// Lo que Porty vigila del usuario; `null` fuera de la app.
+  final Future<List<PortyWatchItem>> Function()? loadPortyWatch;
+
+  // ----------------------------------------------------- tanda 3a (ola 3)
+
+  /// Los flags `porty_xray`, `porty_dividends`, `porty_simulate` y
+  /// `porty_chat_import` estaban prendidos al abrir la conversación (como
+  /// [followupsEnabled]): recién ahí existen `get_portfolio_xray`,
+  /// `get_dividend_estimate`, `simulate_holding_change` y
+  /// `offer_statement_import`. Apagados, la lista de tools es la de antes.
+  final bool xrayEnabled;
+  final bool dividendsEnabled;
+  final bool simulateEnabled;
+  final bool chatImportEnabled;
+
+  // ----------------------------------------------------- tanda 3b (ola 3)
+
+  /// El flag `porty_price_performance` estaba prendido al abrir la
+  /// conversación: recién ahí existe `get_price_performance`. Apagado, la
+  /// lista de tools es la de antes.
+  final bool pricePerformanceEnabled;
+
+  /// El flag `porty_goal_contributions` estaba prendido al abrir la
+  /// conversación: recién ahí `propose_goal_change` acepta `add_contribution`
+  /// y `saved_goals` trae el ritmo de aportes. Apagado, el esquema de la tool
+  /// y el brief son los de antes.
+  final bool goalContributionsEnabled;
+
+  /// Lo aportado en 28 días contra lo que pide el plan, por id de meta
+  /// (`UserGoal.id`). Solo metas con aporte mensual en el plan y algún aporte
+  /// en 90 días (las mismas cuentas que `goal_pace` v2). Vacío sin el flag.
+  final Map<String, GoalContributionPace> goalPace;
+
+  /// Calcula "Tu rendimiento (por precio)" con las posiciones, las vendidas y
+  /// los precios de la app (`PricePerformanceRepository.load`). Con
+  /// `annualAllowed = false` ni se pide la serie del S&P 500. `null` fuera de
+  /// la app.
+  final Future<PricePerformance> Function({required bool annualAllowed})?
+  loadPricePerformance;
+
+  /// Los mensajes que escribió el usuario en esta conversación (incluido el de
+  /// este turno): de acá sale qué tickers nombró él (ver [UserNamedTickers]).
+  final List<String> userTexts;
+
+  /// `search_symbol` resueltos en la conversación (la lista vive en el
+  /// provider y la tool la va llenando). Un ticker que salió de uno cuya
+  /// consulta escribió el usuario también cuenta como nombrado por él.
+  final List<SymbolSearch> symbolSearches;
+
+  /// Si el usuario nombró [ticker] (O3.1): el único camino para simular.
+  bool userNamed(String ticker) => UserNamedTickers.isNamed(ticker, [
+    ...userTexts,
+    if (userQuestion != null) userQuestion!,
+  ], symbolSearches);
+
+  /// Titulares que Porty ya juntó sobre [ticker] en un mensaje `why_moved`
+  /// de las últimas 48 h (B1), ya en el formato de `news` de `get_news`;
+  /// `null` si no hay mensaje o fuera de la app. Lo provee la bandeja
+  /// (`whyMovedHeadlinesProvider`).
+  final Future<List<Map<String, Object?>>?> Function(String ticker)?
+  loadWhyMovedHeadlines;
+
+  /// Lo que calcularon las tools de la tanda 3a en este turno: la app arma
+  /// las tarjetas con estos objetos (ver `AssistantTurnPolicy.dataCardsFor`),
+  /// nunca el modelo. Solo se llenan con un resultado `ok`.
+  PortfolioXray? xrayResult;
+  DividendEstimate? dividendResult;
+  SimResult? simulationResult;
+  PricePerformance? pricePerformanceResult;
 
   /// El id del turno en curso (`x-porty-turn-id` de las funciones que cuentan
   /// búsquedas por turno); `null` fuera de la app.
@@ -414,6 +537,8 @@ class AssistantToolContext {
     PlanFeature.investSimulation => PaywallReason.simulations,
     PlanFeature.goals => PaywallReason.goals,
     PlanFeature.allocationPlan => PaywallReason.allocationPlan,
+    // `propose_followup` con `watch_add` (Free no tiene heartbeat).
+    PlanFeature.portyHeartbeat => PaywallReason.plans,
     PlanFeature.benchmark => PaywallReason.benchmark,
     PlanFeature.unlimitedPositions => PaywallReason.positionLimit,
     PlanFeature.brokerSync => PaywallReason.brokerSync,

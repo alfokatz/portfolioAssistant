@@ -133,6 +133,39 @@ enum ProductEvent {
   /// tickers ni argumentos.
   chatTurnTiming('chat_turn_timing'),
 
+  /// Porty mostró una o más propuestas de acción en una respuesta. Props:
+  /// `n_actions` (cuántas pendientes). Nunca tickers ni montos.
+  assistantProposalShown('assistant_proposal_shown'),
+
+  /// Cómo terminó una respuesta con propuestas. Props: `n`, `approved`,
+  /// `failed`, `cancelled` (conteos; nunca tickers ni montos).
+  assistantProposalResult('assistant_proposal_result'),
+
+  /// El usuario deshizo una acción de Porty. Props: `kind`, `op`, `source`
+  /// (`receipt` | `activity`). Nunca tickers ni montos.
+  assistantActionUndone('assistant_action_undone'),
+
+  /// Calificó una respuesta. Props: `turn_id` (une con `ai_turn_usage`),
+  /// `rating` (`useful` | `not_it`), `reason` (`too_long` |
+  /// `didnt_understand` | `wrong_data` | `not_what_i_asked`; solo con
+  /// `not_it` y si lo eligió). Nunca el texto de la respuesta.
+  assistantFeedback('assistant_feedback'),
+
+  /// Repreguntó dentro de los 60 s de una respuesta: señal de que no
+  /// alcanzó. Props: `turn_id` (el turno repreguntado).
+  assistantRephrased('assistant_rephrased'),
+
+  /// Se abrió el chat. Props: `source` (`tab` | `sheet` | `push` | `other`),
+  /// `had_opener` (había tarjeta de apertura).
+  chatOpened('chat_opened'),
+
+  /// Se mostró un próximo paso (chip). Props: `kind` (`ask` | `open` |
+  /// `sheet`), `surface` (`opening` | `answer` | `inbox`). Nunca tickers.
+  assistantNextStepShown('assistant_next_step_shown'),
+
+  /// Tocó un próximo paso. Props: `kind`, `surface`.
+  assistantNextStepTapped('assistant_next_step_tapped'),
+
   // Brief diario y noticias (spec 2026-11-20-brief-diario-tech.md §3.11).
   // Ningún evento lleva tickers ni titulares.
 
@@ -183,7 +216,35 @@ enum ProductEvent {
   newsTopicChanged('news_topic_changed'),
 
   /// Props: `domain`, `preference` (`prefer` | `mute` | `none`).
-  newsSourceChanged('news_source_changed');
+  newsSourceChanged('news_source_changed'),
+
+  /// Tanda 3a. Sin ticker, monto ni nombre de meta en ninguna prop.
+  /// Se abrió la tarjeta de rayos X del chat.
+  xrayOpened('xray_opened'),
+
+  /// Se abrió la tarjeta de dividendos estimados del chat.
+  dividendsOpened('dividends_opened'),
+
+  /// Props: `side` (`add` | `sell`), `surface` (`chat` | `sheet`), `held`
+  /// (bool: el activo ya estaba en la cartera).
+  simulateRun('simulate_run'),
+
+  /// Props: `status` (`started` | `saved` | `cancelled`), `capped` (bool).
+  importFromChat('import_from_chat'),
+
+  /// Props: `surface` (`inbox` | `push`).
+  whyMovedOpened('why_moved_opened'),
+
+  /// Tanda 3b. Props: `surface` (`chat` | `screen` | `home`), `annual`
+  /// (`ok` | `locked` | `not_shown`). Sin ticker ni monto.
+  pricePerformanceViewed('price_performance_viewed'),
+
+  /// Props: `source` (`app` | `porty` | `sync`), `kind` (`outside` |
+  /// `invested`). Sin monto ni nombre de meta.
+  goalContribLogged('goal_contrib_logged'),
+
+  /// Props: `answer` (`logged` | `not_contribution`).
+  goalContribAskAnswered('goal_contrib_ask_answered');
 
   const ProductEvent(this.wire, {this.once = false});
 

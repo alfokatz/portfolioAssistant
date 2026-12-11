@@ -36,9 +36,40 @@ const _expected = <PlanFeature, Set<SubscriptionTier>>{
   PlanFeature.multiBrokerSync: {_gold},
   PlanFeature.brokerManualRefresh: {_gold},
   PlanFeature.allocationPlan: {_premium, _gold},
+  PlanFeature.portyHeartbeat: {_premium, _gold},
 };
 
 void main() {
+  group('agent limits (F7a)', () {
+    test('scheduled follow-ups: 1 / 10 / 30', () {
+      expect(PlanMatrix.of(_free).agentScheduleLimit, 1);
+      expect(PlanMatrix.of(_premium).agentScheduleLimit, 10);
+      expect(PlanMatrix.of(_gold).agentScheduleLimit, 30);
+    });
+
+    test('heartbeat cadence: none / weekly / daily', () {
+      expect(PlanMatrix.of(_free).heartbeatCadence, HeartbeatCadence.none);
+      expect(PlanMatrix.of(_premium).heartbeatCadence, HeartbeatCadence.weekly);
+      expect(PlanMatrix.of(_gold).heartbeatCadence, HeartbeatCadence.daily);
+    });
+
+    test('the heartbeat feature and its cadence agree in every plan', () {
+      for (final tier in SubscriptionTier.values) {
+        expect(
+          PlanMatrix.allows(tier, PlanFeature.portyHeartbeat),
+          PlanMatrix.of(tier).heartbeatCadence != HeartbeatCadence.none,
+          reason: tier.name,
+        );
+      }
+    });
+
+    test('every plan allows at least one follow-up', () {
+      for (final tier in SubscriptionTier.values) {
+        expect(PlanMatrix.of(tier).agentScheduleLimit, greaterThanOrEqualTo(1));
+      }
+    });
+  });
+
   group('matrix: every feature × plan', () {
     for (final feature in PlanFeature.values) {
       for (final tier in SubscriptionTier.values) {

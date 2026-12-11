@@ -69,6 +69,12 @@ import 'package:portfolio_assistant/features/watchlist/data/watchlist_repository
 import 'package:portfolio_assistant/features/watchlist/domain/watchlist_item.dart';
 import 'package:portfolio_assistant/features/watchlist/providers/watchlist_provider.dart';
 
+import 'package:portfolio_assistant/features/assistant/tools/agenda_tools.dart';
+import 'package:portfolio_assistant/features/porty_agent/data/porty_agent_repository.dart';
+import 'package:portfolio_assistant/features/porty_agent/domain/porty_watch_item.dart';
+import 'package:portfolio_assistant/features/porty_agent/providers/porty_watch_provider.dart';
+
+import '../../porty_agent/fakes/porty_agent_fakes.dart';
 import '../fakes/assistant_fakes.dart';
 
 class _Unused {
@@ -460,6 +466,7 @@ class _Harness {
     SubscriptionTier tier = SubscriptionTier.premium,
     this.prefs,
     PortfolioSummary? summary,
+    bool heartbeat = true,
   }) : subscriptions = _Subscriptions(tier) {
     final tracker = AiUsageTracker(repository: subscriptions);
     container = ProviderContainer(
@@ -487,6 +494,15 @@ class _Harness {
         snaptradeRepositoryProvider.overrideWithValue(snaptrade),
         snaptradePortalLauncherProvider.overrideWithValue(portal),
         userMemoryRepositoryProvider.overrideWithValue(memory),
+        portyAgentRepositoryProvider.overrideWithValue(agent),
+        portyWatchProvider.overrideWith(
+          (ref) => PortyWatchNotifier(
+            agent,
+            () async => heartbeat,
+            () => PlanMatrix.allows(tier, PlanFeature.portyHeartbeat),
+            (_) async {},
+          ),
+        ),
         if (prefs != null) sharedPreferencesProvider.overrideWithValue(prefs!),
         watchlistProvider.overrideWith(
           (ref) => WatchlistNotifier(watch, () => _WatchQuotes()),
@@ -514,6 +530,7 @@ class _Harness {
   final allocation = _AllocationRepo();
   final notif = _NotifRepo();
   final memory = _MemoryRepo();
+  final agent = FakeAgentRepo([]);
   final binance = _BinanceRepo();
   final snaptrade = _SnaptradeRepo();
   final portal = _Portal();
@@ -852,6 +869,106 @@ void main() {
         manage('m6', ManageOp.alertDelete, 'VOO', target: 'a1'),
       );
       expect(h.progress('m6').errorMessage, 'Esa alerta ya no existe.');
+    });
+  });
+
+  group('lo que Porty vigila (watch_add / watch_remove)', () {
+    ActionDraft add({
+      String id = 'v1',
+      Map<String, Object?>? params,
+    }) => ActionDraft(
+      proposalId: id,
+      kind: ActionKind.manage,
+      ticker: '',
+      manageOp: ManageOp.watchAdd,
+      targetLabel: 'Que NVDA se mueva 8%',
+      params:
+          params ??
+          const {
+            'check_kind': 'big_move',
+            'params': {'ticker': 'NVDA', 'threshold': 8},
+          },
+    );
+
+    ActionDraft remove(String id, {String? target = 'w1'}) => ActionDraft(
+      proposalId: id,
+      kind: ActionKind.manage,
+      ticker: '',
+      manageOp: ManageOp.watchRemove,
+      targetId: target,
+      targetLabel: 'Que NVDA se mueva 8%',
+    );
+
+    test('sumar escribe con source porty y el motivo del chat', () async {
+      h = _Harness();
+      await h.notifier.executeAction(add());
+      expect(h.progress('v1').status, ActionProposalStatus.done);
+      expect(h.agent.calls.single, startsWith('watch_add:big_move:'));
+      final draft = AgendaTools.watchDraftOf(add().params)!;
+      expect(draft.toRow()['source'], 'porty');
+      expect(draft.toRow()['reason_key'], 'chat');
+    });
+
+    test('Free: abre el paywall del heartbeat y no escribe', () async {
+      h = _Harness(tier: SubscriptionTier.free);
+      await h.notifier.executeAction(add());
+      expect(h.agent.calls, isEmpty);
+      expect(h.progress('v1').status, ActionProposalStatus.pending);
+      expect(h.state.paywallSource, PaywallSource.heartbeat);
+      expect(h.state.paywallFeature, PlanFeature.portyHeartbeat);
+    });
+
+    test('sacar lo que ya no está: error claro, nada escrito', () async {
+      h = _Harness();
+      await h.notifier.executeAction(remove('v2'));
+      expect(h.progress('v2').errorMessage, 'Eso ya no está en lo que vigilo.');
+      expect(h.agent.calls, isEmpty);
+    });
+
+    test('sacar borra el ítem (también en Free)', () async {
+      h = _Harness(tier: SubscriptionTier.free);
+      h.agent.watch = [watchItem('w1')];
+      await h.notifier.executeAction(remove('v3'));
+      expect(h.progress('v3').status, ActionProposalStatus.done);
+      expect(h.agent.calls, ['watch_remove:w1']);
+    });
+
+    test('tope de 20, duplicado y flag apagado dicen qué pasó', () async {
+      h = _Harness();
+      h.agent.watch = [
+        for (var i = 0; i < 20; i++)
+          watchItem(
+            'w$i',
+            kind: PortyWatchKind.bigMove,
+            params: {'ticker': 'T$i'},
+          ),
+      ];
+      await h.notifier.executeAction(add());
+      expect(
+        h.progress('v1').errorMessage,
+        'Ya vigilás el máximo de 20 cosas.',
+      );
+      h.dispose();
+
+      h = _Harness();
+      h.agent.watch = [
+        watchItem(
+          'w1',
+          kind: PortyWatchKind.bigMove,
+          params: {'ticker': 'NVDA', 'threshold': 8},
+        ),
+      ];
+      await h.notifier.executeAction(add());
+      expect(h.progress('v1').errorMessage, 'Eso ya lo vigilo.');
+      h.dispose();
+
+      h = _Harness(heartbeat: false);
+      await h.notifier.executeAction(add());
+      expect(
+        h.progress('v1').errorMessage,
+        'Lo que vigilo todavía no está disponible en tu cuenta.',
+      );
+      expect(h.agent.calls, isEmpty);
     });
   });
 

@@ -13,6 +13,7 @@ import 'package:portfolio_assistant/features/assistant/catalog/widgets/qa_card_s
 import 'package:portfolio_assistant/features/assistant/models/action_proposal.dart';
 import 'package:portfolio_assistant/features/assistant/models/manage_action.dart';
 import 'package:portfolio_assistant/features/assistant/tools/action_tools.dart';
+import 'package:portfolio_assistant/features/assistant/tools/insight_tools.dart';
 import 'package:portfolio_assistant/features/genui_core/services/openai_genui_service.dart';
 import 'package:portfolio_assistant/features/genui_core/tool_calling/data_tool.dart';
 import 'package:portfolio_assistant/presentation/flows/position/ui/widgets/position_primary_button.dart';
@@ -61,6 +62,8 @@ abstract final class ActionWidgets {
     for (final call in calls.reversed) {
       if (!ActionTools.proposalTools.contains(call.name)) continue;
       if (call.result[ActionProposal.toolResultIdKey] != proposalId) continue;
+      // Tras una simulación no se ofrece registrar la compra o la venta.
+      if (InsightTools.suppressesProposal(calls, call.name)) return null;
       return ActionProposal.fromToolResult(call.result);
     }
     return null;
@@ -412,6 +415,7 @@ class _QaActionProposalCardState extends State<QaActionProposalCard> {
     final openSettings = scope?.onOpenSettings;
     final openMemory = scope?.onOpenMemory;
     final openBroker = scope?.onOpenBroker;
+    final openAgenda = scope?.onOpenAgenda;
     final broker = switch (_p.params['broker']) {
       'binance' => 'binance',
       'snaptrade' => 'snaptrade',
@@ -446,6 +450,10 @@ class _QaActionProposalCardState extends State<QaActionProposalCard> {
       ManageLink.memory when openMemory != null => (
         label: 'qa_act_link_memory'.tr(),
         onTap: openMemory,
+      ),
+      ManageLink.agenda when openAgenda != null => (
+        label: 'qa_act_link_agenda'.tr(),
+        onTap: openAgenda,
       ),
       ManageLink.broker when openBroker != null => (
         label: switch (broker) {
@@ -486,7 +494,12 @@ class _QaActionProposalCardState extends State<QaActionProposalCard> {
 
   Widget _form(QaActionScope? scope, ActionProposalProgress progress) {
     final saving = progress.status == ActionProposalStatus.saving;
-    final enabled = scope != null && !saving;
+    // En la hoja de varias acciones: se aprueba desde ahí.
+    final inSheet =
+        scope != null &&
+        progress.status == ActionProposalStatus.pending &&
+        scope.isBatched(_p.id);
+    final enabled = scope != null && !saving && !inSheet;
     final failed = progress.status == ActionProposalStatus.failed;
 
     return Column(
@@ -513,6 +526,27 @@ class _QaActionProposalCardState extends State<QaActionProposalCard> {
           ),
         ],
         const SizedBox(height: QaSpace.sectionGap),
+        if (inSheet)
+          Row(
+            key: const Key('action_included_in_sheet'),
+            children: [
+              Icon(
+                Icons.playlist_add_check_rounded,
+                size: 18,
+                color: QaColors.textSecondary,
+              ),
+              const SizedBox(width: QaSpace.gap),
+              Expanded(
+                child: Text(
+                  'batch_sheet_included'.tr(),
+                  style: QaText.bodyStrong.copyWith(
+                    color: QaColors.textSecondary,
+                  ),
+                ),
+              ),
+            ],
+          )
+        else
         PositionPrimaryButton(
           label:
               failed
@@ -532,7 +566,7 @@ class _QaActionProposalCardState extends State<QaActionProposalCard> {
                   ? () => scope.onConfirm(_draft())
                   : null,
         ),
-        if (!saving)
+        if (!saving && !inSheet)
           Center(
             child: TextButton(
               onPressed: scope == null ? null : () => scope.onCancel(_draft()),

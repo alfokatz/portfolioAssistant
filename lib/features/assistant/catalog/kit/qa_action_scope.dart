@@ -16,6 +16,7 @@ class QaActionScope extends InheritedWidget {
     required this.onConfirm,
     required this.onCancel,
     required this.priceOn,
+    this.batched = const {},
     this.formOf,
     this.onFormChanged,
     this.onOpenPosition,
@@ -28,12 +29,17 @@ class QaActionScope extends InheritedWidget {
     this.onOpenSettings,
     this.onOpenMemory,
     this.onOpenBroker,
+    this.onOpenAgenda,
     required super.child,
   });
 
   /// `AssistantState.actionProposals`: cambia de identidad con cada cambio,
   /// y eso es lo que redibuja las cards.
   final Map<String, ActionProposalProgress> proposals;
+
+  /// Las propuestas que están en la hoja de varias acciones (pendientes):
+  /// su card dice "Incluida en la hoja" en vez de sus botones.
+  final Set<String> batched;
   final Future<void> Function(ActionDraft draft) onConfirm;
 
   /// Con lo que había en la card al cancelar (para mostrarlo resuelto).
@@ -84,8 +90,14 @@ class QaActionScope extends InheritedWidget {
   /// La pantalla de la cuenta conectada (`etoro` | `binance` | `snaptrade`).
   final ValueChanged<String>? onOpenBroker;
 
+  /// "Ver lo que Porty agenda" después de agendar, pausar o cancelar un
+  /// aviso.
+  final VoidCallback? onOpenAgenda;
+
   static QaActionScope? maybeOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<QaActionScope>();
+
+  bool isBatched(String proposalId) => batched.contains(proposalId);
 
   ActionProposalProgress progressOf(String proposalId) =>
       proposals[proposalId] ?? ActionProposalProgress.pending;
@@ -93,6 +105,8 @@ class QaActionScope extends InheritedWidget {
   @override
   bool updateShouldNotify(QaActionScope oldWidget) =>
       oldWidget.proposals != proposals ||
+      oldWidget.batched.length != batched.length ||
+      !oldWidget.batched.containsAll(batched) ||
       (oldWidget.onOpenPosition == null) != (onOpenPosition == null) ||
       (oldWidget.onOpenClosedPosition == null) !=
           (onOpenClosedPosition == null) ||
@@ -103,5 +117,6 @@ class QaActionScope extends InheritedWidget {
       (oldWidget.onOpenAllocation == null) != (onOpenAllocation == null) ||
       (oldWidget.onOpenSettings == null) != (onOpenSettings == null) ||
       (oldWidget.onOpenMemory == null) != (onOpenMemory == null) ||
-      (oldWidget.onOpenBroker == null) != (onOpenBroker == null);
+      (oldWidget.onOpenBroker == null) != (onOpenBroker == null) ||
+      (oldWidget.onOpenAgenda == null) != (onOpenAgenda == null);
 }

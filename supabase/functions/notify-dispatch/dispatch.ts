@@ -3,7 +3,8 @@
 // manda a todos los dispositivos del usuario.
 
 import type { PushSender } from "./fcm.ts";
-import { dailyAutomaticCap, isKind, kinds, tierAllows } from "./kinds.ts";
+import { dailyAutomaticCap, isKind, isPortyKind, kinds, tierAllows } from "./kinds.ts";
+import { recheckPortyPush } from "./porty_recheck.ts";
 import { quietEndsAt } from "./quiet.ts";
 import type { DispatchStore, OutboxRow, PushConfig, UserContext } from "./store.ts";
 import { type Locale, render } from "./templates.ts";
@@ -13,6 +14,16 @@ export type Decision =
   | { action: "skip"; reason: string }
   | { action: "defer"; reason: string; until: number };
 
+/// Lo que `decide` necesita de la corrida además de la fila.
+export type RunState = {
+  /// Heartbeats de Porty que ya salieron para este usuario en esta corrida
+  /// (se suman al `porty_heartbeat_7d` del contexto para el tope semanal).
+  heartbeatThisRun?: number;
+  /// El agente de fondo puede mandar push (`agent_guard`: interruptor
+  /// general y `push`). Sin dato: no (falla cerrado).
+  agentPush?: boolean;
+};
+
 /// Regla pura: ¿se manda esta fila ahora? [sentThisRun] = automáticas que
 /// ya salieron para este usuario en esta corrida.
 export function decide(
@@ -21,6 +32,7 @@ export function decide(
   config: PushConfig,
   nowMs: number,
   sentThisRun = 0,
+  run: RunState = {},
 ): Decision {
   if (!isKind(row.kind)) return { action: "skip", reason: "unknown_kind" };
   const meta = kinds[row.kind];
@@ -28,14 +40,30 @@ export function decide(
     return { action: "skip", reason: "push_disabled" };
   }
   if (config.kinds[row.kind] === false) return { action: "skip", reason: "kind_disabled" };
+  // Interruptor de corte del agente: con `push: false` solo queda la bandeja.
+  if (isPortyKind(row.kind) && run.agentPush !== true) return { action: "skip", reason: "agent_push_off" };
   if (!ctx || ctx.devices.length === 0) return { action: "skip", reason: "no_devices" };
   if (meta.category !== "test") {
     if (!ctx.prefs.enabled) return { action: "skip", reason: "user_disabled" };
-    if (meta.pref && ctx.prefs[meta.pref] === false) return { action: "skip", reason: "user_disabled_kind" };
+    if (meta.pref) {
+      const pref = ctx.prefs[meta.pref];
+      // Opt-in: sin un `true` explícito no se manda (H15).
+      if (meta.optIn ? pref !== true : pref === false) return { action: "skip", reason: "user_disabled_kind" };
+    }
   }
   if (!tierAllows(ctx.tier, meta.minTier)) return { action: "skip", reason: "plan" };
+  // El texto lo escribió el servidor o un modelo: se vuelve a revisar antes de
+  // mandarlo (compliance §5.3). Lo que falla no sale.
+  if (isPortyKind(row.kind) && !recheckPortyPush(row.data).ok) {
+    return { action: "skip", reason: "compliance_block" };
+  }
   if (nowMs - Date.parse(row.created_at) > meta.maxAgeMinutes * 60_000) {
     return { action: "skip", reason: "stale" };
+  }
+  // Presupuesto semanal de avisos que Porty decide solo (los pedidos del
+  // usuario no lo consumen). Antes del silencio: pasarse del tope no se difiere.
+  if (row.kind === "porty_heartbeat" && ctx.portyHeartbeat7d + (run.heartbeatThisRun ?? 0) >= ctx.portyHeartbeatCap) {
+    return { action: "skip", reason: "weekly_budget" };
   }
   if (meta.quiet !== "ignore") {
     const until = quietEndsAt(nowMs, ctx.devices[0].timezone, ctx.prefs.quiet_start, ctx.prefs.quiet_end);
@@ -96,14 +124,23 @@ export async function runDispatch(
   // Primero se decide todo (en orden, por el tope), después se manda en
   // paralelo.
   const sentThisRun = new Map<string, number>();
+  const heartbeatThisRun = new Map<string, number>();
+  // El interruptor del agente se lee solo si hay algo de Porty en la tanda.
+  const agentPush = rows.some((r) => isPortyKind(r.kind)) ? await store.agentPushAllowed() : false;
   const toSend: OutboxRow[] = [];
   for (const row of rows) {
     const ctx = contexts.get(row.user_id);
-    const d = decide(row, ctx, config, now(), sentThisRun.get(row.user_id) ?? 0);
+    const d = decide(row, ctx, config, now(), sentThisRun.get(row.user_id) ?? 0, {
+      heartbeatThisRun: heartbeatThisRun.get(row.user_id) ?? 0,
+      agentPush,
+    });
     if (d.action === "send") {
       toSend.push(row);
       if (isKind(row.kind) && kinds[row.kind].category === "automatic") {
         sentThisRun.set(row.user_id, (sentThisRun.get(row.user_id) ?? 0) + 1);
+      }
+      if (row.kind === "porty_heartbeat") {
+        heartbeatThisRun.set(row.user_id, (heartbeatThisRun.get(row.user_id) ?? 0) + 1);
       }
     } else if (d.action === "defer") {
       await store.finish(row.id, "pending", d.reason, d.until);

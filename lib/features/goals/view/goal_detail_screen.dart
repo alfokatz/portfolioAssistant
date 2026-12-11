@@ -15,6 +15,8 @@ import 'package:portfolio_assistant/features/goals/domain/user_goal.dart';
 import 'package:portfolio_assistant/features/goals/providers/goals_provider.dart';
 import 'package:portfolio_assistant/features/goals/view/goal_actions.dart';
 import 'package:portfolio_assistant/features/goals/view/goal_analysis.dart';
+import 'package:portfolio_assistant/features/goals/view/goal_contributions_section.dart';
+import 'package:portfolio_assistant/features/subscription/config/conversion_flags.dart';
 import 'package:portfolio_assistant/features/goals/view/goals_screen.dart';
 import 'package:portfolio_assistant/presentation/base/alert/alert_provider.dart';
 import 'package:portfolio_assistant/presentation/base/theme/app_dimens.dart';
@@ -189,6 +191,11 @@ class GoalDetailScreen extends ConsumerWidget {
               ),
             ),
           ),
+          if (ref.watch(portyGoalContributionsEnabledProvider).value ??
+              false) ...[
+            const SizedBox(height: AppDimens.sectionGap),
+            GoalContributionsSection(goal: goal),
+          ],
           const SizedBox(height: AppDimens.sectionGap),
           _AskPortyButton(goal: goal),
           const SizedBox(height: AppDimens.sp24),

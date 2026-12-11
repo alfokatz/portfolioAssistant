@@ -22,6 +22,7 @@ class NotificationPreferences {
     this.earnings = true,
     this.service = true,
     this.morningBrief = true,
+    this.porty = true,
     this.bigMoveSensitivity = BigMoveSensitivity.normal,
     this.quietStartMinutes = 22 * 60,
     this.quietEndMinutes = 8 * 60,
@@ -40,6 +41,10 @@ class NotificationPreferences {
 
   /// "Porty te marca algo hoy", a las 8 si hay algo nuevo en la cartera.
   final bool morningBrief;
+
+  /// "Avisos de Porty": lo que pediste que te avise (pedidos agendados) y
+  /// lo que Porty te deja en la bandeja. Columna `porty`.
+  final bool porty;
   final BigMoveSensitivity bigMoveSensitivity;
 
   /// Horario de silencio en minutos desde la medianoche (hora local).
@@ -83,6 +88,7 @@ class NotificationPreferences {
       earnings: flag('earnings', d.earnings),
       service: flag('service', d.service),
       morningBrief: flag('morning_brief', d.morningBrief),
+      porty: flag('porty', d.porty),
       bigMoveSensitivity: BigMoveSensitivity.parse(
         row['big_move_sensitivity'],
       ),
@@ -101,6 +107,7 @@ class NotificationPreferences {
     'earnings': earnings,
     'service': service,
     'morning_brief': morningBrief,
+    'porty': porty,
     'big_move_sensitivity': bigMoveSensitivity.name,
     'quiet_start': formatClock(quietStartMinutes),
     'quiet_end': formatClock(quietEndMinutes),
@@ -116,6 +123,7 @@ class NotificationPreferences {
     bool? earnings,
     bool? service,
     bool? morningBrief,
+    bool? porty,
     BigMoveSensitivity? bigMoveSensitivity,
     int? quietStartMinutes,
     int? quietEndMinutes,
@@ -130,6 +138,7 @@ class NotificationPreferences {
       earnings: earnings ?? this.earnings,
       service: service ?? this.service,
       morningBrief: morningBrief ?? this.morningBrief,
+      porty: porty ?? this.porty,
       bigMoveSensitivity: bigMoveSensitivity ?? this.bigMoveSensitivity,
       quietStartMinutes: quietStartMinutes ?? this.quietStartMinutes,
       quietEndMinutes: quietEndMinutes ?? this.quietEndMinutes,

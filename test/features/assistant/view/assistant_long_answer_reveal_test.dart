@@ -115,6 +115,7 @@ void main() {
     WidgetTester tester, {
     bool reduceMotion = false,
     List<_Step> extraSteps = const [],
+    Duration responseDelay = Duration.zero,
   }) async {
     await tester.binding.setSurfaceSize(genuiTestViewportSize);
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -123,7 +124,7 @@ void main() {
       _call('get_invest_candidates', {'tickers': tickers}),
       _investAnswer(answerText, tickers),
       ...extraSteps,
-    ]);
+    ], responseDelay: responseDelay);
     addTearDown(screen.dispose);
     await tester.pumpWidget(app(screen, reduceMotion: reduceMotion));
     await tester.pump();
@@ -431,7 +432,7 @@ void main() {
       );
     }
     expect(find.text(
-        'Sugerencia informativa, no asesoramiento financiero personalizado.',
+        'Información, no asesoramiento financiero personalizado.',
       ), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
@@ -742,7 +743,14 @@ void main() {
 
     testWidgets('with reduce motion: no pulse, no echo, no movement; only '
         'the expression changes', (tester) async {
-      final screen = await pumpScreen(tester, reduceMotion: true);
+      // La respuesta tarda 1,5 s, como en el test del turno: sin demora, con
+      // la máquina cargada la respuesta llegaba antes del primer frame
+      // grabado y nunca se veía "thinking".
+      final screen = await pumpScreen(
+        tester,
+        reduceMotion: true,
+        responseDelay: const Duration(milliseconds: 1500),
+      );
       final turn = await recordTurn(tester, screen, previousQuestion);
       final states = turn.frames.map((f) => f.state).toSet();
       expect(states, contains(PortyAvatarState.thinking));
