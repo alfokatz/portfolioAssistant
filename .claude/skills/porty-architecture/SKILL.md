@@ -81,3 +81,8 @@ Ejemplos reales para copiar: `lib/features/goals/`, `lib/features/binance/`, `li
 - [ ] Si tocaste prompt o catálogo del chat: hash del allowlist regenerado (skill **porty-assistant**)
 - [ ] Tests según la skill **porty-testing**; UI según la skill **porty-ui-design**
 - [ ] `flutter analyze` limpio en lo tocado
+
+## Notas por capa
+
+- [references/flutter-dev.md](references/flutter-dev.md): cómo trabajar en la app (dueños de archivos, fakes contra contrato, UI, verificación).
+- [references/backend-dev.md](references/backend-dev.md): cómo trabajar en Supabase (migraciones idempotentes, RLS, edge functions, tests, qué necesita OK del usuario).

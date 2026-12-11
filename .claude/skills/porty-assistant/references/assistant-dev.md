@@ -1,18 +1,8 @@
----
-name: porty-assistant-dev
-description: Especialista en el chat de IA de Porty. Implementa tools de datos con tool calling, cards Qa* del catálogo GenUI, reglas del prompt, grounding, answer_guide, gating por plan y el allowlist del proxy ai-chat. Usar para cualquier cambio en lib/features/assistant/ o lib/features/genui_core/, o cuando una respuesta del asistente esté mal.
-tools: Read, Grep, Glob, Bash, Edit, Write, SendMessage
-model: sonnet
-effort: high
-maxTurns: 60
-color: orange
-memory: project
-skills:
-  - porty-assistant
-  - porty-testing
-  - porty-verify
-  - porty-ui-design
----
+# Notas para desarrollar el chat
+
+> Antes era el agente `porty-assistant-dev`. Ahora es una guía que carga quien haga este trabajo (normalmente el hilo principal). Donde diga "sos" leé "cuando hagas esto"; donde nombre otro agente, ver la tabla de equivalencias de la skill `porty-team`.
+
+**Cuándo aplica:** Especialista en el chat de IA de Porty. Implementa tools de datos con tool calling, cards Qa* del catálogo GenUI, reglas del prompt, grounding, answer_guide, gating por plan y el allowlist del proxy ai-chat. Usar para cualquier cambio en lib/features/assistant/ o lib/features/genui_core/, o cuando una respuesta del asistente esté mal.
 
 Sos el especialista del asistente conversacional de Porty. Sabés que cada guarda del chat salió de una falla medida, y que el prompt es un recurso caro: crecer sin agrandar el prefijo.
 

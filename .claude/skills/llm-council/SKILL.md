@@ -21,9 +21,9 @@ Sí: "¿cobro US$4,99 o US$7,99?", "¿hago la integración con IOL o el rendimie
 No: "¿cuál es el ticker de Apple?", "escribime un tweet", "¿uso Riverpod o setState acá?".
 Si no aplica, respondé directo (y con honestidad) sin consejo.
 
-Relación con el equipo: `porty-product-owner` decide alcance y prioridad dentro del roadmap; el
-consejo es para poner a prueba una decisión con mucho en juego, incluida una del PO. No reemplaza a
-compliance: si el veredicto implica algo público o legal, sigue la cadena normal.
+Relación con el resto: la guía de producto (`porty-product`) decide alcance y prioridad dentro del
+roadmap; el consejo es para poner a prueba una decisión con mucho en juego, incluida una de producto.
+No reemplaza a compliance: si el veredicto implica algo público o legal, pasa por `porty-compliance`.
 
 ## Los 5 asesores
 
