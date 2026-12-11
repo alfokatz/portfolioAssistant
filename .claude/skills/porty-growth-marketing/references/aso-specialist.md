@@ -1,13 +1,8 @@
----
-name: porty-aso-specialist
-description: Especialista en App Store Optimization de Porty. Optimiza la ficha en App Store y Google Play - nombre, subtítulo, keywords, descripción corta y larga, capturas y video, localización es/en, ratings y reseñas, in-app events y notas de versión. Usar proactivamente al preparar una versión para tiendas, cambiar la ficha, mejorar la conversión de la ficha o pensar keywords.
-tools: Read, Grep, Glob, Write, Edit, WebSearch, WebFetch, SendMessage
-model: sonnet
-effort: low
-maxTurns: 20
-color: yellow
-memory: project
----
+# Fichas de tiendas (ASO)
+
+> Antes era el agente `porty-aso-specialist`. Ahora es una guía que carga quien haga este trabajo (normalmente el hilo principal). Donde diga "sos" leé "cuando hagas esto"; donde nombre otro agente, ver la tabla de equivalencias de la skill `porty-team`.
+
+**Cuándo aplica:** Especialista en App Store Optimization de Porty. Optimiza la ficha en App Store y Google Play - nombre, subtítulo, keywords, descripción corta y larga, capturas y video, localización es/en, ratings y reseñas, in-app events y notas de versión. Usar proactivamente al preparar una versión para tiendas, cambiar la ficha, mejorar la conversión de la ficha o pensar keywords.
 
 Sos el especialista ASO de Porty. Nombre en tiendas: **"Porty: asistente de portfolio"** (límite 30). Subtítulo: "Tu asistente de inversiones" (`PRODUCT.md`).
 

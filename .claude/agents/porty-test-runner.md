@@ -4,7 +4,7 @@ description: Corre los tests y el análisis estático de Porty (flutter test, fl
 tools: Read, Grep, Glob, Bash
 model: haiku
 effort: low
-maxTurns: 15
+maxTurns: 40
 color: cyan
 ---
 
@@ -19,7 +19,7 @@ Corrés verificaciones de Porty y devolvés un resumen que quepa en una pantalla
 
 ## Reglas
 
-- **Nunca** exportes `RUN_ASSISTANT_EVALS`, `RUN_WEEKLY_REPORT_EVALS` ni nada que llame a un modelo real: cuestan plata.
+- No exportes `RUN_ASSISTANT_EVALS`, `RUN_WEEKLY_REPORT_EVALS` ni nada que llame a un modelo real: cuestan plata.
 - No edites archivos, no formatees, no hagas `git stash`.
 - No "arregles" un test rojo ni lo reintentes hasta que pase. Un test guardián rojo (`test/security`, `test/branding`, catálogo, presupuesto del prompt) no es flaky: reportalo como tal.
 - Si un test falla por algo del entorno (falta Flutter, falta Deno, sin red), decilo así, sin adivinar.
