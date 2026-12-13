@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:portfolio_assistant/features/daily_brief/providers/daily_brief_provider.dart';
 import 'package:portfolio_assistant/presentation/base/theme/theme_data.dart';
 import 'package:portfolio_assistant/presentation/flows/home/ui/widgets/home_app_bar.dart';
 import 'package:portfolio_assistant/presentation/flows/settings/nav/settings_router.dart';
@@ -77,57 +76,34 @@ void main() {
     expect(find.byIcon(Icons.person_outline_rounded), findsOneWidget);
   });
 
-  group('SettingsRouter.open', () {
-    Future<List<String>> run(WidgetTester tester, {required bool on}) async {
-      final seen = <String>[];
-      final router = GoRouter(
-        routes: [
-          GoRoute(
-            path: '/',
-            builder:
-                (context, _) => Scaffold(
-                  body: TextButton(
-                    onPressed: () => SettingsRouter.open(context),
-                    child: const Text('open'),
-                  ),
+  testWidgets('SettingsRouter.open goes to the Settings tab', (tester) async {
+    final seen = <String>[];
+    final router = GoRouter(
+      routes: [
+        GoRoute(
+          path: '/',
+          builder:
+              (context, _) => Scaffold(
+                body: TextButton(
+                  onPressed: () => SettingsRouter.open(context),
+                  child: const Text('open'),
                 ),
-          ),
-          GoRoute(
-            name: SettingsRouter.settingsRouteName,
-            path: '/settings',
-            builder: (_, __) {
-              seen.add('tab');
-              return const Text('tab');
-            },
-          ),
-          GoRoute(
-            name: SettingsRouter.pushedRouteName,
-            path: '/profile-settings',
-            builder: (_, __) {
-              seen.add('pushed');
-              return const Text('pushed');
-            },
-          ),
-        ],
-      );
-      addTearDown(router.dispose);
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [newsFeedAvailableProvider.overrideWithValue(on)],
-          child: MaterialApp.router(routerConfig: router),
+              ),
         ),
-      );
-      await tester.tap(find.text('open'));
-      await tester.pumpAndSettle();
-      return seen;
-    }
-
-    testWidgets('switch on: pushed route', (tester) async {
-      expect(await run(tester, on: true), ['pushed']);
-    });
-
-    testWidgets('switch off: tab route', (tester) async {
-      expect(await run(tester, on: false), ['tab']);
-    });
+        GoRoute(
+          name: SettingsRouter.settingsRouteName,
+          path: '/settings',
+          builder: (_, __) {
+            seen.add('tab');
+            return const Text('tab');
+          },
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    expect(seen, ['tab']);
   });
 }

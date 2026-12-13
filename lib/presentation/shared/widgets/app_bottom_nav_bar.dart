@@ -6,13 +6,11 @@ import 'package:portfolio_assistant/features/assistant/view/widgets/porty_avatar
 
 /// En el orden de las ramas del shell (`app_router`) y de la barra.
 ///
-/// Con el brief y el feed prendidos (`daily_brief` + pieza `feed`) son cuatro
-/// pestañas: Inicio · Noticias · Porty · Metas. Es el orden de las ramas, y
-/// deja a Porty tercero, entre Noticias y Metas, en el centro de la mano.
-/// Perfil/Ajustes sale de la barra: es el botón redondo de la Home y una ruta
-/// push (la rama [settings] queda oculta). Con el interruptor apagado, [news]
-/// no se dibuja y la barra queda como siempre: Inicio · Porty · Metas · Ajustes.
-enum AppNavDestination { home, news, assistant, goals, settings }
+/// Con el brief y el feed prendidos (`daily_brief` + pieza `feed`) son cinco
+/// pestañas: Inicio · Porty · Noticias · Metas · Ajustes. Porty va segundo,
+/// cerca del pulgar. Con el interruptor apagado, [news] no se dibuja y la
+/// barra queda como siempre: Inicio · Porty · Metas · Ajustes.
+enum AppNavDestination { home, assistant, news, goals, settings }
 
 /// Floating pill nav bar used to move between the app's main sections.
 class AppBottomNavBar extends StatelessWidget {
@@ -41,17 +39,17 @@ class AppBottomNavBar extends StatelessWidget {
       labelKey: 'nav_home',
     ),
     (
-      destination: AppNavDestination.news,
-      icon: Icons.article_outlined,
-      porty: false,
-      labelKey: 'nav_news',
-    ),
-    (
       destination: AppNavDestination.assistant,
       // Porty en una sola tinta, con el color de la pestaña.
       icon: null,
       porty: true,
       labelKey: 'nav_assistant',
+    ),
+    (
+      destination: AppNavDestination.news,
+      icon: Icons.article_outlined,
+      porty: false,
+      labelKey: 'nav_news',
     ),
     (
       destination: AppNavDestination.goals,
@@ -87,9 +85,7 @@ class AppBottomNavBar extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceEvenly,
             children: [
               for (final item in _items)
-                if (showNews
-                    ? item.destination != AppNavDestination.settings
-                    : item.destination != AppNavDestination.news)
+                if (showNews || item.destination != AppNavDestination.news)
                   _NavItem(
                     badge:
                         newsBadge && item.destination == AppNavDestination.news,

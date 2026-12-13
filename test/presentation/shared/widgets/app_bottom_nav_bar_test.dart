@@ -1,6 +1,6 @@
 // La barra de pestañas: con el interruptor `daily_brief` apagado son las
-// cuatro de siempre (mismos rótulos, mismo orden); prendido, cuatro con
-// Noticias y sin Ajustes (va en el botón de la Home), y el punto de "hay algo nuevo".
+// cuatro de siempre (mismos rótulos, mismo orden); prendido, cinco: Inicio,
+// Porty, Noticias, Metas y Ajustes, con el punto de "hay algo nuevo".
 // Correr: flutter test test/presentation/shared/widgets/app_bottom_nav_bar_test.dart
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -73,7 +73,7 @@ void main() {
 
   for (final brightness in Brightness.values) {
     testWidgets(
-      'switch on: four tabs, Porty between News and Goals, no settings (${brightness.name})',
+      'switch on: five tabs, Porty second, Settings last (${brightness.name})',
       (tester) async {
         final taps = await _pump(
           tester,
@@ -81,21 +81,37 @@ void main() {
           badge: true,
           brightness: brightness,
         );
-        final order = ['nav_home', 'nav_news', 'nav_assistant', 'nav_goals'];
+        final order = [
+          'nav_home',
+          'nav_assistant',
+          'nav_news',
+          'nav_goals',
+          'nav_settings',
+        ];
+        for (final k in order) {
+          expect(find.text(k), findsOneWidget);
+        }
         final xs = [for (final k in order) tester.getCenter(find.text(k)).dx];
         expect(xs, [...xs]..sort());
-        // Porty es la 3.ª de 4: entre Noticias y Metas.
-        expect(xs[2], greaterThan(xs[1]));
-        expect(xs[2], lessThan(xs[3]));
-        expect(find.text('nav_settings'), findsNothing);
         expect(find.text('nav_profile'), findsNothing);
         expect(find.byKey(const Key('nav_news_badge')), findsOneWidget);
         await tester.tap(find.text('nav_news'));
-        expect(taps, [AppNavDestination.news]);
+        await tester.tap(find.text('nav_settings'));
+        expect(taps, [AppNavDestination.news, AppNavDestination.settings]);
         expect(tester.takeException(), isNull);
       },
     );
   }
+
+  test('the enum order is the bar order: Porty second', () {
+    expect(AppNavDestination.values, [
+      AppNavDestination.home,
+      AppNavDestination.assistant,
+      AppNavDestination.news,
+      AppNavDestination.goals,
+      AppNavDestination.settings,
+    ]);
+  });
 
   testWidgets('switch on without news to see: no badge', (tester) async {
     await _pump(tester, showNews: true);
