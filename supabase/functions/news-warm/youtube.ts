@@ -5,8 +5,11 @@
 //
 // - La clave vive solo en el secreto `YOUTUBE_API_KEY` de la función. Sin
 //   clave no se hace nada y no es un error (la pieza de videos viene vacía).
-// - Solo mercado y temas: los videos se asignan a temas por palabras clave del
-//   título, sin LLM. Nunca por ticker.
+// - Los videos se asignan a temas por palabras clave del título, sin LLM, y
+//   (desde el 15/12/2026, gratis en todos los planes) a las empresas de las
+//   carteras que nombra el título: `assignTickers`, por nombre de empresa
+//   (`sec_ticker_cik.title`) o ticker explícito. Sin `search.list` ni cuota
+//   extra: son los mismos videos que ya se bajan.
 // - Se guarda metadata mínima (id, título, fecha, canal, idioma, temas): se
 //   purga a los 7 días (las políticas de YouTube piden refrescar o borrar a
 //   los 30).
@@ -44,6 +47,10 @@ export type VideoChannel = {
 
 export type TopicKeywords = { id: string; keywords: string[] };
 
+/// Una empresa a detectar: `ticker` del emisor (formato de `sec_ticker_cik`,
+/// ej. `BRK.B`) y sus `names` ya limpios (`companyNames`).
+export type Company = { ticker: string; names: string[] };
+
 export type PlaylistVideo = { video_id: string; title: string; published_at: string };
 
 export type VideoRow = {
@@ -55,6 +62,9 @@ export type VideoRow = {
   topic_ids: string[];
   region: string;
   fetched_at: string;
+  /// Símbolos del emisor que nombra el título (`assignTickers`). Ausente si no
+  /// se pudieron cargar las empresas: el upsert no pisa lo guardado antes.
+  tickers?: string[];
   /// `status.embeddable`; lo completa `applyVideoStatus`.
   embeddable?: boolean;
 };
@@ -90,14 +100,140 @@ export function assignTopics(title: string, topics: TopicKeywords[]): string[] {
   return topics.filter((t) => t.keywords.some((k) => k.trim().length >= 2 && mentions(title, k))).map((t) => t.id);
 }
 
+// ---------------------------------------------------------------------------
+// Empresas nombradas en el título (videos por activo de la cartera)
+// ---------------------------------------------------------------------------
+
+/// Más empresas que esto en un título = repaso o ranking ("las 7 magníficas"),
+/// no un video "de" ninguna: no se asigna a nadie.
+export const maxTickersPerVideo = 3;
+
+/// Sin tildes, en minúscula y con todo lo que no es letra o dígito como un
+/// espacio ("Coca-Cola" y "Coca Cola" quedan iguales).
+const norm = (s: string) =>
+  s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+
+/// Sufijos societarios y de clase que `sec_ticker_cik.title` agrega al nombre
+/// ("NVIDIA CORP", "Alphabet Inc.", "AMAZON COM INC", "Class A Common Stock").
+const legalSuffixes = new Set([
+  "inc", "incorporated", "corp", "corporation", "co", "company", "ltd", "limited", "llc", "lp", "plc", "sa", "nv",
+  "ag", "se", "ab", "sab", "de", "cv", "holdings", "holding", "group", "com", "ordinary", "shares", "stock",
+  "common", "adr", "ads",
+]);
+
+/// Palabras de giro que el título casi nunca repite ("Palantir Technologies" →
+/// "Palantir", "Meta Platforms" → "Meta"). Dan la variante corta del nombre.
+const descriptorSuffixes = new Set([
+  "technologies", "technology", "platforms", "systems", "industries", "international", "global", "worldwide",
+  "enterprises", "pharmaceuticals", "therapeutics", "entertainment", "communications", "software",
+]);
+
+/// Nombres (ya normalizados) que además de ser de una empresa son palabras o
+/// nombres comunes en títulos de finanzas, en español o inglés ("price
+/// target", "la meta de inflación", "visa", "block"): solo cuentan con el
+/// ticker explícito. Lista mínima y a propósito corta: se amplía cuando un
+/// falso positivo medido lo pida. Los nombres de menos de 4 letras o dígitos
+/// tampoco cuentan solos, sin importar esta lista.
+export const ambiguousNames = new Set([
+  "target", "block", "visa", "match", "gap", "ford", "meta", "zoom", "delta", "shell", "square", "snap", "ally",
+  "lucid", "discover", "marathon", "mosaic", "carrier", "dominion", "cardinal", "sun",
+  // Genéricas: sobran de nombres compuestos ("General Motors" no es "general").
+  "general", "global", "national", "american", "united", "first", "western", "southern", "northern", "royal",
+  "bank", "capital", "energy", "health", "home", "best", "live", "one", "next", "prime", "digital", "trust",
+]);
+
+/// Tickers que son palabras o siglas comunes de títulos ("ALL", "NOW", "CEO",
+/// "ETF", "FED"): en mayúscula y solos no alcanzan, solo `$TICKER`.
+export const commonWordTickers = new Set([
+  "ALL", "ARE", "NOW", "FOR", "ONE", "CAN", "ANY", "HAS", "BIG", "NEW", "OLD", "FUN", "LOW", "TOP", "WELL", "TWO",
+  "SEE", "OUT", "MAY", "RUN", "FAST", "GOOD", "REAL", "LIFE", "LOVE", "CASH", "GOLD", "PLAY", "OPEN", "HOME",
+  "CEO", "CFO", "ETF", "IPO", "GDP", "CPI", "PCE", "SEC", "FED", "USA", "USD", "EUR", "ESG", "FBI", "NYSE", "FOMC",
+  // Siglas de cripto y monedas: un título sobre bitcoin no es de una empresa
+  // que cotice con ese símbolo.
+  "BTC", "ETH", "SOL", "XRP", "ADA", "DOGE", "BNB", "USDT", "USDC", "GBP", "JPY", "CNY", "ARS", "BRL", "MXN",
+  "OPEC", "IMF", "ECB", "BOE", "BOJ", "WTI", "AI",
+]);
+
+const titleCase = (s: string) => s.split(" ").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
+
+/// Saca de la cola las palabras de [tail] y el "Class A" / "Series B" final.
+/// Nunca vacía el nombre.
+function stripTail(words: string[], tail: Set<string>): string[] {
+  const w = [...words];
+  for (;;) {
+    const n = w.length;
+    if (n <= 1) break;
+    if (n > 2 && (w[n - 2] === "class" || w[n - 2] === "series") && w[n - 1].length <= 2) {
+      w.length = n - 2;
+    } else if (n > 2 && w[n - 2] === "s" && w[n - 1] === "a") {
+      w.length = n - 2;
+    } else if (tail.has(w[n - 1])) {
+      w.pop();
+    } else break;
+  }
+  return w;
+}
+
+/// Nombres con los que un título nombra a la empresa de [secTitle]
+/// (`sec_ticker_cik.title`): sin sufijos societarios y, si cambia, también sin
+/// palabras de giro. "NVIDIA CORP" → ["Nvidia"]; "Meta Platforms, Inc." →
+/// ["Meta Platforms", "Meta"]; "Alphabet Inc." → ["Alphabet"]. Pura.
+export function companyNames(secTitle: string): string[] {
+  // "/DE/", "/NEW/": marca del estado o de reorganización de EDGAR.
+  let words = norm(secTitle.replace(/\/[A-Za-z]{2,3}\/?/g, " ")).split(" ").filter(Boolean);
+  if (words.length > 1 && words[0] === "the") words = words.slice(1);
+  if (words.length === 0) return [];
+  const full = stripTail(words, legalSuffixes);
+  const core = stripTail(full, new Set([...legalSuffixes, ...descriptorSuffixes]));
+  return [...new Set([full.join(" "), core.join(" ")])].filter((n) => n.length > 0).map(titleCase);
+}
+
+/// Mucho texto en mayúsculas ("NVIDIA STOCK CRASHES"): en un título así una
+/// sigla no distingue un ticker de una palabra.
+function mostlyUppercase(title: string): boolean {
+  const letters = title.replace(/[^A-Za-z]/g, "");
+  if (letters.length < 8) return false;
+  return letters.replace(/[^A-Z]/g, "").length / letters.length > 0.7;
+}
+
+const escapeTicker = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/// Empresas de [companies] que nombra [title]. Un nombre cuenta si aparece
+/// como palabra entera (sin tildes ni mayúsculas), tiene 4 letras o más y no
+/// es ambiguo (`ambiguousNames`). Un ticker cuenta como `$TICKER` en cualquier
+/// título, o en mayúscula y como palabra suelta si tiene 3 a 5 letras, no es
+/// una palabra o sigla común (`commonWordTickers`) y el título no está casi
+/// todo en mayúsculas. Más de `maxTickersPerVideo` coincidencias = ninguna.
+/// Devuelve los tickers de [companies], en su orden. Pura, sin LLM.
+export function assignTickers(title: string, companies: Company[]): string[] {
+  const text = norm(title);
+  const caps = mostlyUppercase(title);
+  const found: string[] = [];
+  for (const c of companies) {
+    const ticker = c.ticker.trim().toUpperCase();
+    if (ticker === "") continue;
+    const byName = c.names.some((n) => {
+      const k = norm(n);
+      return k.replace(/ /g, "").length >= 4 && !ambiguousNames.has(k) && mentions(text, k);
+    });
+    const cashtag = new RegExp(`(^|[^A-Za-z0-9$])\\$${escapeTicker(ticker)}(?![A-Za-z0-9])`, "i").test(title);
+    const bare = /^[A-Z]{3,5}$/.test(ticker) && !commonWordTickers.has(ticker) && !caps &&
+      new RegExp(`(^|[^A-Za-z0-9$])${ticker}(?![A-Za-z0-9])`).test(title);
+    if ((byName || cashtag || bare) && !found.includes(ticker)) found.push(ticker);
+  }
+  return found.length > maxTickersPerVideo ? [] : found;
+}
+
 /// De los videos de un canal, las filas a guardar: recientes, sin consejo ni
-/// órdenes escondidas en el título, con sus temas. En canales `require_topic`
-/// también se descartan los que no matchean ningún tema.
+/// órdenes escondidas en el título, con sus temas y las empresas que nombran
+/// ([companies] null = no se cargaron: la fila no lleva `tickers`). En canales
+/// `require_topic` también se descartan los que no matchean ningún tema.
 export function videoRows(
   channel: VideoChannel,
   videos: PlaylistVideo[],
   topics: TopicKeywords[],
   nowMs: number,
+  companies: Company[] | null = null,
 ): VideoRow[] {
   const fetchedAt = new Date(nowMs).toISOString();
   return videos
@@ -116,6 +252,7 @@ export function videoRows(
       topic_ids: assignTopics(v.title, topics),
       region: channel.region,
       fetched_at: fetchedAt,
+      ...(companies ? { tickers: assignTickers(v.title, companies) } : {}),
     }));
 }
 

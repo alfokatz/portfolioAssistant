@@ -36,6 +36,7 @@ import {
 import { looksLikeInstructions } from "../_shared/news_attribution.ts";
 import { safeImageUrl } from "../_shared/news_fallback.ts";
 import { localizedFilingTitle, secNewsConfig } from "../_shared/sec_news.ts";
+import { normalizeTicker } from "../_shared/sec.ts";
 import { resolveUnderlyings } from "../_shared/ticker_map.ts";
 import { loadTickerSearchCosts, tickerSearchConfig, tickerSearchLayer } from "../_shared/ticker_search.ts";
 import { isRecommendation } from "../_shared/recommendation.ts";
@@ -43,7 +44,7 @@ import { fetchQuotes } from "../market-watch/quotes.ts";
 import { earningsFor } from "./earnings.ts";
 import type {
   BundleResponse, Entitlement, Instrument, Lang, MarketBlock, NewsItem, PulseLine, Scope, SourceRef,
-  TopicDigest, TopicNewsItem, Video,
+  HoldingVideo, TopicDigest, TopicNewsItem, Video,
 } from "./contract.ts";
 import { scopes } from "./contract.ts";
 
@@ -58,6 +59,10 @@ export const config = {
   instrumentsTtlSeconds: 10 * 60,
   maxVideosPerBlock: 3,
   videoWindowHours: 48,
+  /// Videos por activo de la cartera: 1 por ticker, 6 en total, de los primeros
+  /// [holdingVideoMaxTickers] símbolos de la cartera.
+  maxHoldingVideos: 6,
+  holdingVideoMaxTickers: 30,
 };
 
 type Db = Deps["db"];
@@ -340,6 +345,12 @@ async function build(
   if (ent.pieces.videos && (scope === "feed" || scope === "market" || scope === "topic")) {
     out.videos = await videosFor(deps.db, nowMs, scope === "market" ? [] : scope === "topic" ? [topicId!] : ent.topics, scope === "market", prefer, lang);
   }
+  // Videos de lo que el usuario tiene: en TODOS los planes (las políticas de
+  // YouTube no dejan condicionar el acceso a un plan), por eso no mira `tier`
+  // ni `variant`. Solo el feed; con la pieza apagada, vacío.
+  if (scope === "feed") {
+    out.holding_videos = ent.pieces.videos ? await holdingVideosFor(deps, nowMs, heldSymbols) : [];
+  }
   return out;
 }
 
@@ -486,4 +497,64 @@ async function videosFor(
       lang: v.lang === "en" ? "en" : "es",
       embeddable: v.embeddable === true,
     }));
+}
+
+/// Videos de canales de la allowlist (48 h) cuyo título nombra a una empresa de
+/// la cartera: a lo sumo 1 por ticker y [config.maxHoldingVideos] en total, los
+/// más nuevos primero. Sin mirar el plan. [heldSymbols] son los símbolos TAL
+/// COMO los tiene el usuario (`AAPL.BA`): el video se etiqueta con el emisor de
+/// EE. UU. (`news_videos.tickers`), así que se resuelve el subyacente de cada
+/// uno; el `ticker` devuelto es el del usuario. Un video no se repite para dos
+/// tickers (gana el primero de la cartera). Nunca lanza: ante un error, [].
+export async function holdingVideosFor(
+  deps: Pick<Deps, "db" | "fetch" | "env" | "now">, nowMs: number, heldSymbols: string[],
+): Promise<HoldingVideo[]> {
+  try {
+    const held = [...new Set(heldSymbols.map((s) => s.trim()).filter((s) => s !== ""))].slice(0, config.holdingVideoMaxTickers);
+    if (held.length === 0) return [];
+    const resolved = await resolveUnderlyings(deps, held);
+    const issuerOf = (s: string) => normalizeTicker(resolved.get(s.toUpperCase())?.underlying ?? s);
+    const issuers = [...new Set(held.map(issuerOf))];
+    const since = new Date(nowMs - config.videoWindowHours * 3600_000).toISOString();
+    const { data, error } = await deps.db.from("news_videos")
+      .select("video_id, channel_id, title, published_at, lang, topic_ids, tickers, embeddable, channel:video_channel_allowlist(name, outlet_domain, enabled, require_topic)")
+      .gte("published_at", since).eq("embeddable", true).overlaps("tickers", issuers)
+      .order("published_at", { ascending: false }).limit(60);
+    if (error || !data) return [];
+    type Row = {
+      video_id: string; channel_id: string; title: string; published_at: string; lang: string; topic_ids: string[];
+      tickers: string[]; embeddable: boolean;
+      channel: { name: string; outlet_domain: string | null; enabled: boolean; require_topic: boolean } | null;
+    };
+    // Mismos filtros que `videosFor`; más nuevos primero.
+    const rows = (data as unknown as Row[])
+      .filter((v) =>
+        v.embeddable === true && v.channel?.enabled && !isRecommendation(v.title) &&
+        !(v.channel.require_topic && (v.topic_ids ?? []).length === 0) && Array.isArray(v.tickers)
+      )
+      .sort((a, b) => b.published_at.localeCompare(a.published_at));
+    const used = new Set<string>();
+    const picked: HoldingVideo[] = [];
+    for (const symbol of held) {
+      const issuer = issuerOf(symbol);
+      const v = rows.find((r) => !used.has(r.video_id) && r.tickers.includes(issuer));
+      if (!v) continue;
+      used.add(v.video_id);
+      picked.push({
+        video_id: v.video_id, title: v.title, channel: v.channel!.name, published_at: v.published_at,
+        topic_id: null,
+        url: `https://www.youtube.com/watch?v=${v.video_id}`,
+        thumbnail: `https://i.ytimg.com/vi/${v.video_id}/mqdefault.jpg`,
+        embed_url: embedUrl(v.video_id),
+        channel_id: v.channel_id,
+        lang: v.lang === "en" ? "en" : "es",
+        embeddable: true,
+        ticker: symbol,
+      });
+    }
+    return picked.sort((a, b) => b.published_at.localeCompare(a.published_at)).slice(0, config.maxHoldingVideos);
+  } catch (e) {
+    console.error("[daily-brief] holding videos", e instanceof Error ? e.message : "error");
+    return [];
+  }
 }

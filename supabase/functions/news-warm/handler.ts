@@ -24,7 +24,9 @@
 //    acota cada corrida. Después de eso, la generación es perezosa
 //    (`digestFor` en `daily-brief`).
 // 3. Videos: cada 30 minutos, `playlistItems.list` de los canales habilitados
-//    (YouTube Data API; sin `YOUTUBE_API_KEY` no se hace nada).
+//    (YouTube Data API; sin `YOUTUBE_API_KEY` no se hace nada). Cada video se
+//    etiqueta con las empresas de las carteras activas que nombra su título
+//    (`tickers`, por nombre o ticker explícito): sin cuota extra de YouTube.
 //
 // Cada pieza respeta su sub-interruptor (`pieces`): `feed`/`push` →
 // titulares, `market` → pulso, `topics` → temas, `videos` → videos.
@@ -32,6 +34,8 @@
 import { corsHeaders, type Deps, json, typedError } from "../_shared/common.ts";
 import { isCronRequest } from "../_shared/cron.ts";
 import { headlinesByTicker, newsAllowlistMeta } from "../_shared/gdelt.ts";
+import { normalizeTicker } from "../_shared/sec.ts";
+import { resolveUnderlyings } from "../_shared/ticker_map.ts";
 import {
   type DigestCosts,
   type DigestSpec,
@@ -43,6 +47,8 @@ import {
 } from "../_shared/news_digest.ts";
 import {
   applyVideoStatus,
+  type Company,
+  companyNames,
   fetchPlaylist,
   fetchVideoStatuses,
   type TopicKeywords,
@@ -71,6 +77,10 @@ export const warmConfig = {
   /// Videos: en las corridas de los minutos 0 y 30 (el cron es cada 15).
   videosEveryMinutes: 30,
   videoUpsertChunk: 200,
+  /// Símbolos de carteras activas que se buscan en los títulos de los videos.
+  videoSymbols: 500,
+  /// Emisores por consulta a `sec_ticker_cik` (largo de la URL del `in`).
+  companyChunk: 150,
 };
 
 /// La zona que marca la hora de cada región (spec §3.8).
@@ -244,7 +254,46 @@ export async function warmDigests(deps: WarmDeps, pieces: Pieces, costs: DigestC
 // 3. Videos
 // ---------------------------------------------------------------------------
 
-export type VideosSummary = { status: "ok" | "no_key" | "not_due" | "no_channels" | "quota"; channels: number; stored: number };
+export type VideosSummary = {
+  status: "ok" | "no_key" | "not_due" | "no_channels" | "quota";
+  channels: number;
+  stored: number;
+  /// Empresas buscadas en los títulos; null = no se pudieron cargar.
+  companies?: number | null;
+};
+
+/// Empresas (emisor + nombres) de los símbolos de usuarios activos: los
+/// subyacentes de EE. UU. con nombre en `sec_ticker_cik` (un CEDEAR se busca
+/// por el nombre de la empresa de atrás; una cotización local sin subyacente no
+/// tiene nombre y no se detecta). 3 consultas como máximo más una por cada
+/// `companyChunk` emisores. null ante un error de base: los videos se guardan
+/// sin pisar los `tickers` anteriores.
+export async function loadCompanies(deps: Pick<WarmDeps, "db">): Promise<Company[] | null> {
+  try {
+    const sym = await deps.db.rpc("daily_brief_video_symbols", {
+      p_limit: warmConfig.videoSymbols, p_active_days: warmConfig.activeDays,
+    });
+    if (sym.error) throw new Error(sym.error.message);
+    const symbols = ((sym.data ?? []) as { symbol: string }[]).map((r) => r.symbol);
+    if (symbols.length === 0) return [];
+    const resolved = await resolveUnderlyings(deps, symbols);
+    const issuers = [...new Set(symbols.map((s) => normalizeTicker(resolved.get(s.toUpperCase())?.underlying ?? s)))];
+    const out: Company[] = [];
+    for (let i = 0; i < issuers.length; i += warmConfig.companyChunk) {
+      const { data, error } = await deps.db.from("sec_ticker_cik").select("ticker, title")
+        .in("ticker", issuers.slice(i, i + warmConfig.companyChunk));
+      if (error) throw new Error(error.message);
+      for (const r of (data ?? []) as { ticker: string; title: string }[]) {
+        const names = companyNames(r.title);
+        if (names.length > 0) out.push({ ticker: r.ticker, names });
+      }
+    }
+    return out;
+  } catch (e) {
+    console.error("[news-warm] companies", e instanceof Error ? e.message : "error");
+    return null;
+  }
+}
 
 export async function warmVideos(deps: WarmDeps): Promise<VideosSummary> {
   const now = deps.now();
@@ -255,9 +304,10 @@ export async function warmVideos(deps: WarmDeps): Promise<VideosSummary> {
   const apiKey = deps.env("YOUTUBE_API_KEY");
   if (!apiKey) return { status: "no_key", channels: 0, stored: 0 };
 
-  const [chans, topicsRes] = await Promise.all([
+  const [chans, topicsRes, companies] = await Promise.all([
     deps.db.from("video_channel_allowlist").select("channel_id, uploads_playlist_id, lang, region, require_topic").eq("enabled", true),
     deps.db.from("news_topics").select("id, keywords").eq("enabled", true),
+    loadCompanies(deps),
   ]);
   if (chans.error) throw new Error(`channels: ${chans.error.message}`);
   const channels = ((chans.data ?? []) as VideoChannel[]).slice(0, youtubeConfig.maxChannels);
@@ -276,7 +326,7 @@ export async function warmVideos(deps: WarmDeps): Promise<VideosSummary> {
         if (res.quota) quota = true;
         continue;
       }
-      rows.push(...videoRows(channel, res.videos, topics, deps.now()));
+      rows.push(...videoRows(channel, res.videos, topics, deps.now(), companies));
     }
   };
   await Promise.all(Array.from({ length: Math.min(youtubeConfig.concurrency, channels.length) }, worker));
@@ -292,7 +342,10 @@ export async function warmVideos(deps: WarmDeps): Promise<VideosSummary> {
     const { error } = await deps.db.from("news_videos").upsert(verified.slice(i, i + warmConfig.videoUpsertChunk), { onConflict: "video_id" });
     if (error) throw new Error(`news_videos upsert: ${error.message}`);
   }
-  return { status: quota ? "quota" : "ok", channels: channels.length, stored: verified.length };
+  return {
+    status: quota ? "quota" : "ok", channels: channels.length, stored: verified.length,
+    companies: companies?.length ?? null,
+  };
 }
 
 // ---------------------------------------------------------------------------
