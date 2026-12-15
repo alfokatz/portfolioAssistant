@@ -286,6 +286,15 @@ export function assignTickers(title: string, companies: Company[]): string[] {
   return found.length > maxTickersPerVideo ? [] : found;
 }
 
+/// Programas de "picks" que la revisión de compliance (2026-11-21 §2.1, criterio
+/// 3) deja afuera aunque el canal entre: en CNBC Television son clips de
+/// "Mad Money" y del "Lightning Round" de Jim Cramer.
+const tradingShowPattern = /\bmad money\b|\bcramer\b|\blightning round\b/i;
+
+export function isTradingShow(title: string): boolean {
+  return tradingShowPattern.test(title);
+}
+
 /// De los videos de un canal, las filas a guardar: recientes, sin consejo ni
 /// órdenes escondidas en el título, con sus temas y las empresas que nombran
 /// ([companies] null = no se cargaron: la fila no lleva `tickers`). En canales
@@ -302,6 +311,7 @@ export function videoRows(
     .filter((v) => {
       const age = (nowMs - Date.parse(v.published_at)) / 3600_000;
       return age <= youtubeConfig.maxAgeHours && age >= -0.1 && !isRecommendation(v.title) &&
+        !isTradingShow(v.title) &&
         !looksLikeInstructions(v.title) &&
         !(channel.require_topic && assignTopics(v.title, topics).length === 0);
     })

@@ -196,6 +196,12 @@ Deno.test("videoRows: guarda los tickers del título; sin empresas cargadas, la 
   // Una recomendación sigue sin guardarse aunque nombre una empresa.
   const rec = videoRows(ch, [{ video_id: "ccccccccccc", title: "Should you buy Nvidia stock now?", published_at: ago(1) }], [], NOW, [nvda]);
   assertEquals(rec, []);
+  // Ni un clip de "Mad Money" (picks de Cramer), aunque nombre empresas.
+  const show = videoRows(ch, [
+    { video_id: "ddddddddddd", title: "Mad Money: Cramer's exclusive with Nvidia & his take on Apple", published_at: ago(1) },
+    { video_id: "eeeeeeeeeee", title: "Cramer's Lightning Round: Nvidia is a buy", published_at: ago(1) },
+  ], [], NOW, [nvda, aapl]);
+  assertEquals(show, []);
 });
 
 // ── news-warm: empresas y etiquetado ────────────────────────────────────────
