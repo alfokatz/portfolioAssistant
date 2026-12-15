@@ -18,6 +18,7 @@ import 'package:portfolio_assistant/features/portfolio_simulation/domain/holding
 import 'package:portfolio_assistant/features/portfolio_simulation/view/widgets/simulation_result_view.dart';
 import 'package:portfolio_assistant/presentation/base/theme/theme_data.dart';
 import 'package:portfolio_assistant/presentation/base/theme/theme_extension.dart';
+import 'package:portfolio_assistant/presentation/shared/widgets/fact_rows.dart';
 
 import '../../helpers/load_spanish_translations.dart';
 
@@ -108,11 +109,34 @@ void main() {
         findsOneWidget,
       );
       expect(find.textContaining('consultado el'), findsOneWidget);
+      // Porty dice la conclusión de la pestaña con los números de la tarjeta.
+      expect(
+        find.textContaining('donde más tenés es KO: 77.0%'),
+        findsOneWidget,
+      );
+      // Las barras de empresas distinguen lo directo de lo que llega por
+      // los fondos.
+      expect(find.text('Por tus fondos'), findsOneWidget);
+      expect(find.byType(FactBar), findsWidgets);
+
+      // Costos: su propia pestaña, con su total, cada fondo y su pie.
+      await tester.tap(find.text('Costos'));
+      await tester.pumpAndSettle();
       expect(
         find.textContaining('Costo estimado: comisión anual'),
         findsOneWidget,
       );
       expect(find.text('Comisión 0.03% al año'), findsOneWidget);
+      expect(find.textContaining('Tus fondos te cuestan unos'), findsOneWidget);
+
+      // Sectores.
+      await tester.tap(find.text('Sectores'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('es el sector que más pesa'), findsOneWidget);
+      expect(
+        find.textContaining('Calculado sobre los 10 principales'),
+        findsOneWidget,
+      );
       expect(find.text('CHIPS'), findsOneWidget);
       _expectNoVerdictColors(tester);
       expect(tester.takeException(), isNull);
@@ -152,12 +176,26 @@ void main() {
         );
         expect(find.text('Dividendos estimados'), findsOneWidget);
         expect(find.text('\$58.20 en 12 meses'), findsOneWidget);
+        // Porty dice el total y de dónde sale.
+        expect(
+          find.text(
+            'Estimo unos \$58.20 de dividendos en 12 meses, todos de KO.',
+          ),
+          findsOneWidget,
+        );
+        expect(find.text('100% del total'), findsOneWidget);
+        // Los que no pagaron, juntos; se despliegan para ver cada uno.
+        expect(find.text('Sin dividendos registrados (1)'), findsOneWidget);
+        await tester.tap(find.byKey(const Key('div_none_group')));
+        await tester.pumpAndSettle();
         expect(
           find.textContaining(
             'Sin dividendos registrados en los últimos 12 meses',
           ),
           findsOneWidget,
         );
+        // La fecha ex-dividendo dice cuánto falta.
+        expect(find.textContaining('en 5 días'), findsOneWidget);
         expect(find.text('15,300.00 ARS'), findsOneWidget);
         expect(find.textContaining('En ARS, fuera del total'), findsOneWidget);
         expect(find.text('Próximas fechas ex-dividendo'), findsOneWidget);
