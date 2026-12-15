@@ -153,8 +153,10 @@ insert into public.user_memories (id, user_id, category, content, source, create
   ('00000000-0000-0000-0000-00000f500c03', '00000000-0000-0000-0000-0000000f5003', 'life', 'Vive lejos', 'porty', now() - interval '30 days', now() - interval '20 days'),
   ('00000000-0000-0000-0000-00000f500c04', '00000000-0000-0000-0000-0000000f5003', 'life', 'Vive en la ciudad', 'porty', now() - interval '30 days', now() - interval '20 days'),
   ('00000000-0000-0000-0000-00000f500c05', '00000000-0000-0000-0000-0000000f5003', 'other', 'Dato viejo', 'porty', now() - interval '30 days', now() - interval '20 days');
+-- Semana fija anterior a la escritura del test: el claim con now() de la
+-- sección 2 pudo crear la corrida de este usuario para la semana real.
 insert into public.porty_runs (id, user_id, kind, source_id, due_at, status, attempts, locked_until) values
-  ('00000000-0000-0000-0000-00000f500d01', '00000000-0000-0000-0000-0000000f5003', 'dream', '00000000-0000-0000-0000-0000000f5003', '2026-12-13T00:00:00Z', 'running', 1, now() + interval '5 minutes');
+  ('00000000-0000-0000-0000-00000f500d01', '00000000-0000-0000-0000-0000000f5003', 'dream', '00000000-0000-0000-0000-0000000f5003', '2026-11-29T00:00:00Z', 'running', 1, now() + interval '5 minutes');
 select public.dream_apply('00000000-0000-0000-0000-0000000f5003', '00000000-0000-0000-0000-00000f500d01',
   '[{"op":"update","id":"00000000-0000-0000-0000-00000f500c01","content":"Meta uno mejor"},
     {"op":"delete","id":"00000000-0000-0000-0000-00000f500c05"},
