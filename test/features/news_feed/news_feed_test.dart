@@ -2,6 +2,7 @@
 // contrato, gating por plan, orden fijo, reproductor con fallback. Sin
 // traducciones cargadas `.tr()` devuelve la clave. Correr:
 // flutter test test/features/news_feed
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -18,7 +19,11 @@ import 'package:portfolio_assistant/features/news_feed/view/widgets/news_video_s
 import 'package:portfolio_assistant/features/news_preferences/data/news_preferences_repository.dart';
 import 'package:portfolio_assistant/features/product_events/data/product_events.dart';
 import 'package:portfolio_assistant/features/subscription/config/paywall_source.dart';
+import 'package:portfolio_assistant/infraestructure/managers/preferences_manager_impl.dart';
 import 'package:portfolio_assistant/presentation/base/theme/theme_data.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'package:portfolio_assistant/features/daily_brief/data/daily_brief_numbers_loader.dart';
 
 import '../daily_brief/fakes/daily_brief_fakes.dart';
 import '../news_preferences/fakes/news_preferences_fakes.dart';
@@ -69,10 +74,25 @@ Future<PaywallHarness> _pump(
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   final h = PaywallHarness(tier: tier);
+  SharedPreferences.setMockInitialValues({});
+  final prefs = await SharedPreferences.getInstance();
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
         ...h.overrides,
+        sharedPreferencesProvider.overrideWithValue(prefs),
+        // El brief (la entrada de "Lo tuyo" y el chip del tema) lee este
+        // controlador: uno de mentira, sin Supabase.
+        dailyBriefControllerProvider.overrideWith(
+          (ref) => DailyBriefController(
+            store: store,
+            numbers: DailyBriefNumbersLoader(quotes: FakeQuotes()),
+            writer: FakeDailyBriefWriter(),
+            userId: () => 'u',
+            clock: briefNow,
+            language: () => 'es',
+          ),
+        ),
         dailyBriefRepositoryProvider.overrideWithValue(store),
         newsPreferencesStoreProvider.overrideWithValue(
           FakeNewsPreferencesStore(),
@@ -128,6 +148,42 @@ void main() {
       expect(b.pulse, hasLength(2));
     });
 
+    test('image_url is optional and only https', () {
+      final ok = NewsArticle.tryParse({
+        'id': 'a',
+        'title': 't',
+        'source': 's',
+        'url': 'https://x.com/a',
+        'image_url': 'https://img.x.com/a.jpg',
+      });
+      expect(ok!.imageUrl, 'https://img.x.com/a.jpg');
+      for (final bad in ['http://img.x.com/a.jpg', '', 'javascript:1', 3]) {
+        final a = NewsArticle.tryParse({
+          'id': 'a',
+          'title': 't',
+          'source': 's',
+          'url': 'https://x.com/a',
+          'image_url': bad,
+        });
+        expect(a!.imageUrl, isNull, reason: '$bad');
+      }
+    });
+
+    test('mine_status distinguishes empty from unavailable', () {
+      expect(
+        NewsBundle.parse(bundleFixture('bundle_feed_unavailable')).mineStatus,
+        NewsListStatus.unavailable,
+      );
+      expect(
+        NewsBundle.parse(bundleFixture('bundle_feed_empty')).mineStatus,
+        NewsListStatus.empty,
+      );
+      expect(
+        NewsBundle.parse(bundleFixture('bundle_feed_free')).mineStatus,
+        isNull,
+      );
+    });
+
     test('topic scope parses topic_news without ticker', () {
       final b = NewsBundle.parse(bundleFixture('bundle_topic'));
       expect(b.topicNews, hasLength(2));
@@ -160,6 +216,98 @@ void main() {
       expect(NewsVideo.tryParse(raw(null))!.embeddable, isTrue);
       // Campo con tipo raro: se ignora.
       expect(NewsVideo.tryParse(raw('no'))!.embeddable, isTrue);
+    });
+  });
+
+  group('NewsBundle searching and SEC', () {
+    test('searching bundle parses status, tickers and retry', () {
+      final b = NewsBundle.parse(bundleFixture('bundle_feed_searching'));
+      expect(b.mineStatus, NewsListStatus.searching);
+      expect(b.isSearching, isTrue);
+      expect(b.searching!.tickers, ['GGAL.BA']);
+      expect(b.searching!.retryAfter, const Duration(seconds: 10));
+    });
+
+    test('missing fields keep the old behavior', () {
+      final b = NewsBundle.parse(bundleFixture('bundle_feed_empty'));
+      expect(b.searching, isNull);
+      expect(b.isSearching, isFalse);
+      expect(
+        NewsSearching.tryParse({'tickers': 3})!.retryAfter,
+        NewsSearching.defaultRetryAfter,
+      );
+    });
+
+    test('SEC filing parses kind and form; press notes are not filings', () {
+      final b = NewsBundle.parse(bundleFixture('bundle_feed_sec'));
+      final sec = b.mine.firstWhere((a) => a.source == 'SEC');
+      expect(sec.isFiling, isTrue);
+      expect(sec.filingForm, '8-K');
+      expect(sec.imageUrl, isNull);
+      expect(b.mine.where((a) => a.isFiling), hasLength(1));
+    });
+  });
+
+  group('NewsScopeNotifier searching', () {
+    NewsBundle searching() =>
+        NewsBundle.parse(bundleFixture('bundle_feed_searching'));
+    NewsBundle done() => NewsBundle.parse(bundleFixture('bundle_feed_sec'));
+
+    test('asks the same scope every retry_after_s until a result', () {
+      fakeAsync((async) {
+        var calls = 0;
+        final n = NewsScopeNotifier(
+          () async => ++calls < 3 ? searching() : done(),
+        );
+        async.flushMicrotasks();
+        expect(calls, 1);
+        expect(n.state.searching, isTrue);
+        async.elapse(const Duration(seconds: 9));
+        expect(calls, 1);
+        async.elapse(const Duration(seconds: 1));
+        async.flushMicrotasks();
+        expect(calls, 2);
+        async.elapse(const Duration(seconds: 10));
+        async.flushMicrotasks();
+        expect(calls, 3);
+        expect(n.state.searching, isFalse);
+        async.elapse(const Duration(minutes: 5));
+        expect(calls, 3);
+        n.dispose();
+      });
+    });
+
+    test('stops after 4 retries and gives up', () {
+      fakeAsync((async) {
+        var calls = 0;
+        final n = NewsScopeNotifier(() async {
+          calls++;
+          return searching();
+        });
+        async.flushMicrotasks();
+        for (var i = 0; i < 8; i++) {
+          async.elapse(const Duration(seconds: 10));
+          async.flushMicrotasks();
+        }
+        expect(calls, 5);
+        expect(n.state.searchGaveUp, isTrue);
+        expect(n.state.searching, isFalse);
+        n.dispose();
+      });
+    });
+
+    test('dispose cancels the pending retry', () {
+      fakeAsync((async) {
+        var calls = 0;
+        final n = NewsScopeNotifier(() async {
+          calls++;
+          return searching();
+        });
+        async.flushMicrotasks();
+        n.dispose();
+        async.elapse(const Duration(minutes: 1));
+        expect(calls, 1);
+      });
     });
   });
 
@@ -197,8 +345,10 @@ void main() {
           ),
           findsOneWidget,
         );
-        expect(find.textContaining('NVDA · Reuters'), findsOneWidget);
-        expect(find.text('news_feed_compare'), findsNWidgets(2));
+        // El medio y la nota principal con su acción; el resto, compacto.
+        expect(find.text('Reuters'), findsWidgets);
+        expect(find.text('news_feed_how_affects'), findsOneWidget);
+        expect(find.text('news_feed_compare'), findsOneWidget);
         expect(find.text('news_feed_locked'), findsNothing);
         expect(
           h.events.logged.map((e) => e.$1),
@@ -233,7 +383,11 @@ void main() {
         'feed': bundleFixture('bundle_feed_premium'),
       });
       await _pump(tester, store, const NewsFeedScreen(), launched: launched);
-      await tester.tap(find.text('news_feed_read_on').first);
+      await tester.tap(
+        find.text(
+          'Nvidia supera las previsiones de ingresos y sube en el after hours',
+        ),
+      );
       await tester.pump();
       expect(launched.single.host, 'www.reuters.com');
     });
@@ -262,7 +416,88 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('Reuters'), findsWidgets);
-      expect(find.text('news_video_section'), findsOneWidget);
+      // Los videos tienen su propia pestaña, no cuelgan de Temas.
+      expect(find.text('news_video_section'), findsNothing);
+    });
+
+    testWidgets('videos tab lists the videos with a play badge', (
+      tester,
+    ) async {
+      final store = _ScopedStore({
+        'feed': bundleFixture('bundle_feed_premium'),
+      });
+      await _pump(tester, store, const NewsFeedScreen(tab: 'videos'));
+      expect(find.byIcon(Icons.play_arrow_rounded), findsOneWidget);
+    });
+
+    testWidgets('mine unavailable says so and retries, empty says empty', (
+      tester,
+    ) async {
+      final store = _ScopedStore({
+        'feed': bundleFixture('bundle_feed_unavailable'),
+      });
+      await _pump(tester, store, const NewsFeedScreen());
+      expect(find.text('news_feed_unavailable_mine'), findsOneWidget);
+      expect(find.text('news_feed_empty_mine'), findsNothing);
+      expect(find.text('retry'), findsOneWidget);
+    });
+
+    testWidgets('searching shows Porty thinking and then gives up to empty', (
+      tester,
+    ) async {
+      final store = _ScopedStore({
+        'feed': bundleFixture('bundle_feed_searching'),
+      });
+      await _pump(tester, store, const NewsFeedScreen());
+      expect(find.text('news_feed_searching'), findsOneWidget);
+      expect(find.text('news_feed_empty_mine'), findsNothing);
+      for (var i = 0; i < 4; i++) {
+        await tester.pump(const Duration(seconds: 10));
+        await tester.pump();
+      }
+      expect(store.bundleCalls.where((c) => c == 'feed'), hasLength(5));
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('news_feed_empty_mine'), findsOneWidget);
+      expect(find.text('news_feed_searching'), findsNothing);
+    });
+
+    testWidgets('leaving the screen stops asking', (tester) async {
+      final store = _ScopedStore({
+        'feed': bundleFixture('bundle_feed_searching'),
+      });
+      await _pump(tester, store, const NewsFeedScreen());
+      final before = store.bundleCalls.length;
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(minutes: 1));
+      expect(store.bundleCalls.length, before);
+    });
+
+    for (final brightness in Brightness.values) {
+      testWidgets('SEC note shows chip and Read on SEC in ${brightness.name}', (
+        tester,
+      ) async {
+        final store = _ScopedStore({'feed': bundleFixture('bundle_feed_sec')});
+        await _pump(
+          tester,
+          store,
+          const NewsFeedScreen(),
+          brightness: brightness,
+        );
+        expect(find.text('news_filing_chip_form'), findsOneWidget);
+        expect(find.byIcon(Icons.description_outlined), findsOneWidget);
+        expect(
+          find.bySemanticsLabel(RegExp('news_feed_read_sec')),
+          findsOneWidget,
+        );
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    testWidgets('mine empty (no news in 48 h) is not an error', (tester) async {
+      final store = _ScopedStore({'feed': bundleFixture('bundle_feed_empty')});
+      await _pump(tester, store, const NewsFeedScreen());
+      expect(find.text('news_feed_empty_mine'), findsOneWidget);
+      expect(find.text('news_feed_unavailable_mine'), findsNothing);
     });
 
     testWidgets('pieces off hide the topics and market tabs', (tester) async {
