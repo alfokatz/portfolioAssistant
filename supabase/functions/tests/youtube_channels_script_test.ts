@@ -81,5 +81,5 @@ Deno.test("youtube_channels: los candidatos tienen datos válidos", () => {
     assert(regions.has(c.region), c.name);
     assertEquals(c.expectTitle, c.expectTitle.toLowerCase(), c.name);
   }
-  assertEquals(candidates.filter((c) => c.priority === 1).length, 12);
+  assertEquals(candidates.filter((c) => c.priority === 1).length, 15);
 });
