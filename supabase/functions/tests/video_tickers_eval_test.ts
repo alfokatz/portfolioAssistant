@@ -20,9 +20,10 @@ type EvalSet = { companies: { ticker: string; sec_title: string }[]; cases: Case
 /// Pisos del CI. Precisión alta a propósito: un video de otra empresa en "lo
 /// tuyo" confunde más que un video que falta. Si se mejora el algoritmo, se
 /// suben; nunca se bajan para que un cambio pase. Medido el 15/12: 100 % y
-/// 78 %, con los alias ajustados sobre este mismo set (la cobertura real en
-/// títulos nuevos puede ser menor: refrescar el set con títulos nuevos).
-export const evalThresholds = { precision: 0.95, recall: 0.75 };
+/// 83 % (182 casos, 10 de ellos trampas para los nombres ambiguos), con los
+/// alias y la regla de nombres ambiguos ajustados sobre este mismo set: la
+/// cobertura real en títulos nuevos puede ser menor. Refrescar el set.
+export const evalThresholds = { precision: 0.95, recall: 0.8 };
 
 const set = JSON.parse(
   await Deno.readTextFile(new URL("./fixtures/video_tickers_eval/cases.json", import.meta.url)),

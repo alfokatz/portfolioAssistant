@@ -227,6 +227,36 @@ function mostlyUppercase(title: string): boolean {
   return letters.replace(/[^A-Z]/g, "").length / letters.length > 0.7;
 }
 
+/// Verbos y marcas que, justo DESPUÉS de un nombre ambiguo, muestran que es
+/// la empresa la que actúa ("Target recorta", "Shell sells", "Visa's",
+/// "Target stock"), en español e inglés. Lo que forma un sustantivo compuesto
+/// ("Target price", "Visa rules", "Shell companies", "Meta de") no está.
+const companyActionNext = new Set([
+  "s", "stock", "shares", "earnings", "reports", "posts", "beats", "misses", "cuts", "raises", "names", "buys",
+  "sells", "acquires", "agrees", "plans", "warns", "sues", "wins", "loses", "launches", "announces", "says",
+  "faces", "hires", "slashes", "boosts", "closes", "opens", "invests", "sube", "cae", "recorta", "eleva", "vende",
+  "compra", "adquiere", "anuncia", "presenta", "nombra", "invierte", "cierra", "abre", "gana", "pierde",
+  "enfrenta", "despide", "acciones",
+]);
+
+/// Un nombre ambiguo (`ambiguousNames`) cuenta como empresa solo si está
+/// escrito con mayúscula y la palabra siguiente es una acción de empresa
+/// (`companyActionNext`). Título casi todo en mayúsculas: nunca. Pura.
+/// Medido con el eval: sin la palabra siguiente, "Target price", "Visa
+/// rules" o "Shell companies" daban falsos positivos.
+export function ambiguousAsCompany(title: string, name: string): boolean {
+  if (mostlyUppercase(title)) return false;
+  const words = name.split(" ");
+  const cap = words.map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join("\\s+");
+  const re = new RegExp(`(?:^|[^\\p{L}\\p{N}])${cap}(?:['’]s)?[^\\p{L}\\p{N}]+(\\p{L}+)`, "gu");
+  for (const m of title.matchAll(re)) {
+    const next = norm(m[1]);
+    if (companyActionNext.has(next)) return true;
+    if (/['’]s/.test(m[0])) return true;
+  }
+  return false;
+}
+
 const escapeTicker = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /// Empresas de [companies] que nombra [title]. Un nombre cuenta si aparece
@@ -245,7 +275,8 @@ export function assignTickers(title: string, companies: Company[]): string[] {
     if (ticker === "") continue;
     const byName = c.names.some((n) => {
       const k = norm(n);
-      return k.replace(/ /g, "").length >= 4 && !ambiguousNames.has(k) && mentions(text, k);
+      if (k.replace(/ /g, "").length < 4 || !mentions(text, k)) return false;
+      return !ambiguousNames.has(k) || ambiguousAsCompany(title, n);
     });
     const cashtag = new RegExp(`(^|[^A-Za-z0-9$])\\$${escapeTicker(ticker)}(?![A-Za-z0-9])`, "i").test(title);
     const bare = /^[A-Z]{3,5}$/.test(ticker) && !commonWordTickers.has(ticker) && !caps &&

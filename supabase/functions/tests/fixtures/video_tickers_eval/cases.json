@@ -1310,6 +1310,68 @@
    "expected": [
     "NKE"
    ]
+  },
+  {
+   "title": "Target price raised for Nvidia shares",
+   "channel": "(sintético)",
+   "origin": "synthetic",
+   "expected": [
+    "NVDA"
+   ]
+  },
+  {
+   "title": "Visa rules tighten for foreign investors buying stocks",
+   "channel": "(sintético)",
+   "origin": "synthetic",
+   "expected": []
+  },
+  {
+   "title": "Shell companies: how money laundering hides in stocks",
+   "channel": "(sintético)",
+   "origin": "synthetic",
+   "expected": []
+  },
+  {
+   "title": "Block trades surge as stocks rally",
+   "channel": "(sintético)",
+   "origin": "synthetic",
+   "expected": []
+  },
+  {
+   "title": "Meta de inflación: el BCE eleva tasas",
+   "channel": "(sintético)",
+   "origin": "synthetic",
+   "expected": []
+  },
+  {
+   "title": "Strategy shift: why funds are selling stocks",
+   "channel": "(sintético)",
+   "origin": "synthetic",
+   "expected": []
+  },
+  {
+   "title": "Delta variant hits airline stocks",
+   "channel": "(sintético)",
+   "origin": "synthetic",
+   "expected": []
+  },
+  {
+   "title": "Gap between rich and poor widens as stocks rally",
+   "channel": "(sintético)",
+   "origin": "synthetic",
+   "expected": []
+  },
+  {
+   "title": "Visa para inversores: cómo comprar acciones en EE.UU.",
+   "channel": "(sintético)",
+   "origin": "synthetic",
+   "expected": []
+  },
+  {
+   "title": "Target de ventas: el Gobierno recorta su previsión",
+   "channel": "(sintético)",
+   "origin": "synthetic",
+   "expected": []
   }
  ]
 }
