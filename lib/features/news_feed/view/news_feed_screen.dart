@@ -167,8 +167,10 @@ class _NewsFeedScreenState extends ConsumerState<NewsFeedScreen> {
     }
     final colors = context.customColors;
     final tt = Theme.of(context).textTheme;
-    // La barra flotante de abajo (el body se extiende detrás).
-    final navInset = 64 + AppDimens.sp8 + MediaQuery.paddingOf(context).bottom;
+    // La barra flotante de abajo: el shell usa `extendBody`, así que su alto
+    // (con el área segura) ya viene en el padding de abajo. Antes se le
+    // sumaban otros 72 px y quedaba un hueco vacío arriba de la barra.
+    final navInset = MediaQuery.paddingOf(context).bottom;
     final page = stories.isEmpty ? 0 : _page.clamp(0, stories.length - 1);
     return Scaffold(
       body: SafeArea(

@@ -36,6 +36,8 @@ class PortyNewsItem {
     this.ticker,
     this.topicId,
     this.filingForm,
+    this.summary,
+    this.points = const [],
   });
 
   final String title;
@@ -56,6 +58,17 @@ class PortyNewsItem {
   /// oficial: con eso Porty sabe qué tipo de documento es aunque no lo lea.
   final String? filingForm;
 
+  /// El resumen de Porty de la nota (`news-explain`), si la tarjeta ya lo
+  /// tenía: lo que pasó, armado en el servidor desde la nota o el
+  /// comunicado. Con esto Porty habla de la nota y no solo del titular.
+  final String? summary;
+
+  /// Hasta 3 hechos concretos de la nota.
+  final List<String> points;
+
+  /// Tope del resumen en el brief.
+  static const maxSummaryChars = 900;
+
   /// Tope del titular en el brief: un titular largo no tiene por qué comerse
   /// el contexto fijado.
   static const maxTitleChars = 240;
@@ -71,6 +84,10 @@ class PortyNewsItem {
     if (ticker case final t? when t.isNotEmpty) 'ticker': t.toUpperCase(),
     if (topicId case final t? when t.isNotEmpty) 'topic_id': t,
     if (filingForm case final f? when f.isNotEmpty) 'sec_form': f,
+    if (summary case final s? when s.trim().isNotEmpty)
+      'summary':
+          s.length > maxSummaryChars ? s.substring(0, maxSummaryChars) : s,
+    if (points.isNotEmpty) 'points': points.take(3).toList(),
   };
 }
 

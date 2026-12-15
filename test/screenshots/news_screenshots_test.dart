@@ -19,6 +19,9 @@ import 'package:flutter/services.dart';
 // ignore: depend_on_referenced_packages
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:portfolio_assistant/features/news_feed/data/news_explain_client.dart';
+import 'package:portfolio_assistant/features/news_feed/domain/news_explanation.dart';
+import 'package:portfolio_assistant/features/news_feed/providers/news_explain_provider.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -117,6 +120,22 @@ Map<String, Object?> _withImages(Map<String, Object?> body) {
   return copy;
 }
 
+/// Un resumen de Porty plausible para cada nota (sin servidor).
+class _ShotExplainClient extends NewsExplainClient {
+  @override
+  Future<NewsExplanation?> explain(NewsExplainRequest request) async =>
+      NewsExplanation(
+        summary: request.filing
+            ? 'Amazon informó que su directorio aprobó recomprar acciones '
+                'por hasta US\$10.000 millones. Recomprar reduce la cantidad '
+                'de acciones en circulación, algo que el mercado suele leer '
+                'como señal de confianza.'
+            : 'La nota cuenta que la empresa presentó resultados por encima '
+                'de lo esperado y subió su previsión para el año. Eso suele '
+                'mover la acción porque cambia lo que el mercado espera.',
+      );
+}
+
 class _Store extends FakeDailyBriefStore {
   _Store(this.bodies, {super.claims, super.bundleBody});
   final Map<String, Map<String, Object?>> bodies;
@@ -187,6 +206,8 @@ void main() {
         'feed_3',
         'feed_4',
         'feed_7',
+        // Un comunicado de la SEC, sin foto ni video.
+        'feed_sec',
         'tema',
       ]) {
         final id = 'news_${screen}_${device}_${brightness.name}';
@@ -219,7 +240,11 @@ void main() {
 
           SharedPreferences.setMockInitialValues({});
           final prefs = await SharedPreferences.getInstance();
-          final feed = _withImages(bundleFixture('bundle_feed_premium'))
+          final feed = _withImages(
+            bundleFixture(
+              screen == 'feed_sec' ? 'bundle_feed_sec' : 'bundle_feed_premium',
+            ),
+          )
             ..['holding_videos'] = [
               for (final (ticker, id, title) in [
                 ('NVDA', 'aaaaaaaaaaa', 'Nvidia: qué dejó el balance'),
@@ -312,6 +337,9 @@ void main() {
                     (ref) => controller,
                   ),
                   newsFeedAvailableProvider.overrideWithValue(true),
+                  newsExplainClientProvider.overrideWithValue(
+                    _ShotExplainClient(),
+                  ),
                   newsHoldingWeightsProvider.overrideWithValue(const {
                     'NVDA': 18.2,
                     'AAPL': 6.4,
@@ -349,7 +377,7 @@ void main() {
             await tester.pump(const Duration(seconds: 2));
           }
           if (screen.startsWith('feed_')) {
-            final page = int.parse(screen.substring(5));
+            final page = screen == 'feed_sec' ? 3 : int.parse(screen.substring(5));
             tester
                 .widget<PageView>(find.byKey(const Key('news-feed-pager')))
                 .controller!

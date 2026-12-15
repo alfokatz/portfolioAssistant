@@ -12,6 +12,9 @@ import 'package:portfolio_assistant/features/news_feed/domain/news_story.dart';
 import 'package:portfolio_assistant/features/news_feed/nav/market_today_router.dart';
 import 'package:portfolio_assistant/features/news_feed/nav/news_topic_router.dart';
 import 'package:portfolio_assistant/features/news_feed/providers/news_feed_provider.dart';
+import 'package:portfolio_assistant/config/translate/app_language.dart';
+import 'package:portfolio_assistant/features/news_feed/data/news_explain_client.dart';
+import 'package:portfolio_assistant/features/news_feed/providers/news_explain_provider.dart';
 import 'package:portfolio_assistant/features/news_feed/view/news_actions.dart';
 import 'package:portfolio_assistant/features/news_feed/view/widgets/news_cards.dart';
 import 'package:portfolio_assistant/features/news_feed/view/widgets/news_states.dart';
@@ -83,28 +86,29 @@ String newsIntroText(NewsIntroStory s) {
 /// video más bajo para que todo entre sin scroll interno.
 bool isCompactStory(BoxConstraints box) => box.maxHeight < 560;
 
-/// Alto máximo del video de una tarjeta: el 36 % en pantallas chicas y el
-/// 42 % en las demás, así siempre queda lugar para el titular y Porty.
+/// Alto máximo del video de una tarjeta: el 24 % en pantallas chicas y el
+/// 40 % en las demás, así siempre queda lugar para el titular y el resumen
+/// de Porty.
 double videoMaxHeight(BoxConstraints box) =>
-    box.maxHeight * (isCompactStory(box) ? 0.36 : 0.42);
+    box.maxHeight * (isCompactStory(box) ? 0.24 : 0.40);
 
-/// Las acciones en una sola fila (se desliza de costado si no entran).
+/// Las acciones de una tarjeta, apiladas.
 class _PillRow extends StatelessWidget {
   const _PillRow({required this.children});
   final List<Widget> children;
 
+  /// Uno debajo del otro y a todo el ancho: en fila se cortaba el último
+  /// ("Qué dice cada me…").
   @override
-  Widget build(BuildContext context) => SingleChildScrollView(
-    scrollDirection: Axis.horizontal,
-    clipBehavior: Clip.none,
-    child: Row(
-      children: [
-        for (var i = 0; i < children.length; i++) ...[
-          if (i > 0) const SizedBox(width: AppDimens.sp8),
-          children[i],
-        ],
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      for (var i = 0; i < children.length; i++) ...[
+        if (i > 0) const SizedBox(height: AppDimens.sp8),
+        children[i],
       ],
-    ),
+    ],
   );
 }
 
@@ -268,8 +272,10 @@ class _Chips extends StatelessWidget {
     this.dayPct,
     this.filingForm,
     this.filing = false,
+    this.bottom = AppDimens.sp12,
   });
   final String? ticker;
+  final double bottom;
   final double? dayPct;
   final bool filing;
   final String? filingForm;
@@ -281,7 +287,7 @@ class _Chips extends StatelessWidget {
       return const SizedBox.shrink();
     }
     return Padding(
-      padding: const EdgeInsets.only(bottom: AppDimens.sp12),
+      padding: EdgeInsets.only(bottom: bottom),
       child: Wrap(
         spacing: AppDimens.sp8,
         runSpacing: AppDimens.sp8,
@@ -373,14 +379,37 @@ class _NewsArticleCardState extends ConsumerState<NewsArticleCard> {
     bool compact,
     BoxConstraints box,
   ) {
+    final explanation =
+        ref
+            .watch(
+              newsExplanationProvider(
+                NewsExplainRequest(
+                  url: a.url,
+                  title: a.title,
+                  source: a.source,
+                  ticker: ticker,
+                  filing: a.isFiling,
+                  lang: AppLanguage.code,
+                ),
+              ),
+            )
+            .valueOrNull;
+    final chips = _Chips(
+      ticker: ticker,
+      dayPct: s.dayPct,
+      filing: a.isFiling,
+      filingForm: a.filingForm,
+      bottom: video != null || hasPhoto ? AppDimens.sp12 : 0,
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (video != null) ...[
           NewsInlineVideo(video: video, maxHeight: videoMaxHeight(box)),
-          const Spacer(),
+          const SizedBox(height: AppDimens.sp16),
         ] else if (hasPhoto) ...[
-          Expanded(
+          SizedBox(
+            height: box.maxHeight * (compact ? 0.26 : 0.32),
             child: GestureDetector(
               onTap: read,
               child: NewsPhoto(
@@ -392,53 +421,67 @@ class _NewsArticleCardState extends ConsumerState<NewsArticleCard> {
             ),
           ),
           const SizedBox(height: AppDimens.sp16),
-        ] else
-          // Sin video ni foto (p. ej. un comunicado de la SEC): el logo de la
-          // empresa ocupa el lugar de la imagen. Antes quedaba un hueco y el
-          // texto pegado abajo.
-          Expanded(
-            child: Center(
-              child:
-                  ticker == null
-                      ? const SizedBox.shrink()
-                      : ExcludeSemantics(
-                        child: QaTickerAvatar(
-                          ticker: ticker,
-                          size: compact ? 72 : 112,
-                        ),
-                      ),
-            ),
+        ] else ...[
+          // Sin video ni foto (p. ej. un comunicado de la SEC): el logo chico
+          // al lado de los chips. Antes ocupaba media pantalla y el texto
+          // quedaba apretado abajo.
+          Row(
+            children: [
+              if (ticker != null) ...[
+                ExcludeSemantics(
+                  child: QaTickerAvatar(ticker: ticker, size: 44),
+                ),
+                const SizedBox(width: AppDimens.sp12),
+              ],
+              Expanded(child: chips),
+            ],
           ),
-        if (!(compact && video != null))
-          _Chips(
-            ticker: ticker,
-            dayPct: s.dayPct,
-            filing: a.isFiling,
-            filingForm: a.filingForm,
-          ),
-        Semantics(
-          button: true,
-          label: [newsReadLabel(a), a.title].join('. '),
-          excludeSemantics: true,
-          child: InkWell(
-            onTap: read,
-            borderRadius: BorderRadius.circular(AppDimens.radiusMd),
-            child: Text(
-              a.title,
-              maxLines: compact ? 3 : 4,
-              overflow: TextOverflow.ellipsis,
-              style: _headline(context),
+          const SizedBox(height: AppDimens.sp16),
+        ],
+        // Flexible y no Expanded: los botones van justo después del texto
+        // (antes quedaba un hueco grande en una nota sin foto); si el texto
+        // no entra, se desliza.
+        Flexible(
+          child: SingleChildScrollView(
+            physics: const ClampingScrollPhysics(),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (video != null || hasPhoto)
+                  if (!(compact && video != null)) chips,
+                Semantics(
+                  button: true,
+                  label: [newsReadLabel(a), a.title].join('. '),
+                  excludeSemantics: true,
+                  child: InkWell(
+                    onTap: read,
+                    borderRadius: BorderRadius.circular(AppDimens.radiusMd),
+                    child: Text(
+                      a.title,
+                      maxLines: compact ? 3 : 4,
+                      overflow: TextOverflow.ellipsis,
+                      style: _headline(context),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: AppDimens.sp8),
+                _SourceLine(source: a.source, publishedAt: a.publishedAt),
+                SizedBox(height: compact ? AppDimens.sp12 : AppDimens.sp20),
+                // El resumen de Porty (news-explain) reemplaza la frase de
+                // siempre cuando llega; sin resumen, queda la frase.
+                NewsPortyLine(
+                  messageKey:
+                      explanation == null ? a.id : '${a.id}:explained',
+                  text:
+                      explanation?.summary ??
+                      newsStoryLine(a, weight: s.weight, dayPct: s.dayPct),
+                  alignTop: explanation != null,
+                ),
+              ],
             ),
           ),
         ),
-        const SizedBox(height: AppDimens.sp8),
-        _SourceLine(source: a.source, publishedAt: a.publishedAt),
-        SizedBox(height: compact ? AppDimens.sp8 : AppDimens.sp16),
-        NewsPortyLine(
-          messageKey: a.id,
-          text: newsStoryLine(a, weight: s.weight, dayPct: s.dayPct),
-        ),
-        const SizedBox(height: AppDimens.sp8),
+        const SizedBox(height: AppDimens.sp12),
         _PillRow(
           children: [
             NewsPill(
@@ -455,6 +498,8 @@ class _NewsArticleCardState extends ConsumerState<NewsArticleCard> {
                     publishedAt: a.publishedAt,
                     ticker: ticker,
                     filingForm: a.filingForm,
+                    summary: explanation?.summary,
+                    points: explanation?.points ?? const [],
                   ),
             ),
             NewsPill(label: newsReadLabel(a), onTap: read),

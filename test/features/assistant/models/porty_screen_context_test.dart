@@ -40,6 +40,23 @@ void main() {
     );
   });
 
+  test('the card summary travels with the news, clipped', () {
+    final news =
+        PortyNewsItem(
+          title: 'Informó otro hecho relevante (8-K)',
+          ticker: 'amzn',
+          filingForm: '8-K',
+          summary: 'x' * 2000,
+          points: const ['a', 'b', 'c', 'd'],
+        ).toBrief();
+    expect((news['summary']! as String).length, PortyNewsItem.maxSummaryChars);
+    expect(news['points'], ['a', 'b', 'c']);
+    expect(
+      const PortyNewsItem(title: 't', summary: '  ').toBrief(),
+      isNot(contains('summary')),
+    );
+  });
+
   test('topic id, no http links and long titles are clipped', () {
     final news =
         PortyNewsItem(

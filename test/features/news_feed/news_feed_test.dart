@@ -5,6 +5,9 @@
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:portfolio_assistant/features/news_feed/data/news_explain_client.dart';
+import 'package:portfolio_assistant/features/news_feed/domain/news_explanation.dart';
+import 'package:portfolio_assistant/features/news_feed/providers/news_explain_provider.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:portfolio_assistant/features/assistant/catalog/kit/qa_identity.dart';
 import 'package:portfolio_assistant/domain/entities/subscription_tier.dart';
@@ -64,6 +67,18 @@ ThemeData _theme(Brightness b) {
   );
 }
 
+class _FakeExplainClient extends NewsExplainClient {
+  _FakeExplainClient(this.result);
+  final NewsExplanation? result;
+  final asked = <NewsExplainRequest>[];
+
+  @override
+  Future<NewsExplanation?> explain(NewsExplainRequest request) async {
+    asked.add(request);
+    return result;
+  }
+}
+
 Future<PaywallHarness> _pump(
   WidgetTester tester,
   FakeDailyBriefStore store,
@@ -71,6 +86,7 @@ Future<PaywallHarness> _pump(
   Brightness brightness = Brightness.light,
   SubscriptionTier tier = SubscriptionTier.premium,
   List<Uri>? launched,
+  NewsExplanation? explanation,
 }) async {
   tester.view.physicalSize = const Size(375, 3000);
   tester.view.devicePixelRatio = 1;
@@ -96,6 +112,10 @@ Future<PaywallHarness> _pump(
           ),
         ),
         dailyBriefRepositoryProvider.overrideWithValue(store),
+        // El resumen de Porty de cada nota: sin servidor.
+        newsExplainClientProvider.overrideWithValue(
+          _FakeExplainClient(explanation),
+        ),
         newsPreferencesStoreProvider.overrideWithValue(
           FakeNewsPreferencesStore(),
         ),
@@ -638,12 +658,14 @@ void main() {
         expect(find.text('news_filing_chip_form'), findsOneWidget);
         expect(find.byIcon(Icons.description_outlined), findsOneWidget);
         expect(find.text('news_story_line_filing'), findsOneWidget);
-        // Sin foto ni video: el logo del ticker ocupa el lugar de la imagen
-        // (antes quedaba un hueco y el texto pegado abajo).
+        // Sin foto ni video: el logo chico al lado de los chips y el titular
+        // abajo (antes el logo ocupaba media pantalla).
         expect(find.byType(QaTickerAvatar), findsOneWidget);
+        final logo = tester.getRect(find.byType(QaTickerAvatar));
+        expect(logo.height, 44);
         expect(
-          tester.getCenter(find.byType(QaTickerAvatar)).dy,
-          lessThan(tester.getTopLeft(find.text('news_filing_chip_form')).dy),
+          logo.right,
+          lessThan(tester.getTopLeft(find.text('news_filing_chip_form')).dx),
         );
         expect(
           // El titular y el botón "Leer en la SEC".
@@ -653,6 +675,28 @@ void main() {
         expect(tester.takeException(), isNull);
       });
     }
+
+    testWidgets('Porty\'s summary replaces the generic line and travels to '
+        '"how does it affect me?"', (tester) async {
+      final store = _ScopedStore(_bodies('bundle_feed_sec'));
+      await _pump(
+        tester,
+        store,
+        const NewsFeedScreen(),
+        explanation: const NewsExplanation(
+          summary: 'Amazon anunció que recompra acciones por US\$10.000 M.',
+          points: ['Recompra de acciones'],
+        ),
+      );
+      await _goToPage(tester, 3);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(
+        find.text('Amazon anunció que recompra acciones por US\$10.000 M.'),
+        findsOneWidget,
+      );
+      expect(find.text('news_story_line_filing'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
 
     testWidgets('mine empty (no news in 48 h) is not an error', (tester) async {
       final store = _ScopedStore(_bodies('bundle_feed_empty'));

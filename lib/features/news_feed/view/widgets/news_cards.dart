@@ -67,18 +67,24 @@ class NewsPortyLine extends StatelessWidget {
     required this.messageKey,
     required this.text,
     this.mood = PortyAvatarState.idle,
+    this.alignTop = false,
   });
 
   final Object messageKey;
   final String text;
   final PortyAvatarState mood;
 
+  /// Para un texto de varias líneas (el resumen de una nota): Porty arriba,
+  /// a la altura de la primera línea.
+  final bool alignTop;
+
   @override
   Widget build(BuildContext context) {
     final colors = context.customColors;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     return Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
+      crossAxisAlignment:
+          alignTop ? CrossAxisAlignment.start : CrossAxisAlignment.center,
       children: [
         ExcludeSemantics(
           child: PortyAvatar(size: 32, state: mood, animated: true),
@@ -94,7 +100,8 @@ class NewsPortyLine extends StatelessWidget {
             switchOutCurve: Curves.easeOutCubic,
             layoutBuilder:
                 (current, previous) => Stack(
-                  alignment: Alignment.centerLeft,
+                  alignment:
+                      alignTop ? Alignment.topLeft : Alignment.centerLeft,
                   children: [...previous, if (current != null) current],
                 ),
             child: Semantics(
@@ -135,6 +142,25 @@ class NewsPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.customColors;
     final tt = Theme.of(context).textTheme;
+    Widget pill({required bool wide}) => DecoratedBox(
+      decoration: ShapeDecoration(
+        color: filled ? colors.textPrimary : colors.surfaceCard,
+        shape: StadiumBorder(
+          side: filled ? BorderSide.none : BorderSide(color: colors.border),
+        ),
+      ),
+      child: Padding(
+        padding: EdgeInsets.symmetric(horizontal: 14, vertical: wide ? 11 : 9),
+        child: Text(
+          label,
+          textAlign: TextAlign.center,
+          style: tt.labelLarge?.copyWith(
+            color: filled ? colors.surfaceCard : colors.textPrimary,
+            fontWeight: filled ? FontWeight.w600 : FontWeight.w500,
+          ),
+        ),
+      ),
+    );
     return Semantics(
       button: true,
       label: label,
@@ -144,32 +170,14 @@ class NewsPill extends StatelessWidget {
         customBorder: const StadiumBorder(),
         child: SizedBox(
           height: AppDimens.touchTarget,
-          child: Center(
-            widthFactor: 1,
-            child: DecoratedBox(
-              decoration: ShapeDecoration(
-                color: filled ? colors.textPrimary : colors.surfaceCard,
-                shape: StadiumBorder(
-                  side:
-                      filled
-                          ? BorderSide.none
-                          : BorderSide(color: colors.border),
-                ),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 9,
-                ),
-                child: Text(
-                  label,
-                  style: tt.labelLarge?.copyWith(
-                    color: filled ? colors.surfaceCard : colors.textPrimary,
-                    fontWeight: filled ? FontWeight.w600 : FontWeight.w500,
-                  ),
-                ),
-              ),
-            ),
+          // Con el ancho fijado por el padre (apilados en `_PillRow`), a todo
+          // el ancho; si no, a la medida del texto.
+          child: LayoutBuilder(
+            builder:
+                (context, box) =>
+                    box.hasTightWidth
+                        ? pill(wide: true)
+                        : Center(widthFactor: 1, child: pill(wide: false)),
           ),
         ),
       ),

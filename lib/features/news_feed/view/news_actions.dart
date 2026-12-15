@@ -50,6 +50,8 @@ abstract final class NewsActions {
     String? ticker,
     String? topicId,
     String? filingForm,
+    String? summary,
+    List<String> points = const [],
   }) {
     ref.read(productEventsProvider).log(ProductEvent.newsHowAffectsTapped, {
       'from': from,
@@ -71,6 +73,8 @@ abstract final class NewsActions {
           ticker: ticker,
           topicId: topicId,
           filingForm: filingForm,
+          summary: summary,
+          points: points,
         ),
       ),
     ).navigate(context: context);
