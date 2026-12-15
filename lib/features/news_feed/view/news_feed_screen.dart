@@ -5,6 +5,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:portfolio_assistant/features/daily_brief/domain/daily_brief_claim.dart';
 import 'package:portfolio_assistant/features/news_feed/domain/news_bundle.dart';
 import 'package:portfolio_assistant/features/news_feed/domain/news_story.dart';
+import 'package:portfolio_assistant/features/news_feed/providers/news_explain_provider.dart';
 import 'package:portfolio_assistant/features/news_feed/providers/news_feed_provider.dart';
 import 'package:portfolio_assistant/features/news_feed/providers/news_holdings_provider.dart';
 import 'package:portfolio_assistant/features/news_feed/view/widgets/news_states.dart';
@@ -119,7 +120,45 @@ class _NewsFeedScreenState extends ConsumerState<NewsFeedScreen> {
     });
   }
 
+  /// Lo que se siguió arrastrando contra el borde del texto de una tarjeta.
+  var _innerOverscroll = 0.0;
+
+  /// Distancia que hay que seguir arrastrando contra el borde del texto para
+  /// pasar de nota.
+  static const _handoffDistance = 48.0;
+
+  /// El texto largo de una tarjeta se desliza adentro; al llegar a su borde,
+  /// seguir arrastrando pasa a la nota siguiente (o a la anterior). Sin esto
+  /// el gesto quedaba atrapado en el texto.
+  bool _onInnerOverscroll(OverscrollNotification n) {
+    // Solo el texto de adentro de una tarjeta (no el pager) y solo un
+    // arrastre del dedo (no la inercia).
+    if (n.depth == 0 || n.dragDetails == null || !_pager.hasClients) {
+      return false;
+    }
+    if (n.metrics.axis != Axis.vertical) return false;
+    if (_innerOverscroll.sign != n.overscroll.sign) _innerOverscroll = 0;
+    _innerOverscroll += n.overscroll;
+    if (_innerOverscroll.abs() < _handoffDistance) return false;
+    final forward = _innerOverscroll > 0;
+    _innerOverscroll = 0;
+    final duration =
+        MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 250);
+    if (duration == Duration.zero) {
+      final page = (_pager.page ?? 0).round() + (forward ? 1 : -1);
+      if (page >= 0) _pager.jumpToPage(page);
+    } else if (forward) {
+      _pager.nextPage(duration: duration, curve: Curves.easeOutCubic);
+    } else {
+      _pager.previousPage(duration: duration, curve: Curves.easeOutCubic);
+    }
+    return true;
+  }
+
   void _onPage(int page, List<NewsStory> stories) {
+    _innerOverscroll = 0;
     setState(() {
       _page = page;
       if (page < stories.length) _currentKey = newsStoryKey(stories[page]);
@@ -172,6 +211,12 @@ class _NewsFeedScreenState extends ConsumerState<NewsFeedScreen> {
     // sumaban otros 72 px y quedaba un hueco vacío arriba de la barra.
     final navInset = MediaQuery.paddingOf(context).bottom;
     final page = stories.isEmpty ? 0 : _page.clamp(0, stories.length - 1);
+    if (stories.isNotEmpty) {
+      // Los resúmenes de Porty de esta nota y de las que siguen, de antemano.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) prefetchNewsExplanations(ref, stories, page);
+      });
+    }
     return Scaffold(
       body: SafeArea(
         bottom: false,
@@ -255,17 +300,20 @@ class _NewsFeedScreenState extends ConsumerState<NewsFeedScreen> {
                       ),
                     );
                   }
-                  return PageView.builder(
-                    key: const Key('news-feed-pager'),
-                    controller: _pager,
-                    scrollDirection: Axis.vertical,
-                    itemCount: stories.length,
-                    onPageChanged: (p) => _onPage(p, stories),
-                    itemBuilder:
-                        (context, i) => NewsStoryFrame(
-                          bottomInset: navInset,
-                          child: _story(stories, i, bundle, canPrefs, status),
-                        ),
+                  return NotificationListener<OverscrollNotification>(
+                    onNotification: _onInnerOverscroll,
+                    child: PageView.builder(
+                      key: const Key('news-feed-pager'),
+                      controller: _pager,
+                      scrollDirection: Axis.vertical,
+                      itemCount: stories.length,
+                      onPageChanged: (p) => _onPage(p, stories),
+                      itemBuilder:
+                          (context, i) => NewsStoryFrame(
+                            bottomInset: navInset,
+                            child: _story(stories, i, bundle, canPrefs, status),
+                          ),
+                    ),
                   );
                 },
               ),

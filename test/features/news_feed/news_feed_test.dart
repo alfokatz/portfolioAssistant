@@ -2,6 +2,7 @@
 // contrato, gating por plan, orden fijo, reproductor con fallback. Sin
 // traducciones cargadas `.tr()` devuelve la clave. Correr:
 // flutter test test/features/news_feed
+import 'dart:async';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -20,6 +21,7 @@ import 'package:portfolio_assistant/features/news_feed/providers/news_feed_provi
 import 'package:portfolio_assistant/features/news_feed/view/market_today_screen.dart';
 import 'package:portfolio_assistant/features/news_feed/view/news_feed_screen.dart';
 import 'package:portfolio_assistant/features/news_feed/view/news_topic_screen.dart';
+import 'package:portfolio_assistant/features/news_feed/view/widgets/news_story_cards.dart';
 import 'package:portfolio_assistant/features/news_feed/view/widgets/news_video_sheet.dart';
 import 'package:portfolio_assistant/features/news_preferences/data/news_preferences_repository.dart';
 import 'package:portfolio_assistant/features/product_events/data/product_events.dart';
@@ -68,14 +70,17 @@ ThemeData _theme(Brightness b) {
 }
 
 class _FakeExplainClient extends NewsExplainClient {
-  _FakeExplainClient(this.result);
+  _FakeExplainClient(this.result, {this.pending});
   final NewsExplanation? result;
+
+  /// Si está, el resumen tarda hasta que el test lo complete.
+  final Completer<NewsExplanation?>? pending;
   final asked = <NewsExplainRequest>[];
 
   @override
   Future<NewsExplanation?> explain(NewsExplainRequest request) async {
     asked.add(request);
-    return result;
+    return pending != null ? pending!.future : result;
   }
 }
 
@@ -87,6 +92,7 @@ Future<PaywallHarness> _pump(
   SubscriptionTier tier = SubscriptionTier.premium,
   List<Uri>? launched,
   NewsExplanation? explanation,
+  _FakeExplainClient? explainClient,
 }) async {
   tester.view.physicalSize = const Size(375, 3000);
   tester.view.devicePixelRatio = 1;
@@ -114,7 +120,7 @@ Future<PaywallHarness> _pump(
         dailyBriefRepositoryProvider.overrideWithValue(store),
         // El resumen de Porty de cada nota: sin servidor.
         newsExplainClientProvider.overrideWithValue(
-          _FakeExplainClient(explanation),
+          explainClient ?? _FakeExplainClient(explanation),
         ),
         newsPreferencesStoreProvider.overrideWithValue(
           FakeNewsPreferencesStore(),
@@ -696,6 +702,120 @@ void main() {
       );
       expect(find.text('news_story_line_filing'), findsNothing);
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('summaries are asked ahead; while one is pending Porty says '
+        'he is reading the note', (tester) async {
+      final pending = Completer<NewsExplanation?>();
+      final client = _FakeExplainClient(null, pending: pending);
+      final store = _ScopedStore(_bodies('bundle_feed_sec'));
+      await _pump(tester, store, const NewsFeedScreen(), explainClient: client);
+      // Antes de llegar a la nota, su resumen ya se pidió.
+      expect(client.asked, isNotEmpty);
+      final asked = client.asked.length;
+      await _goToPage(tester, 3);
+      expect(find.text('news_explain_reading'), findsOneWidget);
+      expect(find.text('news_story_line_filing'), findsNothing);
+      pending.complete(
+        const NewsExplanation(summary: 'Amazon recompra acciones.', points: []),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('Amazon recompra acciones.'), findsWidgets);
+      expect(find.text('news_explain_reading'), findsNothing);
+      // Lo ya pedido no se vuelve a pedir.
+      expect(
+        client.asked.map((r) => r.url).toSet().length,
+        client.asked.length,
+      );
+      expect(client.asked.length, greaterThanOrEqualTo(asked));
+    });
+
+    testWidgets('dragging past the end of a long summary goes to the next '
+        'note', (tester) async {
+      final long = List.filled(12, 'Amazon recompra acciones').join(', ');
+      final store = _ScopedStore(_bodies('bundle_feed_sec'));
+      await _pump(
+        tester,
+        store,
+        const NewsFeedScreen(),
+        explanation: NewsExplanation(summary: '$long.', points: const []),
+      );
+      tester.view.physicalSize = const Size(375, 667);
+      await tester.pump();
+      await _goToPage(tester, 3);
+      final pager =
+          tester
+              .widget<PageView>(find.byKey(const Key('news-feed-pager')))
+              .controller!;
+      expect(pager.page, 3);
+      // Primero se desliza el texto; contra su final, la nota siguiente.
+      var drags = 0;
+      while (pager.page == 3 && drags < 6) {
+        // Desde el medio del área del texto (su SingleChildScrollView).
+        final area = find.ancestor(
+          of: find.text('$long.'),
+          matching: find.byType(SingleChildScrollView),
+        );
+        await tester.dragFrom(
+          tester.getCenter(area.first),
+          const Offset(0, -150),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        drags++;
+      }
+      // Hizo falta más de un arrastre: el primero desliza el texto.
+      expect(drags, greaterThan(1));
+      expect(pager.page, 4);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a long topic summary is never cut with an ellipsis: it '
+        'scrolls inside the card', (tester) async {
+      tester.view.physicalSize = const Size(375, 667);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final long = List.filled(
+        6,
+        'El Brent cayó cerca de 2 % y rondó su nivel más bajo en cuatro meses',
+      ).join(', ');
+      final digest = NewsTopicDigest(
+        topicId: 'oil',
+        label: 'Petróleo y energía',
+        status: NewsDigestStatus.values.first,
+        lines: [
+          for (var i = 0; i < 3; i++)
+            NewsDigestLine(text: '$i $long.', sourceIds: const []),
+        ],
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: _theme(Brightness.light),
+          home: Scaffold(
+            body: SizedBox(
+              height: 420,
+              child: NewsTopicCard(
+                digest: digest,
+                bundle: NewsBundle.parse(bundleFixture('bundle_topic')),
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      for (var i = 0; i < 3; i++) {
+        final text = tester.widget<Text>(find.text('$i $long.'));
+        expect(text.maxLines, isNull);
+        expect(text.overflow, isNot(TextOverflow.ellipsis));
+      }
+      // No entra en 420: se desliza hasta el botón del tema.
+      await tester.dragUntilVisible(
+        find.text('news_story_topic_cta'),
+        find.byType(SingleChildScrollView),
+        const Offset(0, -200),
+      );
+      expect(find.text('news_story_topic_cta').hitTestable(), findsOneWidget);
     });
 
     testWidgets('mine empty (no news in 48 h) is not an error', (tester) async {

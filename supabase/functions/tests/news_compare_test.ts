@@ -203,6 +203,37 @@ Deno.test("news-compare: Gold compara un tema; con un solo medio es insufficient
     }));
 });
 
+Deno.test("news-compare: una nota que cubrió un solo medio compara el ticker en general", async () => {
+  const u = await createUser("gold");
+  const story = "https://www.reuters.com/tech/nvidia-lanza-nuevo-chip-2026-12-01/";
+  const one = () => answer([{ text: "- [only] Según Reuters, Nvidia lanzó un chip nuevo.", urls: [reuters] }]);
+  // Con la nota en el pedido, un solo medio; sin ella, la comparación general.
+  const f = fakeFetch((url, init) => {
+    if (!url.includes("api.openai.com")) return new Response("{}", { status: 404 });
+    return String(init?.body ?? "").includes("Focus on the story") ? one() : good();
+  });
+  await db.from("data_source_cache").delete().like("cache_key", "compare:nvda|%");
+  await withNewsProvider("v2", () =>
+    withBrief([u.id], async () => {
+      const r = await handle(
+        req(u.jwt, { ticker: "NVDA", story_url: story, lang: "es" }, await turnRow(u.id)),
+        deps(f.fetch, env),
+      );
+      assertEquals(r.status, 200);
+      const body = await r.json();
+      assertEquals(body.status, "ok");
+      assertEquals(body.outlets.sort(), ["CNBC", "Infobae", "Reuters"]);
+      const openAi = () => f.calls.filter((c) => c.url.includes("api.openai.com")).length;
+      assertEquals(openAi(), 2);
+
+      // Queda en la caché general: pedirla sin nota no busca de nuevo.
+      const general = await handle(req(u.jwt, { ticker: "NVDA", lang: "es" }, await turnRow(u.id)), deps(f.fetch, env));
+      assertEquals(general.headers.get("x-cache"), "hit");
+      assertEquals((await general.json()).status, "ok");
+      assertEquals(openAi(), 2);
+    }));
+});
+
 Deno.test("news-compare: 1 búsqueda por turno (429 turn_limit) y 502 si OpenAI falla", async () => {
   const u = await createUser("gold");
   const f = fakeFetch(() => good());

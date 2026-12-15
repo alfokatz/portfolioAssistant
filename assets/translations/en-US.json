@@ -2855,6 +2855,7 @@
   "news_feed_empty_mine": "I didn't find news about your holdings in the last 48 hours.",
   "news_feed_error": "I couldn't load the news. Try again in a bit.",
   "news_feed_how_affects": "How does it affect me?",
+  "news_explain_reading": "I'm reading the article to sum it up for you…",
   "news_feed_compare": "What each outlet says",
   "news_feed_compare_locked": "Comparing outlets is in Premium for your positions and in Gold for the rest.",
   "news_feed_read_on": "Read on {source}",

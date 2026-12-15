@@ -12,8 +12,6 @@ import 'package:portfolio_assistant/features/news_feed/domain/news_story.dart';
 import 'package:portfolio_assistant/features/news_feed/nav/market_today_router.dart';
 import 'package:portfolio_assistant/features/news_feed/nav/news_topic_router.dart';
 import 'package:portfolio_assistant/features/news_feed/providers/news_feed_provider.dart';
-import 'package:portfolio_assistant/config/translate/app_language.dart';
-import 'package:portfolio_assistant/features/news_feed/data/news_explain_client.dart';
 import 'package:portfolio_assistant/features/news_feed/providers/news_explain_provider.dart';
 import 'package:portfolio_assistant/features/news_feed/view/news_actions.dart';
 import 'package:portfolio_assistant/features/news_feed/view/widgets/news_cards.dart';
@@ -109,6 +107,27 @@ class _PillRow extends StatelessWidget {
         children[i],
       ],
     ],
+  );
+}
+
+/// Centra el contenido de una tarjeta en el alto disponible; si no entra
+/// (pantalla chica, texto largo), se desliza adentro en vez de cortarse con
+/// "…". Al llegar al borde, seguir arrastrando pasa de nota (lo maneja el
+/// feed). [builder] recibe el alto real de la tarjeta.
+class _CenteredScroll extends StatelessWidget {
+  const _CenteredScroll({required this.builder});
+  final Widget Function(BuildContext context, BoxConstraints box) builder;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder:
+        (context, box) => SingleChildScrollView(
+          physics: const ClampingScrollPhysics(),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: box.maxHeight),
+            child: Align(child: builder(context, box)),
+          ),
+        ),
   );
 }
 
@@ -379,21 +398,13 @@ class _NewsArticleCardState extends ConsumerState<NewsArticleCard> {
     bool compact,
     BoxConstraints box,
   ) {
-    final explanation =
-        ref
-            .watch(
-              newsExplanationProvider(
-                NewsExplainRequest(
-                  url: a.url,
-                  title: a.title,
-                  source: a.source,
-                  ticker: ticker,
-                  filing: a.isFiling,
-                  lang: AppLanguage.code,
-                ),
-              ),
-            )
-            .valueOrNull;
+    final explaining = ref.watch(
+      newsExplanationProvider(newsExplainRequestFor(a)),
+    );
+    final explanation = explaining.valueOrNull;
+    // Mientras llega el resumen, Porty avisa que está leyendo la nota; si no
+    // hay resumen (fuente que no se puede leer), queda la frase de siempre.
+    final reading = explaining.isLoading;
     final chips = _Chips(
       ticker: ticker,
       dayPct: s.dayPct,
@@ -456,12 +467,7 @@ class _NewsArticleCardState extends ConsumerState<NewsArticleCard> {
                   child: InkWell(
                     onTap: read,
                     borderRadius: BorderRadius.circular(AppDimens.radiusMd),
-                    child: Text(
-                      a.title,
-                      maxLines: compact ? 3 : 4,
-                      overflow: TextOverflow.ellipsis,
-                      style: _headline(context),
-                    ),
+                    child: Text(a.title, style: _headline(context)),
                   ),
                 ),
                 const SizedBox(height: AppDimens.sp8),
@@ -471,10 +477,24 @@ class _NewsArticleCardState extends ConsumerState<NewsArticleCard> {
                 // siempre cuando llega; sin resumen, queda la frase.
                 NewsPortyLine(
                   messageKey:
-                      explanation == null ? a.id : '${a.id}:explained',
+                      reading
+                          ? '${a.id}:reading'
+                          : explanation == null
+                          ? a.id
+                          : '${a.id}:explained',
+                  mood:
+                      reading
+                          ? PortyAvatarState.thinking
+                          : PortyAvatarState.idle,
                   text:
-                      explanation?.summary ??
-                      newsStoryLine(a, weight: s.weight, dayPct: s.dayPct),
+                      reading
+                          ? 'news_explain_reading'.tr()
+                          : explanation?.summary ??
+                              newsStoryLine(
+                                a,
+                                weight: s.weight,
+                                dayPct: s.dayPct,
+                              ),
                   alignTop: explanation != null,
                 ),
               ],
@@ -542,30 +562,36 @@ class NewsHoldingVideoCard extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             NewsInlineVideo(video: v, maxHeight: videoMaxHeight(box)),
-            const Spacer(),
-            if (!compact) _Chips(ticker: ticker, dayPct: story.dayPct),
-            Text(
-              v.title,
-              maxLines: compact ? 3 : 4,
-              overflow: TextOverflow.ellipsis,
-              style: _headline(context),
-            ),
             const SizedBox(height: AppDimens.sp16),
-            NewsPortyLine(
-              messageKey: v.videoId,
-              text:
-                  weight == null
-                      ? 'news_story_video_line'.tr(
-                        namedArgs: {'ticker': ticker},
-                      )
-                      : 'news_story_video_line_pct'.tr(
-                        namedArgs: {
-                          'ticker': ticker,
-                          'pct': _pct(weight, signed: false),
-                        },
-                      ),
+            // El título y la frase de Porty se deslizan si no entran.
+            Flexible(
+              child: SingleChildScrollView(
+                physics: const ClampingScrollPhysics(),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (!compact) _Chips(ticker: ticker, dayPct: story.dayPct),
+                    Text(v.title, style: _headline(context)),
+                    const SizedBox(height: AppDimens.sp16),
+                    NewsPortyLine(
+                      messageKey: v.videoId,
+                      text:
+                          weight == null
+                              ? 'news_story_video_line'.tr(
+                                namedArgs: {'ticker': ticker},
+                              )
+                              : 'news_story_video_line_pct'.tr(
+                                namedArgs: {
+                                  'ticker': ticker,
+                                  'pct': _pct(weight, signed: false),
+                                },
+                              ),
+                    ),
+                  ],
+                ),
+              ),
             ),
-            const SizedBox(height: AppDimens.sp8),
+            const SizedBox(height: AppDimens.sp12),
             _PillRow(
               children: [
                 NewsPill(
@@ -601,12 +627,12 @@ class NewsTopicVideoCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.customColors;
     final tt = Theme.of(context).textTheme;
-    return LayoutBuilder(
+    return _CenteredScroll(
       builder:
           (context, box) => Column(
+            mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Spacer(),
               Text(
                 'news_story_video_label'.tr(),
                 style: tt.labelLarge?.copyWith(color: colors.textSecondary),
@@ -614,13 +640,7 @@ class NewsTopicVideoCard extends StatelessWidget {
               const SizedBox(height: AppDimens.sp8),
               NewsInlineVideo(video: video, maxHeight: videoMaxHeight(box)),
               const SizedBox(height: AppDimens.sp16),
-              Text(
-                video.title,
-                maxLines: 4,
-                overflow: TextOverflow.ellipsis,
-                style: _headline(context),
-              ),
-              const Spacer(),
+              Text(video.title, style: _headline(context)),
             ],
           ),
     );
@@ -814,91 +834,94 @@ class _NewsMarketCardState extends ConsumerState<NewsMarketCard> {
     final tt = Theme.of(context).textTheme;
     final state = ref.watch(marketTodayProvider);
     final bundle = state.bundle;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const Spacer(),
-        NewsSectionTitle('news_story_market_title'.tr()),
-        const SizedBox(height: AppDimens.sp12),
-        LoadingSwitcher(
-          loading: bundle == null && state.phase == NewsLoadPhase.loading,
-          placeholder: (_) => const SizedBox(height: 160, child: PortyLoader()),
-          child: (context) {
-            if (bundle == null ||
-                (bundle.pulse.isEmpty && bundle.instruments.isEmpty)) {
-              return NewsPortyLine(
-                messageKey: 'market_empty',
-                mood:
-                    bundle == null && !state.disabled
-                        ? PortyAvatarState.concerned
-                        : PortyAvatarState.idle,
-                text:
-                    bundle == null
-                        ? 'market_today_error'.tr()
-                        : 'market_today_empty'.tr(),
-              );
-            }
-            final fact = bundle.pulse.firstOrNull;
-            final source =
-                fact == null ? null : bundle.sourceOf(fact.sourceIds);
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                NewsPortyLine(
-                  messageKey: 'market',
-                  text: 'news_porty_market'.tr(),
-                ),
-                if (fact != null) ...[
-                  const SizedBox(height: AppDimens.sp12),
-                  Text(
-                    fact.text,
-                    maxLines: 4,
-                    overflow: TextOverflow.ellipsis,
-                    style: tt.bodyLarge?.copyWith(
-                      color: colors.textPrimary,
-                      height: 1.45,
-                    ),
-                  ),
-                  if (source != null) ...[
-                    const SizedBox(height: AppDimens.sp6),
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: CitationChip(
-                        source: source.source,
-                        onTap:
-                            () => NewsActions.read(
-                              ref,
-                              source.url,
-                              kind: 'market',
-                            ),
+    return _CenteredScroll(
+      builder:
+          (context, _) => Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              NewsSectionTitle('news_story_market_title'.tr()),
+              const SizedBox(height: AppDimens.sp12),
+              LoadingSwitcher(
+                loading: bundle == null && state.phase == NewsLoadPhase.loading,
+                placeholder:
+                    (_) => const SizedBox(height: 160, child: PortyLoader()),
+                child: (context) {
+                  if (bundle == null ||
+                      (bundle.pulse.isEmpty && bundle.instruments.isEmpty)) {
+                    return NewsPortyLine(
+                      messageKey: 'market_empty',
+                      mood:
+                          bundle == null && !state.disabled
+                              ? PortyAvatarState.concerned
+                              : PortyAvatarState.idle,
+                      text:
+                          bundle == null
+                              ? 'market_today_error'.tr()
+                              : 'market_today_empty'.tr(),
+                    );
+                  }
+                  final fact = bundle.pulse.firstOrNull;
+                  final source =
+                      fact == null ? null : bundle.sourceOf(fact.sourceIds);
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      NewsPortyLine(
+                        messageKey: 'market',
+                        text: 'news_porty_market'.tr(),
                       ),
-                    ),
-                  ],
-                ],
-                if (bundle.instruments.isNotEmpty) ...[
-                  const SizedBox(height: AppDimens.sp12),
-                  for (final i in bundle.instruments.take(maxInstruments))
-                    _InstrumentLine(instrument: i),
-                ],
-                const SizedBox(height: AppDimens.sp8),
-                Text(
-                  'news_ai_notice_short'.tr(),
-                  style: tt.bodySmall?.copyWith(color: colors.textSecondary),
+                      if (fact != null) ...[
+                        const SizedBox(height: AppDimens.sp12),
+                        Text(
+                          fact.text,
+                          style: tt.bodyLarge?.copyWith(
+                            color: colors.textPrimary,
+                            height: 1.45,
+                          ),
+                        ),
+                        if (source != null) ...[
+                          const SizedBox(height: AppDimens.sp6),
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: CitationChip(
+                              source: source.source,
+                              onTap:
+                                  () => NewsActions.read(
+                                    ref,
+                                    source.url,
+                                    kind: 'market',
+                                  ),
+                            ),
+                          ),
+                        ],
+                      ],
+                      if (bundle.instruments.isNotEmpty) ...[
+                        const SizedBox(height: AppDimens.sp12),
+                        for (final i in bundle.instruments.take(maxInstruments))
+                          _InstrumentLine(instrument: i),
+                      ],
+                      const SizedBox(height: AppDimens.sp8),
+                      Text(
+                        'news_ai_notice_short'.tr(),
+                        style: tt.bodySmall?.copyWith(
+                          color: colors.textSecondary,
+                        ),
+                      ),
+                    ],
+                  );
+                },
+              ),
+              const SizedBox(height: AppDimens.sp12),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: NewsPill(
+                  label: 'news_story_market_cta'.tr(),
+                  onTap: () => context.pushNamed(MarketTodayRouter.routeName),
                 ),
-              ],
-            );
-          },
-        ),
-        const SizedBox(height: AppDimens.sp12),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: NewsPill(
-            label: 'news_story_market_cta'.tr(),
-            onTap: () => context.pushNamed(MarketTodayRouter.routeName),
+              ),
+            ],
           ),
-        ),
-        const Spacer(),
-      ],
     );
   }
 }
@@ -951,72 +974,72 @@ class NewsTopicCard extends StatelessWidget {
     final colors = context.customColors;
     final tt = Theme.of(context).textTheme;
     final source = bundle.sourceOf(digest.lines.first.sourceIds);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const Spacer(),
-        Text(
-          'news_story_topic_label'.tr(),
-          style: tt.labelLarge?.copyWith(color: colors.textSecondary),
-        ),
-        const SizedBox(height: AppDimens.sp4),
-        NewsSectionTitle(digest.label),
-        const SizedBox(height: AppDimens.sp16),
-        for (final line in digest.lines.take(3))
-          Padding(
-            padding: const EdgeInsets.only(bottom: AppDimens.sp12),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
+    return _CenteredScroll(
+      builder:
+          (context, _) => Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'news_story_topic_label'.tr(),
+                style: tt.labelLarge?.copyWith(color: colors.textSecondary),
+              ),
+              const SizedBox(height: AppDimens.sp4),
+              NewsSectionTitle(digest.label),
+              const SizedBox(height: AppDimens.sp16),
+              for (final line in digest.lines.take(3))
                 Padding(
-                  padding: const EdgeInsets.only(top: 9),
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: colors.accentWarm,
-                      shape: BoxShape.circle,
-                    ),
-                    child: const SizedBox(width: 6, height: 6),
+                  padding: const EdgeInsets.only(bottom: AppDimens.sp12),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.only(top: 9),
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: colors.accentWarm,
+                            shape: BoxShape.circle,
+                          ),
+                          child: const SizedBox(width: 6, height: 6),
+                        ),
+                      ),
+                      const SizedBox(width: AppDimens.sp12),
+                      Expanded(
+                        child: Text(
+                          line.text,
+                          style: tt.bodyLarge?.copyWith(
+                            color: colors.textPrimary,
+                            height: 1.45,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                const SizedBox(width: AppDimens.sp12),
-                Expanded(
-                  child: Text(
-                    line.text,
-                    maxLines: 4,
-                    overflow: TextOverflow.ellipsis,
-                    style: tt.bodyLarge?.copyWith(
-                      color: colors.textPrimary,
-                      height: 1.45,
-                    ),
-                  ),
+              if (source != null)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: CitationChip(source: source.source),
                 ),
-              ],
-            ),
-          ),
-        if (source != null)
-          Align(
-            alignment: Alignment.centerLeft,
-            child: CitationChip(source: source.source),
-          ),
-        const SizedBox(height: AppDimens.sp8),
-        Text(
-          'news_ai_notice_short'.tr(),
-          style: tt.bodySmall?.copyWith(color: colors.textSecondary),
-        ),
-        const SizedBox(height: AppDimens.sp12),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: NewsPill(
-            label: 'news_story_topic_cta'.tr(),
-            onTap:
-                () => context.pushNamed(
-                  NewsTopicRouter.routeName,
-                  extra: digest.topicId,
+              const SizedBox(height: AppDimens.sp8),
+              Text(
+                'news_ai_notice_short'.tr(),
+                style: tt.bodySmall?.copyWith(color: colors.textSecondary),
+              ),
+              const SizedBox(height: AppDimens.sp12),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: NewsPill(
+                  label: 'news_story_topic_cta'.tr(),
+                  onTap:
+                      () => context.pushNamed(
+                        NewsTopicRouter.routeName,
+                        extra: digest.topicId,
+                      ),
                 ),
+              ),
+            ],
           ),
-        ),
-        const Spacer(),
-      ],
     );
   }
 }

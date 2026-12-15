@@ -2855,6 +2855,7 @@
   "news_feed_empty_mine": "No encontré noticias de lo tuyo en las últimas 48 horas.",
   "news_feed_error": "No pude cargar las noticias. Probá de nuevo en un rato.",
   "news_feed_how_affects": "¿Cómo me afecta?",
+  "news_explain_reading": "Estoy leyendo la nota para resumírtela…",
   "news_feed_compare": "Qué dice cada medio",
   "news_feed_compare_locked": "Comparar medios está en Premium para tus posiciones y en Gold para el resto.",
   "news_feed_read_on": "Leer en {source}",
