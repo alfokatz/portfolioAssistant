@@ -159,6 +159,10 @@ Deno.test("assignTickers: siglas comunes, títulos en mayúsculas y roundups no 
   assertEquals(assignTickers("$NOW y Servicenow: resultados", noise), ["NOW"]);
   // Siglas de cripto: un título sobre bitcoin no etiqueta a quien cotice como BTC.
   const crypto = [co("BTC", "Grayscale Bitcoin Mini Trust"), co("ETH", "Ethan Allen Interiors"), co("SOL", "Emeren Group")];
+  // "Strategy" (ex MicroStrategy) es una palabra común: solo con el ticker.
+  const mstr = [co("MSTR", "Strategy")];
+  assertEquals(assignTickers("A smarter investing strategy for 2027", mstr), []);
+  assertEquals(assignTickers("MSTR buys more bitcoin", mstr), ["MSTR"]);
   assertEquals(assignTickers("BTC supera los 100k y ETH acompaña; SOL también sube", crypto), []);
   // Título casi todo en mayúsculas: la sigla no distingue un ticker, el nombre sí.
   assertEquals(assignTickers("AMD STOCK EXPLODES AFTER EARNINGS", [amd, co("EXPL", "Explorer")]), []);

@@ -137,6 +137,9 @@ const descriptorSuffixes = new Set([
 export const ambiguousNames = new Set([
   "target", "block", "visa", "match", "gap", "ford", "meta", "zoom", "delta", "shell", "square", "snap", "ally",
   "lucid", "discover", "marathon", "mosaic", "carrier", "dominion", "cardinal", "sun",
+  // Medido con títulos reales (15/12): "What Strategy is…" es la empresa, pero
+  // "strategy" sola aparece en cualquier título de inversión.
+  "strategy",
   // Genéricas: sobran de nombres compuestos ("General Motors" no es "general").
   "general", "global", "national", "american", "united", "first", "western", "southern", "northern", "royal",
   "bank", "capital", "energy", "health", "home", "best", "live", "one", "next", "prime", "digital", "trust",
