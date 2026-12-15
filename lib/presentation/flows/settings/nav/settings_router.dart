@@ -17,4 +17,9 @@ class SettingsRouter {
           ),
     );
   }
+
+  /// Abre Ajustes, la última pestaña de la barra.
+  static void open(BuildContext context) {
+    context.goNamed(settingsRouteName);
+  }
 }
