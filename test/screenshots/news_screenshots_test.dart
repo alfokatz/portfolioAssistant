@@ -28,7 +28,6 @@ import 'package:portfolio_assistant/features/daily_brief/data/daily_brief_number
 import 'package:portfolio_assistant/features/daily_brief/data/daily_brief_repository.dart';
 import 'package:portfolio_assistant/features/daily_brief/domain/daily_brief_claim.dart';
 import 'package:portfolio_assistant/features/daily_brief/providers/daily_brief_provider.dart';
-import 'package:portfolio_assistant/features/daily_brief/view/daily_brief_screen.dart';
 import 'package:portfolio_assistant/features/daily_brief/view/daily_brief_today_card.dart';
 import 'package:portfolio_assistant/features/news_feed/providers/news_holdings_provider.dart';
 import 'package:portfolio_assistant/features/news_feed/view/news_feed_screen.dart';
@@ -188,7 +187,6 @@ void main() {
         'feed_3',
         'feed_4',
         'feed_7',
-        'brief',
         'tema',
       ]) {
         final id = 'news_${screen}_${device}_${brightness.name}';
@@ -299,7 +297,6 @@ void main() {
               ),
               body: const NewsFeedScreen(),
             ),
-            'brief' => const DailyBriefScreen(day: briefDay),
             _ => const NewsTopicScreen(topicId: 'fed_rates'),
           };
           final boundary = GlobalKey();

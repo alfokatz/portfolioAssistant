@@ -29,7 +29,6 @@ import 'package:portfolio_assistant/features/statement_import/nav/statement_impo
 import 'package:portfolio_assistant/features/portfolio_diagnosis/nav/portfolio_diagnosis_router.dart';
 import 'package:portfolio_assistant/features/notifications/nav/notifications_router.dart';
 import 'package:portfolio_assistant/features/watchlist/nav/watchlist_router.dart';
-import 'package:portfolio_assistant/features/daily_brief/nav/daily_brief_router.dart';
 import 'package:portfolio_assistant/features/news_feed/nav/market_today_router.dart';
 import 'package:portfolio_assistant/features/news_feed/nav/news_feed_router.dart';
 import 'package:portfolio_assistant/features/news_feed/nav/news_topic_router.dart';
@@ -182,7 +181,6 @@ class AppRouter {
         SnaptradeRouter.getRoute(),
         ConnectBrokerRouter.getRoute(),
         WeeklyReportRouter.getRoute(),
-        DailyBriefRouter.getRoute(),
         MarketTodayRouter.getRoute(),
         NewsTopicRouter.getRoute(),
         NewsPreferencesRouter.getRoute(),

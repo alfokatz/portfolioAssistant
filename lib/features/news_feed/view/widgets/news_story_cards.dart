@@ -5,7 +5,6 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:portfolio_assistant/features/assistant/nav/assistant_nav.dart';
 import 'package:portfolio_assistant/features/assistant/catalog/kit/qa_identity.dart';
 import 'package:portfolio_assistant/features/assistant/view/widgets/porty_avatar.dart';
-import 'package:portfolio_assistant/features/daily_brief/nav/daily_brief_router.dart';
 import 'package:portfolio_assistant/features/daily_brief/providers/daily_brief_provider.dart';
 import 'package:portfolio_assistant/features/home_widget/view/widget_news_sheet.dart';
 import 'package:portfolio_assistant/features/news_feed/domain/news_bundle.dart';
@@ -995,11 +994,6 @@ class NewsOutroCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = context.customColors;
     final tt = Theme.of(context).textTheme;
-    final brief = ref.watch(
-      dailyBriefControllerProvider.select(
-        (s) => s.phase == DailyBriefPhase.ready ? s.brief?.day : null,
-      ),
-    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1041,15 +1035,6 @@ class NewsOutroCard extends ConsumerWidget {
               filled: true,
               onTap: () => GotoAssistant().navigate(context: context),
             ),
-            if (brief != null)
-              NewsPill(
-                label: 'news_story_outro_brief'.tr(),
-                onTap:
-                    () => context.pushNamed(
-                      DailyBriefRouter.routeName,
-                      extra: DailyBriefRouter.args(day: brief, source: 'feed'),
-                    ),
-              ),
             if (!story.hasTopics && canPickTopics)
               NewsPill(
                 label: 'news_story_outro_topics'.tr(),
