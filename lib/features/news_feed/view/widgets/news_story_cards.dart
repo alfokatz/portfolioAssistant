@@ -455,6 +455,7 @@ class _NewsArticleCardState extends ConsumerState<NewsArticleCard> {
                     url: a.url,
                     publishedAt: a.publishedAt,
                     ticker: ticker,
+                    filingForm: a.filingForm,
                   ),
             ),
             NewsPill(label: newsReadLabel(a), onTap: read),

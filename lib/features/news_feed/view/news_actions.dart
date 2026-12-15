@@ -49,6 +49,7 @@ abstract final class NewsActions {
     DateTime? publishedAt,
     String? ticker,
     String? topicId,
+    String? filingForm,
   }) {
     ref.read(productEventsProvider).log(ProductEvent.newsHowAffectsTapped, {
       'from': from,
@@ -63,6 +64,7 @@ abstract final class NewsActions {
           publishedAt: publishedAt,
           ticker: ticker,
           topicId: topicId,
+          filingForm: filingForm,
         ),
       ),
     ).navigate(context: context);

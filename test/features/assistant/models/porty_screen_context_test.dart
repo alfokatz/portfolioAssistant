@@ -26,6 +26,20 @@ void main() {
     });
   });
 
+  test('an SEC filing carries its form so Porty knows what document it is', () {
+    final news =
+        const PortyNewsItem(
+          title: 'Presentó su reporte trimestral (10-Q)',
+          ticker: 'aapl',
+          filingForm: '10-Q',
+        ).toBrief();
+    expect(news['sec_form'], '10-Q');
+    expect(
+      const PortyNewsItem(title: 't', filingForm: '').toBrief(),
+      isNot(contains('sec_form')),
+    );
+  });
+
   test('topic id, no http links and long titles are clipped', () {
     final news =
         PortyNewsItem(
@@ -54,7 +68,9 @@ void main() {
           ).toBrief(turnsAgo: 0),
     });
     expect(withNews, contains(AssistantOpenAiService.newsContextGuidance));
-    expect(withNews, contains('never state causes, never advise'));
+    expect(withNews, contains('never as a prediction or a stated cause'));
+    expect(withNews, contains('Never advise buying or selling'));
+    expect(withNews, contains('never as the answer'));
     expect(withNews, contains('compare_sources'));
 
     final without = AssistantOpenAiService.pinnedContextFor({

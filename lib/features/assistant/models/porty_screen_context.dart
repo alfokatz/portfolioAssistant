@@ -35,6 +35,7 @@ class PortyNewsItem {
     this.publishedAt,
     this.ticker,
     this.topicId,
+    this.filingForm,
   });
 
   final String title;
@@ -51,6 +52,10 @@ class PortyNewsItem {
   /// `compare_sources` recibe como `topic`.
   final String? topicId;
 
+  /// Formulario de la SEC ("10-Q", "8-K") si la noticia es un comunicado
+  /// oficial: con eso Porty sabe qué tipo de documento es aunque no lo lea.
+  final String? filingForm;
+
   /// Tope del titular en el brief: un titular largo no tiene por qué comerse
   /// el contexto fijado.
   static const maxTitleChars = 240;
@@ -65,6 +70,7 @@ class PortyNewsItem {
     if (publishedAt case final d?) 'published_at': d.toUtc().toIso8601String(),
     if (ticker case final t? when t.isNotEmpty) 'ticker': t.toUpperCase(),
     if (topicId case final t? when t.isNotEmpty) 'topic_id': t,
+    if (filingForm case final f? when f.isNotEmpty) 'sec_form': f,
   };
 }
 
