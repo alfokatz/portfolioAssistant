@@ -11,6 +11,7 @@ import 'package:portfolio_assistant/features/daily_brief/data/daily_brief_reposi
 import 'package:portfolio_assistant/features/daily_brief/domain/daily_brief_claim.dart';
 import 'package:portfolio_assistant/features/daily_brief/providers/daily_brief_provider.dart';
 import 'package:portfolio_assistant/features/news_feed/domain/news_bundle.dart';
+import 'package:portfolio_assistant/features/news_feed/domain/news_story.dart';
 import 'package:portfolio_assistant/features/news_feed/providers/news_feed_provider.dart';
 import 'package:portfolio_assistant/features/news_feed/view/market_today_screen.dart';
 import 'package:portfolio_assistant/features/news_feed/view/news_feed_screen.dart';
@@ -115,6 +116,56 @@ Future<PaywallHarness> _pump(
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 500));
   return h;
+}
+
+/// Los fixtures por scope, con `holding_videos` opcionales en el feed.
+Map<String, Map<String, Object?>> _bodies(
+  String feed, {
+  List<Map<String, Object?>>? holdingVideos,
+}) => {
+  'feed': {
+    ...bundleFixture(feed),
+    if (holdingVideos != null) 'holding_videos': holdingVideos,
+  },
+  'market': bundleFixture('bundle_market'),
+};
+
+Map<String, Object?> _holdingVideo(String ticker) {
+  final id = '${ticker.toLowerCase()}aaaaaaaaaaa'.substring(0, 11);
+  return {
+    'video_id': id,
+    'ticker': ticker,
+    'title': 'Video sobre $ticker',
+    'channel': 'Bloomberg Línea',
+    'published_at': '2026-12-01T22:00:00Z',
+    'url': 'https://www.youtube.com/watch?v=$id',
+    'thumbnail': 'https://i.ytimg.com/vi/$id/mqdefault.jpg',
+    'embeddable': true,
+  };
+}
+
+Map<String, Object?> _article(
+  String id,
+  String? ticker, {
+  String kind = 'held',
+}) => {
+  'id': id,
+  'ticker': ticker,
+  'kind': kind,
+  'title': 'Nota $id',
+  'source': 'Reuters',
+  'domain': 'reuters.com',
+  'url': 'https://www.reuters.com/$id',
+};
+
+/// Va a la pantalla [page] del feed vertical.
+Future<void> _goToPage(WidgetTester tester, int page) async {
+  tester
+      .widget<PageView>(find.byKey(const Key('news-feed-pager')))
+      .controller!
+      .jumpToPage(page);
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 500));
 }
 
 void main() {
@@ -326,41 +377,59 @@ void main() {
 
   group('NewsFeedScreen', () {
     for (final brightness in Brightness.values) {
-      testWidgets('premium shows held news with outlet in ${brightness.name}', (
-        tester,
-      ) async {
-        final store = _ScopedStore({
-          'feed': bundleFixture('bundle_feed_premium'),
-        });
-        final h = await _pump(
-          tester,
-          store,
-          const NewsFeedScreen(),
-          brightness: brightness,
-        );
-        expect(tester.takeException(), isNull);
-        expect(
-          find.text(
-            'Nvidia supera las previsiones de ingresos y sube en el after hours',
-          ),
-          findsOneWidget,
-        );
-        // El medio y la nota principal con su acción; el resto, compacto.
-        expect(find.text('Reuters'), findsWidgets);
-        expect(find.text('news_feed_how_affects'), findsOneWidget);
-        expect(find.text('news_feed_compare'), findsOneWidget);
-        expect(find.text('news_feed_locked'), findsNothing);
-        expect(
-          h.events.logged.map((e) => e.$1),
-          contains(ProductEvent.newsFeedOpened),
-        );
-      });
+      testWidgets(
+        'Porty opens, then one story per screen in ${brightness.name}',
+        (tester) async {
+          final store = _ScopedStore(_bodies('bundle_feed_premium'));
+          final h = await _pump(
+            tester,
+            store,
+            const NewsFeedScreen(),
+            brightness: brightness,
+          );
+          expect(tester.takeException(), isNull);
+          // Pantalla 1: Porty abre con lo tuyo y la pista para deslizar.
+          expect(
+            find.text('news_story_intro_many news_story_intro_lead'),
+            findsOneWidget,
+          );
+          expect(find.text('news_story_swipe_hint'), findsOneWidget);
+          // Ni pestañas ni la lista vieja.
+          expect(find.text('news_feed_tab_topics'), findsNothing);
+          await _goToPage(tester, 1);
+          expect(tester.takeException(), isNull);
+          expect(
+            find.text(
+              'Nvidia supera las previsiones de ingresos y sube en el after hours',
+            ),
+            findsOneWidget,
+          );
+          expect(find.text('Reuters'), findsWidgets);
+          expect(find.text('news_story_line_held'), findsOneWidget);
+          expect(find.text('news_feed_how_affects'), findsOneWidget);
+          expect(find.text('news_feed_compare'), findsOneWidget);
+          expect(
+            h.events.logged.map((e) => e.$1),
+            contains(ProductEvent.newsFeedOpened),
+          );
+        },
+      );
     }
 
-    testWidgets('free sees the count, never a ticker, and the paywall opens', (
+    testWidgets('the swipe hint moves to the next story', (tester) async {
+      final store = _ScopedStore(_bodies('bundle_feed_premium'));
+      await _pump(tester, store, const NewsFeedScreen());
+      await tester.tap(find.text('news_story_swipe_hint'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump();
+      expect(find.text('news_feed_how_affects'), findsOneWidget);
+    });
+
+    testWidgets('free sees the count and the paywall, never a headline', (
       tester,
     ) async {
-      final store = _ScopedStore({'feed': bundleFixture('bundle_feed_free')});
+      final store = _ScopedStore(_bodies('bundle_feed_free'));
       final h = await _pump(
         tester,
         store,
@@ -369,7 +438,7 @@ void main() {
       );
       expect(find.text('news_feed_locked'), findsOneWidget);
       expect(find.textContaining('NVDA'), findsNothing);
-      await tester.tap(find.text('news_feed_locked'));
+      await tester.tap(find.text('daily_brief_teaser_cta'));
       await tester.pump(const Duration(milliseconds: 500));
       expect(
         h.events.logged.any((e) => e.$2['source'] == PaywallSource.newsFeed),
@@ -377,12 +446,69 @@ void main() {
       );
     });
 
+    testWidgets('free still gets the videos of its holdings', (tester) async {
+      final store = _ScopedStore(
+        _bodies('bundle_feed_free', holdingVideos: [_holdingVideo('NVDA')]),
+      );
+      await _pump(
+        tester,
+        store,
+        const NewsFeedScreen(),
+        tier: SubscriptionTier.free,
+      );
+      await _goToPage(tester, 1);
+      expect(find.text('NVDA'), findsOneWidget);
+      expect(find.text('Video sobre NVDA'), findsOneWidget);
+      expect(find.text('news_story_video_line'), findsOneWidget);
+      expect(find.byIcon(Icons.play_arrow_rounded), findsOneWidget);
+    });
+
+    testWidgets('a holding video rides on its story; the rest go alone', (
+      tester,
+    ) async {
+      final store = _ScopedStore(
+        _bodies(
+          'bundle_feed_premium',
+          holdingVideos: [_holdingVideo('NVDA'), _holdingVideo('MSFT')],
+        ),
+      );
+      await _pump(tester, store, const NewsFeedScreen());
+      await _goToPage(tester, 1);
+      expect(find.text('Video sobre NVDA'), findsNothing); // va como video
+      expect(find.byIcon(Icons.play_arrow_rounded), findsOneWidget);
+      expect(
+        find.text(
+          'Nvidia supera las previsiones de ingresos y sube en el after hours',
+        ),
+        findsOneWidget,
+      );
+      await _goToPage(tester, 3);
+      expect(find.text('Video sobre MSFT'), findsOneWidget);
+    });
+
+    testWidgets('play shows the player and its failure falls back', (
+      tester,
+    ) async {
+      final store = _ScopedStore(
+        _bodies('bundle_feed_premium', holdingVideos: [_holdingVideo('NVDA')]),
+      );
+      await _pump(tester, store, const NewsFeedScreen());
+      await _goToPage(tester, 1);
+      await tester.tap(find.byIcon(Icons.play_arrow_rounded));
+      await tester.pump();
+      expect(find.byKey(const Key('fake-player')), findsOneWidget);
+      // El reproductor falla (153, no embebible): queda "Ver en YouTube".
+      await tester.tap(find.byKey(const Key('fake-player')));
+      await tester.pump();
+      expect(find.byKey(const Key('fake-player')), findsNothing);
+      expect(find.byIcon(Icons.open_in_new_rounded), findsOneWidget);
+    });
+
     testWidgets('read opens the source outside the app', (tester) async {
       final launched = <Uri>[];
-      final store = _ScopedStore({
-        'feed': bundleFixture('bundle_feed_premium'),
-      });
+      final store = _ScopedStore(_bodies('bundle_feed_premium'));
       await _pump(tester, store, const NewsFeedScreen(), launched: launched);
+      await _goToPage(tester, 1);
       await tester.tap(
         find.text(
           'Nvidia supera las previsiones de ingresos y sube en el after hours',
@@ -393,7 +519,7 @@ void main() {
     });
 
     testWidgets('error shows retry and loads again', (tester) async {
-      final store = _ScopedStore({'feed': bundleFixture('bundle_feed_premium')})
+      final store = _ScopedStore(_bodies('bundle_feed_premium'))
         ..bundleError = const DailyBriefNetworkFailure();
       await _pump(tester, store, const NewsFeedScreen());
       expect(find.text('news_feed_error'), findsOneWidget);
@@ -405,66 +531,81 @@ void main() {
       expect(store.bundleCalls, ['feed', 'feed']);
     });
 
-    testWidgets('topics tab lists digests with their outlet', (tester) async {
-      final store = _ScopedStore({
-        'feed': bundleFixture('bundle_feed_premium'),
-      });
+    testWidgets('an old topics link opens on the first topic', (tester) async {
+      final store = _ScopedStore(_bodies('bundle_feed_premium'));
       await _pump(tester, store, const NewsFeedScreen(tab: 'topics'));
+      await tester.pump(const Duration(seconds: 1));
       expect(find.text('Fed y tasas'), findsOneWidget);
       expect(
         find.text('La Reserva Federal mantuvo las tasas sin cambios.'),
         findsOneWidget,
       );
-      expect(find.text('Reuters'), findsWidgets);
-      // Los videos tienen su propia pestaña, no cuelgan de Temas.
-      expect(find.text('news_video_section'), findsNothing);
+      expect(find.text('news_story_topic_cta'), findsOneWidget);
     });
 
-    testWidgets('videos tab lists the videos with a play badge', (
-      tester,
-    ) async {
-      final store = _ScopedStore({
-        'feed': bundleFixture('bundle_feed_premium'),
-      });
+    testWidgets('an old videos link opens on a video', (tester) async {
+      final store = _ScopedStore(_bodies('bundle_feed_premium'));
       await _pump(tester, store, const NewsFeedScreen(tab: 'videos'));
+      await tester.pump(const Duration(seconds: 1));
       expect(find.byIcon(Icons.play_arrow_rounded), findsOneWidget);
+      expect(find.text('Qué pasó hoy en los mercados'), findsOneWidget);
     });
 
-    testWidgets('mine unavailable says so and retries, empty says empty', (
+    testWidgets('the market story loads the market when reached', (
       tester,
     ) async {
-      final store = _ScopedStore({
-        'feed': bundleFixture('bundle_feed_unavailable'),
-      });
+      final store = _ScopedStore(_bodies('bundle_feed_premium'));
+      final h = await _pump(tester, store, const NewsFeedScreen());
+      expect(store.bundleCalls, isNot(contains('market')));
+      await _goToPage(tester, 3);
+      expect(find.text('news_story_market_title'), findsOneWidget);
+      expect(store.bundleCalls, contains('market'));
+      expect(
+        h.events.logged.map((e) => e.$1),
+        contains(ProductEvent.marketTodayOpened),
+      );
+    });
+
+    testWidgets('it ends: Porty says you are caught up', (tester) async {
+      final store = _ScopedStore(_bodies('bundle_feed_premium'));
+      await _pump(tester, store, const NewsFeedScreen());
+      await _goToPage(tester, 6);
+      expect(find.text('news_story_outro_title'), findsOneWidget);
+      expect(find.text('news_ai_notice'), findsOneWidget);
+      await tester.tap(find.text('news_story_restart'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump();
+      expect(find.text('news_story_swipe_hint'), findsOneWidget);
+    });
+
+    testWidgets('mine unavailable says so and retries', (tester) async {
+      final store = _ScopedStore(_bodies('bundle_feed_unavailable'));
       await _pump(tester, store, const NewsFeedScreen());
       expect(find.text('news_feed_unavailable_mine'), findsOneWidget);
-      expect(find.text('news_feed_empty_mine'), findsNothing);
+      expect(find.text('news_story_intro_empty'), findsNothing);
       expect(find.text('retry'), findsOneWidget);
     });
 
     testWidgets('searching shows Porty thinking and then gives up to empty', (
       tester,
     ) async {
-      final store = _ScopedStore({
-        'feed': bundleFixture('bundle_feed_searching'),
-      });
+      final store = _ScopedStore(_bodies('bundle_feed_searching'));
       await _pump(tester, store, const NewsFeedScreen());
       expect(find.text('news_feed_searching'), findsOneWidget);
-      expect(find.text('news_feed_empty_mine'), findsNothing);
+      expect(find.text('news_story_intro_empty'), findsNothing);
       for (var i = 0; i < 4; i++) {
         await tester.pump(const Duration(seconds: 10));
         await tester.pump();
       }
       expect(store.bundleCalls.where((c) => c == 'feed'), hasLength(5));
       await tester.pump(const Duration(seconds: 1));
-      expect(find.text('news_feed_empty_mine'), findsOneWidget);
+      expect(find.text('news_story_intro_empty'), findsOneWidget);
       expect(find.text('news_feed_searching'), findsNothing);
     });
 
     testWidgets('leaving the screen stops asking', (tester) async {
-      final store = _ScopedStore({
-        'feed': bundleFixture('bundle_feed_searching'),
-      });
+      final store = _ScopedStore(_bodies('bundle_feed_searching'));
       await _pump(tester, store, const NewsFeedScreen());
       final before = store.bundleCalls.length;
       await tester.pumpWidget(const SizedBox());
@@ -476,42 +617,129 @@ void main() {
       testWidgets('SEC note shows chip and Read on SEC in ${brightness.name}', (
         tester,
       ) async {
-        final store = _ScopedStore({'feed': bundleFixture('bundle_feed_sec')});
+        final store = _ScopedStore(_bodies('bundle_feed_sec'));
         await _pump(
           tester,
           store,
           const NewsFeedScreen(),
           brightness: brightness,
         );
+        // El comunicado es la tercera nota (después de NVDA y AAPL).
+        await _goToPage(tester, 3);
         expect(find.text('news_filing_chip_form'), findsOneWidget);
         expect(find.byIcon(Icons.description_outlined), findsOneWidget);
+        expect(find.text('news_story_line_filing'), findsOneWidget);
         expect(
+          // El titular y el botón "Leer en la SEC".
           find.bySemanticsLabel(RegExp('news_feed_read_sec')),
-          findsOneWidget,
+          findsNWidgets(2),
         );
         expect(tester.takeException(), isNull);
       });
     }
 
     testWidgets('mine empty (no news in 48 h) is not an error', (tester) async {
-      final store = _ScopedStore({'feed': bundleFixture('bundle_feed_empty')});
+      final store = _ScopedStore(_bodies('bundle_feed_empty'));
       await _pump(tester, store, const NewsFeedScreen());
-      expect(find.text('news_feed_empty_mine'), findsOneWidget);
+      expect(find.text('news_story_intro_empty'), findsOneWidget);
       expect(find.text('news_feed_unavailable_mine'), findsNothing);
     });
+  });
 
-    testWidgets('pieces off hide the topics and market tabs', (tester) async {
-      final store = _ScopedStore(
-        {'feed': bundleFixture('bundle_feed_premium')},
-        status: const DailyBriefStatus(
-          enabled: true,
-          pieces: {'topics': false, 'market': false, 'sources': false},
+  group('buildNewsStories', () {
+    NewsBundle bundle(String name, {List<Map<String, Object?>>? videos}) =>
+        NewsBundle.parse(_bodies(name, holdingVideos: videos)['feed']!);
+
+    test('orders by weight, watchlist last, and ends', () {
+      final b = NewsBundle.parse({
+        'mine': [
+          _article('w', 'TSLA', kind: 'watch'),
+          _article('a', 'AAPL'),
+          _article('n', 'NVDA'),
+          _article('x', 'XYZ'),
+        ],
+        'mine_status': 'ok',
+      });
+      final stories = buildNewsStories(
+        b,
+        weights: const {'NVDA': 18, 'AAPL': 6},
+      );
+      expect(stories.first, isA<NewsIntroStory>());
+      final intro = stories.first as NewsIntroStory;
+      expect(intro.leadTicker, 'NVDA');
+      expect(intro.leadWeight, 18);
+      expect(stories.whereType<NewsArticleStory>().map((s) => s.article.id), [
+        'n',
+        'a',
+        'x',
+        'w',
+      ]);
+      expect(stories.last, isA<NewsOutroStory>());
+    });
+
+    test('a video goes with the first story of its ticker, once', () {
+      final b = bundle(
+        'bundle_feed_premium',
+        videos: [_holdingVideo('NVDA'), _holdingVideo('MSFT')],
+      );
+      final stories = buildNewsStories(b);
+      final articles = stories.whereType<NewsArticleStory>().toList();
+      expect(articles.first.video?.ticker, 'NVDA');
+      expect(articles[1].video, isNull);
+      final alone = stories.whereType<NewsHoldingVideoStory>().toList();
+      expect(alone.single.video.ticker, 'MSFT');
+    });
+
+    test('free: no stories from mine, but its holding videos', () {
+      final b = bundle('bundle_feed_free', videos: [_holdingVideo('NVDA')]);
+      final stories = buildNewsStories(b);
+      expect((stories.first as NewsIntroStory).kind, NewsIntroKind.locked);
+      expect(stories.whereType<NewsArticleStory>(), isEmpty);
+      expect(stories.whereType<NewsHoldingVideoStory>(), hasLength(1));
+    });
+
+    test('pieces off leave out market, topics and videos', () {
+      final b = bundle('bundle_feed_premium', videos: [_holdingVideo('MSFT')]);
+      final stories = buildNewsStories(
+        b,
+        pieces: const NewsStoryPieces(
+          market: false,
+          topics: false,
+          videos: false,
         ),
       );
-      // El feed lee el estado por newsStatusProvider (store.status()).
-      await _pump(tester, store, const NewsFeedScreen());
-      expect(find.text('news_feed_tab_topics'), findsNothing);
-      expect(find.text('news_feed_tab_market'), findsNothing);
+      expect(stories.whereType<NewsMarketStory>(), isEmpty);
+      expect(stories.whereType<NewsTopicStory>(), isEmpty);
+      expect(stories.whereType<NewsVideoStory>(), isEmpty);
+      expect(stories.whereType<NewsHoldingVideoStory>(), isEmpty);
+      // Un tema sin resumen no tiene pantalla.
+      final all = buildNewsStories(b);
+      expect(all.whereType<NewsTopicStory>(), hasLength(1));
+    });
+
+    test('holding_videos without ticker are dropped', () {
+      final b = NewsBundle.parse({
+        'holding_videos': [
+          _holdingVideo('NVDA'),
+          {..._holdingVideo('X'), 'ticker': null},
+        ],
+      });
+      expect(b.holdingVideos.single.ticker, 'NVDA');
+    });
+
+    test('Porty line never claims a cause and follows the numbers', () {
+      String fmt(double v, {bool signed = true}) => '$v';
+      NewsArticle a({String? ticker = 'NVDA', String kind = 'held'}) =>
+          NewsArticle.tryParse(_article('a', ticker, kind: kind))!;
+      String key(NewsArticle art, {double? w, double? d}) =>
+          newsStoryLineKey(art, weight: w, dayPct: d, formatPct: fmt).$1;
+      expect(key(a(), d: 3.4, w: 18), 'news_story_line_moved');
+      expect(key(a(), d: 0.4, w: 18), 'news_story_line_big');
+      expect(key(a(), w: 8), 'news_story_line_mid');
+      expect(key(a(), w: 2), 'news_story_line_small');
+      expect(key(a()), 'news_story_line_held');
+      expect(key(a(kind: 'watch'), w: 30), 'news_story_line_watch');
+      expect(key(a(ticker: null)), 'news_story_line_generic');
     });
   });
 

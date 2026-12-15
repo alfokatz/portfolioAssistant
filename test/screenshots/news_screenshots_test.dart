@@ -30,6 +30,7 @@ import 'package:portfolio_assistant/features/daily_brief/domain/daily_brief_clai
 import 'package:portfolio_assistant/features/daily_brief/providers/daily_brief_provider.dart';
 import 'package:portfolio_assistant/features/daily_brief/view/daily_brief_screen.dart';
 import 'package:portfolio_assistant/features/daily_brief/view/daily_brief_today_card.dart';
+import 'package:portfolio_assistant/features/news_feed/providers/news_holdings_provider.dart';
 import 'package:portfolio_assistant/features/news_feed/view/news_feed_screen.dart';
 import 'package:portfolio_assistant/features/news_feed/view/news_topic_screen.dart';
 import 'package:portfolio_assistant/features/news_preferences/data/news_preferences_repository.dart';
@@ -177,7 +178,19 @@ void main() {
 
   for (final MapEntry(key: device, value: spec) in _devices.entries) {
     for (final brightness in Brightness.values) {
-      for (final screen in ['home', 'para_vos', 'brief', 'tema']) {
+      for (final screen in [
+        'home',
+        // El feed vertical: Porty abre, nota con video, video de un activo
+        // sin nota, mercado y cierre.
+        'feed_0',
+        'feed_1',
+        'feed_2',
+        'feed_3',
+        'feed_4',
+        'feed_7',
+        'brief',
+        'tema',
+      ]) {
         final id = 'news_${screen}_${device}_${brightness.name}';
         testWidgets(id, (tester) async {
           final (size, dpr) = spec;
@@ -208,13 +221,30 @@ void main() {
 
           SharedPreferences.setMockInitialValues({});
           final prefs = await SharedPreferences.getInstance();
-          final feed = _withImages(bundleFixture('bundle_feed_premium'));
+          final feed = _withImages(bundleFixture('bundle_feed_premium'))
+            ..['holding_videos'] = [
+              for (final (ticker, id, title) in [
+                ('NVDA', 'aaaaaaaaaaa', 'Nvidia: qué dejó el balance'),
+                ('MSFT', 'bbbbbbbbbbb', 'Microsoft y la carrera de la IA'),
+              ])
+                {
+                  'video_id': id,
+                  'ticker': ticker,
+                  'title': title,
+                  'channel': 'Bloomberg Línea',
+                  'published_at': '2026-12-01T22:00:00Z',
+                  'url': 'https://www.youtube.com/watch?v=$id',
+                  'thumbnail': 'https://i.ytimg.com/vi/$id/mqdefault.jpg',
+                  'embeddable': true,
+                },
+            ];
           final briefBody = _withImages(bundleFixture('bundle_brief_full'));
           final store = _Store(
             {
               'brief': briefBody,
               'feed': feed,
               'topic': _withImages(bundleFixture('bundle_topic')),
+              'market': bundleFixture('bundle_market'),
             },
             claims: const [BriefClaimGranted(courtesy: false, attempt: 1)],
             bundleBody: briefBody,
@@ -260,7 +290,7 @@ void main() {
                 ),
               ),
             ),
-            'para_vos' => Scaffold(
+            _ when screen.startsWith('feed_') => Scaffold(
               extendBody: true,
               bottomNavigationBar: AppBottomNavBar(
                 current: AppNavDestination.news,
@@ -285,6 +315,14 @@ void main() {
                     (ref) => controller,
                   ),
                   newsFeedAvailableProvider.overrideWithValue(true),
+                  newsHoldingWeightsProvider.overrideWithValue(const {
+                    'NVDA': 18.2,
+                    'AAPL': 6.4,
+                    'MSFT': 4.1,
+                  }),
+                  newsHoldingDayMovesProvider.overrideWithValue(const {
+                    'NVDA': 3.4,
+                  }),
                   newsPreferencesStoreProvider.overrideWithValue(
                     FakeNewsPreferencesStore(),
                   ),
@@ -312,6 +350,19 @@ void main() {
               () => Future<void>.delayed(const Duration(milliseconds: 200)),
             );
             await tester.pump(const Duration(seconds: 2));
+          }
+          if (screen.startsWith('feed_')) {
+            final page = int.parse(screen.substring(5));
+            tester
+                .widget<PageView>(find.byKey(const Key('news-feed-pager')))
+                .controller!
+                .jumpToPage(page);
+            for (var i = 0; i < 3; i++) {
+              await tester.runAsync(
+                () => Future<void>.delayed(const Duration(milliseconds: 200)),
+              );
+              await tester.pump(const Duration(seconds: 2));
+            }
           }
           await _capture(tester, boundary, id, dpr);
         }, skip: !_enabled);
