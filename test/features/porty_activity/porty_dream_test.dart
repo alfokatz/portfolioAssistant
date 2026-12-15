@@ -162,7 +162,10 @@ void main() {
     test('success marks the run as undone and not undoable', () async {
       final repo = _FakeRepo([_dream()]);
       final container = ProviderContainer(
-        overrides: [portyActivityRepositoryProvider.overrideWithValue(repo)],
+        overrides: [
+          portyActivityRepositoryProvider.overrideWithValue(repo),
+          portyActivityClockProvider.overrideWithValue(() => _now),
+        ],
       );
       addTearDown(container.dispose);
       final n = container.read(portyActivityProvider.notifier);
@@ -181,7 +184,10 @@ void main() {
       final repo = _FakeRepo([_dream()])
         ..undoError = PortyDreamUndoError.notUndoable;
       final container = ProviderContainer(
-        overrides: [portyActivityRepositoryProvider.overrideWithValue(repo)],
+        overrides: [
+          portyActivityRepositoryProvider.overrideWithValue(repo),
+          portyActivityClockProvider.overrideWithValue(() => _now),
+        ],
       );
       addTearDown(container.dispose);
       final n = container.read(portyActivityProvider.notifier);
@@ -207,7 +213,10 @@ void main() {
       addTearDown(base.dispose);
       await tester.pumpWidget(
         ProviderScope(
-          overrides: [portyActivityRepositoryProvider.overrideWithValue(repo)],
+          overrides: [
+          portyActivityRepositoryProvider.overrideWithValue(repo),
+          portyActivityClockProvider.overrideWithValue(() => _now),
+        ],
           child: MaterialApp(
             theme: base.read(
               dark ? themeDataDarkProvider : themeDataLightProvider,

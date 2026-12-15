@@ -546,8 +546,10 @@ delete from public.user_memories where user_id = '00000000-0000-0000-0000-000000
 insert into public.user_memories (id, user_id, category, content, source)
   select ('00000000-0000-0000-0000-0000000f' || lpad(g::text, 4, '0'))::uuid, '00000000-0000-0000-0000-0000000d6003', 'other', repeat('x', 275) || lpad(g::text, 3, '0'), 'porty'
   from generate_series(1, 40) g;
+-- Semana fija anterior a la escritura del test: el claim con now() de arriba ya
+-- pudo crear la corrida de C para la semana real (desde el 13/12 chocaba).
 insert into public.porty_runs (id, user_id, kind, source_id, due_at, status, attempts, locked_until) values
-  ('00000000-0000-0000-0000-00000000c007', '00000000-0000-0000-0000-0000000d6003', 'dream', '00000000-0000-0000-0000-0000000d6003', '2026-12-13T00:00:00Z', 'running', 1, now() + interval '5 minutes');
+  ('00000000-0000-0000-0000-00000000c007', '00000000-0000-0000-0000-0000000d6003', 'dream', '00000000-0000-0000-0000-0000000d6003', '2026-11-29T00:00:00Z', 'running', 1, now() + interval '5 minutes');
 do $$
 declare ops jsonb := '[]'; k int; e text[];
 begin

@@ -135,6 +135,10 @@ void main() {
   // SharedPreferences.getInstance necesita el binding; en CI no hay otro test
   // que lo inicialice antes en este isolate.
   TestWidgetsFlutterBinding.ensureInitialized();
+  // Antes de cada test (no solo dentro de executor()): los de settings piden
+  // SharedPreferences.getInstance() antes de llamar a executor(), y con
+  // --total-shards pueden ser los primeros del isolate.
+  setUp(() => SharedPreferences.setMockInitialValues({}));
   late ProviderContainer container;
   late _Positions positions;
   late _Delete delete;

@@ -238,11 +238,18 @@ class PortyActivityNotifier extends StateNotifier<PortyActivityState> {
   }
 }
 
+/// Reloj del plazo para deshacer; los tests lo fijan para no depender de la
+/// fecha real.
+final portyActivityClockProvider = Provider<DateTime Function()>(
+  (_) => DateTime.now,
+);
+
 final portyActivityProvider =
     StateNotifierProvider<PortyActivityNotifier, PortyActivityState>(
       (ref) => PortyActivityNotifier(
         ref.watch(portyActivityRepositoryProvider),
         ref.watch(productEventsProvider),
         ref.watch(portyActionUndoerProvider),
+        clock: ref.watch(portyActivityClockProvider),
       ),
     );

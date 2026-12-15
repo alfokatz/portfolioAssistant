@@ -192,6 +192,7 @@ void main() {
   group('PortyActivityScreen', () {
     List<Override> overrides(_FakeActivityRepo repo, [_Undoer? undoer]) => [
       portyActivityRepositoryProvider.overrideWithValue(repo),
+      portyActivityClockProvider.overrideWithValue(() => _now),
       portyActionUndoerProvider.overrideWithValue(undoer),
     ];
 
