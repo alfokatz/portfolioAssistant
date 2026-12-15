@@ -573,6 +573,82 @@ void main() {
       expect(root['children'], ['a', 'p', 'newsCard']);
     });
 
+    test('"how does it affect me?" from a news item: no card the text never '
+        'names, but a later turn gets it again', () {
+      String pinned(int turnsAgo) =>
+          'PORTFOLIO_BRIEF — …\n{"screen_context":{"screen":"news_item",'
+          '"news":{"title":"Amazon compra Decart","ticker":"AMZN"},'
+          '"turns_ago":$turnsAgo}}';
+      final answer = _answer([
+        _intro('Amazon negocia una compra.'),
+        {'id': 'p', 'component': 'QaTickerMove', 'ticker': 'AMZN'},
+      ]);
+      expect(
+        AssistantAnswerReview.postProcess(
+          answer,
+          TurnEvidence(
+            calls: const [news],
+            turnCalls: const [news],
+            pinnedContext: pinned(0),
+          ),
+        ),
+        isNot(contains('newsCard')),
+      );
+      expect(
+        AssistantAnswerReview.postProcess(
+          answer,
+          TurnEvidence(
+            calls: const [news],
+            turnCalls: const [news],
+            pinnedContext: pinned(1),
+          ),
+        ),
+        contains('newsCard'),
+      );
+    });
+
+    test('from a news item: the model\'s news card stays only if the text '
+        'names one of its outlets, and the weight sentence is kept', () {
+      const pinned =
+          'PORTFOLIO_BRIEF — …\n{"screen_context":{"screen":"news_item",'
+          '"news":{"title":"Amazon compra Decart","ticker":"AMZN"},'
+          '"turns_ago":0}}';
+      const evidence = TurnEvidence(
+        calls: [news],
+        turnCalls: [news],
+        pinnedContext: pinned,
+      );
+      Map<String, dynamic> card() => {
+        'id': 'n',
+        'component': 'QaNewsSummary',
+        'ticker': 'AMZN',
+      };
+      final silent = AssistantAnswerReview.postProcess(
+        _answer([
+          _intro('Una compra así suma tecnología. AMZN pesa 50 % de tu cartera.'),
+          {'id': 'p', 'component': 'QaTickerMove', 'ticker': 'AMZN'},
+          card(),
+        ]),
+        evidence,
+      );
+      final root = componentsOf(silent).firstWhere((c) => c['id'] == 'root');
+      expect(root['children'], ['a', 'p']);
+      expect(silent, contains('50 % de tu cartera'));
+
+      final named = AssistantAnswerReview.postProcess(
+        _answer([
+          _intro('Según Bloomberg, Amazon negocia la compra.'),
+          {'id': 'p', 'component': 'QaTickerMove', 'ticker': 'AMZN'},
+          card(),
+        ]),
+        evidence,
+      );
+      expect(
+        componentsOf(named).firstWhere((c) => c['id'] == 'root')['children'],
+        ['a', 'p', 'n'],
+      );
+    });
+
     test('nothing added when the model already showed them, when another '
         'card answers, or without headlines', () {
       final shown = _answer([

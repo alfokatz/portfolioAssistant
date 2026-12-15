@@ -484,7 +484,16 @@ abstract final class AssistantAnswerReview {
       }
     }
 
-    final widgetNumbers = _widgetNumbers(components, evidence);
+    // Desde una noticia, la frase con el peso en la cartera ES la respuesta
+    // ("NVDA es el 50 % de tu cartera"): no se saca por repetir la card.
+    final newsItem = _asksAboutNewsItem(evidence);
+    if (newsItem && _dropUnmentionedNews(list, components, root, evidence)) {
+      changed = true;
+      components
+        ..clear()
+        ..addAll(list.whereType<Map<String, dynamic>>());
+    }
+    final widgetNumbers = newsItem ? null : _widgetNumbers(components, evidence);
     if (widgetNumbers != null) {
       for (final c in components) {
         if (c['component'] != 'QaAnswerText' || c['text'] is! String) continue;
@@ -712,6 +721,11 @@ abstract final class AssistantAnswerReview {
   ) {
     if (root == null || root['children'] is! List) return false;
     if (components.any((c) => c['component'] == 'QaNewsSummary')) return false;
+    // "¿Cómo me afecta?" desde una noticia: la respuesta es sobre ESA nota y
+    // el modelo muestra otras solo si dice qué aportan (guía de
+    // screen_context.news). Agregarlas acá dejaba notas que el texto nunca
+    // nombra.
+    if (_asksAboutNewsItem(evidence)) return false;
     final data = [
       for (final c in components)
         if (!_nonData.contains(c['component'])) c['component'],
@@ -757,6 +771,53 @@ abstract final class AssistantAnswerReview {
     root['children'] = children;
     return true;
   }
+
+  /// Desde una noticia, una card de noticias que el texto no nombra (ningún
+  /// medio de las notas de get_news aparece en el texto) se saca: eran
+  /// notas que Porty mostraba sin decir para qué. `true` si sacó alguna.
+  static bool _dropUnmentionedNews(
+    List<dynamic> list,
+    List<Map<String, dynamic>> components,
+    Map<String, dynamic>? root,
+    TurnEvidence evidence,
+  ) {
+    final cards = [
+      for (final c in components)
+        if (c['component'] == 'QaNewsSummary' && c['id'] is String) c,
+    ];
+    if (cards.isEmpty || root == null || root['children'] is! List) {
+      return false;
+    }
+    final text = [
+      for (final c in components)
+        if (c['component'] == 'QaAnswerText' && c['text'] is String)
+          c['text'] as String,
+    ].join(' ').toLowerCase();
+    final outlets = <String>{
+      for (final call in evidence.turnCalls)
+        if (call.name == 'get_news' && call.result['news'] is List)
+          for (final n in call.result['news'] as List)
+            if (n is Map && n['source'] is String)
+              (n['source'] as String).trim().toLowerCase(),
+    }..remove('');
+    if (outlets.any(text.contains)) return false;
+    final ids = {for (final c in cards) c['id']};
+    root['children'] = [
+      for (final id in root['children'] as List)
+        if (!ids.contains(id)) id,
+    ];
+    list.removeWhere((c) => c is Map && ids.contains(c['id']));
+    return true;
+  }
+
+  /// La pregunta de este turno se hizo desde una noticia
+  /// (`screen_context.screen == news_item` con `turns_ago` 0).
+  static bool _asksAboutNewsItem(TurnEvidence evidence) =>
+      _newsItemNow.hasMatch(evidence.pinnedContext ?? '');
+
+  static final _newsItemNow = RegExp(
+    r'"screen_context":\{"screen":"news_item".*?"turns_ago":0[,}]',
+  );
 
   static const _priceWidgets = {
     'QaPriceChart',
