@@ -2,6 +2,7 @@
 // claro y oscuro, y los textos en español.
 // Correr: flutter test test/features/assistant/view/action_batch_widgets_test.dart
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:portfolio_assistant/features/assistant/models/action_batch.dart';
@@ -10,6 +11,7 @@ import 'package:portfolio_assistant/features/assistant/models/manage_action.dart
 import 'package:portfolio_assistant/features/assistant/view/widgets/action_batch_bar.dart';
 import 'package:portfolio_assistant/features/assistant/view/widgets/action_batch_sheet.dart';
 import 'package:portfolio_assistant/features/assistant/view/widgets/action_receipt.dart';
+import 'package:portfolio_assistant/features/assistant/view/widgets/porty_avatar.dart';
 import 'package:portfolio_assistant/features/porty_activity/data/porty_activity_repository.dart';
 import 'package:portfolio_assistant/features/porty_activity/domain/porty_action_record.dart';
 import 'package:portfolio_assistant/features/porty_activity/domain/porty_action_undoer.dart';
@@ -17,6 +19,7 @@ import 'package:portfolio_assistant/features/porty_activity/providers/porty_acti
 import 'package:portfolio_assistant/features/product_events/data/product_events.dart';
 import 'package:portfolio_assistant/presentation/base/theme/theme_extension.dart';
 import 'package:portfolio_assistant/presentation/base/theme/theme_data.dart';
+import 'package:portfolio_assistant/presentation/shared/widgets/porty_says.dart';
 
 import '../../subscription/paywall_test_harness.dart' show FakeProductEvents;
 
@@ -49,7 +52,11 @@ const _plan = ActionProposal(
   },
 );
 
-Future<void> _pump(WidgetTester tester, Widget child, {bool dark = false}) async {
+Future<void> _pump(
+  WidgetTester tester,
+  Widget child, {
+  bool dark = false,
+}) async {
   tester.view.physicalSize = const Size(375, 800);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
@@ -57,13 +64,17 @@ Future<void> _pump(WidgetTester tester, Widget child, {bool dark = false}) async
   addTearDown(container.dispose);
   await tester.pumpWidget(
     MaterialApp(
-      theme: container.read(dark ? themeDataDarkProvider : themeDataLightProvider),
+      theme: container.read(
+        dark ? themeDataDarkProvider : themeDataLightProvider,
+      ),
       home: Scaffold(body: SingleChildScrollView(child: child)),
     ),
   );
 }
 
 void main() {
+  // La cara de Porty (PortySays) no se anima sola: pumpAndSettle termina.
+  setUpAll(() => PortyAvatar.ambientMotion = false);
   group('ActionBatchBar', () {
     for (final dark in [false, true]) {
       testWidgets('says how many actions and opens the review (dark: $dark)', (
@@ -95,8 +106,12 @@ void main() {
   group('ActionBatchSheet', () {
     List<BatchSheetLine> lines() => [
       BatchSheetLine.of(BatchItem(proposal: _buy(), line: BatchLine.requested)),
-      BatchSheetLine.of(const BatchItem(proposal: _alert, line: BatchLine.idea)),
-      BatchSheetLine.of(const BatchItem(proposal: _plan, line: BatchLine.needsInput)),
+      BatchSheetLine.of(
+        const BatchItem(proposal: _alert, line: BatchLine.idea),
+      ),
+      BatchSheetLine.of(
+        const BatchItem(proposal: _plan, line: BatchLine.needsInput),
+      ),
     ];
 
     testWidgets('only what the user asked for comes checked; an idea is '
@@ -117,19 +132,34 @@ void main() {
       await tester.tap(find.text('abrir'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Revisá lo que te propongo'), findsOneWidget);
+      // Porty presenta lo que armó, con su cara.
+      expect(find.byType(PortySays), findsOneWidget);
+      expect(
+        find.text('Te dejé 3 cosas listas. Marcá las que querés que haga.'),
+        findsOneWidget,
+      );
       // Dice que no se manda ninguna orden.
-      expect(find.textContaining('no se envía ninguna orden'), findsOneWidget);
-      expect(find.text('Idea de Porty'), findsOneWidget);
-      expect(find.text('Falta un dato tuyo para guardar esto.'), findsOneWidget);
+      expect(find.textContaining('no le mando ninguna orden'), findsOneWidget);
+      expect(find.text('Idea mía'), findsOneWidget);
+      // La alerta dice qué va a vigilar, no solo el ticker.
+      expect(find.text(r'Te aviso si MELI sube a $2,000.00'), findsOneWidget);
+      expect(
+        find.text('Falta un dato tuyo para guardar esto.'),
+        findsOneWidget,
+      );
       expect(find.text('Aprobar 1'), findsOneWidget);
-      CheckboxListTile tile(String id) =>
-          tester.widget(find.byKey(Key('batch_line_$id')));
-      expect(tile('p-buy').value, isTrue);
-      expect(tile('p-alert').value, isFalse);
-      expect(tile('p-plan').value, isFalse);
+      SemanticsProperties tile(String id) =>
+          tester
+              .widget<Semantics>(find.byKey(Key('batch_line_$id')))
+              .properties;
+      expect(tile('p-buy').checked, isTrue);
+      expect(tile('p-alert').checked, isFalse);
+      expect(tile('p-plan').checked, isFalse);
       // La que necesita un dato no se puede marcar.
-      expect(tile('p-plan').onChanged, isNull);
+      expect(tile('p-plan').enabled, isFalse);
+      await tester.tap(find.byKey(const Key('batch_line_p-plan')));
+      await tester.pump();
+      expect(find.text('Aprobar 1'), findsOneWidget);
 
       // Marcar la idea suma una; aprobar devuelve lo marcado, en orden.
       await tester.tap(find.byKey(const Key('batch_line_p-alert')));
@@ -219,8 +249,9 @@ void main() {
       },
     );
 
-    testWidgets('a failure does not hide what went well, which can be undone',
-        (tester) async {
+    testWidgets('a failure does not hide what went well, which can be undone', (
+      tester,
+    ) async {
       final undoer = _Undoer();
       final repo = _ActivityRepo();
       tester.view.physicalSize = const Size(375, 800);
@@ -269,7 +300,9 @@ void main() {
       );
       expect(find.text('Alerta de precio creada: MELI'), findsOneWidget);
       expect(
-        find.text('Registrado en Porty. No se envió ninguna orden a tu bróker.'),
+        find.text(
+          'Registrado en Porty. No se envió ninguna orden a tu bróker.',
+        ),
         findsOneWidget,
       );
 
