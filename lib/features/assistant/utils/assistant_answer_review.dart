@@ -495,12 +495,17 @@ abstract final class AssistantAnswerReview {
     }
     final widgetNumbers = newsItem ? null : _widgetNumbers(components, evidence);
     if (widgetNumbers != null) {
+      // Con cards que listan muchos valores, citar UNO señala el que importa
+      // ("NVDA es el 50 % de tu cartera" sobre la barra de concentración): es
+      // la respuesta, no una repetición. Dos o más ya es recitar la card.
+      final allowed = _onlyListCards(components) ? 1 : 0;
       for (final c in components) {
         if (c['component'] != 'QaAnswerText' || c['text'] is! String) continue;
         final text = c['text'] as String;
         final kept = AnalysisProseCheck.keepSentences(
           text,
-          (s) => AnalysisProseCheck.repeatedNumbers(s, widgetNumbers) == 0,
+          (s) =>
+              AnalysisProseCheck.repeatedNumbers(s, widgetNumbers) <= allowed,
         );
         final next =
             kept.isNotEmpty
@@ -808,6 +813,36 @@ abstract final class AssistantAnswerReview {
     ];
     list.removeWhere((c) => c is Map && ids.contains(c['id']));
     return true;
+  }
+
+  /// Cards que muestran una lista de valores (pesos, posiciones, métricas):
+  /// la frase puede nombrar uno para señalar el que responde la pregunta.
+  /// Las de un dato principal (precio, cambio del período) no están: ahí el
+  /// número ya es lo primero que se ve.
+  static const _listCards = {
+    'QaConcentrationBar',
+    'QaPositionList',
+    'QaPositionsSnapshot',
+    'QaClosedPositionList',
+    'QaTopMovers',
+    'QaFundamentals',
+    'QaMetricStrip',
+    'QaPnLBreakdown',
+    'QaBudgetSplit',
+    'QaEtfHoldings',
+    'QaWatchlist',
+    'QaComparisonRow',
+    'QaEarningsCalendar',
+    'QaInfoList',
+  };
+
+  /// Todas las cards de datos de la respuesta son de [_listCards].
+  static bool _onlyListCards(List<Map<String, dynamic>> components) {
+    final data = [
+      for (final c in components)
+        if (!_nonData.contains(c['component'])) c['component'],
+    ];
+    return data.isNotEmpty && data.every(_listCards.contains);
   }
 
   /// La pregunta de este turno se hizo desde una noticia

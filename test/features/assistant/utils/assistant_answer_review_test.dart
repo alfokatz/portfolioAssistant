@@ -344,6 +344,33 @@ void main() {
     expect(out, contains('la que mejor le fue'));
   });
 
+  test('over a list card, a sentence that points at ONE of its values is the '
+      'answer and stays; reciting two is still dropped', () {
+    Map<String, Object?> bar() => {
+      'id': 'b',
+      'component': 'QaConcentrationBar',
+      'items': [
+        {'ticker': 'NVDA', 'weightPct': 50, 'isHighlighted': true},
+        {'ticker': 'AAPL', 'weightPct': 30, 'isHighlighted': false},
+      ],
+    };
+    final one = AssistantAnswerReview.postProcess(
+      _answer([_intro('NVDA representa el 50 % de tu cartera.'), bar()]),
+      _evidence,
+    );
+    expect(one, contains('NVDA representa el 50 % de tu cartera.'));
+
+    final two = AssistantAnswerReview.postProcess(
+      _answer([
+        _intro('Pesás 50 % en NVDA y 30 % en AAPL. Es una cartera concentrada.'),
+        bar(),
+      ]),
+      _evidence,
+    );
+    expect(two, isNot(contains('30 %')));
+    expect(two, contains('Es una cartera concentrada.'));
+  });
+
   test('a card number repeated in one line drops only that line, keeping '
       'bullets and paragraphs', () {
     // "¿Por qué se movió mi cartera?": antes, sin punto al final de las
