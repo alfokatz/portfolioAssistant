@@ -106,7 +106,7 @@ Future<PaywallHarness> _pump(
         newsVideoPlayerBuilderProvider.overrideWithValue(
           (context, id, onError) => TextButton(
             key: const Key('fake-player'),
-            onPressed: onError,
+            onPressed: () => onError('player:notEmbeddable(101)'),
             child: Text('player:$id'),
           ),
         ),
@@ -493,7 +493,7 @@ void main() {
       final store = _ScopedStore(
         _bodies('bundle_feed_premium', holdingVideos: [_holdingVideo('NVDA')]),
       );
-      await _pump(tester, store, const NewsFeedScreen());
+      final h = await _pump(tester, store, const NewsFeedScreen());
       await _goToPage(tester, 1);
       await tester.tap(find.byIcon(Icons.play_arrow_rounded));
       await tester.pump();
@@ -503,6 +503,14 @@ void main() {
       await tester.pump();
       expect(find.byKey(const Key('fake-player')), findsNothing);
       expect(find.byIcon(Icons.open_in_new_rounded), findsOneWidget);
+      // Y queda registrado el motivo, para diagnosticar en el dispositivo.
+      final failed = h.events.logged.where(
+        (e) => e.$1 == ProductEvent.newsVideoFailed,
+      );
+      expect(failed, hasLength(1));
+      expect(failed.single.$2['reason'], 'player:notEmbeddable(101)');
+      expect(failed.single.$2['where'], 'feed');
+      expect(failed.single.$2['video_id'], isNotEmpty);
     });
 
     testWidgets('read opens the source outside the app', (tester) async {
@@ -844,7 +852,7 @@ void main() {
 
     testWidgets('player error falls back to the YouTube link', (tester) async {
       final launched = <Uri>[];
-      await _pump(
+      final h = await _pump(
         tester,
         FakeDailyBriefStore(),
         const Scaffold(body: NewsVideoSheet(video: video)),
@@ -854,6 +862,10 @@ void main() {
       await tester.pump();
       expect(find.byKey(const Key('fake-player')), findsNothing);
       expect(find.text('news_video_unavailable'), findsOneWidget);
+      final failed = h.events.logged.singleWhere(
+        (e) => e.$1 == ProductEvent.newsVideoFailed,
+      );
+      expect(failed.$2['where'], 'sheet');
       await tester.tap(find.text('news_video_open'));
       await tester.pump();
       expect(launched.single.host, 'www.youtube.com');

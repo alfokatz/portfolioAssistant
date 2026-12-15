@@ -1,4 +1,5 @@
 import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:portfolio_assistant/domain/subscription/plan_matrix.dart';
@@ -148,4 +149,20 @@ abstract final class NewsActions {
       ref.read(productEventsProvider).log(ProductEvent.newsVideoOpened, {
         'kind': video.topicId == null ? 'market' : 'topic',
       });
+
+  /// El reproductor embebido no pudo mostrar el video y la app cae a "Ver
+  /// en YouTube". [reason]: ver `YoutubeIframePlayer.onError`, o
+  /// `server_not_embeddable`. [where]: `feed` | `sheet`.
+  static void videoFailed(
+    WidgetRef ref,
+    NewsVideo video, {
+    required String reason,
+    required String where,
+  }) => ref.read(productEventsProvider).log(ProductEvent.newsVideoFailed, {
+    'reason': reason,
+    'where': where,
+    'platform': defaultTargetPlatform.name,
+    'video_id': video.videoId,
+    'channel': video.channel,
+  });
 }

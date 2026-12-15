@@ -212,6 +212,12 @@ enum ProductEvent {
   /// Props: `kind` (`topic` | `market`).
   newsVideoOpened('news_video_opened'),
 
+  /// El reproductor embebido falló y se ofrece "Ver en YouTube". Props:
+  /// `reason` (`player:<error>(<código>)`, `load:<código>:<tipo>` o
+  /// `server_not_embeddable`), `where` (`feed` | `sheet`), `platform`,
+  /// `video_id`, `channel`.
+  newsVideoFailed('news_video_failed'),
+
   /// Props: `topic_id`, `followed`, `was_default`.
   newsTopicChanged('news_topic_changed'),
 

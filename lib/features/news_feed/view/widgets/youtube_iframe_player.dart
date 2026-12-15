@@ -9,7 +9,8 @@ import 'package:youtube_player_iframe/youtube_player_iframe.dart';
 /// devolver el error 153 en las WebView de Android).
 ///
 /// Cualquier error del reproductor (video no embebible, borrado, 153…) llama
-/// a [onError] y la hoja cae al enlace "Ver en YouTube". Falta confirmar en
+/// a [onError] con el motivo (para `news_video_failed`) y la hoja cae al
+/// enlace "Ver en YouTube". Falta confirmar en
 /// un Android real que no aparezca el 153 con este `origin`.
 class YoutubeIframePlayer extends StatefulWidget {
   const YoutubeIframePlayer({
@@ -23,7 +24,15 @@ class YoutubeIframePlayer extends StatefulWidget {
 
   /// `es` | `en`: idioma de la interfaz y de los subtítulos del reproductor.
   final String language;
-  final VoidCallback onError;
+
+  /// El motivo: `player:<error>(<código>)` (el estado del reproductor; 152 y
+  /// 153 llegan como `unknown(-1)`) o `load:<código>:<tipo>` (el WebView).
+  final ValueChanged<String> onError;
+
+  static String playerReason(YoutubeError e) => 'player:${e.name}(${e.code})';
+
+  static String loadReason(YoutubeWebResourceError e) =>
+      'load:${e.errorCode}:${e.errorType?.name ?? 'none'}';
 
   /// El embebedor. Es un host de YouTube a propósito: la 5.x del paquete lo
   /// usa también como `host` del iframe y uno propio rompería la carga. Al
@@ -48,10 +57,10 @@ class _YoutubeIframePlayerState extends State<YoutubeIframePlayer> {
   late final YoutubePlayerController _controller;
   var _failed = false;
 
-  void _fail() {
+  void _fail(String reason) {
     if (_failed) return;
     _failed = true;
-    if (mounted) widget.onError();
+    if (mounted) widget.onError(reason);
   }
 
   @override
@@ -67,12 +76,16 @@ class _YoutubeIframePlayerState extends State<YoutubeIframePlayer> {
         strictRelatedVideos: true,
       ),
       onWebResourceError: (error) {
-        if (YoutubeIframePlayer.isFatalLoadError(error)) _fail();
+        if (YoutubeIframePlayer.isFatalLoadError(error)) {
+          _fail(YoutubeIframePlayer.loadReason(error));
+        }
       },
     );
     _controller.cueVideoById(videoId: widget.videoId);
     _controller.listen((value) {
-      if (value.error != YoutubeError.none) _fail();
+      if (value.error != YoutubeError.none) {
+        _fail(YoutubeIframePlayer.playerReason(value.error));
+      }
     });
   }
 

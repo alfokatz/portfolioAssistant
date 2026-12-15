@@ -622,6 +622,16 @@ class _NewsInlineVideoState extends ConsumerState<NewsInlineVideo> {
   void _play() {
     NewsActions.videoOpened(ref, widget.video);
     if (_failed) {
+      // Ya estaba caído: el servidor lo marcó no embebible o el reproductor
+      // falló antes en esta tarjeta (ese motivo ya se registró).
+      if (!widget.video.embeddable) {
+        NewsActions.videoFailed(
+          ref,
+          widget.video,
+          reason: 'server_not_embeddable',
+          where: 'feed',
+        );
+      }
       _openOnYoutube();
       return;
     }
@@ -641,7 +651,8 @@ class _NewsInlineVideoState extends ConsumerState<NewsInlineVideo> {
       media = ref.watch(newsVideoPlayerBuilderProvider)(
         context,
         video.videoId,
-        () {
+        (reason) {
+          NewsActions.videoFailed(ref, video, reason: reason, where: 'feed');
           if (mounted) {
             setState(() {
               _failed = true;
