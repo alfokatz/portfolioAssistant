@@ -2834,6 +2834,7 @@
   "daily_brief_ask_question": "Tell me more about my brief today.",
   "daily_brief_ask_affects": "How does this news affect me: {title}?",
   "news_ask_affects": "How does this news affect me: {title}?",
+  "news_ask_affects_ticker": "How does this {ticker} news affect me: {title}?",
   "news_ask_compare": "What does each outlet say about {subject}?",
   "daily_brief_feedback_title": "Was it useful?",
   "daily_brief_feedback_yes": "Yes",

@@ -55,7 +55,13 @@ abstract final class NewsActions {
       'from': from,
     });
     GotoAssistant(
-      initialQuestion: 'news_ask_affects'.tr(namedArgs: {'title': title}),
+      // Con el ticker en la pregunta: "un 8-K" solo no dice de qué empresa.
+      initialQuestion:
+          ticker == null || ticker.isEmpty
+              ? 'news_ask_affects'.tr(namedArgs: {'title': title})
+              : 'news_ask_affects_ticker'.tr(
+                namedArgs: {'ticker': ticker.toUpperCase(), 'title': title},
+              ),
       screen: PortyScreenContext.newsItem(
         PortyNewsItem(
           title: title,
