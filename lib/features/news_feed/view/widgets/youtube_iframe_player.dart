@@ -34,11 +34,11 @@ class YoutubeIframePlayer extends StatefulWidget {
   static String loadReason(YoutubeWebResourceError e) =>
       'load:${e.errorCode}:${e.errorType?.name ?? 'none'}';
 
-  /// El embebedor. Es un host de YouTube a propósito: la 5.x del paquete lo
-  /// usa también como `host` del iframe y uno propio rompería la carga. Al
-  /// subir a 6.x (Flutter 3.47+) se pasa a un identificador de la app
-  /// (`https://com.portyassistant.app`).
-  static const origin = 'https://www.youtube.com';
+  /// El embebedor: un identificador https de la app, como pide YouTube para
+  /// las WebView. La 6.x lo usa como `baseUrl` del documento, así el iframe
+  /// manda ese Referer; con el host de YouTube (como en la 5.x) iOS
+  /// devolvía los errores 152/153 (`unknown(-1)` en `news_video_failed`).
+  static const origin = 'https://com.portyassistant.app';
 
   /// Si un error de carga del WebView significa que el video no se puede
   /// ver. Solo el documento principal: en iOS el WebView reporta como
