@@ -177,6 +177,7 @@ class NewsVideo {
     required this.channel,
     required this.url,
     this.topicId,
+    this.ticker,
     this.publishedAt,
     this.thumbnail,
     this.serverEmbeddable,
@@ -187,6 +188,10 @@ class NewsVideo {
   final String channel;
   final String url;
   final String? topicId;
+
+  /// El activo de la cartera del que habla (`holding_videos`); `null` en los
+  /// de temas y mercado.
+  final String? ticker;
   final DateTime? publishedAt;
   final String? thumbnail;
 
@@ -215,6 +220,10 @@ class NewsVideo {
       channel: channel,
       url: url,
       topicId: raw['topic_id'] is String ? raw['topic_id'] as String : null,
+      ticker: switch (raw['ticker']) {
+        final String t when t.trim().isNotEmpty => t.trim().toUpperCase(),
+        _ => null,
+      },
       publishedAt: DateTime.tryParse('${raw['published_at']}'),
       thumbnail: thumb is String && thumb.startsWith('https://') ? thumb : null,
       serverEmbeddable:
@@ -288,6 +297,7 @@ class NewsBundle {
     this.instruments = const [],
     this.pulse = const [],
     this.videos = const [],
+    this.holdingVideos = const [],
     this.sources = const {},
     this.asOf,
     this.searching,
@@ -316,6 +326,10 @@ class NewsBundle {
   final List<NewsInstrument> instruments;
   final List<BriefMarketFact> pulse;
   final List<NewsVideo> videos;
+
+  /// Videos de los activos de la cartera (`holding_videos`, con `ticker`).
+  /// En todos los planes: YouTube no deja condicionarlos a un plan pago.
+  final List<NewsVideo> holdingVideos;
   final Map<String, BriefSource> sources;
   final DateTime? asOf;
 
@@ -350,6 +364,11 @@ class NewsBundle {
         BriefMarketFact.tryParse,
       ),
       videos: list(body['videos'], NewsVideo.tryParse),
+      holdingVideos:
+          list(
+            body['holding_videos'],
+            NewsVideo.tryParse,
+          ).where((v) => v.ticker != null).toList(),
       sources: {
         if (sources is Map)
           for (final e in sources.entries)

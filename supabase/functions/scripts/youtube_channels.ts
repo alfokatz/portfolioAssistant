@@ -47,6 +47,14 @@ export const candidates: Candidate[] = [
   { name: "CNN en Español", lookups: ["cnnee", "CNNEE"], expectTitle: "cnn en español", lang: "es", region: "latam", requireTopic: true, outletDomain: "cnnespanol.cnn.com", priority: 1 },
   { name: "Bloomberg Línea", lookups: ["BloombergLinea"], expectTitle: "bloomberg l", lang: "es", region: "latam", requireTopic: false, outletDomain: "bloomberglinea.com", priority: 1 },
   { name: "DW Español", lookups: ["dwespanol"], expectTitle: "dw español", lang: "es", region: "latam", requireTopic: true, outletDomain: "dw.com", priority: 1 },
+  // Sumados por Alfonso el 2026-12-15 para tener más videos por empresa de la
+  // cartera (Schwab Network y CNBC Television son los que más empresas nombran
+  // en sus títulos). Schwab Network es de entrevistas con analistas (criterio
+  // 4): entra igual, con el filtro de títulos de recomendación y de programas
+  // de picks de news-warm. Fox Business mezcla política: exige tema.
+  { name: "Schwab Network", lookups: ["UCqoSrYgusd8ZddtMoWhjHYA", "SchwabNetwork"], expectTitle: "schwab network", lang: "en", region: "us", requireTopic: false, priority: 1 },
+  { name: "Fox Business", lookups: ["UCCXoCcu9Rp7NPbTzIvogpZg", "FoxBusiness"], expectTitle: "fox business", lang: "en", region: "us", requireTopic: true, priority: 1 },
+  { name: "CNBC International", lookups: ["UCo7a6riBFJ3tkeHjvkXPn1g", "CNBCi"], expectTitle: "cnbc international", lang: "en", region: "global", requireTopic: false, outletDomain: "cnbc.com", priority: 1 },
   // Prioridad 2: solo con --all.
   { name: "France 24 English", lookups: ["France24_en", "FRANCE24English"], expectTitle: "france 24", lang: "en", region: "eu", requireTopic: true, outletDomain: "france24.com", priority: 2 },
   { name: "France 24 Español", lookups: ["France24_es", "FRANCE24Espanol"], expectTitle: "france 24", lang: "es", region: "eu", requireTopic: true, outletDomain: "france24.com", priority: 2 },
