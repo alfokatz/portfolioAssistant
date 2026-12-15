@@ -6,6 +6,7 @@ import 'package:fake_async/fake_async.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:portfolio_assistant/features/assistant/catalog/kit/qa_identity.dart';
 import 'package:portfolio_assistant/domain/entities/subscription_tier.dart';
 import 'package:portfolio_assistant/features/daily_brief/data/daily_brief_repository.dart';
 import 'package:portfolio_assistant/features/daily_brief/domain/daily_brief_claim.dart';
@@ -629,6 +630,13 @@ void main() {
         expect(find.text('news_filing_chip_form'), findsOneWidget);
         expect(find.byIcon(Icons.description_outlined), findsOneWidget);
         expect(find.text('news_story_line_filing'), findsOneWidget);
+        // Sin foto ni video: el logo del ticker ocupa el lugar de la imagen
+        // (antes quedaba un hueco y el texto pegado abajo).
+        expect(find.byType(QaTickerAvatar), findsOneWidget);
+        expect(
+          tester.getCenter(find.byType(QaTickerAvatar)).dy,
+          lessThan(tester.getTopLeft(find.text('news_filing_chip_form')).dy),
+        );
         expect(
           // El titular y el botón "Leer en la SEC".
           find.bySemanticsLabel(RegExp('news_feed_read_sec')),

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:portfolio_assistant/features/assistant/nav/assistant_nav.dart';
+import 'package:portfolio_assistant/features/assistant/catalog/kit/qa_identity.dart';
 import 'package:portfolio_assistant/features/assistant/view/widgets/porty_avatar.dart';
 import 'package:portfolio_assistant/features/daily_brief/nav/daily_brief_router.dart';
 import 'package:portfolio_assistant/features/daily_brief/providers/daily_brief_provider.dart';
@@ -393,7 +394,22 @@ class _NewsArticleCardState extends ConsumerState<NewsArticleCard> {
           ),
           const SizedBox(height: AppDimens.sp16),
         ] else
-          const Spacer(),
+          // Sin video ni foto (p. ej. un comunicado de la SEC): el logo de la
+          // empresa ocupa el lugar de la imagen. Antes quedaba un hueco y el
+          // texto pegado abajo.
+          Expanded(
+            child: Center(
+              child:
+                  ticker == null
+                      ? const SizedBox.shrink()
+                      : ExcludeSemantics(
+                        child: QaTickerAvatar(
+                          ticker: ticker,
+                          size: compact ? 72 : 112,
+                        ),
+                      ),
+            ),
+          ),
         if (!(compact && video != null))
           _Chips(
             ticker: ticker,
