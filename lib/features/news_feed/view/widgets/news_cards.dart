@@ -278,10 +278,16 @@ class NewsLeadCard extends StatelessWidget {
                     ),
                     if (age.isNotEmpty) ...[
                       const SizedBox(width: AppDimens.sp4),
-                      Text(
-                        age,
-                        style: tt.labelLarge?.copyWith(
-                          color: colors.textSecondary,
+                      // Flexible: en idiomas o textos largos la antigüedad
+                      // se corta con "…" en vez de desbordar la fila.
+                      Flexible(
+                        child: Text(
+                          age,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: tt.labelLarge?.copyWith(
+                            color: colors.textSecondary,
+                          ),
                         ),
                       ),
                     ],
