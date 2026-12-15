@@ -5,7 +5,9 @@
 // Se busca por TICKER (el subyacente de EE. UU. para un CEDEAR) y se comparte
 // entre usuarios. Solo si se cumplen las cuatro:
 //   (a) las capas 1-3 no trajeron nada de las últimas 48 h para el ticker;
-//   (b) el ticker se movió |>= ticker_search_min_move_pct| ese día (2,5 %);
+//   (b) el ticker se movió |>= ticker_search_min_move_pct| ese día (2,5 %),
+//       salvo que las capas 1-3 no se hayan podido consultar (GDELT caído o
+//       con 429 y nada cacheado): ahí no hay otra fuente y se busca igual;
 //   (c) no hay resultado de hoy en la caché compartida (`tsearch:<SYM>:<día>`),
 //       ni una falla reciente (30 min), y nadie más está buscando (arriendo);
 //   (d) el gasto del mes (UTC) no llegó a `ticker_search_monthly_usd` (US$ 20).
@@ -288,7 +290,16 @@ type DecideDeps = Pick<Deps, "db" | "fetch" | "env" | "now" | "background">;
 /// lanza la búsqueda en segundo plano. Nunca lanza.
 export async function ensureTickerSearch(
   deps: DecideDeps,
-  input: { symbol: string; name: string | null; day: string; pct: number | null; allow: Allow; costs: TickerSearchCosts },
+  input: {
+    symbol: string;
+    name: string | null;
+    day: string;
+    pct: number | null;
+    allow: Allow;
+    costs: TickerSearchCosts;
+    /// Las capas 1-3 no se pudieron consultar: no se exige el movimiento (b).
+    sourcesDown?: boolean;
+  },
 ): Promise<SearchState> {
   const { symbol, day, costs } = input;
   try {
@@ -300,7 +311,9 @@ export async function ensureTickerSearch(
     const failed = await readCache<unknown>(deps, searchFailKey(symbol, day));
     if (failed && failed.ageSeconds < tickerSearchConfig.failTtlSeconds) return { state: "skipped", reason: "recent_failure" };
     // (b) movimiento del día.
-    if (input.pct === null || Math.abs(input.pct) < costs.minMovePct) return { state: "skipped", reason: "no_move" };
+    if (!input.sourcesDown && (input.pct === null || Math.abs(input.pct) < costs.minMovePct)) {
+      return { state: "skipped", reason: "no_move" };
+    }
     if (!input.name) return { state: "skipped", reason: "no_name" };
     // Un solo buscador por ticker: quien no obtiene el arriendo espera el resultado.
     const lease = await deps.db.rpc("upstream_rate_take", {
@@ -392,15 +405,19 @@ export async function tickerSearchLayer(deps: DecideDeps, input: LayerInput): Pr
   const result: LayerResult = { extra: {}, searching: [], outcomes: {} };
   try {
     const nowMs = deps.now();
-    // (a) subyacentes sin noticias de las capas 1-3 (y que se pudieron consultar:
-    // con las fuentes caídas no se sabe si hay noticias, y no se gasta).
+    // (a) subyacentes sin noticias de las capas 1-3. Si ninguna se pudo
+    // consultar (`failed`), también entran y sin exigir movimiento: es la única
+    // fuente que queda (GDELT con 429 dejaba "Para vos" vacío días enteros).
     const byUnderlying = new Map<string, string[]>();
     for (const { user, underlying } of input.symbols) {
       byUnderlying.set(underlying, [...(byUnderlying.get(underlying) ?? []), user]);
     }
+    const down = new Set<string>();
     const candidates = [...byUnderlying.keys()].filter((u) => {
       const users = byUnderlying.get(u)!;
-      return users.every((s) => input.status[s] === "ok" && !hasFreshNews(input.byTicker[s] ?? [], nowMs));
+      if (users.some((s) => hasFreshNews(input.byTicker[s] ?? [], nowMs))) return false;
+      if (users.every((s) => input.status[s] === "failed")) down.add(u);
+      return users.every((s) => input.status[s] === "ok" || input.status[s] === "failed");
     });
     if (candidates.length === 0 || input.costs.monthlyUsd <= 0) return result;
     // Antes de gastar en Yahoo: lo que ya tiene resultado cacheado no necesita variación.
@@ -409,7 +426,8 @@ export async function tickerSearchLayer(deps: DecideDeps, input: LayerInput): Pr
       const hit = await readCache<TickerSearchBody>(deps, searchKey(u, input.day)).catch(() => null);
       if (hit) cachedHits.set(u, hit.body.items ?? []);
     }));
-    const toDecide = candidates.filter((u) => !cachedHits.has(u));
+    // Sin fuentes no hace falta la variación (no se exige el movimiento).
+    const toDecide = candidates.filter((u) => !cachedHits.has(u) && !down.has(u));
     const moves = toDecide.length > 0 ? await dayMoves(deps, toDecide, input.day) : new Map<string, number | null>();
     let started = 0;
     for (const u of candidates) {
@@ -426,7 +444,7 @@ export async function tickerSearchLayer(deps: DecideDeps, input: LayerInput): Pr
           ? ({ state: "skipped", reason: "per_request_cap" } as SearchState)
           : await ensureTickerSearch(deps, {
             symbol: u, name: input.names[u] ?? null, day: input.day, pct: moves.get(u) ?? null,
-            allow: input.allow, costs: input.costs,
+            allow: input.allow, costs: input.costs, sourcesDown: down.has(u),
           });
         if (s.state === "cached") items = s.items;
         if (s.state === "searching") {

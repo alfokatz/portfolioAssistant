@@ -35,7 +35,7 @@ import {
 } from "../_shared/news_digest.ts";
 import { looksLikeInstructions } from "../_shared/news_attribution.ts";
 import { safeImageUrl } from "../_shared/news_fallback.ts";
-import { localizedFilingTitle, secNewsConfig } from "../_shared/sec_news.ts";
+import { localizedFilingTitle, secHeadlines, secNewsConfig } from "../_shared/sec_news.ts";
 import { normalizeTicker } from "../_shared/sec.ts";
 import { resolveUnderlyings } from "../_shared/ticker_map.ts";
 import { loadTickerSearchCosts, tickerSearchConfig, tickerSearchLayer } from "../_shared/ticker_search.ts";
@@ -140,12 +140,13 @@ const hoursAgo = (iso: string, nowMs: number) => (nowMs - Date.parse(iso)) / 360
 /// después los más nuevos.
 export function pickNews(
   list: Headline[], nowMs: number, prefer: Set<string>, mute: Set<string>, max: number,
+  filingWindowHours = secNewsConfig.windowHours,
 ): (Headline & { preferred: boolean })[] {
   return list
     .filter((h) =>
       !mute.has(h.domain) && !isRecommendation(h.title) && !looksLikeInstructions(h.title) &&
       // Las presentaciones de la SEC valen 72 h (un 8-K del viernes se ve el lunes).
-      hoursAgo(h.published_at, nowMs) <= (h.source_kind === "filing" ? secNewsConfig.windowHours : config.newsWindowHours) && Date.parse(h.published_at) <= nowMs + 5 * 60_000
+      hoursAgo(h.published_at, nowMs) <= (h.source_kind === "filing" ? filingWindowHours : config.newsWindowHours) && Date.parse(h.published_at) <= nowMs + 5 * 60_000
     )
     .map((h) => ({ ...h, preferred: prefer.has(h.domain) }))
     .sort((a, b) => Number(b.preferred) - Number(a.preferred) || b.published_at.localeCompare(a.published_at))
@@ -215,9 +216,12 @@ async function build(
       }
     }
     let n = 0;
-    const add = (symbols: string[], kind: "held" | "watch") => {
+    const add = (
+      symbols: string[], kind: "held" | "watch",
+      source: Record<string, Headline[]> = byTicker, filingWindowHours = secNewsConfig.windowHours,
+    ) => {
       for (const sym of symbols) {
-        for (const h of pickNews(byTicker[sym] ?? [], nowMs, prefer, mute, isBrief ? config.briefPerTicker : config.feedPerTicker)) {
+        for (const h of pickNews(source[sym] ?? [], nowMs, prefer, mute, isBrief ? config.briefPerTicker : config.feedPerTicker, filingWindowHours)) {
           out.mine.push({
             id: `h${++n}`, ticker: sym, kind, title: localizedFilingTitle(h, lang), source: h.source, domain: h.domain,
             url: h.url, published_at: h.published_at, lang: h.filing ? lang : h.language, preferred: h.preferred,
@@ -228,9 +232,23 @@ async function build(
     };
     add(held, "held");
     add(watch, "watch");
+    const asked = [...held, ...watch];
+    // Respaldo: sin notas, sin búsqueda en curso y con la prensa sin consultar
+    // (GDELT caído o con 429), presentaciones de la SEC de las últimas 2 semanas.
+    // Gratis y oficiales (solo emisores de EE. UU.): mejor un hecho de hace días
+    // que "no pude consultar". `companyFilings` ya está cacheado 1 h por empresa.
+    // Solo en el feed: en el brief del día una presentación vieja se leería como novedad.
+    if (!isBrief && out.mine.length === 0 && searching.length === 0 && asked.some((s) => status[s.toUpperCase()] === "failed")) {
+      const sec: Record<string, Headline[]> = {};
+      await Promise.all(asked.map(async (sym) => {
+        const r = await secHeadlines(deps, underlying[sym.toUpperCase()] ?? sym, secNewsConfig.fallbackWindowHours);
+        sec[sym] = r.items;
+      }));
+      add(held, "held", sec, secNewsConfig.fallbackWindowHours);
+      add(watch, "watch", sec, secNewsConfig.fallbackWindowHours);
+    }
     // Con notas = ok; sin notas y alguna consulta fallida (sin dato cacheado) =
     // unavailable ("no se pudo consultar"); si todas respondieron = empty.
-    const asked = [...held, ...watch];
     out.mine_status = out.mine.length > 0
       ? "ok"
       : searching.length > 0
