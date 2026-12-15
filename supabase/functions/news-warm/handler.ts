@@ -284,7 +284,7 @@ export async function loadCompanies(deps: Pick<WarmDeps, "db">): Promise<Company
         .in("ticker", issuers.slice(i, i + warmConfig.companyChunk));
       if (error) throw new Error(error.message);
       for (const r of (data ?? []) as { ticker: string; title: string }[]) {
-        const names = companyNames(r.title);
+        const names = companyNames(r.title, r.ticker);
         if (names.length > 0) out.push({ ticker: r.ticker, names });
       }
     }

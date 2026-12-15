@@ -1,0 +1,1315 @@
+{
+ "_about": "Eval de assignTickers (videos por activo). Títulos reales de RSS de YouTube del 15/12/2026 (10 canales en/es) y casos sintéticos difíciles. expected = la empresa cotizada de la que trata el video (por nombre, marca, producto insignia o CEO), etiquetado a mano sin mirar la salida del algoritmo. Los nombres de las empresas son los títulos de SEC (company_tickers.json).",
+ "companies": [
+  {
+   "ticker": "NVDA",
+   "sec_title": "NVIDIA CORP"
+  },
+  {
+   "ticker": "AAPL",
+   "sec_title": "Apple Inc."
+  },
+  {
+   "ticker": "MSFT",
+   "sec_title": "MICROSOFT CORP"
+  },
+  {
+   "ticker": "AMZN",
+   "sec_title": "AMAZON COM INC"
+  },
+  {
+   "ticker": "GOOGL",
+   "sec_title": "Alphabet Inc."
+  },
+  {
+   "ticker": "META",
+   "sec_title": "Meta Platforms, Inc."
+  },
+  {
+   "ticker": "TSLA",
+   "sec_title": "Tesla, Inc."
+  },
+  {
+   "ticker": "AMD",
+   "sec_title": "ADVANCED MICRO DEVICES INC"
+  },
+  {
+   "ticker": "NFLX",
+   "sec_title": "NETFLIX INC"
+  },
+  {
+   "ticker": "MELI",
+   "sec_title": "MERCADOLIBRE INC"
+  },
+  {
+   "ticker": "KO",
+   "sec_title": "COCA COLA CO"
+  },
+  {
+   "ticker": "JPM",
+   "sec_title": "JPMORGAN CHASE & CO"
+  },
+  {
+   "ticker": "V",
+   "sec_title": "VISA INC."
+  },
+  {
+   "ticker": "MA",
+   "sec_title": "Mastercard Inc"
+  },
+  {
+   "ticker": "DIS",
+   "sec_title": "Walt Disney Co"
+  },
+  {
+   "ticker": "NKE",
+   "sec_title": "NIKE, Inc."
+  },
+  {
+   "ticker": "INTC",
+   "sec_title": "INTEL CORP"
+  },
+  {
+   "ticker": "PFE",
+   "sec_title": "PFIZER INC"
+  },
+  {
+   "ticker": "BABA",
+   "sec_title": "Alibaba Group Holding Ltd"
+  },
+  {
+   "ticker": "XOM",
+   "sec_title": "ExxonMobil Holdings Corp"
+  },
+  {
+   "ticker": "CVX",
+   "sec_title": "CHEVRON CORP"
+  },
+  {
+   "ticker": "WMT",
+   "sec_title": "Walmart Inc."
+  },
+  {
+   "ticker": "COST",
+   "sec_title": "COSTCO WHOLESALE CORP /NEW"
+  },
+  {
+   "ticker": "PLTR",
+   "sec_title": "Palantir Technologies Inc."
+  },
+  {
+   "ticker": "UBER",
+   "sec_title": "Uber Technologies, Inc"
+  },
+  {
+   "ticker": "SHOP",
+   "sec_title": "SHOPIFY INC."
+  },
+  {
+   "ticker": "GLOB",
+   "sec_title": "Globant S.A."
+  },
+  {
+   "ticker": "YPF",
+   "sec_title": "YPF SOCIEDAD ANONIMA"
+  },
+  {
+   "ticker": "GGAL",
+   "sec_title": "GRUPO FINANCIERO GALICIA SA"
+  },
+  {
+   "ticker": "VIST",
+   "sec_title": "Vista Energy, S.A.B. de C.V."
+  },
+  {
+   "ticker": "PYPL",
+   "sec_title": "PayPal Holdings, Inc."
+  },
+  {
+   "ticker": "COIN",
+   "sec_title": "Coinbase Global, Inc."
+  },
+  {
+   "ticker": "MSTR",
+   "sec_title": "Strategy Inc"
+  },
+  {
+   "ticker": "AVGO",
+   "sec_title": "Broadcom Inc."
+  },
+  {
+   "ticker": "TSM",
+   "sec_title": "TAIWAN SEMICONDUCTOR MANUFACTURING CO LTD"
+  },
+  {
+   "ticker": "ORCL",
+   "sec_title": "ORACLE CORP"
+  },
+  {
+   "ticker": "BAC",
+   "sec_title": "BANK OF AMERICA CORP /DE/"
+  },
+  {
+   "ticker": "FER",
+   "sec_title": "Ferrovial N.V."
+  },
+  {
+   "ticker": "CVNA",
+   "sec_title": "CARVANA CO."
+  },
+  {
+   "ticker": "BRK.B",
+   "sec_title": "BERKSHIRE HATHAWAY INC"
+  },
+  {
+   "ticker": "CPB",
+   "sec_title": "CAMPBELL'S Co"
+  },
+  {
+   "ticker": "SJM",
+   "sec_title": "J M SMUCKER Co"
+  },
+  {
+   "ticker": "LULU",
+   "sec_title": "lululemon athletica inc."
+  },
+  {
+   "ticker": "JNJ",
+   "sec_title": "JOHNSON & JOHNSON"
+  },
+  {
+   "ticker": "FITB",
+   "sec_title": "FIFTH THIRD BANCORP"
+  },
+  {
+   "ticker": "TGT",
+   "sec_title": "TARGET CORP"
+  },
+  {
+   "ticker": "SHEL",
+   "sec_title": "Shell plc"
+  },
+  {
+   "ticker": "XYZ",
+   "sec_title": "Block, Inc."
+  },
+  {
+   "ticker": "TM",
+   "sec_title": "TOYOTA MOTOR CORP/"
+  }
+ ],
+ "cases": [
+  {
+   "title": "Arc’teryx CEO: \"Our jackets are expensive.\"",
+   "channel": "Yahoo Finance",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "Could AI Data Centers Revive Small-Town America?",
+   "channel": "Yahoo Finance",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "The first round of SpaceX shares are now available in two million Trump Accounts.",
+   "channel": "Yahoo Finance",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "Is China Starting to Train AI Without Nvidia? | Deirdre Bosa Live",
+   "channel": "Yahoo Finance",
+   "origin": "real",
+   "expected": [
+    "NVDA"
+   ]
+  },
+  {
+   "title": "Jimmie Johnson says he’s not really good at quitting, as he enters his 3rd retirement.",
+   "channel": "Yahoo Finance",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "Jimmie Johnson on owning a NASCAR team, his last Daytona 500 and NASCAR vs. F1",
+   "channel": "Yahoo Finance",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "Are we more optimistic or pessimistic about the future of AI? | Market Hang",
+   "channel": "Yahoo Finance",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "What Strategy is actually doing with its money",
+   "channel": "Yahoo Finance",
+   "origin": "real",
+   "expected": [
+    "MSTR"
+   ]
+  },
+  {
+   "title": "Jimmie Johnson says the sky’s the limit for NASCAR.",
+   "channel": "Yahoo Finance",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "Where AI is already helping drug discovery | The 8:30",
+   "channel": "Yahoo Finance",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "The last big test for markets in 2026",
+   "channel": "Yahoo Finance",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "What the 1990s Encryption Fight Can Teach Us About AI",
+   "channel": "Yahoo Finance",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "Has One AI Lab Already Won? | Deirdre Bosa Live",
+   "channel": "Yahoo Finance",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "Is Fifth Ave. one of the most priciest retail streets in the world? 💵",
+   "channel": "Yahoo Finance",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "Is your portfolio ready for 2027?",
+   "channel": "Yahoo Finance",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "McHenry: Lutnick’s Cabinet Future Is an ‘Open Question'",
+   "channel": "Bloomberg Television",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "Harman Says Zelenskyy’s G20 Exclusion a ‘Tragic Mistake’",
+   "channel": "Bloomberg Television",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "Sen. Johnson Weighs Congress’s Final-Week Agenda",
+   "channel": "Bloomberg Television",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "Trump Hosts G20 Summit at Florida Resort",
+   "channel": "Bloomberg Television",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "Stocks Slide as AI Concerns & Fed Rate Hikes Weigh on Markets",
+   "channel": "Bloomberg Television",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "Ireland PM calls for greater humanitarianaid to Gaza",
+   "channel": "Bloomberg Television",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "G20 Leaders Push for Russia-Ukraine Peace, Warn on AI",
+   "channel": "Bloomberg Television",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "OpenAI Will Let Users Control Computers by Voice at Human Speed",
+   "channel": "Bloomberg Television",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "Oracle Reports Revenue That Tops Estimates on Cloud Demand",
+   "channel": "Bloomberg Television",
+   "origin": "real",
+   "expected": [
+    "ORCL"
+   ]
+  },
+  {
+   "title": "Vietnam Cuts Most Tariffs in New Trade Deal With US",
+   "channel": "Bloomberg Television",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "US Signs $500 Billion Trade Deal With India at G20",
+   "channel": "Bloomberg Television",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "World Leaders Meet at Trump’s Doral",
+   "channel": "Bloomberg Television",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "G20 Summit Brings World Leaders to Trump's Florida Resort",
+   "channel": "Bloomberg Television",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "Rep. Malliotakis calls for hate crime probe in Jacky Liang case",
+   "channel": "Bloomberg Television",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "Power On: Amazon’s Bet on Humanoid Robots",
+   "channel": "Bloomberg Television",
+   "origin": "real",
+   "expected": [
+    "AMZN"
+   ]
+  },
+  {
+   "title": "How Wall Street Is Trading on Prediction Markets",
+   "channel": "CNBC",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "Amazon’s Plan To Bring Robots To Our Homes",
+   "channel": "CNBC",
+   "origin": "real",
+   "expected": [
+    "AMZN"
+   ]
+  },
+  {
+   "title": "Why The Largest U.S. Car Auction Isn’t Worried About Rivals Like Carvana",
+   "channel": "CNBC",
+   "origin": "real",
+   "expected": [
+    "CVNA"
+   ]
+  },
+  {
+   "title": "What the rise of margin debt means for the stock market",
+   "channel": "CNBC",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "New U.S. Permitting Law Could Accelerate Energy Projects. What’s The Trade-Off?",
+   "channel": "CNBC",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "Why retailers are betting on less choice",
+   "channel": "CNBC",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "How Gen Z ditched bars for run clubs? We went to Diplo's 5K in NYC to find out",
+   "channel": "CNBC",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "Why young airplanes are being torn apart for scrap",
+   "channel": "CNBC",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "The Hidden Risks Of A Stock Market That Never Closes",
+   "channel": "CNBC",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "Why more Americans regret college and homeownership",
+   "channel": "CNBC",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "Anthropic And SpaceX IPOs Created Huge Fortunes. Who Benefits Most?",
+   "channel": "CNBC",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "Battle for wafer capacity at TSMC",
+   "channel": "CNBC",
+   "origin": "real",
+   "expected": [
+    "TSM"
+   ]
+  },
+  {
+   "title": "This AI chip is so cool it barely melts butter",
+   "channel": "CNBC",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "A sneak peek at the Fed's AI task force",
+   "channel": "CNBC",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "Why Wall Street is watching the bond market",
+   "channel": "CNBC",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "“Irán nunca tendrá un arma nuclear” dice Trump desde la inauguración del G20",
+   "channel": "Bloomberg Línea",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "De la Espriella tiene en sus manos la posibilidad de tasas más bajas",
+   "channel": "Bloomberg Línea",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "“Tenemos la relación comercial más importante del mundo”: Sheinbaum sobre EE.UU. desde el G20",
+   "channel": "Bloomberg Línea",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "Líderes globales se reúnen en Florida para cumbre del G20",
+   "channel": "Bloomberg Línea",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "Acuerdo entre EE.UU. y México se aleja, G20, bancos centrales y Netflix",
+   "channel": "Bloomberg Línea",
+   "origin": "real",
+   "expected": [
+    "NFLX"
+   ]
+  },
+  {
+   "title": "Salario mínimo, Ley de Rescates y tasas de interés en 2027, PEI, apetito por TES y China y la IA",
+   "channel": "Bloomberg Línea",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "Visita de Banco Galicia a Londres, los ingresos de los argentinos y cuánto tiene que ganar la IA",
+   "channel": "Bloomberg Línea",
+   "origin": "real",
+   "expected": [
+    "GGAL"
+   ]
+  },
+  {
+   "title": "“Quiero que Cuba sea libre lo antes posible”: Marco Rubio",
+   "channel": "Bloomberg Línea",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "Expertos del MIT capacitan a alcaldes colombianos para mejorar su gobernanza",
+   "channel": "Bloomberg Línea",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "Polo en Argentina: un deporte que mueve hasta US$400 millones al año",
+   "channel": "Bloomberg Línea",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "Marco Rubio insiste en que hay partes de México controladas por el narco",
+   "channel": "Bloomberg Línea",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "5 noticias de la semana en 1 minuto",
+   "channel": "Bloomberg Línea",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "Argentina: la nueva Hilux y la primera versión 100% eléctrica",
+   "channel": "Bloomberg Línea",
+   "origin": "real",
+   "expected": [
+    "TM"
+   ]
+  },
+  {
+   "title": "¿Por qué la Argentina tiene el mejor polo del mundo?",
+   "channel": "Bloomberg Línea",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "“Abierto de Palermo da prestigio, no plata”: presidente de las Asociación Argentina de Polo",
+   "channel": "Bloomberg Línea",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "LIVE: Venezuelans meet loved ones released from prison",
+   "channel": "Reuters",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "LIVE: G20 leaders meet in Florida",
+   "channel": "Reuters",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "LIVE: Blasts at Serbian explosives plant kill 14",
+   "channel": "Reuters",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "G20 opens, Israel launches October 7 inquiry, AI hacks hit US agencies | Reuters World News",
+   "channel": "Reuters",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "Countries should expand cooperation, not restrict trade, China's Xi says",
+   "channel": "Reuters",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "US space, energy and patent agencies hit by new AI hacks, data shows",
+   "channel": "Reuters",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "Gold-colored Trump statue greets visitors at G20",
+   "channel": "Reuters",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "Putin says Russia is ready to work with Ukraine, US and Europe on peace",
+   "channel": "Reuters",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "LIVE: UK's defense chief Knighton gives annual lecture",
+   "channel": "Reuters",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "World leaders arrive for G20 summit in Florida",
+   "channel": "Reuters",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "Dodging Ukrainian attacks: Life in Russian-controlled Horlivka",
+   "channel": "Reuters",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "Sectors Up Close: 'Maybe investors have sobered up' in the AI market",
+   "channel": "Reuters",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "Life under drone attack in Russian-controlled Horlivka",
+   "channel": "Reuters",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "UK's Burnham condemns Russia's invasion of Ukraine",
+   "channel": "Reuters",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "Rescuers save animals in Serbia's blast zone",
+   "channel": "Reuters",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "Why U.S. Navy Sailors Are Obsessed With Uncrustables",
+   "channel": "WSJ",
+   "origin": "real",
+   "expected": [
+    "SJM"
+   ]
+  },
+  {
+   "title": "How Goldfish Crackers Fixed Their Shark Problem",
+   "channel": "WSJ",
+   "origin": "real",
+   "expected": [
+    "CPB"
+   ]
+  },
+  {
+   "title": "Israel Votes on New Government, Unseating Netanyahu",
+   "channel": "WSJ",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "What North Korea’s Massive Hacker Army Reveals About the Regime | WSJ",
+   "channel": "WSJ",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "Inside China's $4B Secondhand Luxury Boom",
+   "channel": "WSJ",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "What’s Next for the Fed After Its Second Rate Hike in 2026",
+   "channel": "WSJ",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "How a WSJ Report on Autism-Therapy Billing Led to a Congressional Probe",
+   "channel": "WSJ",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "How a No-Waitlist Ad Led to Million-Dollar Bills",
+   "channel": "WSJ",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "How Norway Is Defending Its Arctic Territory From Russia | WSJ",
+   "channel": "WSJ",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "Why Tesla Is in a Complicated Spot After SpaceX Merger Talks Fall Through",
+   "channel": "WSJ",
+   "origin": "real",
+   "expected": [
+    "TSLA"
+   ]
+  },
+  {
+   "title": "What I Saw Inside Warren Buffett’s World in Omaha",
+   "channel": "WSJ",
+   "origin": "real",
+   "expected": [
+    "BRK.B"
+   ]
+  },
+  {
+   "title": "The Autism-Therapy Company That Billed $30K for 70 Minutes | WSJ",
+   "channel": "WSJ",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "Nvidia Stock Faces New Test as Washington Scrutiny Deepens",
+   "channel": "WSJ",
+   "origin": "real",
+   "expected": [
+    "NVDA"
+   ]
+  },
+  {
+   "title": "Reporting From Inside Jensen Huang’s Fiery Senate Grilling",
+   "channel": "WSJ",
+   "origin": "real",
+   "expected": [
+    "NVDA"
+   ]
+  },
+  {
+   "title": "The $3K Blockbuster That Upended Watchmaking’s Boldest Brand",
+   "channel": "WSJ",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "How will Israel change under its new leader? | FT #shorts",
+   "channel": "Financial Times",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "Quickfire questions with Arjun Waney | FT #shorts",
+   "channel": "Financial Times",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "Pipeline Politics: Canada's oil and Trump's trade war | FT Film",
+   "channel": "Financial Times",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "Appetites: How to have a really great hangover | FT #shorts",
+   "channel": "Financial Times",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "How the plan to topple Iran's regime fell apart | FT #shorts",
+   "channel": "Financial Times",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "Who's buying Texas's future data centre capacity? | FT #shorts",
+   "channel": "Financial Times",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "What will be in Andy Burnham’s 10-year plan? | FT #shorts",
+   "channel": "Financial Times",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "Can the Democrats unravel Trump’s agenda? | FT #shorts",
+   "channel": "Financial Times",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "Israel’s Gadi Eisenkot wins confidence vote to form a new government | FT #shorts",
+   "channel": "Financial Times",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "Putin vows to expand Crimea corridor and push deeper into Ukraine | FT #shorts",
+   "channel": "Financial Times",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "Can Europe and Russia stumble into war? | FT #shorts",
+   "channel": "Financial Times",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "How Isabella of Castile made Spain a global financial power | FT #shorts",
+   "channel": "Financial Times",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "London's Square Mile faces a funding crisis | FT #shorts",
+   "channel": "Financial Times",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "How is the Fed handling pressure from the White House? | FT #shorts",
+   "channel": "Financial Times",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "Christine Lagarde on the digital euro | FT #shorts",
+   "channel": "Financial Times",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "Delcy Rodríguez anuncia un indulto para más de 1.000 personas en Venezuela",
+   "channel": "CNN en Español",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "Jake Reiner habla con NBC News un año después del asesinato de sus padres",
+   "channel": "CNN en Español",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "Mujer argentina detenida por ICE relata la odisea que vivió para salir de EE.UU.",
+   "channel": "CNN en Español",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "Nuevos videos revelan agresión fatal a Liang Jie Cai en Brooklyn",
+   "channel": "CNN en Español",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "México en la mira de nuevos aranceles de EE.UU. por prácticas industriales “irrazonables”",
+   "channel": "CNN en Español",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "Así es el primer adelanto de “The Lord of the Rings: The Hunt for Gollum”",
+   "channel": "CNN en Español",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "Trump recibe a los líderes del G20: ¿qué resultados se pueden esperar de esta cumbre mundial?",
+   "channel": "CNN en Español",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "Así celebró la afición el bicampeonato de Cruz Azul",
+   "channel": "CNN en Español",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "Capturan a un tigre fugado tras una búsqueda de ocho días",
+   "channel": "CNN en Español",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "Trump anuncia un tercer alto el fuego temporal en Ucrania durante la Navidad",
+   "channel": "CNN en Español",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "“Nos gritan y nos dan agua sucia”: niño de 7 años describe centro de ICE",
+   "channel": "CNN en Español",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "“La era del globalismo ha terminado”, dice Vance antes del G20",
+   "channel": "CNN en Español",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "Una mujer de Argentina cuenta la odisea que vivió para salir de EE.UU. tras ser detenida por ICE",
+   "channel": "CNN en Español",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "Esta fue la advertencia del primer ministro británico sobre la IA",
+   "channel": "CNN en Español",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "Cuba reconoce una “ineficiencia interna” mientras Trump continúa presionando a la isla",
+   "channel": "CNN en Español",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "Varapalo al Gobierno por el sobrecoste arbitrario de los residuos nucleares",
+   "channel": "elEconomista",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "DIRECTO 🔴 | El BCE desvela hoy el diseño de los nuevos billetes de euro",
+   "channel": "elEconomista",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "GIRO EN EL PETRÓLEO: Sobrarán 2 millones de barriles de crudo al día en 2027",
+   "channel": "elEconomista",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "CAMBIO DE ÚLTIMA HORA EN CONTRATACIONES: qué pueden y no pueden preguntarte las empresas",
+   "channel": "elEconomista",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "🟢 Feijóo pide a Sánchez información prioritaria sobre Marruecos y las cuentas del Estado",
+   "channel": "elEconomista",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "Giro total en el empleo con la nueva ley de transparencia salarial que sacude a las empresas",
+   "channel": "elEconomista",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "Del truco de los cántaros de agua a gigante mundial la historia del imperio Lactalis",
+   "channel": "elEconomista",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "Cuándo disparar la segunda bala en bolsa y los niveles de pánico según Joan Cabrero",
+   "channel": "elEconomista",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "Reto en EEUU: Ferrovial ante el mayor desafío financiero de su historia",
+   "channel": "elEconomista",
+   "origin": "real",
+   "expected": [
+    "FER"
+   ]
+  },
+  {
+   "title": "⚠️ Hacienda usará tu factura de la luz para cobrarte impuestos",
+   "channel": "elEconomista",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "El mayor desafío financiero de Ferrovial para construir sus dos megaautopistas en EEUU",
+   "channel": "elEconomista",
+   "origin": "real",
+   "expected": [
+    "FER"
+   ]
+  },
+  {
+   "title": "CC.AA. con más viviendas a la venta por más de medio millón de euros",
+   "channel": "elEconomista",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "¿Peligran las pensiones? Así afectará el nuevo Gobierno del PP a los jubilados 📈🇪🇸",
+   "channel": "elEconomista",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "España duplica su dependencia comercial de China y agrava su vulnerabilidad económica",
+   "channel": "elEconomista",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "EXPANSIÓN e Ifema reconocen a las mejores pymes españolas",
+   "channel": "Expansión",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "🔴 DIRECTO I Feijóo y Sánchez se reúnen en La Moncloa",
+   "channel": "Expansión",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "Feijóo exige a Sánchez información sobre \"seis asuntos de vital urgencia e importancia\"",
+   "channel": "Expansión",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "T. Moynihan (Bank of America): \"La única manera de solucionar la vivienda es aumentar la oferta\"",
+   "channel": "Expansión",
+   "origin": "real",
+   "expected": [
+    "BAC"
+   ]
+  },
+  {
+   "title": "Sánchez recibe a Feijóo en la Moncloa y escenifican el comienzo del traspaso de poderes",
+   "channel": "Expansión",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "Muere el expresidente catalán Pascual Maragall",
+   "channel": "Expansión",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "Fiscalidad, Bank of América, hoteles, Anthropic, SoftBank, IA y Maragall",
+   "channel": "Expansión",
+   "origin": "real",
+   "expected": [
+    "BAC"
+   ]
+  },
+  {
+   "title": "Palmer Luckey, el revolucionario trumpista de la realidad virtual",
+   "channel": "Expansión",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "Inditex crece en tiendas por primera vez en ocho años",
+   "channel": "Expansión",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "García-Page reclama transparencia en las negociaciones entre PP y Vox",
+   "channel": "Expansión",
+   "origin": "real",
+   "expected": []
+  },
+  {
+   "title": "Target de inflación: el BCE mantiene el 2%",
+   "channel": "(sintético)",
+   "origin": "synthetic",
+   "expected": []
+  },
+  {
+   "title": "La meta de déficit fiscal que pide el FMI",
+   "channel": "(sintético)",
+   "origin": "synthetic",
+   "expected": []
+  },
+  {
+   "title": "Cómo sacar la visa para trabajar en EE.UU.",
+   "channel": "(sintético)",
+   "origin": "synthetic",
+   "expected": []
+  },
+  {
+   "title": "A smarter investing strategy for 2027",
+   "channel": "(sintético)",
+   "origin": "synthetic",
+   "expected": []
+  },
+  {
+   "title": "Block party: Wall Street celebrates record close",
+   "channel": "(sintético)",
+   "origin": "synthetic",
+   "expected": []
+  },
+  {
+   "title": "Jimmie Johnson on owning a NASCAR team",
+   "channel": "(sintético)",
+   "origin": "synthetic",
+   "expected": []
+  },
+  {
+   "title": "BTC supera los 100 mil dólares y ETH acompaña",
+   "channel": "(sintético)",
+   "origin": "synthetic",
+   "expected": []
+  },
+  {
+   "title": "ALL EYES ON THE FED: WHAT CPI MEANS FOR STOCKS",
+   "channel": "(sintético)",
+   "origin": "synthetic",
+   "expected": []
+  },
+  {
+   "title": "Coca-Cola sube precios en América Latina",
+   "channel": "(sintético)",
+   "origin": "synthetic",
+   "expected": [
+    "KO"
+   ]
+  },
+  {
+   "title": "Mercado Libre amplía su red logística en México",
+   "channel": "(sintético)",
+   "origin": "synthetic",
+   "expected": [
+    "MELI"
+   ]
+  },
+  {
+   "title": "YPF invierte US$5.000 millones en Vaca Muerta",
+   "channel": "(sintético)",
+   "origin": "synthetic",
+   "expected": [
+    "YPF"
+   ]
+  },
+  {
+   "title": "Grupo Galicia compra la operación local de HSBC",
+   "channel": "(sintético)",
+   "origin": "synthetic",
+   "expected": [
+    "GGAL"
+   ]
+  },
+  {
+   "title": "Meta Platforms anuncia recortes en Reality Labs",
+   "channel": "(sintético)",
+   "origin": "synthetic",
+   "expected": [
+    "META"
+   ]
+  },
+  {
+   "title": "$META cae tras los resultados",
+   "channel": "(sintético)",
+   "origin": "synthetic",
+   "expected": [
+    "META"
+   ]
+  },
+  {
+   "title": "Visa y Mastercard enfrentan una nueva demanda",
+   "channel": "(sintético)",
+   "origin": "synthetic",
+   "expected": [
+    "V",
+    "MA"
+   ]
+  },
+  {
+   "title": "Target recorta su previsión de ventas para las fiestas",
+   "channel": "(sintético)",
+   "origin": "synthetic",
+   "expected": [
+    "TGT"
+   ]
+  },
+  {
+   "title": "Shell vende activos en Nigeria",
+   "channel": "(sintético)",
+   "origin": "synthetic",
+   "expected": [
+    "SHEL"
+   ]
+  },
+  {
+   "title": "Apple, Microsoft, Nvidia y Amazon: así cerró la semana tecnológica",
+   "channel": "(sintético)",
+   "origin": "synthetic",
+   "expected": []
+  },
+  {
+   "title": "Alphabet's Google faces new antitrust case",
+   "channel": "(sintético)",
+   "origin": "synthetic",
+   "expected": [
+    "GOOGL"
+   ]
+  },
+  {
+   "title": "Berkshire Hathaway sits on record cash pile",
+   "channel": "(sintético)",
+   "origin": "synthetic",
+   "expected": [
+    "BRK.B"
+   ]
+  },
+  {
+   "title": "Johnson & Johnson wins talc ruling",
+   "channel": "(sintético)",
+   "origin": "synthetic",
+   "expected": [
+    "JNJ"
+   ]
+  },
+  {
+   "title": "Fifth Third agrees to buy regional lender",
+   "channel": "(sintético)",
+   "origin": "synthetic",
+   "expected": [
+    "FITB"
+   ]
+  },
+  {
+   "title": "Globant cae 20% tras recortar su guía",
+   "channel": "(sintético)",
+   "origin": "synthetic",
+   "expected": [
+    "GLOB"
+   ]
+  },
+  {
+   "title": "Lululemon names new CEO",
+   "channel": "(sintético)",
+   "origin": "synthetic",
+   "expected": [
+    "LULU"
+   ]
+  },
+  {
+   "title": "Exxon and Chevron bet on Guyana oil",
+   "channel": "(sintético)",
+   "origin": "synthetic",
+   "expected": [
+    "XOM",
+    "CVX"
+   ]
+  },
+  {
+   "title": "Palantir joins the S&P 500",
+   "channel": "(sintético)",
+   "origin": "synthetic",
+   "expected": [
+    "PLTR"
+   ]
+  },
+  {
+   "title": "Is Disney's streaming business finally profitable?",
+   "channel": "(sintético)",
+   "origin": "synthetic",
+   "expected": [
+    "DIS"
+   ]
+  },
+  {
+   "title": "Nike's turnaround: what the new CEO is changing",
+   "channel": "(sintético)",
+   "origin": "synthetic",
+   "expected": [
+    "NKE"
+   ]
+  }
+ ]
+}

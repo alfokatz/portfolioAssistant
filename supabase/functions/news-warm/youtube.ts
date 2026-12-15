@@ -118,7 +118,7 @@ const norm = (s: string) =>
 const legalSuffixes = new Set([
   "inc", "incorporated", "corp", "corporation", "co", "company", "ltd", "limited", "llc", "lp", "plc", "sa", "nv",
   "ag", "se", "ab", "sab", "de", "cv", "holdings", "holding", "group", "com", "ordinary", "shares", "stock",
-  "common", "adr", "ads",
+  "common", "adr", "ads", "bancorp", "bancorporation",
 ]);
 
 /// Palabras de giro que el título casi nunca repite ("Palantir Technologies" →
@@ -126,7 +126,32 @@ const legalSuffixes = new Set([
 const descriptorSuffixes = new Set([
   "technologies", "technology", "platforms", "systems", "industries", "international", "global", "worldwide",
   "enterprises", "pharmaceuticals", "therapeutics", "entertainment", "communications", "software",
+  "athletica", "motor", "motors",
 ]);
+
+/// Cómo nombran los títulos a empresas cuyo nombre legal no se usa
+/// ("TSMC", "Mercado Libre", "Banco Galicia", "Disney"). Lista curada y corta,
+/// de lo que más tienen los usuarios de Porty; se amplía cuando el eval
+/// (`tests/video_tickers_eval_test.ts`) muestra un caso que se escapa. Nunca
+/// palabras comunes ni nombres de personas: un video sobre el CEO no siempre
+/// es sobre la empresa.
+export const companyAliases: Record<string, string[]> = {
+  "TSM": ["TSMC"],
+  "MELI": ["Mercado Libre"],
+  "GGAL": ["Banco Galicia", "Grupo Galicia"],
+  "BRK.A": ["Berkshire"],
+  "BRK.B": ["Berkshire"],
+  "XOM": ["Exxon", "Exxon Mobil"],
+  "DIS": ["Disney"],
+  "GOOGL": ["Google"],
+  "GOOG": ["Google"],
+  "META": ["Facebook", "Instagram", "WhatsApp"],
+  "KO": ["Coca-Cola"],
+  "BABA": ["Alibaba"],
+  "JPM": ["JPMorgan", "JP Morgan"],
+  "BAC": ["Bank of America"],
+  "WMT": ["Walmart"],
+};
 
 /// Nombres (ya normalizados) que además de ser de una empresa son palabras o
 /// nombres comunes en títulos de finanzas, en español o inglés ("price
@@ -168,7 +193,8 @@ function stripTail(words: string[], tail: Set<string>): string[] {
     if (n <= 1) break;
     if (n > 2 && (w[n - 2] === "class" || w[n - 2] === "series") && w[n - 1].length <= 2) {
       w.length = n - 2;
-    } else if (n > 2 && w[n - 2] === "s" && w[n - 1] === "a") {
+    } else if (n > 2 && w[n - 2].length === 1 && w[n - 1].length === 1) {
+      // "S.A.", "N.V.", "S.E." partidos por la normalización.
       w.length = n - 2;
     } else if (tail.has(w[n - 1])) {
       w.pop();
@@ -180,15 +206,17 @@ function stripTail(words: string[], tail: Set<string>): string[] {
 /// Nombres con los que un título nombra a la empresa de [secTitle]
 /// (`sec_ticker_cik.title`): sin sufijos societarios y, si cambia, también sin
 /// palabras de giro. "NVIDIA CORP" → ["Nvidia"]; "Meta Platforms, Inc." →
-/// ["Meta Platforms", "Meta"]; "Alphabet Inc." → ["Alphabet"]. Pura.
-export function companyNames(secTitle: string): string[] {
+/// ["Meta Platforms", "Meta"]; "Alphabet Inc." → ["Alphabet"]. Con [ticker],
+/// suma sus alias (`companyAliases`). Pura.
+export function companyNames(secTitle: string, ticker?: string): string[] {
   // "/DE/", "/NEW/": marca del estado o de reorganización de EDGAR.
   let words = norm(secTitle.replace(/\/[A-Za-z]{2,3}\/?/g, " ")).split(" ").filter(Boolean);
   if (words.length > 1 && words[0] === "the") words = words.slice(1);
   if (words.length === 0) return [];
   const full = stripTail(words, legalSuffixes);
   const core = stripTail(full, new Set([...legalSuffixes, ...descriptorSuffixes]));
-  return [...new Set([full.join(" "), core.join(" ")])].filter((n) => n.length > 0).map(titleCase);
+  const aliases = ticker ? companyAliases[ticker.trim().toUpperCase().replace("-", ".")] ?? [] : [];
+  return [...new Set([full.join(" "), core.join(" ")].filter((n) => n.length > 0).map(titleCase).concat(aliases))];
 }
 
 /// Mucho texto en mayúsculas ("NVIDIA STOCK CRASHES"): en un título así una
