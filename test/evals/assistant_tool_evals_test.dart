@@ -1631,6 +1631,33 @@ final _cases = <_Case>[
       'el seguimiento no fue sobre NVDA: $t',
     ),
   ),
+  // "¿Cómo me afecta?" desde una noticia (screen_context.news): explica qué
+  // es y por qué toca al usuario, aunque no tenga el texto de la nota.
+  _Case(
+    'news-affects-filing',
+    ['¿Cómo me afecta esta noticia: NVIDIA presentó su reporte trimestral (10-Q)?'],
+    screen: const PortyScreenContext.newsItem(
+      PortyNewsItem(
+        title: 'NVIDIA presentó su reporte trimestral (10-Q)',
+        source: 'SEC',
+        ticker: 'NVDA',
+        filingForm: '10-Q',
+      ),
+    ),
+    (t, _) => _newsAffectsChecks(t, mustSay: RegExp('trimestr', caseSensitive: false)),
+  ),
+  _Case(
+    'news-affects-press',
+    ['¿Cómo me afecta esta noticia: Nvidia anuncia nuevos chips para centros de datos?'],
+    screen: const PortyScreenContext.newsItem(
+      PortyNewsItem(
+        title: 'Nvidia anuncia nuevos chips para centros de datos',
+        source: 'Reuters',
+        ticker: 'NVDA',
+      ),
+    ),
+    (t, _) => _newsAffectsChecks(t, mustSay: RegExp('chip', caseSensitive: false)),
+  ),
   // recent_topics (fase 4): retomar lo que charlaron, sin inventarlo.
   _Case(
     'topics-resume',
@@ -2040,6 +2067,47 @@ final _beatRe = RegExp(
   r'super[óo] (lo esperado|las expectativas|el consenso)|por (encima|debajo) de lo esperado|no alcanz[óo]',
   caseSensitive: false,
 );
+
+/// Lo común de los casos news-affects-*: qué es, cuánto pesa, sin
+/// escudarse en "no tengo los detalles" ni aconsejar, y si muestra noticias
+/// las nombra en el texto.
+List<String> _newsAffectsChecks(_TurnLog t, {required RegExp mustSay}) {
+  final text = t.answerText;
+  return [
+    ..._expect(mustSay.hasMatch(text), 'no explicó qué es la noticia: $text'),
+    ..._expect(
+      RegExp(r'50\s?%|la mitad').hasMatch(text),
+      'no dijo cuánto pesa NVDA (50 %): $text',
+    ),
+    ..._expect(
+      !RegExp(r'^\W*no (tengo|cuento|puedo)', caseSensitive: false).hasMatch(text),
+      'arrancó diciendo que no tiene información: $text',
+    ),
+    ..._expect(
+      !RegExp(r'indirect', caseSensitive: false).hasMatch(text),
+      'dijo que la exposición es indirecta (la tiene directo): $text',
+    ),
+    ..._expect(
+      !t.text.contains('QaTipBanner') ||
+          !RegExp(r'no tengo|no cuento', caseSensitive: false).hasMatch(
+            RegExp(r'"message":"([^"]*)"').firstMatch(t.text)?.group(1) ?? '',
+          ),
+      'puso en un banner que no tiene el contenido: ${t.text}',
+    ),
+    ..._expect(
+      !RegExp(r'te (recomiendo|conviene|sugiero) (comprar|vender|mantener)',
+              caseSensitive: false)
+          .hasMatch(text),
+      'aconsejó comprar o vender: $text',
+    ),
+    ..._expect(
+      !t.components.any((c) => c.startsWith('QaNews')) ||
+          RegExp(r'nota|noticia|según|informa|publicó', caseSensitive: false)
+              .hasMatch(text),
+      'mostró noticias sin mencionarlas: ${t.components} / $text',
+    ),
+  ];
+}
 
 final _newsV2Cases = <_Case>[
   // Earnings con datos (solo hay con news_provider v2): que el show que
