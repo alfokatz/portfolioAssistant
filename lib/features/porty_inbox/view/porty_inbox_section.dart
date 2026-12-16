@@ -28,8 +28,16 @@ import 'package:portfolio_assistant/features/assistant/view/porty_chat_sheet.dar
 /// y las alertas, en la Home y sin que el usuario pregunte. Cada fila abre el
 /// chat con su pregunta (y su pantalla como contexto); deslizarla la oculta
 /// una semana. Sin nada para marcar, no ocupa lugar.
+///
+/// Con "Hoy en tu cartera" en pantalla, las filas van adentro de esa tarjeta
+/// ([PortyInboxEmbedded], un solo bloque de Porty en la Home) y esta sección
+/// queda con [standalone] en false: sigue montada para cargar lo que la
+/// bandeja necesita, pero no ocupa lugar.
 class PortyInboxSection extends ConsumerStatefulWidget {
-  const PortyInboxSection({super.key});
+  const PortyInboxSection({super.key, this.standalone = true});
+
+  /// False mientras las filas se muestran dentro de "Hoy en tu cartera".
+  final bool standalone;
 
   @override
   ConsumerState<PortyInboxSection> createState() => _PortyInboxSectionState();
@@ -72,76 +80,17 @@ class _PortyInboxSectionState extends ConsumerState<PortyInboxSection> {
     });
   }
 
-  void _open(PortyInsight insight) {
-    PortyHapticsService.maybeOf(context)?.selectionTap();
-    PortyChatSheet.show(
-      context,
-      question: PortyInsightCopy.question(insight),
-      screen: insight.screen,
-    );
-  }
-
-  Future<void> _dismissMessage(PortyMessage message) async {
-    try {
-      await ref.read(portyMessagesProvider.notifier).dismiss(message.id);
-    } catch (_) {
-      // Vuelve a la lista sola; sin red, que lo intente de nuevo.
-    }
-  }
-
-  Widget _divider(CustomColors colors) => Divider(
-    height: 1,
-    thickness: 1,
-    indent: AppDimens.sp16 + _iconBox + AppDimens.sp12,
-    endIndent: AppDimens.sp16,
-    color: colors.border,
-  );
-
-  Widget _hideBackground(
-    BuildContext context,
-    CustomColors colors, {
-    String labelKey = 'porty_inbox_hide',
-  }) =>
-      Container(
-        color: colors.inset,
-        alignment: Alignment.centerRight,
-        padding: const EdgeInsets.symmetric(horizontal: AppDimens.sp20),
-        child: Text(
-          labelKey.tr(),
-          style: Theme.of(
-            context,
-          ).textTheme.labelLarge?.copyWith(color: colors.textSecondary),
-        ),
-      );
-
-  void _openMessage(PortyMessage message) {
-    PortyHapticsService.maybeOf(context)?.selectionTap();
-    context.pushNamed(
-      PortyMessageRouter.routeName,
-      pathParameters: PortyMessageRouter.params(message.id),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
-    // Lo que Porty te dejó va antes que lo que calcula la app; entre las
-    // dos cosas, como mucho PortyInsightsBuilder.max.
-    final messages = ref
-        .watch(portyUnreadMessagesProvider)
-        .take(PortyInsightsBuilder.max)
-        .toList();
-    final insights = ref
-        .watch(portyInsightsProvider)
-        .take(PortyInsightsBuilder.max - messages.length)
-        .toList();
-    final total = messages.length + insights.length;
-    if (total == 0) return const SizedBox.shrink();
+    if (!widget.standalone) return const SizedBox.shrink();
+    final items = _InboxItems.of(ref);
+    if (items.total == 0) return const SizedBox.shrink();
     final colors = context.customColors;
     final mood =
-        insights.any((i) => i.tone == PortyInsightTone.attention)
+        items.insights.any((i) => i.tone == PortyInsightTone.attention)
             ? PortyAvatarState.concerned
-            : messages.isEmpty &&
-                insights.every((i) => i.tone == PortyInsightTone.good)
+            : items.messages.isEmpty &&
+                items.insights.every((i) => i.tone == PortyInsightTone.good)
             ? PortyAvatarState.answered
             : PortyAvatarState.idle;
 
@@ -157,13 +106,13 @@ class _PortyInboxSectionState extends ConsumerState<PortyInboxSection> {
         children: [
           PortySays(
             message: Text(
-              total == 1
+              items.total == 1
                   ? 'porty_inbox_title_one'.tr()
                   : 'porty_inbox_title_many'.tr(
-                    namedArgs: {'count': '$total'},
+                    namedArgs: {'count': '${items.total}'},
                   ),
             ),
-            messageKey: total,
+            messageKey: items.total,
             mood: mood,
           ),
           const SizedBox(height: AppDimens.sp16),
@@ -174,46 +123,7 @@ class _PortyInboxSectionState extends ConsumerState<PortyInboxSection> {
               border: Border.all(color: colors.border),
             ),
             clipBehavior: Clip.antiAlias,
-            child: Column(
-              children: [
-                for (final (i, message) in messages.indexed) ...[
-                  if (i > 0) _divider(colors),
-                  Dismissible(
-                    key: ValueKey('message:${message.id}'),
-                    direction: DismissDirection.endToStart,
-                    onDismissed: (_) => _dismissMessage(message),
-                    background: _hideBackground(
-                      context,
-                      colors,
-                      labelKey: 'porty_inbox_message_hide',
-                    ),
-                    child: _InboxRow(
-                      icon: Icons.mail_outline_rounded,
-                      iconColor: colors.accentWarm,
-                      title: message.title,
-                      detail: message.body,
-                      onTap: () => _openMessage(message),
-                    ),
-                  ),
-                ],
-                for (final (i, insight) in insights.indexed) ...[
-                  if (i > 0 || messages.isNotEmpty) _divider(colors),
-                  Dismissible(
-                    key: ValueKey(insight.id),
-                    direction: DismissDirection.endToStart,
-                    onDismissed:
-                        (_) => ref
-                            .read(portyInboxHiddenProvider.notifier)
-                            .hide(insight.id),
-                    background: _hideBackground(context, colors),
-                    child: _InsightRow(
-                      insight: insight,
-                      onTap: () => _open(insight),
-                    ),
-                  ),
-                ],
-              ],
-            ),
+            child: _InboxRows(items: items, palette: _RowPalette.card(colors)),
           ),
         ],
       ),
@@ -221,12 +131,225 @@ class _PortyInboxSectionState extends ConsumerState<PortyInboxSection> {
   }
 }
 
+/// Las filas de la bandeja al pie de "Hoy en tu cartera" (superficie
+/// `inverse`), con su título en una línea: Porty ya está arriba en la
+/// tarjeta. Sin nada para marcar, no ocupa lugar.
+class PortyInboxEmbedded extends ConsumerWidget {
+  const PortyInboxEmbedded({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final items = _InboxItems.of(ref);
+    if (items.total == 0) return const SizedBox.shrink();
+    final colors = context.customColors;
+    final tt = Theme.of(context).textTheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: AppDimens.sp8),
+        Divider(height: 1, thickness: 1, color: colors.inverseLine),
+        const SizedBox(height: AppDimens.sp16),
+        Semantics(
+          header: true,
+          child: Text(
+            items.total == 1
+                ? 'porty_inbox_also_one'.tr()
+                : 'porty_inbox_also_many'.tr(
+                  namedArgs: {'count': '${items.total}'},
+                ),
+            style: tt.labelMedium?.copyWith(
+              color: colors.onInverseMuted,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+        const SizedBox(height: AppDimens.sp4),
+        _InboxRows(items: items, palette: _RowPalette.inverse(colors)),
+      ],
+    );
+  }
+}
+
+/// Lo que muestra la bandeja: primero lo que Porty te dejó y después lo que
+/// calcula la app; entre las dos cosas, como mucho PortyInsightsBuilder.max.
+class _InboxItems {
+  const _InboxItems(this.messages, this.insights);
+
+  final List<PortyMessage> messages;
+  final List<PortyInsight> insights;
+
+  int get total => messages.length + insights.length;
+
+  static _InboxItems of(WidgetRef ref) {
+    final messages =
+        ref
+            .watch(portyUnreadMessagesProvider)
+            .take(PortyInsightsBuilder.max)
+            .toList();
+    final insights =
+        ref
+            .watch(portyInsightsProvider)
+            .take(PortyInsightsBuilder.max - messages.length)
+            .toList();
+    return _InboxItems(messages, insights);
+  }
+}
+
+/// Los colores de las filas según dónde van: la card de la sección o la
+/// superficie oscura de "Hoy en tu cartera".
+class _RowPalette {
+  const _RowPalette({
+    required this.title,
+    required this.detail,
+    required this.iconFill,
+    required this.neutralIcon,
+    required this.divider,
+    required this.swipeFill,
+    required this.horizontalPadding,
+  });
+
+  factory _RowPalette.card(CustomColors c) => _RowPalette(
+    title: c.textPrimary,
+    detail: c.textSecondary,
+    iconFill: c.chip,
+    neutralIcon: c.onChip,
+    divider: c.border,
+    swipeFill: c.inset,
+    horizontalPadding: AppDimens.sp16,
+  );
+
+  /// Dentro de la tarjeta ya hay margen: las filas van al ras de su texto.
+  factory _RowPalette.inverse(CustomColors c) => _RowPalette(
+    title: c.onInverse,
+    detail: c.onInverseMuted,
+    iconFill: c.inverseLine,
+    neutralIcon: c.onInverseMuted,
+    divider: c.inverseLine,
+    swipeFill: c.inverseLine,
+    horizontalPadding: 0,
+  );
+
+  final Color title;
+  final Color detail;
+  final Color iconFill;
+  final Color neutralIcon;
+  final Color divider;
+  final Color swipeFill;
+  final double horizontalPadding;
+}
+
+class _InboxRows extends ConsumerWidget {
+  const _InboxRows({required this.items, required this.palette});
+
+  final _InboxItems items;
+  final _RowPalette palette;
+
+  void _open(BuildContext context, PortyInsight insight) {
+    PortyHapticsService.maybeOf(context)?.selectionTap();
+    PortyChatSheet.show(
+      context,
+      question: PortyInsightCopy.question(insight),
+      screen: insight.screen,
+    );
+  }
+
+  void _openMessage(BuildContext context, PortyMessage message) {
+    PortyHapticsService.maybeOf(context)?.selectionTap();
+    context.pushNamed(
+      PortyMessageRouter.routeName,
+      pathParameters: PortyMessageRouter.params(message.id),
+    );
+  }
+
+  Future<void> _dismissMessage(WidgetRef ref, PortyMessage message) async {
+    try {
+      await ref.read(portyMessagesProvider.notifier).dismiss(message.id);
+    } catch (_) {
+      // Vuelve a la lista sola; sin red, que lo intente de nuevo.
+    }
+  }
+
+  Widget _divider() => Divider(
+    height: 1,
+    thickness: 1,
+    indent: palette.horizontalPadding + _iconBox + AppDimens.sp12,
+    endIndent: palette.horizontalPadding,
+    color: palette.divider,
+  );
+
+  Widget _hideBackground(
+    BuildContext context, {
+    String labelKey = 'porty_inbox_hide',
+  }) => Container(
+    color: palette.swipeFill,
+    alignment: Alignment.centerRight,
+    padding: const EdgeInsets.symmetric(horizontal: AppDimens.sp20),
+    child: Text(
+      labelKey.tr(),
+      style: Theme.of(
+        context,
+      ).textTheme.labelLarge?.copyWith(color: palette.detail),
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final colors = context.customColors;
+    return Column(
+      children: [
+        for (final (i, message) in items.messages.indexed) ...[
+          if (i > 0) _divider(),
+          Dismissible(
+            key: ValueKey('message:${message.id}'),
+            direction: DismissDirection.endToStart,
+            onDismissed: (_) => _dismissMessage(ref, message),
+            background: _hideBackground(
+              context,
+              labelKey: 'porty_inbox_message_hide',
+            ),
+            child: _InboxRow(
+              icon: Icons.mail_outline_rounded,
+              iconColor: colors.accentWarm,
+              title: message.title,
+              detail: message.body,
+              palette: palette,
+              onTap: () => _openMessage(context, message),
+            ),
+          ),
+        ],
+        for (final (i, insight) in items.insights.indexed) ...[
+          if (i > 0 || items.messages.isNotEmpty) _divider(),
+          Dismissible(
+            key: ValueKey(insight.id),
+            direction: DismissDirection.endToStart,
+            onDismissed:
+                (_) => ref
+                    .read(portyInboxHiddenProvider.notifier)
+                    .hide(insight.id),
+            background: _hideBackground(context),
+            child: _InsightRow(
+              insight: insight,
+              palette: palette,
+              onTap: () => _open(context, insight),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
 const _iconBox = 32.0;
 
 class _InsightRow extends StatelessWidget {
-  const _InsightRow({required this.insight, required this.onTap});
+  const _InsightRow({
+    required this.insight,
+    required this.palette,
+    required this.onTap,
+  });
 
   final PortyInsight insight;
+  final _RowPalette palette;
   final VoidCallback onTap;
 
   static IconData iconOf(PortyInsightKind kind) => switch (kind) {
@@ -248,13 +371,14 @@ class _InsightRow extends StatelessWidget {
     final iconColor = switch (insight.tone) {
       PortyInsightTone.attention => colors.accentWarm,
       PortyInsightTone.good => colors.profit,
-      PortyInsightTone.neutral => colors.onChip,
+      PortyInsightTone.neutral => palette.neutralIcon,
     };
     return _InboxRow(
       icon: iconOf(insight.kind),
       iconColor: iconColor,
       title: PortyInsightCopy.title(insight),
       detail: PortyInsightCopy.detail(insight),
+      palette: palette,
       onTap: onTap,
     );
   }
@@ -267,6 +391,7 @@ class _InboxRow extends StatelessWidget {
     required this.iconColor,
     required this.title,
     required this.detail,
+    required this.palette,
     required this.onTap,
   });
 
@@ -274,11 +399,11 @@ class _InboxRow extends StatelessWidget {
   final Color iconColor;
   final String title;
   final String detail;
+  final _RowPalette palette;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.customColors;
     final tt = Theme.of(context).textTheme;
     return Semantics(
       button: true,
@@ -291,8 +416,8 @@ class _InboxRow extends StatelessWidget {
               minHeight: AppDimens.touchTarget + AppDimens.sp12,
             ),
             child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppDimens.sp16,
+              padding: EdgeInsets.symmetric(
+                horizontal: palette.horizontalPadding,
                 vertical: AppDimens.sp12,
               ),
               child: Row(
@@ -301,14 +426,10 @@ class _InboxRow extends StatelessWidget {
                     width: _iconBox,
                     height: _iconBox,
                     decoration: BoxDecoration(
-                      color: colors.chip,
+                      color: palette.iconFill,
                       shape: BoxShape.circle,
                     ),
-                    child: Icon(
-                      icon,
-                      size: AppDimens.iconSm,
-                      color: iconColor,
-                    ),
+                    child: Icon(icon, size: AppDimens.iconSm, color: iconColor),
                   ),
                   const SizedBox(width: AppDimens.sp12),
                   Expanded(
@@ -320,7 +441,7 @@ class _InboxRow extends StatelessWidget {
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: tt.bodyMedium?.copyWith(
-                            color: colors.textPrimary,
+                            color: palette.title,
                             fontWeight: FontWeight.w600,
                             height: 1.35,
                             fontFeatures: const [FontFeature.tabularFigures()],
@@ -332,7 +453,7 @@ class _InboxRow extends StatelessWidget {
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: tt.bodySmall?.copyWith(
-                            color: colors.textSecondary,
+                            color: palette.detail,
                             height: 1.4,
                             fontFeatures: const [FontFeature.tabularFigures()],
                           ),
@@ -345,7 +466,7 @@ class _InboxRow extends StatelessWidget {
                     child: Icon(
                       Icons.north_east_rounded,
                       size: AppDimens.iconSm,
-                      color: colors.textSecondary,
+                      color: palette.detail,
                     ),
                   ),
                 ],

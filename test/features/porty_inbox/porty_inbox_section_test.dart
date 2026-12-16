@@ -54,6 +54,7 @@ void main() {
     WidgetTester tester,
     List<PortyInsight> insights, {
     Brightness brightness = Brightness.light,
+    Widget child = const PortyInboxSection(),
   }) async {
     tester.view.physicalSize = const Size(375, 667) * 2;
     tester.view.devicePixelRatio = 2;
@@ -83,9 +84,7 @@ void main() {
         container: container,
         child: MaterialApp(
           theme: theme,
-          home: const Scaffold(
-            body: SingleChildScrollView(child: PortyInboxSection()),
-          ),
+          home: Scaffold(body: SingleChildScrollView(child: child)),
         ),
       ),
     );
@@ -103,7 +102,10 @@ void main() {
     for (final brightness in Brightness.values) {
       testWidgets('with insights: what Porty says and one row each '
           '(${brightness.name}, iPhone SE)', (tester) async {
-        await pump(tester, const [_goal, _concentration], brightness: brightness);
+        await pump(tester, const [
+          _goal,
+          _concentration,
+        ], brightness: brightness);
         expect(find.text('porty_inbox_title_many'), findsOneWidget);
         expect(find.text('porty_inbox_goal_behind_title'), findsOneWidget);
         expect(find.text('porty_inbox_concentration_title'), findsOneWidget);
@@ -125,10 +127,57 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('porty_inbox_concentration_title'), findsNothing);
       expect(find.text('porty_inbox_title_one'), findsOneWidget);
-      expect(
-        container.read(portyInboxHiddenProvider.notifier).activeIds,
-        {'concentration:NVDA'},
+      expect(container.read(portyInboxHiddenProvider.notifier).activeIds, {
+        'concentration:NVDA',
+      });
+    });
+
+    testWidgets('with the today card on screen it takes no space', (
+      tester,
+    ) async {
+      await pump(tester, const [
+        _goal,
+      ], child: const PortyInboxSection(standalone: false));
+      expect(find.text('porty_inbox_goal_behind_title'), findsNothing);
+      expect(tester.getSize(find.byType(PortyInboxSection)).height, 0);
+    });
+  });
+
+  group('PortyInboxEmbedded (al pie de "Hoy en tu cartera")', () {
+    testWidgets('with nothing to mark it takes no space', (tester) async {
+      await pump(tester, const [], child: const PortyInboxEmbedded());
+      expect(tester.getSize(find.byType(PortyInboxEmbedded)).height, 0);
+    });
+
+    for (final brightness in Brightness.values) {
+      testWidgets('one line of title and one row each, without its own '
+          'Porty (${brightness.name}, iPhone SE)', (tester) async {
+        await pump(
+          tester,
+          const [_goal, _concentration],
+          brightness: brightness,
+          child: const PortyInboxEmbedded(),
+        );
+        expect(find.text('porty_inbox_also_many'), findsOneWidget);
+        expect(find.text('porty_inbox_goal_behind_title'), findsOneWidget);
+        expect(find.text('porty_inbox_concentration_title'), findsOneWidget);
+        expect(find.byType(PortySays), findsNothing);
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    testWidgets('swiping a row hides it here too', (tester) async {
+      await pump(tester, const [
+        _goal,
+        _concentration,
+      ], child: const PortyInboxEmbedded());
+      await tester.drag(
+        find.text('porty_inbox_concentration_title'),
+        const Offset(-500, 0),
       );
+      await tester.pumpAndSettle();
+      expect(find.text('porty_inbox_concentration_title'), findsNothing);
+      expect(find.text('porty_inbox_also_one'), findsOneWidget);
     });
   });
 }

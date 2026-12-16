@@ -63,8 +63,9 @@ class TodayMover {
 /// la cartera, y todo lo que queda del brief del día (2026-12-15: la pantalla
 /// del brief se pisaba con el informe semanal). Porty dice cuánto se movió la
 /// cartera y abajo van las 3 posiciones que más pesaron, con logo, % y la
-/// línea de por qué; tocar una abre "¿Cómo me afecta?" con su nota. Cierra
-/// con "Ver todas las noticias" si la pestaña Noticias está disponible.
+/// línea de por qué; tocar una abre "¿Cómo me afecta?" con su nota. Sigue
+/// "Ver todas las noticias" si la pestaña Noticias está disponible y, al pie,
+/// [footer] (en la Home, "También te marco N cosas").
 ///
 /// Cuándo aparece (decisión de producto, simple y coherente con el brief):
 /// - Con el interruptor `daily_brief` apagado, sin cartera, en fin de semana,
@@ -81,7 +82,13 @@ class DailyBriefTodayCard extends ConsumerStatefulWidget {
     super.key,
     required this.history,
     required this.lots,
+    this.footer,
   });
+
+  /// Lo que va al pie de la tarjeta, debajo de las noticias (en la Home, lo
+  /// que Porty marca hoy: un solo bloque de Porty). Se encarga de su propio
+  /// divisor y, sin nada para mostrar, no ocupa lugar.
+  final Widget? footer;
 
   /// El historial de la Home (`HomeState.history`): de ahí sale el número.
   final List<PortfolioHistoryPoint> history;
@@ -168,11 +175,12 @@ class _DailyBriefTodayCardState extends ConsumerState<DailyBriefTodayCard> {
               reduceMotion ? Duration.zero : const Duration(milliseconds: 220),
           child: KeyedSubtree(
             key: ValueKey(brief == null ? 'loading' : 'ready-${brief.day}'),
-            child:
-                brief == null
-                    ? const _TodayShell(child: _Preparing())
-                    : _TodayShell(
-                      child: _Ready(
+            child: _TodayShell(
+              footer: widget.footer,
+              child:
+                  brief == null
+                      ? const _Preparing()
+                      : _Ready(
                         brief: brief,
                         onAsk: _ask,
                         onSeeNews:
@@ -180,7 +188,7 @@ class _DailyBriefTodayCardState extends ConsumerState<DailyBriefTodayCard> {
                                 ? _seeNews
                                 : null,
                       ),
-                    ),
+            ),
           ),
         ),
       ),
@@ -191,8 +199,9 @@ class _DailyBriefTodayCardState extends ConsumerState<DailyBriefTodayCard> {
 /// La superficie oscura de la tarjeta (token `inverse`: tinta en claro, un
 /// escalón sobre la card en oscuro). Plana, sin sombra.
 class _TodayShell extends StatelessWidget {
-  const _TodayShell({required this.child});
+  const _TodayShell({required this.child, this.footer});
   final Widget child;
+  final Widget? footer;
 
   @override
   Widget build(BuildContext context) {
@@ -205,7 +214,13 @@ class _TodayShell extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppDimens.radiusXl),
         border: Border.all(color: colors.inverseLine),
       ),
-      child: child,
+      child:
+          footer == null
+              ? child
+              : Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [child, footer!],
+              ),
     );
   }
 }

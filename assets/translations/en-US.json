@@ -1447,6 +1447,8 @@
   "porty_ask_position_week": "How is {ticker} doing this week?",
   "porty_inbox_title_one": "One thing caught my eye today",
   "porty_inbox_title_many": "{count} things caught my eye today",
+  "porty_inbox_also_one": "One more thing caught my eye",
+  "porty_inbox_also_many": "{count} more things caught my eye",
   "porty_inbox_hide": "Hide for a week",
   "porty_inbox_drift_title": "Your portfolio drifted from your plan",
   "porty_inbox_drift_detail": "{ticker} is {current} (your target: {target_pct})",

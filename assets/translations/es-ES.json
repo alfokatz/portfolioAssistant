@@ -1447,6 +1447,8 @@
   "porty_ask_position_week": "¿Cómo viene {ticker} esta semana?",
   "porty_inbox_title_one": "Hoy te marco una cosa",
   "porty_inbox_title_many": "Hoy te marco {count} cosas",
+  "porty_inbox_also_one": "También te marco una cosa",
+  "porty_inbox_also_many": "También te marco {count} cosas",
   "porty_inbox_hide": "Ocultar por una semana",
   "porty_inbox_drift_title": "Tu cartera se alejó de tu plan",
   "porty_inbox_drift_detail": "{ticker} pesa {current} (tu objetivo: {target_pct})",

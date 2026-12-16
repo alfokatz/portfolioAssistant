@@ -14,6 +14,7 @@ import 'package:portfolio_assistant/features/etoro/view/widgets/etoro_home_widge
 import 'package:portfolio_assistant/features/subscription/providers/subscription_provider.dart';
 import 'package:portfolio_assistant/features/portfolio_diagnosis/view/widgets/diagnosis_revisit_card.dart';
 import 'package:portfolio_assistant/features/daily_brief/view/daily_brief_today_card.dart';
+import 'package:portfolio_assistant/features/daily_brief/providers/daily_brief_provider.dart';
 import 'package:portfolio_assistant/features/weekly_report/view/weekly_report_card.dart';
 import 'package:portfolio_assistant/presentation/base/core/base_stateful_widget.dart';
 import 'package:portfolio_assistant/presentation/base/theme/app_dimens.dart';
@@ -152,6 +153,13 @@ class _HomeScreenState extends BaseStatefulWidget<HomeScreen> {
             ? valuations
             : valuations.take(5).toList(growable: false);
 
+    // Con "Hoy en tu cartera" en pantalla, lo que Porty marca va adentro.
+    final todayCardShown = ref.watch(
+      dailyBriefControllerProvider.select(
+        (s) => s.phase != DailyBriefPhase.hidden,
+      ),
+    );
+
     final header = HomeAppBar(
       firstName: ref.watch(homeFirstNameProvider),
       onOpenPorty: notifier.openAssistant,
@@ -223,22 +231,24 @@ class _HomeScreenState extends BaseStatefulWidget<HomeScreen> {
                   ),
                   const SizedBox(height: AppDimens.sectionGap),
                   // "Hoy en tu cartera" (detrás de `app_config.daily_brief`):
-                  // Porty, las dos notas principales y el brief. Con el
-                  // interruptor apagado, o sin brief hoy, no ocupa lugar.
-                  // Trae su propio espacio inferior.
+                  // Porty, las posiciones que más movieron la cartera y, al
+                  // pie, lo que Porty marca hoy (el desvío del plan, metas,
+                  // concentración, alertas): un solo bloque de Porty. Con el
+                  // interruptor apagado, o sin brief hoy, no ocupa lugar y lo
+                  // marcado sale solo, en su sección. Cada uno trae su
+                  // propio espacio inferior.
                   DailyBriefTodayCard(
                     history: state.history,
                     lots: [for (final lot in summary.lots) lot.position],
+                    footer: const PortyInboxEmbedded(),
                   ),
                   // Hasta que vea su primer diagnóstico: "Miré tu
                   // cartera". Trae su propio espacio inferior.
                   const DiagnosisEntryCard(),
-                  // Lo que Porty marca hoy (el desvío del plan, metas,
-                  // concentración, alertas). Trae su propio espacio
-                  // inferior; sin nada para marcar, no ocupa lugar.
-                  // "Lo que vi en tu cartera" y "Tu semana" viven en
-                  // Insights: la Home queda con lo de hoy.
-                  const PortyInboxSection(),
+                  // Siempre montada (carga metas, alertas y mensajes); solo
+                  // ocupa lugar sin la tarjeta de hoy. "Lo que vi en tu
+                  // cartera" y "Tu semana" viven en Insights.
+                  PortyInboxSection(standalone: !todayCardShown),
                   _enter(
                     1,
                     _HomeSections(
