@@ -41,6 +41,10 @@ class PortfolioHeroSection extends StatefulWidget {
   /// "Hoy" o "Último cierre", como el widget de inicio).
   final String? periodLabel;
 
+  /// El ojito al lado de "Total": oculta o muestra los montos (el estado
+  /// viene en [money]). `null`: sin ojito (skeleton).
+  final VoidCallback? onToggleAmounts;
+
   const PortfolioHeroSection({
     super.key,
     required this.summary,
@@ -52,6 +56,7 @@ class PortfolioHeroSection extends StatefulWidget {
     this.money = DisplayMoney.usd,
     this.totalLabel,
     this.periodLabel,
+    this.onToggleAmounts,
   });
 
   const PortfolioHeroSection.skeleton({
@@ -64,7 +69,8 @@ class PortfolioHeroSection extends StatefulWidget {
        onRangeSelected = _ignoreRange,
        money = DisplayMoney.usd,
        totalLabel = null,
-       periodLabel = null;
+       periodLabel = null,
+       onToggleAmounts = null;
 
   static void _ignoreRange(ChartTimeRange _) {}
 
@@ -146,14 +152,28 @@ class _PortfolioHeroSectionState extends State<PortfolioHeroSection> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                widget.totalLabel ??
-                    Text(
-                      'portfolio_total_label'.tr(),
-                      style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                        color: colors.textSecondary,
-                        letterSpacing: 0.3,
-                      ),
+                Row(
+                  children: [
+                    Flexible(
+                      child:
+                          widget.totalLabel ??
+                          Text(
+                            'portfolio_total_label'.tr(),
+                            style: Theme.of(
+                              context,
+                            ).textTheme.labelLarge?.copyWith(
+                              color: colors.textSecondary,
+                              letterSpacing: 0.3,
+                            ),
+                          ),
                     ),
+                    if (widget.onToggleAmounts != null)
+                      _AmountsEye(
+                        hidden: money.hidden,
+                        onTap: widget.onToggleAmounts!,
+                      ),
+                  ],
+                ),
                 const SizedBox(height: 4),
                 // Los valores cambian en el lugar con un crossfade corto
                 // (caché → datos nuevos, o al refrescar).
@@ -247,6 +267,42 @@ class _PortfolioHeroSectionState extends State<PortfolioHeroSection> {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// El ojito del total: tocarlo oculta (o vuelve a mostrar) los montos de
+/// tu plata en toda la app. Ojo abierto = se ven; tachado = ocultos.
+class _AmountsEye extends StatelessWidget {
+  const _AmountsEye({required this.hidden, required this.onTap});
+
+  final bool hidden;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.customColors;
+    return Semantics(
+      button: true,
+      label:
+          (hidden ? 'portfolio_show_amounts' : 'portfolio_hide_amounts').tr(),
+      excludeSemantics: true,
+      child: InkResponse(
+        key: const Key('home-amounts-eye'),
+        radius: AppDimens.touchTarget / 2,
+        onTap: () {
+          PortyHapticsService.maybeOf(context)?.selectionTap();
+          onTap();
+        },
+        child: SizedBox.square(
+          dimension: AppDimens.touchTarget,
+          child: Icon(
+            hidden ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+            size: 20,
+            color: colors.textSecondary,
+          ),
+        ),
       ),
     );
   }

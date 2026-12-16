@@ -4,6 +4,8 @@
   "home_title": "Portfolio",
   "portfolio_total": "Total value",
   "portfolio_total_label": "Total",
+  "portfolio_hide_amounts": "Hide amounts",
+  "portfolio_show_amounts": "Show amounts",
   "positions_title": "Positions",
   "positions_my": "My Positions",
   "home_positions_count": "{count} positions",

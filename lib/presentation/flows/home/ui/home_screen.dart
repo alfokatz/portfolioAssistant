@@ -211,6 +211,9 @@ class _HomeScreenState extends BaseStatefulWidget<HomeScreen> {
                       // lo dice y abre el desglose.
                       money: ref.watch(displayMoneyProvider),
                       totalLabel: const DisplayTotalLabel(),
+                      onToggleAmounts:
+                          () =>
+                              ref.read(amountsHiddenProvider.notifier).toggle(),
                       periodLabel:
                           isDay && dayMove != null
                               ? (dayMove.period == DayMovePeriod.today

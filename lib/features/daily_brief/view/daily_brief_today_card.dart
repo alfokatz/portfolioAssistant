@@ -12,6 +12,8 @@ import 'package:portfolio_assistant/features/daily_brief/domain/daily_brief_bund
 import 'package:portfolio_assistant/features/daily_brief/domain/daily_brief_numbers.dart';
 import 'package:portfolio_assistant/features/daily_brief/providers/daily_brief_provider.dart';
 import 'package:portfolio_assistant/features/daily_brief/view/daily_brief_format.dart';
+import 'package:portfolio_assistant/features/display_currency/domain/display_money.dart';
+import 'package:portfolio_assistant/features/display_currency/view/display_money_scope.dart';
 import 'package:portfolio_assistant/features/news_feed/nav/news_feed_router.dart';
 import 'package:portfolio_assistant/features/news_feed/view/news_actions.dart';
 import 'package:portfolio_assistant/presentation/base/theme/app_dimens.dart';
@@ -41,9 +43,12 @@ class TodayMover {
     return [
       for (final m in movers.take(max))
         () {
-          final why = brief.why
-              .where((l) => l.ticker.toUpperCase() == m.ticker.toUpperCase())
-              .firstOrNull;
+          final why =
+              brief.why
+                  .where(
+                    (l) => l.ticker.toUpperCase() == m.ticker.toUpperCase(),
+                  )
+                  .firstOrNull;
           return TodayMover(
             mover: m,
             line: why?.text.trim().isEmpty ?? true ? null : why!.text.trim(),
@@ -264,7 +269,7 @@ class _Ready extends StatelessWidget {
         .tr(
           namedArgs: {
             'pct': DailyBriefFormat.weight(pct.abs()),
-            'abs': AppNumberFormat.money(brief.numbers.abs.abs()),
+            'abs': _amount(context, brief.numbers.abs.abs()),
           },
         );
     final bold = const TextStyle(
@@ -381,7 +386,7 @@ class _MoverRow extends StatelessWidget {
                 : 'today_card_mover_subtracted')
             .tr(
               namedArgs: {
-                'abs': AppNumberFormat.money(m.contributionAbs.abs()),
+                'abs': _amount(context, m.contributionAbs.abs()),
                 'weight': DailyBriefFormat.weight(m.weightPct),
               },
             );
@@ -456,3 +461,10 @@ class _MoverRow extends StatelessWidget {
     );
   }
 }
+
+/// Un monto de tu plata en la tarjeta: oculto si el usuario tocó el ojito
+/// del total (ver `amountsHiddenProvider`).
+String _amount(BuildContext context, double usd) =>
+    DisplayMoneyScope.of(context).hidden
+        ? DisplayMoney.masked
+        : AppNumberFormat.money(usd);
