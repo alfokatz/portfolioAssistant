@@ -34,7 +34,6 @@ import 'package:portfolio_assistant/presentation/flows/home/ui/widgets/home_skel
 import 'package:portfolio_assistant/presentation/flows/home/ui/widgets/pnl_distribution_card.dart';
 import 'package:portfolio_assistant/domain/utils/portfolio_day_move.dart';
 import 'package:portfolio_assistant/presentation/flows/home/ui/widgets/portfolio_hero_section.dart';
-import 'package:portfolio_assistant/presentation/flows/home/ui/widgets/portfolio_qa_entry_card.dart';
 import 'package:portfolio_assistant/presentation/flows/home/ui/widgets/positions_section.dart';
 import 'package:portfolio_assistant/presentation/flows/home/utils/home_chart_utils.dart';
 import 'package:portfolio_assistant/presentation/shared/loading/loader_timing.dart';
@@ -234,24 +233,14 @@ class _HomeScreenState extends BaseStatefulWidget<HomeScreen> {
                   // Hasta que vea su primer diagnóstico: "Miré tu
                   // cartera". Trae su propio espacio inferior.
                   const DiagnosisEntryCard(),
-                  // Después de verlo: "Lo que vi en tu cartera", para volver
-                  // a los hallazgos (con los números de hoy). Ocupa el mismo
-                  // lugar que la entrada de arriba; nunca están las dos.
-                  const DiagnosisRevisitCard(),
                   // Lo que Porty marca hoy (el desvío del plan, metas,
                   // concentración, alertas). Trae su propio espacio
                   // inferior; sin nada para marcar, no ocupa lugar.
+                  // "Lo que vi en tu cartera" y "Tu semana" viven en
+                  // Insights: la Home queda con lo de hoy.
                   const PortyInboxSection(),
-                  // Informe semanal de Porty (se oculta solo sin
-                  // posiciones). Trae su propio espacio inferior.
                   _enter(
                     1,
-                    WeeklyReportCard(
-                      lots: [for (final lot in summary.lots) lot.position],
-                    ),
-                  ),
-                  _enter(
-                    2,
                     _HomeSections(
                       assets:
                           (_) =>
@@ -301,13 +290,19 @@ class _HomeScreenState extends BaseStatefulWidget<HomeScreen> {
                           (_) => Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              PortfolioQaEntryCard(
-                                onOpen: notifier.openAssistant,
-                                onAsk:
-                                    (question) => notifier.openAssistant(
-                                      initialQuestion: question,
-                                    ),
-                                suggestions: _portySuggestions(valuations),
+                              // El análisis, arriba de Insights: el
+                              // informe semanal (se oculta solo sin
+                              // posiciones) y, después del primer
+                              // diagnóstico, "Lo que vi en tu cartera".
+                              // Cada uno trae su propio espacio inferior.
+                              WeeklyReportCard(
+                                lots: [
+                                  for (final lot in summary.lots) lot.position,
+                                ],
+                                bottomSpacing: AppDimens.sp16,
+                              ),
+                              const DiagnosisRevisitCard(
+                                bottomSpacing: AppDimens.sp16,
                               ),
                               if (isBenchmarkAllowed)
                                 BenchmarkComparisonCard(
@@ -392,21 +387,4 @@ class _HomeSectionsState extends State<_HomeSections> {
       ],
     );
   }
-}
-
-/// Preguntas listas para Porty en Insights. La del ticker sale de la
-/// posición más grande de la cartera (dato real, nunca una lista fija).
-List<String> _portySuggestions(List<PositionValuation> valuations) {
-  final biggest =
-      valuations.isEmpty
-          ? null
-          : valuations.reduce((a, b) => a.marketValue >= b.marketValue ? a : b);
-  return [
-    'home_porty_suggestion_week'.tr(),
-    if (biggest != null)
-      'home_porty_suggestion_ticker'.tr(
-        namedArgs: {'ticker': biggest.position.ticker},
-      ),
-    'home_porty_suggestion_concentration'.tr(),
-  ];
 }

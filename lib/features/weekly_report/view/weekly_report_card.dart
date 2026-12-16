@@ -14,17 +14,25 @@ import 'package:portfolio_assistant/presentation/base/theme/theme_extension.dart
 import 'package:portfolio_assistant/presentation/shared/widgets/motion_aware_size.dart';
 import 'package:portfolio_assistant/presentation/shared/widgets/skeleton_text.dart';
 
-/// "Tu semana" en la Home, entre el hero y las pestañas: la frase de Porty y
+/// "Tu semana", arriba de la pestaña Insights de la Home: la frase de Porty y
 /// una sola métrica (la variación de la semana, dicho así: "esta semana").
 /// Lleva a la pantalla del informe.
 ///
 /// Mientras se calcula (o Porty escribe) muestra la misma estructura con el
 /// texto en skeleton, del alto final: al llegar los datos no se mueve nada.
 class WeeklyReportCard extends ConsumerStatefulWidget {
-  const WeeklyReportCard({super.key, required this.lots});
+  const WeeklyReportCard({
+    super.key,
+    required this.lots,
+    this.bottomSpacing = AppDimens.sectionGap,
+  });
 
   /// Las compras de la cartera (de `PortfolioSummary.lots`).
   final List<Position> lots;
+
+  /// Espacio debajo de la tarjeta (en Insights, el mismo que el resto de
+  /// sus tarjetas).
+  final double bottomSpacing;
 
   static const switchDuration = Duration(milliseconds: 220);
 
@@ -108,11 +116,11 @@ class _WeeklyReportCardState extends ConsumerState<WeeklyReportCard> {
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(
+      padding: EdgeInsets.fromLTRB(
         AppDimens.pageHorizontal,
         0,
         AppDimens.pageHorizontal,
-        AppDimens.sectionGap,
+        widget.bottomSpacing,
       ),
       child: MotionAwareSize(
         duration: WeeklyReportCard.switchDuration,
