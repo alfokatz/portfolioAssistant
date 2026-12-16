@@ -248,7 +248,7 @@ void main() {
           subscriptionProvider.overrideWith((ref) => _Subscription()),
           portyAgentRepositoryProvider.overrideWithValue(fake),
           portyFollowupsEnabledProvider.overrideWith((ref) async => true),
-          portyInsightsProvider.overrideWith((ref) => insights),
+          portyAllInsightsProvider.overrideWith((ref) => insights),
         ],
       );
       addTearDown(container.dispose);

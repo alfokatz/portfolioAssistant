@@ -1,5 +1,6 @@
-// Screenshots de la Home más limpia: arriba, el total y "Hoy en tu cartera"
-// con lo que Porty marca al pie; en Insights, "Tu semana" y "Lo que vi en tu
+// Screenshots de la Home más limpia: arriba, el total, "Hoy en tu cartera"
+// con lo urgente que Porty marca al pie y "Tu semana" sin leer; en Insights,
+// "Tu semana" ya leída, lo que se repite día tras día y "Lo que vi en tu
 // cartera". Claro y oscuro, iPhone SE y Pro, fuentes y textos reales. No
 // corre en la suite normal (escribe PNGs):
 //
@@ -146,6 +147,22 @@ const _insights = [
     goalLabel: 'Viaje a Japón',
     numbers: {'required': 412, 'planned': 300},
   ),
+  PortyInsight(
+    kind: PortyInsightKind.alertNear,
+    subject: 'a1',
+    tone: PortyInsightTone.neutral,
+    score: 60,
+    ticker: 'NVDA',
+    numbers: {'price': 178.4, 'target': 180, 'distance': 0.9},
+  ),
+  PortyInsight(
+    kind: PortyInsightKind.deepLoss,
+    subject: 'META',
+    tone: PortyInsightTone.attention,
+    score: 55,
+    ticker: 'META',
+    numbers: {'pnl': -24, 'weight': 7.5},
+  ),
 ];
 
 final Map<String, WeeklyReport> _samples = {
@@ -196,6 +213,7 @@ Widget _page(bool insights) {
           lots: lots,
           footer: const PortyInboxEmbedded(),
         ),
+        WeeklyReportCard(lots: lots),
         HomeSectionTabs(selected: HomeSection.assets, onSelected: (_) {}),
         const SizedBox(height: 200),
       ],
@@ -207,6 +225,10 @@ Widget _page(bool insights) {
       HomeSectionTabs(selected: HomeSection.insights, onSelected: (_) {}),
       const SizedBox(height: AppDimens.sp16),
       WeeklyReportCard(lots: lots, bottomSpacing: AppDimens.sp16),
+      const PortyInboxSection(
+        scope: PortyInboxScope.standing,
+        bottomSpacing: AppDimens.sp16,
+      ),
       const DiagnosisRevisitCard(bottomSpacing: AppDimens.sp16),
       const SizedBox(height: 400),
     ],
@@ -228,11 +250,11 @@ Widget _app(Brightness brightness, bool insights, SharedPreferences sp) {
       sharedPreferencesProvider.overrideWithValue(sp),
       dailyBriefControllerProvider.overrideWith((ref) => _brief()),
       newsFeedAvailableProvider.overrideWithValue(true),
-      portyInsightsProvider.overrideWithValue(_insights),
+      portyAllInsightsProvider.overrideWithValue(_insights),
       portyUnreadMessagesProvider.overrideWithValue(const <PortyMessage>[]),
       weeklyReportControllerProvider.overrideWith(
         (ref) => weekly.FixedWeeklyReportController(
-          weekly.ready(_samples['good_week']!, seen: true),
+          weekly.ready(_samples['good_week']!, seen: insights),
         ),
       ),
       weeklyReportBenchmarkAllowedProvider.overrideWithValue(true),
@@ -286,7 +308,7 @@ void main() {
         final id =
             'home_${insights ? 'insights' : 'top'}_${device}_${brightness.name}';
         testWidgets(id, (tester) async {
-          tester.view.physicalSize = Size(size.width, 1150) * dpr;
+          tester.view.physicalSize = Size(size.width, 1250) * dpr;
           tester.view.devicePixelRatio = dpr;
           tester.view.padding = FakeViewPadding(top: 47 * dpr);
           tester.view.viewPadding = FakeViewPadding(top: 47 * dpr);

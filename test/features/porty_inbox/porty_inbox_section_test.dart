@@ -37,6 +37,15 @@ const _concentration = PortyInsight(
   numbers: {'weight': 45},
 );
 
+const _alert = PortyInsight(
+  kind: PortyInsightKind.alertNear,
+  subject: 'a1',
+  tone: PortyInsightTone.neutral,
+  score: 60,
+  ticker: 'NVDA',
+  numbers: {'price': 178.4, 'target': 180, 'distance': 0.9},
+);
+
 const _goal = PortyInsight(
   kind: PortyInsightKind.goalBehind,
   subject: 'g1',
@@ -69,7 +78,7 @@ void main() {
     final container = ProviderContainer(
       overrides: [
         subscriptionProvider.overrideWith((ref) => _Subscription()),
-        portyInsightsProvider.overrideWith((ref) {
+        portyAllInsightsProvider.overrideWith((ref) {
           final hidden = ref.watch(portyInboxHiddenProvider);
           return [
             for (final i in insights)
@@ -102,13 +111,10 @@ void main() {
     for (final brightness in Brightness.values) {
       testWidgets('with insights: what Porty says and one row each '
           '(${brightness.name}, iPhone SE)', (tester) async {
-        await pump(tester, const [
-          _goal,
-          _concentration,
-        ], brightness: brightness);
+        await pump(tester, const [_goal, _alert], brightness: brightness);
         expect(find.text('porty_inbox_title_many'), findsOneWidget);
         expect(find.text('porty_inbox_goal_behind_title'), findsOneWidget);
-        expect(find.text('porty_inbox_concentration_title'), findsOneWidget);
+        expect(find.text('porty_inbox_alert_near_title'), findsOneWidget);
         // Algo pide atención: Porty preocupado.
         expect(
           tester.widget<PortySays>(find.byType(PortySays)).mood,
@@ -119,16 +125,16 @@ void main() {
     }
 
     testWidgets('swiping a row hides it for a week', (tester) async {
-      final container = await pump(tester, const [_goal, _concentration]);
+      final container = await pump(tester, const [_goal, _alert]);
       await tester.drag(
-        find.text('porty_inbox_concentration_title'),
+        find.text('porty_inbox_alert_near_title'),
         const Offset(-500, 0),
       );
       await tester.pumpAndSettle();
-      expect(find.text('porty_inbox_concentration_title'), findsNothing);
+      expect(find.text('porty_inbox_alert_near_title'), findsNothing);
       expect(find.text('porty_inbox_title_one'), findsOneWidget);
       expect(container.read(portyInboxHiddenProvider.notifier).activeIds, {
-        'concentration:NVDA',
+        'alertNear:a1',
       });
     });
 
@@ -154,13 +160,13 @@ void main() {
           'Porty (${brightness.name}, iPhone SE)', (tester) async {
         await pump(
           tester,
-          const [_goal, _concentration],
+          const [_goal, _alert],
           brightness: brightness,
           child: const PortyInboxEmbedded(),
         );
         expect(find.text('porty_inbox_also_many'), findsOneWidget);
         expect(find.text('porty_inbox_goal_behind_title'), findsOneWidget);
-        expect(find.text('porty_inbox_concentration_title'), findsOneWidget);
+        expect(find.text('porty_inbox_alert_near_title'), findsOneWidget);
         expect(find.byType(PortySays), findsNothing);
         expect(tester.takeException(), isNull);
       });
@@ -169,15 +175,43 @@ void main() {
     testWidgets('swiping a row hides it here too', (tester) async {
       await pump(tester, const [
         _goal,
-        _concentration,
+        _alert,
       ], child: const PortyInboxEmbedded());
       await tester.drag(
-        find.text('porty_inbox_concentration_title'),
+        find.text('porty_inbox_alert_near_title'),
         const Offset(-500, 0),
       );
       await tester.pumpAndSettle();
-      expect(find.text('porty_inbox_concentration_title'), findsNothing);
+      expect(find.text('porty_inbox_alert_near_title'), findsNothing);
       expect(find.text('porty_inbox_also_one'), findsOneWidget);
     });
+  });
+
+  group('lo que se repite va en Insights', () {
+    testWidgets('the Home leaves out concentration, drift and deep losses', (
+      tester,
+    ) async {
+      await pump(tester, const [_goal, _concentration]);
+      expect(find.text('porty_inbox_title_one'), findsOneWidget);
+      expect(find.text('porty_inbox_goal_behind_title'), findsOneWidget);
+      expect(find.text('porty_inbox_concentration_title'), findsNothing);
+    });
+
+    for (final brightness in Brightness.values) {
+      testWidgets('Insights shows only those (${brightness.name})', (
+        tester,
+      ) async {
+        await pump(
+          tester,
+          const [_goal, _concentration],
+          brightness: brightness,
+          child: const PortyInboxSection(scope: PortyInboxScope.standing),
+        );
+        expect(find.text('porty_inbox_standing_title_one'), findsOneWidget);
+        expect(find.text('porty_inbox_concentration_title'), findsOneWidget);
+        expect(find.text('porty_inbox_goal_behind_title'), findsNothing);
+        expect(tester.takeException(), isNull);
+      });
+    }
   });
 }

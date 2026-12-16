@@ -33,11 +33,26 @@ import 'package:portfolio_assistant/features/assistant/view/porty_chat_sheet.dar
 /// ([PortyInboxEmbedded], un solo bloque de Porty en la Home) y esta sección
 /// queda con [standalone] en false: sigue montada para cargar lo que la
 /// bandeja necesita, pero no ocupa lugar.
+///
+/// Con [PortyInboxScope.standing] es la versión de la pestaña Insights: lo
+/// que sigue igual día tras día (concentración, desvío del plan, pérdida
+/// grande), que en la Home se repetía todos los días.
 class PortyInboxSection extends ConsumerStatefulWidget {
-  const PortyInboxSection({super.key, this.standalone = true});
+  const PortyInboxSection({
+    super.key,
+    this.standalone = true,
+    this.scope = PortyInboxScope.today,
+    this.bottomSpacing = AppDimens.sectionGap,
+  });
 
   /// False mientras las filas se muestran dentro de "Hoy en tu cartera".
   final bool standalone;
+
+  /// Qué parte de lo marcado muestra.
+  final PortyInboxScope scope;
+
+  /// Espacio debajo de la sección.
+  final double bottomSpacing;
 
   @override
   ConsumerState<PortyInboxSection> createState() => _PortyInboxSectionState();
@@ -47,6 +62,8 @@ class _PortyInboxSectionState extends ConsumerState<PortyInboxSection> {
   @override
   void initState() {
     super.initState();
+    // La de Insights vive al lado de la de la Home, que ya carga todo.
+    if (widget.scope != PortyInboxScope.today) return;
     // Lo que no carga la Home por su cuenta. Cada uno, si se puede: sin
     // sesión o sin el plan, la bandeja sale con lo que haya.
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -83,8 +100,9 @@ class _PortyInboxSectionState extends ConsumerState<PortyInboxSection> {
   @override
   Widget build(BuildContext context) {
     if (!widget.standalone) return const SizedBox.shrink();
-    final items = _InboxItems.of(ref);
+    final items = _InboxItems.of(ref, widget.scope);
     if (items.total == 0) return const SizedBox.shrink();
+    final standing = widget.scope == PortyInboxScope.standing;
     final colors = context.customColors;
     final mood =
         items.insights.any((i) => i.tone == PortyInsightTone.attention)
@@ -95,11 +113,11 @@ class _PortyInboxSectionState extends ConsumerState<PortyInboxSection> {
             : PortyAvatarState.idle;
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(
+      padding: EdgeInsets.fromLTRB(
         AppDimens.pageHorizontal,
         0,
         AppDimens.pageHorizontal,
-        AppDimens.sectionGap,
+        widget.bottomSpacing,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -107,10 +125,14 @@ class _PortyInboxSectionState extends ConsumerState<PortyInboxSection> {
           PortySays(
             message: Text(
               items.total == 1
-                  ? 'porty_inbox_title_one'.tr()
-                  : 'porty_inbox_title_many'.tr(
-                    namedArgs: {'count': '${items.total}'},
-                  ),
+                  ? (standing
+                          ? 'porty_inbox_standing_title_one'
+                          : 'porty_inbox_title_one')
+                      .tr()
+                  : (standing
+                          ? 'porty_inbox_standing_title_many'
+                          : 'porty_inbox_title_many')
+                      .tr(namedArgs: {'count': '${items.total}'}),
             ),
             messageKey: items.total,
             mood: mood,
@@ -139,7 +161,7 @@ class PortyInboxEmbedded extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final items = _InboxItems.of(ref);
+    final items = _InboxItems.of(ref, PortyInboxScope.today);
     if (items.total == 0) return const SizedBox.shrink();
     final colors = context.customColors;
     final tt = Theme.of(context).textTheme;
@@ -170,8 +192,18 @@ class PortyInboxEmbedded extends ConsumerWidget {
   }
 }
 
-/// Lo que muestra la bandeja: primero lo que Porty te dejó y después lo que
-/// calcula la app; entre las dos cosas, como mucho PortyInsightsBuilder.max.
+/// Qué parte de lo marcado muestra la bandeja.
+enum PortyInboxScope {
+  /// La Home: lo que Porty te dejó, metas, alertas y temas de charla.
+  today,
+
+  /// Insights: concentración, desvío del plan y pérdidas grandes.
+  standing,
+}
+
+/// Lo que muestra la bandeja: en la Home, primero lo que Porty te dejó y
+/// después lo que calcula la app; en Insights, solo lo que sigue igual día
+/// tras día. Como mucho PortyInsightsBuilder.max en cada una.
 class _InboxItems {
   const _InboxItems(this.messages, this.insights);
 
@@ -180,7 +212,14 @@ class _InboxItems {
 
   int get total => messages.length + insights.length;
 
-  static _InboxItems of(WidgetRef ref) {
+  static _InboxItems of(WidgetRef ref, PortyInboxScope scope) {
+    if (scope == PortyInboxScope.standing) {
+      return _InboxItems(const [], [
+        ...ref
+            .watch(portyStandingInsightsProvider)
+            .take(PortyInsightsBuilder.max),
+      ]);
+    }
     final messages =
         ref
             .watch(portyUnreadMessagesProvider)
@@ -188,7 +227,7 @@ class _InboxItems {
             .toList();
     final insights =
         ref
-            .watch(portyInsightsProvider)
+            .watch(portyTodayInsightsProvider)
             .take(PortyInsightsBuilder.max - messages.length)
             .toList();
     return _InboxItems(messages, insights);

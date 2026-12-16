@@ -15,6 +15,7 @@ import 'package:portfolio_assistant/features/subscription/providers/subscription
 import 'package:portfolio_assistant/features/portfolio_diagnosis/view/widgets/diagnosis_revisit_card.dart';
 import 'package:portfolio_assistant/features/daily_brief/view/daily_brief_today_card.dart';
 import 'package:portfolio_assistant/features/daily_brief/providers/daily_brief_provider.dart';
+import 'package:portfolio_assistant/features/weekly_report/providers/weekly_report_controller.dart';
 import 'package:portfolio_assistant/features/weekly_report/view/weekly_report_card.dart';
 import 'package:portfolio_assistant/presentation/base/core/base_stateful_widget.dart';
 import 'package:portfolio_assistant/presentation/base/theme/app_dimens.dart';
@@ -160,6 +161,11 @@ class _HomeScreenState extends BaseStatefulWidget<HomeScreen> {
       ),
     );
 
+    // "Tu semana" va en la Home hasta que la abre.
+    final weeklySeen = ref.watch(
+      weeklyReportControllerProvider.select((s) => s.seen),
+    );
+
     final header = HomeAppBar(
       firstName: ref.watch(homeFirstNameProvider),
       onOpenPorty: notifier.openAssistant,
@@ -232,8 +238,8 @@ class _HomeScreenState extends BaseStatefulWidget<HomeScreen> {
                   const SizedBox(height: AppDimens.sectionGap),
                   // "Hoy en tu cartera" (detrás de `app_config.daily_brief`):
                   // Porty, las posiciones que más movieron la cartera y, al
-                  // pie, lo que Porty marca hoy (el desvío del plan, metas,
-                  // concentración, alertas): un solo bloque de Porty. Con el
+                  // pie, lo que Porty marca hoy (metas, alertas, mensajes de
+                  // Porty): un solo bloque de Porty. Con el
                   // interruptor apagado, o sin brief hoy, no ocupa lugar y lo
                   // marcado sale solo, en su sección. Cada uno trae su
                   // propio espacio inferior.
@@ -246,9 +252,16 @@ class _HomeScreenState extends BaseStatefulWidget<HomeScreen> {
                   // cartera". Trae su propio espacio inferior.
                   const DiagnosisEntryCard(),
                   // Siempre montada (carga metas, alertas y mensajes); solo
-                  // ocupa lugar sin la tarjeta de hoy. "Lo que vi en tu
-                  // cartera" y "Tu semana" viven en Insights.
+                  // ocupa lugar sin la tarjeta de hoy. Lo que se repite día
+                  // tras día (concentración, desvío, pérdidas) y "Lo que vi
+                  // en tu cartera" viven en Insights.
                   PortyInboxSection(standalone: !todayCardShown),
+                  // "Tu semana": en la Home hasta que la abre; después, en
+                  // Insights. Trae su propio espacio inferior.
+                  if (!weeklySeen)
+                    WeeklyReportCard(
+                      lots: [for (final lot in summary.lots) lot.position],
+                    ),
                   _enter(
                     1,
                     _HomeSections(
@@ -301,14 +314,22 @@ class _HomeScreenState extends BaseStatefulWidget<HomeScreen> {
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
                               // El análisis, arriba de Insights: el
-                              // informe semanal (se oculta solo sin
-                              // posiciones) y, después del primer
-                              // diagnóstico, "Lo que vi en tu cartera".
-                              // Cada uno trae su propio espacio inferior.
-                              WeeklyReportCard(
-                                lots: [
-                                  for (final lot in summary.lots) lot.position,
-                                ],
+                              // informe semanal ya leído (se oculta solo
+                              // sin posiciones), lo que Porty marca que
+                              // sigue igual día tras día y, después del
+                              // primer diagnóstico, "Lo que vi en tu
+                              // cartera". Cada uno trae su propio espacio
+                              // inferior.
+                              if (weeklySeen)
+                                WeeklyReportCard(
+                                  lots: [
+                                    for (final lot in summary.lots)
+                                      lot.position,
+                                  ],
+                                  bottomSpacing: AppDimens.sp16,
+                                ),
+                              const PortyInboxSection(
+                                scope: PortyInboxScope.standing,
                                 bottomSpacing: AppDimens.sp16,
                               ),
                               const DiagnosisRevisitCard(

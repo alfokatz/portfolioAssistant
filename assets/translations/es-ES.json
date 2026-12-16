@@ -1449,6 +1449,8 @@
   "porty_inbox_title_many": "Hoy te marco {count} cosas",
   "porty_inbox_also_one": "También te marco una cosa",
   "porty_inbox_also_many": "También te marco {count} cosas",
+  "porty_inbox_standing_title_one": "De tu cartera, te marco una cosa",
+  "porty_inbox_standing_title_many": "De tu cartera, te marco {count} cosas",
   "porty_inbox_hide": "Ocultar por una semana",
   "porty_inbox_drift_title": "Tu cartera se alejó de tu plan",
   "porty_inbox_drift_detail": "{ticker} pesa {current} (tu objetivo: {target_pct})",
