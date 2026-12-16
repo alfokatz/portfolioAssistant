@@ -74,11 +74,17 @@ type TopicRow = {
 
 const isoDay = /^\d{4}-\d{2}-\d{2}$/;
 
-function validDay(day: string | null, nowMs: number): day is string {
+/// Ayer, hoy o mañana en UTC, por fecha de calendario (igual que
+/// `_daily_brief_valid_day`). Antes se medía "24 h desde las 00:00 UTC del
+/// día pedido": en Argentina, de 21 a 24 h el día local ya era "ayer" en UTC
+/// y quedaba afuera (400 `invalid_day`), así que Noticias no cargaba.
+export function validDay(day: string | null, nowMs: number): day is string {
   if (!day || !isoDay.test(day)) return false;
   const t = Date.parse(`${day}T00:00:00Z`);
   if (!Number.isFinite(t) || new Date(t).toISOString().slice(0, 10) !== day) return false;
-  return Math.abs(t - nowMs) <= 24 * 3600 * 1000;
+  const oneDay = 24 * 3600 * 1000;
+  const today = Math.floor(nowMs / oneDay) * oneDay;
+  return t >= today - oneDay && t <= today + oneDay;
 }
 
 const pieceOf: Record<Scope, "feed" | "market" | "topics" | null> = {
