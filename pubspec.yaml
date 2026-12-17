@@ -80,9 +80,9 @@ dependencies:
   # sha256 del nonce de Sign in with Apple.
   crypto: ^3.0.7
   # Reproductor embebido de los videos del brief (IFrame Player oficial).
-  youtube_player_iframe: ^5.2.2
-  # Tope: 3.27+ exige Flutter 3.47; mientras el piso del repo sea 3.44, se queda acá.
-  webview_flutter_wkwebview: ">=3.26.0 <3.27.0"
+  # 6.x: manda el origen de la app (sin él, iOS devuelve los errores 152/153
+  # y todo caía a "Ver en YouTube"). Pide Flutter >= 3.38 (el CI usa 3.47).
+  youtube_player_iframe: ^6.0.4
 
 dev_dependencies:
   build_runner: ^2.4.12

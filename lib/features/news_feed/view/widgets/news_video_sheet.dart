@@ -4,6 +4,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:portfolio_assistant/config/translate/app_language.dart';
 import 'package:portfolio_assistant/features/daily_brief/providers/daily_brief_provider.dart';
 import 'package:portfolio_assistant/features/news_feed/domain/news_bundle.dart';
+import 'package:portfolio_assistant/features/news_feed/view/news_actions.dart';
 import 'package:portfolio_assistant/features/news_feed/view/widgets/youtube_iframe_player.dart';
 import 'package:portfolio_assistant/presentation/base/theme/app_dimens.dart';
 import 'package:portfolio_assistant/presentation/base/theme/theme_extension.dart';
@@ -11,7 +12,11 @@ import 'package:portfolio_assistant/presentation/base/theme/theme_extension.dart
 /// Cómo se arma el reproductor de un video. Los tests lo reemplazan (no hay
 /// WebView en `flutter test`).
 typedef NewsVideoPlayerBuilder =
-    Widget Function(BuildContext context, String videoId, VoidCallback onError);
+    Widget Function(
+      BuildContext context,
+      String videoId,
+      ValueChanged<String> onError,
+    );
 
 final newsVideoPlayerBuilderProvider = Provider<NewsVideoPlayerBuilder>(
   (ref) =>
@@ -74,7 +79,13 @@ class _NewsVideoSheetState extends ConsumerState<NewsVideoSheet> {
                 child: ref.watch(newsVideoPlayerBuilderProvider)(
                   context,
                   video.videoId,
-                  () {
+                  (reason) {
+                    NewsActions.videoFailed(
+                      ref,
+                      video,
+                      reason: reason,
+                      where: 'sheet',
+                    );
                     if (mounted) setState(() => _failed = true);
                   },
                 ),

@@ -36,6 +36,11 @@ import 'package:portfolio_assistant/features/assistant/view/widgets/assistant_co
 import 'package:portfolio_assistant/features/genui_core/tool_calling/ai_proxy_client.dart';
 import 'package:portfolio_assistant/features/investor_profile/providers/investor_profile_provider.dart';
 import 'package:portfolio_assistant/features/product_events/data/product_events.dart';
+import 'package:portfolio_assistant/features/porty_agent/domain/porty_agent_settings.dart';
+import 'package:portfolio_assistant/features/porty_agent/providers/porty_agent_settings_provider.dart';
+import 'package:portfolio_assistant/features/porty_opening/domain/next_step.dart';
+import 'package:portfolio_assistant/features/porty_opening/domain/porty_opening.dart';
+import 'package:portfolio_assistant/features/porty_opening/providers/porty_opening_provider.dart';
 import 'package:portfolio_assistant/features/subscription/config/conversion_flags.dart';
 import 'package:portfolio_assistant/features/subscription/config/paywall_source.dart';
 import 'package:portfolio_assistant/features/subscription/providers/revenue_cat_provider.dart';
@@ -69,6 +74,7 @@ void main() {
     List<Map<String, Object?> Function(Map<String, dynamic>)> script = const [],
     MarketTasteRepository? taste,
     AssistantQuestionRequest? question,
+    List<Override> extra = const [],
   }) async {
     SharedPreferences.setMockInitialValues({});
     final world = _World(
@@ -76,6 +82,7 @@ void main() {
       used,
       script,
       taste: taste,
+      extra: extra,
     );
     addTearDown(world.container.dispose);
     // Teléfono de 390 x 844; el sheet del paywall necesita alto.
@@ -96,6 +103,122 @@ void main() {
     await tester.pump();
     return world;
   }
+
+  // F1 (S7) y F3: la tarjeta de primer uso arriba del chat y la apertura en
+  // el chat vacío (reemplaza a "retomar la última charla").
+  group('agent cards in the empty chat', () {
+    List<Override> agent({
+      required bool flag,
+      required PortyAgentSettings settings,
+      PortyOpening? opening,
+    }) => [
+      portyEpisodesEnabledProvider.overrideWith((_) async => flag),
+      portyAgentSettingsProvider.overrideWith(
+        (_) => _FakeAgentSettings(settings),
+      ),
+      portyOpeningProvider.overrideWith((_) async => opening),
+    ];
+
+    Future<void> settle(WidgetTester tester) async {
+      for (var i = 0; i < 5; i++) {
+        await tester.runAsync(() async {});
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+    }
+
+    final notice = find.byKey(const ValueKey('remember_notice_card'));
+    final openingCard = find.byKey(const ValueKey('porty_opening_card'));
+
+    testWidgets('the first-use notice shows while it is not acknowledged and '
+        'the flag is on', (tester) async {
+      await pumpScreen(
+        tester,
+        used: 0,
+        extra: agent(flag: true, settings: PortyAgentSettings.defaults),
+      );
+      await settle(tester);
+      expect(notice, findsOneWidget);
+      await tester.pump(const Duration(seconds: 3));
+    });
+
+    testWidgets('no notice with the flag off', (tester) async {
+      await pumpScreen(
+        tester,
+        used: 0,
+        extra: agent(flag: false, settings: PortyAgentSettings.defaults),
+      );
+      await settle(tester);
+      expect(notice, findsNothing);
+      await tester.pump(const Duration(seconds: 3));
+    });
+
+    testWidgets('no notice once acknowledged', (tester) async {
+      await pumpScreen(
+        tester,
+        used: 0,
+        extra: agent(
+          flag: true,
+          settings: PortyAgentSettings(
+            rememberNoticeVersion:
+                PortyAgentSettings.currentRememberNoticeVersion,
+            rememberNoticeAt: DateTime.utc(2026, 12, 1),
+          ),
+        ),
+      );
+      await settle(tester);
+      expect(notice, findsNothing);
+      await tester.pump(const Duration(seconds: 3));
+    });
+
+    testWidgets('no notice when the user turned remembering off', (
+      tester,
+    ) async {
+      await pumpScreen(
+        tester,
+        used: 0,
+        extra: agent(
+          flag: true,
+          settings: const PortyAgentSettings(rememberConversations: false),
+        ),
+      );
+      await settle(tester);
+      expect(notice, findsNothing);
+      await tester.pump(const Duration(seconds: 3));
+    });
+
+    testWidgets('the opening card shows in the empty chat when there is one', (
+      tester,
+    ) async {
+      await pumpScreen(
+        tester,
+        used: 0,
+        extra: agent(
+          flag: false,
+          settings: PortyAgentSettings.defaults,
+          opening: PortyOpening(
+            since: DateTime.utc(2026, 12, 4),
+            quietArgs: const {'day': 'jueves'},
+            chips: [NextSteps.askWeekChanged()],
+          ),
+        ),
+      );
+      await settle(tester);
+      expect(openingCard, findsOneWidget);
+      expect(find.text('Nada importante cambió desde el jueves.'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 3));
+    });
+
+    testWidgets('without an opening the chat opens as always', (tester) async {
+      await pumpScreen(
+        tester,
+        used: 0,
+        extra: agent(flag: false, settings: PortyAgentSettings.defaults),
+      );
+      await settle(tester);
+      expect(openingCard, findsNothing);
+      await tester.pump(const Duration(seconds: 3));
+    });
+  });
 
   testWidgets('the chat header no longer shows the queries counter (it '
       'lives in Settings)', (tester) async {
@@ -279,6 +402,7 @@ class _World {
     int used,
     List<Map<String, Object?> Function(Map<String, dynamic>)> script, {
     MarketTasteRepository? taste,
+    List<Override> extra = const [],
   }) : repo = _Repo(used),
       api = ScriptedOpenAi(script) {
     final tracker = AiUsageTracker(repository: repo);
@@ -291,6 +415,7 @@ class _World {
         quotaNudgeClockProvider.overrideWithValue(() => DateTime.utc(2026, 11)),
         paywallAnnualEnabledProvider.overrideWith((_) async => false),
         productEventsProvider.overrideWithValue(events),
+        ...extra,
         if (taste != null) marketTasteRepositoryProvider.overrideWithValue(taste),
         homeProvider.overrideWith((ref) => _LoadedHome(ref)),
         getClosedPositionsUseCaseProvider.overrideWithValue(
@@ -338,6 +463,18 @@ class _World {
   final ScriptedOpenAi api;
   final events = FakeProductEvents();
   late final ProviderContainer container;
+}
+
+class _FakeAgentSettings extends StateNotifier<PortyAgentSettingsState>
+    implements PortyAgentSettingsNotifier {
+  _FakeAgentSettings(PortyAgentSettings settings)
+    : super(PortyAgentSettingsState(settings: settings, loaded: true));
+
+  @override
+  Future<void> load() async {}
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 class _Session implements SupabaseAuthService {

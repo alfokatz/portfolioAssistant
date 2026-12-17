@@ -17,15 +17,18 @@ import 'package:portfolio_assistant/features/binance/nav/binance_router.dart';
 import 'package:portfolio_assistant/features/snaptrade/nav/snaptrade_router.dart';
 import 'package:portfolio_assistant/features/broker_connect/nav/connect_broker_router.dart';
 import 'package:portfolio_assistant/features/etoro/nav/etoro_router.dart';
+import 'package:portfolio_assistant/features/porty_activity/nav/porty_activity_router.dart';
+import 'package:portfolio_assistant/features/porty_agent/nav/porty_agent_router.dart';
+import 'package:portfolio_assistant/features/porty_inbox/nav/porty_message_router.dart';
 import 'package:portfolio_assistant/features/porty_memory/nav/porty_memory_router.dart';
 import 'package:portfolio_assistant/features/goals/nav/goals_router.dart';
+import 'package:portfolio_assistant/features/performance/nav/performance_router.dart';
 import 'package:portfolio_assistant/features/porty_outfit/nav/porty_outfit_router.dart';
 import 'package:portfolio_assistant/features/investor_profile/nav/investor_profile_router.dart';
 import 'package:portfolio_assistant/features/statement_import/nav/statement_import_router.dart';
 import 'package:portfolio_assistant/features/portfolio_diagnosis/nav/portfolio_diagnosis_router.dart';
 import 'package:portfolio_assistant/features/notifications/nav/notifications_router.dart';
 import 'package:portfolio_assistant/features/watchlist/nav/watchlist_router.dart';
-import 'package:portfolio_assistant/features/daily_brief/nav/daily_brief_router.dart';
 import 'package:portfolio_assistant/features/news_feed/nav/market_today_router.dart';
 import 'package:portfolio_assistant/features/news_feed/nav/news_feed_router.dart';
 import 'package:portfolio_assistant/features/news_feed/nav/news_topic_router.dart';
@@ -149,12 +152,13 @@ class AppRouter {
                 onPageSwiped: navigationShell.goBranch,
                 children: children,
               ),
-          // El orden es el de `AppNavDestination`. Noticias es la tercera
-          // rama pero solo se ve con `daily_brief` + `feed` prendidos.
+          // El orden es el de `AppNavDestination` y el de la barra (deslizar
+          // pasa por las pestañas en ese orden). Noticias es la segunda rama
+          // pero solo se ve con `daily_brief` + `feed` prendidos.
           branches: [
             StatefulShellBranch(routes: [HomeRouter.getRoute()]),
-            StatefulShellBranch(routes: [AssistantRouter.getRoute()]),
             StatefulShellBranch(routes: [NewsFeedRouter.getRoute()]),
+            StatefulShellBranch(routes: [AssistantRouter.getRoute()]),
             StatefulShellBranch(routes: [GoalsRouter.getRoute()]),
             StatefulShellBranch(routes: [SettingsRouter.getRoute()]),
           ],
@@ -162,7 +166,12 @@ class AppRouter {
         ...PositionRouter.getRoutes(),
         InvestorProfileRouter.getRoute(),
         PortyMemoryRouter.getRoute(),
+        PortyActivityRouter.getRoute(),
+        PortyAgentRouter.getRoute(),
+        PortyMessageRouter.getRoute(),
+        SentSamplesRouter.getRoute(),
         GoalsRouter.getDetailRoute(),
+        PerformanceRouter.getRoute(),
         PortyOutfitRouter.getRoute(),
         ...EtoroRouter.getRoutes(),
         StatementImportRouter.getRoute(),
@@ -173,7 +182,6 @@ class AppRouter {
         SnaptradeRouter.getRoute(),
         ConnectBrokerRouter.getRoute(),
         WeeklyReportRouter.getRoute(),
-        DailyBriefRouter.getRoute(),
         MarketTodayRouter.getRoute(),
         NewsTopicRouter.getRoute(),
         NewsPreferencesRouter.getRoute(),

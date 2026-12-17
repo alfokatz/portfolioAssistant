@@ -18,6 +18,7 @@ import 'package:portfolio_assistant/presentation/base/theme/theme_extension.dart
 import 'package:portfolio_assistant/presentation/flows/position/ui/widgets/position_primary_button.dart';
 import 'package:portfolio_assistant/presentation/shared/formatting/app_number_format.dart';
 import 'package:portfolio_assistant/presentation/shared/loading/porty_loader.dart';
+import 'package:portfolio_assistant/presentation/shared/loading/loader_phrases.dart';
 import 'package:portfolio_assistant/presentation/shared/widgets/porty_says.dart';
 import 'package:portfolio_assistant/presentation/shared/widgets/porty_status_message.dart';
 import 'package:portfolio_assistant/features/assistant/models/porty_screen_context.dart';
@@ -77,7 +78,9 @@ class _AllocationScreenState extends ConsumerState<AllocationScreen> {
     if (!allowed) {
       body = _Intro(locked: true, onStart: _seePlans);
     } else if (!state.loaded) {
-      body = Center(child: PortyLoader(message: 'loader_one_moment'.tr()));
+      body = Center(
+        child: PortyLoader(messages: LoaderPhrases.allocation.lines()),
+      );
     } else if (state.saved.isEmpty && state.error != null) {
       body = PortyStatusMessage(
         title: 'allocation_error_load_title'.tr(),
@@ -399,14 +402,17 @@ class _Dashboard extends StatelessWidget {
                       values: values,
                       targets: plan.targets,
                       onAskPorty:
-                          (amount) => PortyChatSheet.show(context, question: 'allocation_ask_contribution'.tr(
+                          (amount) => PortyChatSheet.show(
+                            context,
+                            question: 'allocation_ask_contribution'.tr(
                               namedArgs: {
                                 'amount': AppNumberFormat.money(amount),
                               },
                             ),
                             screen: const PortyScreenContext(
                               PortyScreen.allocation,
-                            ),),
+                            ),
+                          ),
                     ),
                 icon: const Icon(Icons.calculate_outlined),
                 label: Text('allocation_contribution_cta'.tr()),
@@ -459,8 +465,11 @@ class _Dashboard extends StatelessWidget {
         Center(
           child: TextButton.icon(
             onPressed:
-                () => PortyChatSheet.show(context, question: 'allocation_ask_plan'.tr(),
-                  screen: const PortyScreenContext(PortyScreen.allocation),),
+                () => PortyChatSheet.show(
+                  context,
+                  question: 'allocation_ask_plan'.tr(),
+                  screen: const PortyScreenContext(PortyScreen.allocation),
+                ),
             icon: const Icon(Icons.chat_bubble_outline_rounded),
             label: Text('allocation_ask_porty'.tr()),
           ),

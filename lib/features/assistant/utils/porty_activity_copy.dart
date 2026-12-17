@@ -4,6 +4,7 @@ import 'package:portfolio_assistant/features/assistant/tools/plan_tools.dart';
 import 'package:portfolio_assistant/features/assistant/tools/manage_tools.dart';
 import 'package:portfolio_assistant/features/assistant/tools/market_tools.dart';
 import 'package:portfolio_assistant/features/assistant/tools/action_tools.dart';
+import 'package:portfolio_assistant/features/assistant/tools/agenda_tools.dart';
 import 'package:portfolio_assistant/features/assistant/tools/alert_tools.dart';
 import 'package:portfolio_assistant/features/assistant/tools/advice_tools.dart';
 import 'package:portfolio_assistant/features/assistant/tools/memory_tools.dart';
@@ -100,6 +101,7 @@ abstract final class PortyActivityCopy {
       case ManageTools.proposeSettingsChange:
       case ManageTools.proposeMemoryClear:
       case ManageTools.proposeBrokerAction:
+      case AgendaTools.proposeFollowup:
         return 'porty_status_action'.tr();
       case ManageTools.getAppSettings:
         return 'porty_status_settings'.tr();

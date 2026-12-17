@@ -336,9 +336,10 @@ void main() {
         }, skip: !_enabled);
       }
 
-      // El encabezado de la Home: un mes en dólares, el día (1D) y en pesos
-      // uruguayos (todo el encabezado en esa moneda).
-      for (final variant in ['m1', 'd1', 'uyu']) {
+      // El encabezado de la Home: un mes en dólares, el día (1D), en pesos
+      // uruguayos (todo el encabezado en esa moneda) y con los montos
+      // ocultos (el ojito).
+      for (final variant in ['m1', 'd1', 'uyu', 'hidden']) {
         testWidgets('hero_${variant}_$suffix', (t) async {
           await setUpView(t, size, dpr, b);
           final key = GlobalKey();
@@ -405,7 +406,10 @@ void main() {
                         money:
                             variant == 'uyu'
                                 ? const DisplayMoney(DisplayCurrency.uyu, 40.6)
-                                : DisplayMoney.usd,
+                                : DisplayMoney.usd.withHidden(
+                                  variant == 'hidden',
+                                ),
+                        onToggleAmounts: () {},
                         totalLabel:
                             variant == 'uyu' ? const DisplayTotalLabel() : null,
                       ),

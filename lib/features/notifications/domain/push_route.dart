@@ -26,6 +26,9 @@ sealed class PushRoute {
         alertId: arg('alert_id'),
       ),
       'assistant' => PushRouteAssistant(arg('question')),
+      'porty_message' when arg('message_id') != null => PushRoutePortyMessage(
+        arg('message_id')!,
+      ),
       _ => null,
     };
   }
@@ -82,6 +85,14 @@ class PushRouteAssistant extends PushRoute {
   const PushRouteAssistant(this.question);
 
   final String? question;
+}
+
+/// Un mensaje de Porty de la bandeja (`route: porty_message`,
+/// `routeArgs: {message_id}`): un pedido agendado que llegó o un aviso.
+class PushRoutePortyMessage extends PushRoute {
+  const PushRoutePortyMessage(this.messageId);
+
+  final String messageId;
 }
 
 /// Un mensaje recibido: lo que hace falta para mostrarlo dentro de la app y

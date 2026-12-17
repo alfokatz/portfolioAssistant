@@ -2,6 +2,7 @@ import 'package:portfolio_assistant/domain/entities/price_candle.dart';
 import 'package:portfolio_assistant/domain/repositories/quote_repository.dart';
 import 'package:portfolio_assistant/domain/subscription/plan_matrix.dart';
 import 'package:portfolio_assistant/features/assistant/models/action_proposal.dart';
+import 'package:portfolio_assistant/features/assistant/tools/agenda_tools.dart';
 import 'package:portfolio_assistant/features/assistant/tools/alert_tools.dart';
 import 'package:portfolio_assistant/features/assistant/tools/manage_tools.dart';
 import 'package:portfolio_assistant/features/assistant/tools/plan_tools.dart';
@@ -39,6 +40,7 @@ abstract final class ActionTools {
     AlertTools.proposePriceAlert,
     PlanTools.proposeWatch,
     ...ManageTools.names,
+    ...AgendaTools.proposalTools,
   };
 
   static List<DataTool> build(AssistantToolContext ctx) => [
@@ -84,7 +86,10 @@ abstract final class ActionGuides {
       'confirm ("Preparé la compra, revisala y confirmala"); never that it '
       'was saved, registered or done ("registré", "guardé", "agregué"). '
       'Plus one QaActionProposal {proposalId: proposal_id} per ok result; no '
-      'other data widget.';
+      'other data widget. If they asked for several changes, prepare ALL of '
+      'them now, in parallel in this same round: the app groups them in one '
+      'sheet to approve together. Prepare only what they asked for in this '
+      'message; never add actions of your own.';
   static const needsInput =
       'QaAnswerText only: ask for EVERYTHING in missing in ONE short '
       'question.';

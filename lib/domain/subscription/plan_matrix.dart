@@ -10,7 +10,9 @@ enum PlanFeature {
   /// Precios, gráficos y comparaciones de tickers que NO tiene.
   marketData,
 
-  /// Comparación de la cartera contra el S&P 500 (home).
+  /// Comparación de la cartera contra el S&P 500 (home), y en "Tu rendimiento
+  /// (por precio)" la tasa anual ponderada por aportes y su comparación con
+  /// el S&P 500 (el total acumulado es de todos los planes: `ownPortfolio`).
   benchmark,
 
   /// Sin tope de posiciones cargadas.
@@ -59,7 +61,17 @@ enum PlanFeature {
   /// Plan de cartera: asignación objetivo, desvío y cómo repartir el
   /// próximo aporte. La base también lo exige (`allocation_plans`).
   allocationPlan,
+
+  /// Porty te avisa solo cuando algo cambia en lo tuyo (heartbeat). La
+  /// cadencia (semanal o diaria) la fija [PlanSpec.heartbeatCadence]; el
+  /// servidor (`porty-agent`) también lo exige. Ver
+  /// docs/superpowers/specs/2026-12-09-porty-agente-base.md (F7a).
+  portyHeartbeat,
 }
+
+/// Cada cuánto revisa Porty la cartera del usuario por su cuenta. Espejo de
+/// `plan_limits.heartbeat_cadence` (el servidor manda).
+enum HeartbeatCadence { none, weekly, daily }
 
 /// Un plan: qué incluye, sus límites y cómo se presenta.
 class PlanSpec {
@@ -70,6 +82,8 @@ class PlanSpec {
     required this.priceAlertLimit,
     required this.watchlistLimit,
     required this.highlights,
+    this.agentScheduleLimit = 1,
+    this.heartbeatCadence = HeartbeatCadence.none,
     this.leadingMarketingKeys = const [],
     this.extraMarketingKeys = const [],
     this.quotaNudgeAtRemaining,
@@ -93,6 +107,15 @@ class PlanSpec {
   /// Tickers en la lista de seguimiento. Espejo de `plan_limits.watchlist`
   /// en Supabase, que es el que manda (`watchlist_limit_reached`).
   final int watchlistLimit;
+
+  /// Seguimientos agendados activos a la vez (los pedidos de Porty). Espejo
+  /// de `plan_limits.agent_schedules`, que es el que manda (un trigger corta
+  /// con `porty_schedule_limit_reached`).
+  final int agentScheduleLimit;
+
+  /// Cada cuánto revisa Porty por su cuenta. Espejo de
+  /// `plan_limits.heartbeat_cadence`. `none` = no hay heartbeat.
+  final HeartbeatCadence heartbeatCadence;
 
   /// Qué se destaca en el paywall y en la pantalla de suscripción, en orden.
   /// Solo lo NUEVO respecto del plan de abajo (el de arriba incluye todo).
@@ -135,6 +158,7 @@ abstract final class PlanMatrix {
     PlanFeature.heldNews,
     PlanFeature.brokerSync,
     PlanFeature.allocationPlan,
+    PlanFeature.portyHeartbeat,
   };
 
   static const _gold = {
@@ -157,6 +181,7 @@ abstract final class PlanMatrix {
       // Seguir 3 tickers que no tiene (decisión 2026-11-05). Espejo de
       // plan_limits.watchlist.
       watchlistLimit: 3,
+      agentScheduleLimit: 1,
       highlights: [PlanFeature.ownPortfolio],
       quotaNudgeAtRemaining: 5,
       marketDataTastesPerMonth: 3,
@@ -167,6 +192,8 @@ abstract final class PlanMatrix {
       positionLimit: null,
       priceAlertLimit: 20,
       watchlistLimit: 30,
+      agentScheduleLimit: 10,
+      heartbeatCadence: HeartbeatCadence.weekly,
       // Simulaciones, benchmark y alertas siguen incluidos, pero no se
       // destacan en el marketing.
       highlights: [
@@ -184,6 +211,8 @@ abstract final class PlanMatrix {
       positionLimit: null,
       priceAlertLimit: 50,
       watchlistLimit: 100,
+      agentScheduleLimit: 30,
+      heartbeatCadence: HeartbeatCadence.daily,
       // El informe semanal no es una feature con gating en la app: el
       // permiso lo decide el servidor (`claim_weekly_report`), igual que la
       // degustación. Lidera la lista.
@@ -242,6 +271,7 @@ abstract final class PlanMatrix {
     PlanFeature.multiBrokerSync => 'plan_feature_multi_broker_sync',
     PlanFeature.brokerManualRefresh => 'plan_feature_broker_manual_refresh',
     PlanFeature.allocationPlan => 'plan_feature_allocation_plan',
+    PlanFeature.portyHeartbeat => 'plan_feature_porty_heartbeat',
   };
 
   /// Claves de marketing del plan, en el orden en que se muestran.

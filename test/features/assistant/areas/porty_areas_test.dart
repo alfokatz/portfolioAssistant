@@ -13,7 +13,9 @@ import 'package:portfolio_assistant/features/assistant/areas/porty_areas.dart';
 import 'package:portfolio_assistant/features/assistant/catalog/assistant_catalog.dart';
 import 'package:portfolio_assistant/features/assistant/prompts/assistant_prompt_rules.dart';
 import 'package:portfolio_assistant/features/assistant/services/assistant_openai_service.dart';
+import 'package:portfolio_assistant/features/assistant/tools/agenda_tools.dart';
 import 'package:portfolio_assistant/features/assistant/tools/assistant_tool_context.dart';
+import 'package:portfolio_assistant/features/assistant/tools/insight_tools.dart';
 import 'package:portfolio_assistant/features/assistant/tools/assistant_toolset.dart';
 import 'package:portfolio_assistant/features/daily_brief/domain/daily_brief_claim.dart';
 import 'package:portfolio_assistant/features/genui_core/tool_calling/data_tool.dart';
@@ -34,6 +36,14 @@ void main() {
       tier: SubscriptionTier.gold,
       data: fakeDataSources(),
       dailyBriefStatus: const DailyBriefStatus(enabled: true),
+      followupsEnabled: true,
+      heartbeatEnabled: true,
+      xrayEnabled: true,
+      dividendsEnabled: true,
+      simulateEnabled: true,
+      chatImportEnabled: true,
+      pricePerformanceEnabled: true,
+      goalContributionsEnabled: true,
     ),
   );
   final toolNames = [for (final t in tools) t.name];
@@ -259,7 +269,10 @@ void main() {
       );
       expect({for (final t in offTools) t.name}, {
         for (final t in tools)
-          if (!PortyAreas.dailyBriefTools.contains(t.name)) t.name,
+          if (!PortyAreas.dailyBriefTools.contains(t.name) &&
+              !AgendaTools.names.contains(t.name) &&
+              !InsightTools.names.contains(t.name))
+            t.name,
       });
       expect(toolNames, containsAll(PortyAreas.dailyBriefTools));
       expect(

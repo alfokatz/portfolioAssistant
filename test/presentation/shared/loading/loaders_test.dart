@@ -113,7 +113,7 @@ void main() {
 
   group('PortyLoader', () {
     testWidgets('Porty thinks, exactly centered; the line fades in after '
-        '2 s without moving it', (tester) async {
+        '1 s without moving it', (tester) async {
       await tester.pumpWidget(
         _app(const PortyLoader(message: 'Preparando tu cartera…')),
       );
@@ -343,9 +343,7 @@ void main() {
       testWidgets('system ${system.name} + Porty ${chosen.name} → loader '
           '${expectDark ? 'dark' : 'light'}', (tester) async {
         tester.platformDispatcher.platformBrightnessTestValue = system;
-        addTearDown(
-          tester.platformDispatcher.clearPlatformBrightnessTestValue,
-        );
+        addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
         final ready = Completer<Widget>();
         await tester.pumpWidget(
           AppBootstrap(initialize: () => ready.future, themeMode: chosen),

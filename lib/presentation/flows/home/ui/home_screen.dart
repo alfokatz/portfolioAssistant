@@ -12,8 +12,9 @@ import 'package:portfolio_assistant/features/etoro/providers/etoro_connection_pr
 import 'package:portfolio_assistant/features/etoro/view/widgets/etoro_extras_card.dart';
 import 'package:portfolio_assistant/features/etoro/view/widgets/etoro_home_widgets.dart';
 import 'package:portfolio_assistant/features/subscription/providers/subscription_provider.dart';
-import 'package:portfolio_assistant/features/portfolio_diagnosis/view/widgets/diagnosis_revisit_card.dart';
 import 'package:portfolio_assistant/features/daily_brief/view/daily_brief_today_card.dart';
+import 'package:portfolio_assistant/features/daily_brief/providers/daily_brief_provider.dart';
+import 'package:portfolio_assistant/features/weekly_report/providers/weekly_report_controller.dart';
 import 'package:portfolio_assistant/features/weekly_report/view/weekly_report_card.dart';
 import 'package:portfolio_assistant/presentation/base/core/base_stateful_widget.dart';
 import 'package:portfolio_assistant/presentation/base/theme/app_dimens.dart';
@@ -23,17 +24,14 @@ import 'package:portfolio_assistant/presentation/flows/home/providers/home_greet
 import 'package:portfolio_assistant/presentation/flows/home/providers/home_provider.dart';
 import 'package:portfolio_assistant/presentation/flows/home/providers/home_intraday_provider.dart';
 import 'package:portfolio_assistant/features/display_currency/providers/display_currency_provider.dart';
-import 'package:portfolio_assistant/presentation/flows/home/ui/widgets/benchmark_comparison_card.dart';
-import 'package:portfolio_assistant/presentation/flows/home/ui/widgets/benchmark_locked_card.dart';
-import 'package:portfolio_assistant/presentation/flows/home/ui/widgets/closed_positions_entry_card.dart';
 import 'package:portfolio_assistant/presentation/flows/home/ui/widgets/home_app_bar.dart';
 import 'package:portfolio_assistant/presentation/flows/home/ui/widgets/home_empty_state.dart';
 import 'package:portfolio_assistant/presentation/flows/home/ui/widgets/home_section_tabs.dart';
 import 'package:portfolio_assistant/presentation/flows/home/ui/widgets/home_skeleton.dart';
-import 'package:portfolio_assistant/presentation/flows/home/ui/widgets/pnl_distribution_card.dart';
+import 'package:portfolio_assistant/presentation/flows/home/ui/widgets/insights_overview.dart';
+import 'package:portfolio_assistant/features/porty_inbox/providers/porty_messages_provider.dart';
 import 'package:portfolio_assistant/domain/utils/portfolio_day_move.dart';
 import 'package:portfolio_assistant/presentation/flows/home/ui/widgets/portfolio_hero_section.dart';
-import 'package:portfolio_assistant/presentation/flows/home/ui/widgets/portfolio_qa_entry_card.dart';
 import 'package:portfolio_assistant/presentation/flows/home/ui/widgets/positions_section.dart';
 import 'package:portfolio_assistant/presentation/flows/home/utils/home_chart_utils.dart';
 import 'package:portfolio_assistant/presentation/shared/loading/loader_timing.dart';
@@ -152,6 +150,18 @@ class _HomeScreenState extends BaseStatefulWidget<HomeScreen> {
             ? valuations
             : valuations.take(5).toList(growable: false);
 
+    // Con "Hoy en tu cartera" en pantalla, lo que Porty marca va adentro.
+    final todayCardShown = ref.watch(
+      dailyBriefControllerProvider.select(
+        (s) => s.phase != DailyBriefPhase.hidden,
+      ),
+    );
+
+    // "Tu semana" va en la Home hasta que la abre.
+    final weeklySeen = ref.watch(
+      weeklyReportControllerProvider.select((s) => s.seen),
+    );
+
     final header = HomeAppBar(
       firstName: ref.watch(homeFirstNameProvider),
       onOpenPorty: notifier.openAssistant,
@@ -210,6 +220,9 @@ class _HomeScreenState extends BaseStatefulWidget<HomeScreen> {
                       // lo dice y abre el desglose.
                       money: ref.watch(displayMoneyProvider),
                       totalLabel: const DisplayTotalLabel(),
+                      onToggleAmounts:
+                          () =>
+                              ref.read(amountsHiddenProvider.notifier).toggle(),
                       periodLabel:
                           isDay && dayMove != null
                               ? (dayMove.period == DayMovePeriod.today
@@ -220,34 +233,35 @@ class _HomeScreenState extends BaseStatefulWidget<HomeScreen> {
                   ),
                   const SizedBox(height: AppDimens.sectionGap),
                   // "Hoy en tu cartera" (detrás de `app_config.daily_brief`):
-                  // Porty, las dos notas principales y el brief. Con el
-                  // interruptor apagado, o sin brief hoy, no ocupa lugar.
-                  // Trae su propio espacio inferior.
+                  // Porty, las posiciones que más movieron la cartera y, al
+                  // pie, lo que Porty marca hoy (metas, alertas, mensajes de
+                  // Porty): un solo bloque de Porty. Con el
+                  // interruptor apagado, o sin brief hoy, no ocupa lugar y lo
+                  // marcado sale solo, en su sección. Cada uno trae su
+                  // propio espacio inferior.
                   DailyBriefTodayCard(
                     history: state.history,
                     lots: [for (final lot in summary.lots) lot.position],
+                    footer: const PortyInboxEmbedded(),
+                    footerCount: ref.watch(portyTodayInboxCountProvider),
                   ),
                   // Hasta que vea su primer diagnóstico: "Miré tu
                   // cartera". Trae su propio espacio inferior.
                   const DiagnosisEntryCard(),
-                  // Después de verlo: "Lo que vi en tu cartera", para volver
-                  // a los hallazgos (con los números de hoy). Ocupa el mismo
-                  // lugar que la entrada de arriba; nunca están las dos.
-                  const DiagnosisRevisitCard(),
-                  // Lo que Porty marca hoy (el desvío del plan, metas,
-                  // concentración, alertas). Trae su propio espacio
-                  // inferior; sin nada para marcar, no ocupa lugar.
-                  const PortyInboxSection(),
-                  // Informe semanal de Porty (se oculta solo sin
-                  // posiciones). Trae su propio espacio inferior.
-                  _enter(
-                    1,
+                  // Siempre montada (carga metas, alertas y mensajes); solo
+                  // ocupa lugar sin la tarjeta de hoy. Lo que se repite día
+                  // tras día (concentración, desvío, pérdidas) y "Lo que vi
+                  // en tu cartera" viven en Insights.
+                  PortyInboxSection(standalone: !todayCardShown),
+                  // "Tu semana": en la Home hasta que la abre; después, en
+                  // Insights. Trae su propio espacio inferior.
+                  if (!weeklySeen)
                     WeeklyReportCard(
                       lots: [for (final lot in summary.lots) lot.position],
+                      compact: true,
                     ),
-                  ),
                   _enter(
-                    2,
+                    1,
                     _HomeSections(
                       assets:
                           (_) =>
@@ -294,34 +308,14 @@ class _HomeScreenState extends BaseStatefulWidget<HomeScreen> {
                                     ],
                                   ),
                       insights:
-                          (_) => Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              PortfolioQaEntryCard(
-                                onOpen: notifier.openAssistant,
-                                onAsk:
-                                    (question) => notifier.openAssistant(
-                                      initialQuestion: question,
-                                    ),
-                                suggestions: _portySuggestions(valuations),
-                              ),
-                              if (isBenchmarkAllowed)
-                                BenchmarkComparisonCard(
-                                  portfolioPercent: periodPnl.percent,
-                                  benchmarkPoints: filteredBenchmark,
-                                  range: state.selectedRange,
-                                )
-                              else
-                                const BenchmarkLockedCard(),
-                              if (valuations.isNotEmpty)
-                                PnlDistributionCard(valuations: valuations),
-                              // Al final: es historial, no el estado actual
-                              // de la cartera.
-                              ClosedPositionsEntryCard(
-                                count: state.closedPositionsCount,
-                                onTap: notifier.openClosedPositions,
-                              ),
-                            ],
+                          (_) => InsightsOverview(
+                            valuations: valuations,
+                            benchmarkAllowed: isBenchmarkAllowed,
+                            portfolioPercent: periodPnl.percent,
+                            benchmarkPoints: filteredBenchmark,
+                            range: state.selectedRange,
+                            closedCount: state.closedPositionsCount,
+                            onOpenClosed: notifier.openClosedPositions,
                           ),
                     ),
                   ),
@@ -387,21 +381,4 @@ class _HomeSectionsState extends State<_HomeSections> {
       ],
     );
   }
-}
-
-/// Preguntas listas para Porty en Insights. La del ticker sale de la
-/// posición más grande de la cartera (dato real, nunca una lista fija).
-List<String> _portySuggestions(List<PositionValuation> valuations) {
-  final biggest =
-      valuations.isEmpty
-          ? null
-          : valuations.reduce((a, b) => a.marketValue >= b.marketValue ? a : b);
-  return [
-    'home_porty_suggestion_week'.tr(),
-    if (biggest != null)
-      'home_porty_suggestion_ticker'.tr(
-        namedArgs: {'ticker': biggest.position.ticker},
-      ),
-    'home_porty_suggestion_concentration'.tr(),
-  ];
 }

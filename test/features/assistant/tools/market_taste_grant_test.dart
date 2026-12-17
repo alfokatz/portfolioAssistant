@@ -70,6 +70,62 @@ void main() {
       expect(c.lockedReasons, isEmpty);
     });
 
+    test('simulate with a ticker the user did not name never spends the '
+        'free lookup (O3.1)', () async {
+      final c = AssistantToolContext(
+        tier: SubscriptionTier.free,
+        data: fakeDataSources(),
+        summary: heldSummary,
+        userTexts: const ['¿Qué me conviene sumar?'],
+      );
+      final repo = FakeMarketTasteRepository();
+      await grant(c, repo).beforeRound([
+        const PendingToolCall('simulate_holding_change', {
+          'ticker': 'AMZN',
+          'side': 'add',
+          'amount_usd': 500,
+        }),
+      ]);
+      expect(repo.consumed, isEmpty);
+      expect(c.marketTaste, isFalse);
+    });
+
+    test('simulate with a ticker the user named, add and an amount does '
+        'spend it', () async {
+      final c = AssistantToolContext(
+        tier: SubscriptionTier.free,
+        data: fakeDataSources(),
+        summary: heldSummary,
+        userTexts: const ['¿Y si sumo 500 de AMZN?'],
+      );
+      final repo = FakeMarketTasteRepository();
+      await grant(c, repo).beforeRound([
+        const PendingToolCall('simulate_holding_change', {
+          'ticker': 'AMZN',
+          'side': 'add',
+          'amount_usd': 500,
+        }),
+      ]);
+      expect(repo.consumed.single.$2, ['AMZN']);
+    });
+
+    test('simulate without an amount does not spend it', () async {
+      final c = AssistantToolContext(
+        tier: SubscriptionTier.free,
+        data: fakeDataSources(),
+        summary: heldSummary,
+        userTexts: const ['¿Y si sumo AMZN?'],
+      );
+      final repo = FakeMarketTasteRepository();
+      await grant(c, repo).beforeRound([
+        const PendingToolCall('simulate_holding_change', {
+          'ticker': 'AMZN',
+          'side': 'add',
+        }),
+      ]);
+      expect(repo.consumed, isEmpty);
+    });
+
     test('a round with only held tickers does not call the server', () async {
       final c = ctx(SubscriptionTier.free);
       final repo = FakeMarketTasteRepository();

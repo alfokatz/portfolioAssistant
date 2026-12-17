@@ -1,4 +1,7 @@
 import 'package:easy_localization/easy_localization.dart';
+import 'package:portfolio_assistant/config/translate/app_language.dart';
+import 'package:portfolio_assistant/features/display_currency/domain/display_currency.dart';
+import 'package:portfolio_assistant/features/goals/view/goal_money.dart';
 import 'package:portfolio_assistant/presentation/shared/formatting/app_number_format.dart';
 
 /// Operaciones de "gestión" que Porty propone y el usuario confirma en la
@@ -40,6 +43,14 @@ enum ManageOp {
   /// Lo que tiene para una meta fuera de la app (`params.amount`, total).
   goalOutsideSavings('goal_outside_savings'),
 
+  /// Un aporte a una meta (B6, flag `porty_goal_contributions`):
+  /// `params.amount` (en la moneda de la meta; negativo solo con `outside`),
+  /// `params.kind` (`outside` | `invested`), `params.date` (`YYYY-MM-DD`,
+  /// opcional), `params.note` (solo si la dictó el usuario) y
+  /// `params.currency`. No es el saldo de lo que tiene afuera
+  /// ([goalOutsideSavings]): suma una fila a la historia de la meta.
+  goalContribution('goal_contribution'),
+
   /// Guardar el plan de cartera: `params.targets` ({TICKER: %}, suman 100)
   /// y, si cambian, `params.threshold`, `params.notify`, `params.frequency`.
   /// Sin `targets`, solo cambian los avisos del plan que ya tiene.
@@ -62,7 +73,28 @@ enum ManageOp {
 
   /// Desconectar una cuenta (`params.broker`, `params.keep`: conservar lo
   /// importado como posiciones manuales o borrarlo).
-  brokerDisconnect('broker_disconnect');
+  brokerDisconnect('broker_disconnect'),
+
+  /// Agendar un aviso de Porty (`params`: plantilla, título, cadencia, hora…,
+  /// ver `ProposeFollowupTool`). Lo crea `PortyAgentNotifier.create`.
+  scheduleCreate('schedule_create'),
+
+  /// Pausar un aviso agendado ([ManageTarget.id]).
+  schedulePause('schedule_pause'),
+
+  /// Reactivar un aviso agendado pausado.
+  scheduleResume('schedule_resume'),
+
+  /// Cancelar un aviso agendado: deja de correr y sale de la lista.
+  scheduleCancel('schedule_cancel'),
+
+  /// Que Porty empiece a vigilar algo ("lo que vigilo", F4b): `params`
+  /// lleva `check_kind` y los `params` del ítem (ver `ProposeFollowupTool`).
+  /// Lo crea `PortyWatchNotifier.add`.
+  watchAdd('watch_add'),
+
+  /// Que Porty deje de vigilar algo ([ManageTarget.id] = el ítem).
+  watchRemove('watch_remove');
 
   const ManageOp(this.wire);
 
@@ -82,7 +114,9 @@ enum ManageOp {
     alertDelete ||
     goalDelete ||
     memoryClear ||
-    brokerDisconnect => true,
+    brokerDisconnect ||
+    scheduleCancel ||
+    watchRemove => true,
     _ => false,
   };
 
@@ -91,11 +125,20 @@ enum ManageOp {
     unwatch || watchNotifyOn || watchNotifyOff => ManageLink.watchlist,
     alertPause || alertResume || alertDelete => ManageLink.alerts,
     goalDelete => ManageLink.goals,
-    goalAchieved || goalHoldings || goalOutsideSavings => ManageLink.goal,
+    goalAchieved ||
+    goalHoldings ||
+    goalOutsideSavings ||
+    goalContribution => ManageLink.goal,
     allocationSave => ManageLink.allocation,
     settingsChange => ManageLink.settings,
     memoryClear => ManageLink.memory,
     brokerSync || brokerConnect || brokerDisconnect => ManageLink.broker,
+    scheduleCreate ||
+    schedulePause ||
+    scheduleResume ||
+    scheduleCancel ||
+    watchAdd ||
+    watchRemove => ManageLink.agenda,
   };
 
   /// El rótulo de arriba de la card.
@@ -103,13 +146,21 @@ enum ManageOp {
     unwatch => 'qa_ma_eyebrow_unwatch'.tr(),
     watchNotifyOn || watchNotifyOff => 'qa_ma_eyebrow_watch'.tr(),
     alertPause || alertResume || alertDelete => 'qa_ma_eyebrow_alert'.tr(),
-    goalDelete || goalAchieved || goalHoldings || goalOutsideSavings =>
-      'qa_ma_eyebrow_goal'.tr(),
+    goalDelete ||
+    goalAchieved ||
+    goalHoldings ||
+    goalOutsideSavings ||
+    goalContribution => 'qa_ma_eyebrow_goal'.tr(),
     allocationSave => 'qa_ma_eyebrow_allocation'.tr(),
     settingsChange => 'qa_ma_eyebrow_settings'.tr(),
     memoryClear => 'qa_ma_eyebrow_memory'.tr(),
     brokerSync || brokerConnect || brokerDisconnect =>
       'qa_ma_eyebrow_broker'.tr(),
+    scheduleCreate ||
+    schedulePause ||
+    scheduleResume ||
+    scheduleCancel => 'qa_ma_eyebrow_schedule'.tr(),
+    watchAdd || watchRemove => 'qa_ma_eyebrow_vigil'.tr(),
   };
 
   /// Qué va a pasar, antes de confirmar.
@@ -128,6 +179,7 @@ enum ManageOp {
           : 'qa_ma_d_holdings'.tr(namedArgs: {'label': '${t.label}', 'list': _list(t.tickers)}),
     goalOutsideSavings =>
       'qa_ma_d_outside'.tr(namedArgs: {'amount': AppNumberFormat.money(t.amount ?? 0), 'label': '${t.label}'}),
+    goalContribution => _contributionText('qa_ma_d_contribution', t),
     allocationSave =>
       t.targets.isEmpty
           ? _onlyReminder(t)
@@ -146,6 +198,13 @@ enum ManageOp {
       t.params['keep'] == false
           ? 'qa_ma_d_disconnect_all'.tr(namedArgs: {'broker': _broker(t), 'credential': _credential(t)})
           : 'qa_ma_d_disconnect'.tr(namedArgs: {'broker': _broker(t), 'credential': _credential(t)}),
+    scheduleCreate =>
+      'qa_ma_d_schedule_create'.tr(namedArgs: {'label': '${t.label}', 'when': _scheduleWhen(t)}),
+    schedulePause => 'qa_ma_d_schedule_pause'.tr(namedArgs: {'label': '${t.label}'}),
+    scheduleResume => 'qa_ma_d_schedule_resume'.tr(namedArgs: {'label': '${t.label}'}),
+    scheduleCancel => 'qa_ma_d_schedule_cancel'.tr(namedArgs: {'label': '${t.label}'}),
+    watchAdd => 'qa_ma_d_watch_add'.tr(namedArgs: {'label': '${t.label}'}),
+    watchRemove => 'qa_ma_d_watch_remove'.tr(namedArgs: {'label': '${t.label}'}),
   };
 
   /// El botón para confirmar.
@@ -159,6 +218,7 @@ enum ManageOp {
     goalDelete => 'qa_ma_c_goal_delete'.tr(),
     goalAchieved => 'qa_ma_c_goal_achieved'.tr(),
     goalHoldings || goalOutsideSavings => 'qa_ma_c_save'.tr(),
+    goalContribution => 'qa_ma_c_contribution'.tr(),
     allocationSave => 'qa_ma_c_save_plan'.tr(),
     settingsChange => 'qa_ma_c_save_changes'.tr(),
     memoryClear => 'qa_ma_c_memory'.tr(),
@@ -168,6 +228,12 @@ enum ManageOp {
       _isSnaptrade(t)
           ? 'qa_ma_c_disconnect_all'.tr()
           : 'qa_ma_c_disconnect'.tr(namedArgs: {'broker': _broker(t)}),
+    scheduleCreate => 'qa_ma_c_schedule_create'.tr(),
+    schedulePause => 'qa_ma_c_schedule_pause'.tr(),
+    scheduleResume => 'qa_ma_c_schedule_resume'.tr(),
+    scheduleCancel => 'qa_ma_c_schedule_cancel'.tr(),
+    watchAdd => 'qa_ma_c_watch_add'.tr(),
+    watchRemove => 'qa_ma_c_watch_remove'.tr(),
   };
 
   /// Cómo queda la card después de confirmar.
@@ -186,6 +252,7 @@ enum ManageOp {
           : 'qa_ma_o_holdings'.tr(namedArgs: {'label': '${t.label}', 'list': _list(t.tickers)}),
     goalOutsideSavings =>
       'qa_ma_o_outside'.tr(namedArgs: {'amount': AppNumberFormat.money(t.amount ?? 0), 'label': '${t.label}'}),
+    goalContribution => _contributionText('qa_ma_o_contribution', t),
     allocationSave =>
       t.targets.isEmpty
           ? _onlyReminder(t)
@@ -201,6 +268,13 @@ enum ManageOp {
           : 'qa_ma_o_sync'.tr(namedArgs: {'broker': _broker(t)}),
     brokerConnect => 'qa_ma_o_connect'.tr(),
     brokerDisconnect => 'qa_ma_o_disconnect'.tr(namedArgs: {'broker': _broker(t)}),
+    scheduleCreate =>
+      'qa_ma_o_schedule_create'.tr(namedArgs: {'label': '${t.label}', 'when': _scheduleWhen(t)}),
+    schedulePause => 'qa_ma_o_schedule_pause'.tr(namedArgs: {'label': '${t.label}'}),
+    scheduleResume => 'qa_ma_o_schedule_resume'.tr(namedArgs: {'label': '${t.label}'}),
+    scheduleCancel => 'qa_ma_o_schedule_cancel'.tr(namedArgs: {'label': '${t.label}'}),
+    watchAdd => 'qa_ma_o_watch_add'.tr(namedArgs: {'label': '${t.label}'}),
+    watchRemove => 'qa_ma_o_watch_remove'.tr(namedArgs: {'label': '${t.label}'}),
   };
 
   /// La etiqueta de la card resuelta.
@@ -211,15 +285,99 @@ enum ManageOp {
     memoryClear ||
     brokerSync ||
     brokerConnect ||
-    brokerDisconnect => 'qa_ma_tag_done'.tr(),
-    watchNotifyOn || alertResume => 'qa_ma_tag_on'.tr(),
-    watchNotifyOff || alertPause => 'qa_ma_tag_paused'.tr(),
+    brokerDisconnect ||
+    watchRemove => 'qa_ma_tag_done'.tr(),
+    watchNotifyOn || alertResume || scheduleResume => 'qa_ma_tag_on'.tr(),
+    watchNotifyOff || alertPause || schedulePause => 'qa_ma_tag_paused'.tr(),
+    scheduleCreate => 'qa_ma_tag_scheduled'.tr(),
+    watchAdd => 'qa_ma_tag_watching'.tr(),
+    scheduleCancel => 'qa_ma_tag_cancelled'.tr(),
     goalAchieved => 'qa_ma_tag_achieved'.tr(),
     goalHoldings ||
     goalOutsideSavings ||
+    goalContribution ||
     allocationSave ||
     settingsChange => 'qa_ma_tag_saved'.tr(),
   };
+}
+
+/// "Anoto un aporte de $200 (plata de afuera de la app, hoy) a "Casa"." El
+/// monto va en la moneda de la meta ([ManageTarget.params] `currency`); un
+/// retiro (negativo, solo `outside`) se dice como retiro. La nota, solo si el
+/// usuario la dictó (la tool descarta la que inventa el modelo).
+String _contributionText(String key, ManageTarget t) {
+  final p = t.params;
+  final amount = ((p['amount'] as num?) ?? 0).toDouble();
+  final currency = DisplayCurrency.fromCode(p['currency'] as String?);
+  final invested = p['kind'] == 'invested';
+  final date = DateTime.tryParse('${p['date'] ?? ''}');
+  final now = DateTime.now();
+  final isToday =
+      date == null ||
+      (date.year == now.year && date.month == now.month && date.day == now.day);
+  final note = '${p['note'] ?? ''}'.trim();
+  return key.tr(
+    namedArgs: {
+      'what':
+          amount < 0
+              ? 'qa_ma_contrib_what_out'.tr()
+              : 'qa_ma_contrib_what_in'.tr(),
+      'amount': goalMoney(currency, amount.abs()),
+      'label': '${t.label}',
+      'kind':
+          invested
+              ? 'qa_ma_contrib_kind_invested'.tr()
+              : 'qa_ma_contrib_kind_outside'.tr(),
+      'when': isToday ? 'qa_ma_contrib_today'.tr() : _shortDate('${p['date']}'),
+      'note': note.isEmpty ? '' : ' ${'qa_ma_contrib_note'.tr(namedArgs: {'note': note})}',
+    },
+  );
+}
+
+/// "Cada lunes a las 09:00": cuándo corre el aviso de [t] (`params` de
+/// `schedule_create`), con los mismos textos que la pantalla de la agenda.
+String _scheduleWhen(ManageTarget t) {
+  final p = t.params;
+  final time = '${p['local_time'] ?? '09:00'}';
+  final tickers = t.tickers;
+  final args = <String, String>{
+    'time': time,
+    'ticker': tickers.isEmpty ? '' : tickers.first,
+  };
+  switch (p['cadence']) {
+    case 'once':
+      return 'porty_agenda_when_once'.tr(
+        namedArgs: {...args, 'date': _shortDate('${p['run_on'] ?? ''}')},
+      );
+    case 'daily':
+      return 'porty_agenda_when_daily'.tr(namedArgs: args);
+    case 'weekly':
+      final days = 'qa_ma_weekdays'.tr().split(',');
+      final i = (p['weekday'] as num?)?.round() ?? 1;
+      return 'porty_agenda_when_weekly'.tr(
+        namedArgs: {...args, 'weekday': i >= 0 && i < days.length ? days[i] : ''},
+      );
+    case 'monthly':
+      return 'porty_agenda_when_monthly'.tr(
+        namedArgs: {...args, 'day': '${(p['monthday'] as num?)?.round() ?? 1}'},
+      );
+    case 'on_event':
+      return 'porty_agenda_when_earnings'.tr(namedArgs: args);
+    default:
+      return '';
+  }
+}
+
+/// "12 de diciembre" (o "December 12"); sin datos de fecha del idioma
+/// cargados, la fecha tal cual (`2026-12-12`).
+String _shortDate(String iso) {
+  final d = DateTime.tryParse(iso);
+  if (d == null) return iso;
+  try {
+    return DateFormat.MMMMd(AppLanguage.code).format(d);
+  } catch (_) {
+    return iso;
+  }
 }
 
 String _broker(ManageTarget t) => switch (t.params['broker']) {
@@ -320,6 +478,9 @@ enum ManageLink {
 
   /// El detalle de la meta ([ManageTarget.id]).
   goal,
+
+  /// "Lo que Porty agenda": los avisos agendados.
+  agenda,
 }
 
 /// Sobre qué actúa una operación de gestión.

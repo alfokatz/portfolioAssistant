@@ -45,6 +45,7 @@ abstract final class PortyInsightsBuilder {
     List<PriceAlert> alerts = const [],
     List<TopicPrice> topicPrices = const [],
     Set<String> hidden = const {},
+    int? limit = max,
   }) {
     final all = <PortyInsight>[
       if (drift != null) _drift(drift),
@@ -53,10 +54,11 @@ abstract final class PortyInsightsBuilder {
       if (_topicMoved(topicPrices, now) case final moved?) moved,
     ];
     all.sort((a, b) => b.score.compareTo(a.score));
-    return [
+    final visible = [
       for (final i in all)
         if (!hidden.contains(i.id)) i,
-    ].take(max).toList();
+    ];
+    return limit == null ? visible : visible.take(limit).toList();
   }
 
   /// El que más se movió desde que el usuario preguntó por él, si pasa

@@ -199,6 +199,39 @@ const FLOWS = [
         page.locator('input[type="password"]').first().waitFor({ state: 'attached', timeout: 30_000 })],
     ],
   },
+  {
+    name: 'perfil-inversor',
+    steps: [
+      ['entra al inicio', goHome],
+      ['abre el perfil del inversor', async (page) => {
+        await page.goto(`${URL}/#/investor-profile`);
+        await enableSemantics(page);
+        await seen(page, 'riesgo estás', 45_000);
+      }],
+      ['elige riesgo agresivo', async (page) => role(page, 'button', /^Agresivo/).click()],
+      ['elige largo plazo y sigue', async (page) => {
+        await seen(page, 'pensás usar');
+        await role(page, 'button', /^Largo plazo/).click();
+        await role(page, 'button', /^Siguiente/).click();
+      }],
+      ['elige crecer y cuenta para qué', async (page) => {
+        await seen(page, 'invertís principalmente');
+        await role(page, 'button', /^Hacer crecer/).click();
+        await typeInto(page, role(page, 'textbox', /Contale más/), 'jubilarme tranquilo');
+        await role(page, 'button', /^Siguiente/).click();
+      }],
+      ['elige "Bastante" y sigue', async (page) => {
+        await seen(page, 'sabés de inversiones');
+        await role(page, 'button', /^Bastante/).click();
+        await role(page, 'button', /^Siguiente/).click();
+      }],
+      ['elige comprar más ante una caída', async (page) => {
+        await seen(page, 'cae 20%');
+        await role(page, 'button', /^Compro más/).click();
+      }],
+      ['ve que el perfil quedó guardado', async (page) => seen(page, 'Listo, ya sé cómo hablarte')],
+    ],
+  },
 ];
 
 // ── Runner ──────────────────────────────────────────────────────────────────
@@ -210,7 +243,9 @@ for (const flow of FLOWS) {
   const page = await context.newPage();
   page.setDefaultTimeout(STEP_TIMEOUT);
   const consoleErrors = [];
-  page.on('console', (m) => { if (m.type() === 'error') consoleErrors.push(m.text()); });
+  page.on('console', (m) => {
+    if (m.type() === 'error' || m.text().includes('PORTY_')) consoleErrors.push(m.text());
+  });
   page.on('pageerror', (e) => consoleErrors.push(String(e)));
 
   const done = [];

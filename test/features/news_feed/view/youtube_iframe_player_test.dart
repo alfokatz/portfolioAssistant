@@ -42,4 +42,24 @@ void main() {
       );
     });
   });
+
+  group('YoutubeIframePlayer reasons (news_video_failed)', () {
+    test('player errors carry name and code; 152/153 arrive as unknown', () {
+      expect(
+        YoutubeIframePlayer.playerReason(YoutubeError.sameAsNotEmbeddable),
+        'player:sameAsNotEmbeddable(150)',
+      );
+      expect(
+        YoutubeIframePlayer.playerReason(YoutubeError.unknown),
+        'player:unknown(-1)',
+      );
+    });
+
+    test('load errors carry the WebView code and type', () {
+      expect(
+        YoutubeIframePlayer.loadReason(_error(code: -1009, mainFrame: true)),
+        'load:-1009:none',
+      );
+    });
+  });
 }

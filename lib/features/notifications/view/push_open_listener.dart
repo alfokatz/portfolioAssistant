@@ -5,12 +5,12 @@ import 'package:portfolio_assistant/features/allocation/nav/allocation_router.da
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:portfolio_assistant/features/assistant/nav/assistant_nav.dart';
-import 'package:portfolio_assistant/features/daily_brief/nav/daily_brief_router.dart';
 import 'package:portfolio_assistant/features/etoro/nav/etoro_router.dart';
 import 'package:portfolio_assistant/features/notifications/data/notifications_repository.dart';
 import 'package:portfolio_assistant/features/notifications/domain/push_route.dart';
 import 'package:portfolio_assistant/features/notifications/nav/notifications_router.dart';
 import 'package:portfolio_assistant/features/notifications/providers/push_controller.dart';
+import 'package:portfolio_assistant/features/porty_inbox/nav/porty_message_router.dart';
 import 'package:portfolio_assistant/features/product_events/providers/app_open_source_provider.dart';
 import 'package:portfolio_assistant/features/weekly_report/nav/weekly_report_router.dart';
 import 'package:portfolio_assistant/presentation/flows/home/nav/home_router.dart';
@@ -100,11 +100,9 @@ void openPushRoute(
       context.goNamed(HomeRouter.homeRouteName);
     case PushRouteWeeklyReport():
       context.pushNamed(WeeklyReportRouter.routeName);
-    case PushRouteDailyBrief(:final day):
-      context.pushNamed(
-        DailyBriefRouter.routeName,
-        extra: DailyBriefRouter.args(day: day, source: 'push'),
-      );
+    // El brief del día vive en la tarjeta "Hoy en tu cartera" de la Home.
+    case PushRouteDailyBrief():
+      context.goNamed(HomeRouter.homeRouteName);
     case PushRouteEtoro():
       context.pushNamed(EtoroRouter.connectionRouteName);
     case PushRouteNotificationSettings():
@@ -121,5 +119,10 @@ void openPushRoute(
       }
     case PushRouteAssistant(:final question):
       GotoAssistant(initialQuestion: question).navigate(context: context);
+    case PushRoutePortyMessage(:final messageId):
+      context.pushNamed(
+        PortyMessageRouter.routeName,
+        pathParameters: PortyMessageRouter.params(messageId),
+      );
   }
 }

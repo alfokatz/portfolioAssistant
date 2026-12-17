@@ -7,7 +7,10 @@ import 'package:portfolio_assistant/features/assistant/tools/advice_tools.dart';
 import 'package:portfolio_assistant/features/assistant/tools/answer_guide.dart';
 import 'package:portfolio_assistant/features/assistant/tools/assistant_tool_context.dart';
 import 'package:portfolio_assistant/features/assistant/tools/tool_args.dart';
+import 'package:portfolio_assistant/features/assistant/utils/action_request_check.dart';
 import 'package:portfolio_assistant/features/genui_core/tool_calling/data_tool.dart';
+import 'package:portfolio_assistant/features/goals/data/goal_contributions_repository.dart';
+import 'package:portfolio_assistant/features/goals/domain/user_goal.dart';
 import 'package:portfolio_assistant/presentation/shared/formatting/app_number_format.dart';
 import 'package:uuid/uuid.dart';
 
@@ -324,7 +327,12 @@ class ProposeGoalChangeTool implements DataTool {
     'mark_achieved': ManageOp.goalAchieved,
     'set_holdings': ManageOp.goalHoldings,
     'set_outside_savings': ManageOp.goalOutsideSavings,
+    'add_contribution': ManageOp.goalContribution,
   };
+
+  /// El tope del saldo que acepta la base (`invalid_argument` desde 1e8).
+  static const _maxAmount = 1e8;
+  static final _isoDate = RegExp(r'^\d{4}-\d{2}-\d{2}$');
 
   @override
   String get name => ManageTools.proposeGoalChange;
@@ -334,10 +342,14 @@ class ProposeGoalChangeTool implements DataTool {
       'Card to confirm a change to a SAVED goal (saved_goals id): delete, '
       'mark_achieved, set_holdings (tickers = full new list of holdings that '
       'count) or set_outside_savings (TOTAL outside the app, holdings never '
-      'included). status: ok | invalid | needs_input.';
+      'included). '
+      '${ctx.goalContributionsEnabled ? 'add_contribution = a deposit they '
+          'made ("puse 200"; negative only if outside; note only if they '
+          'dictated it); "tengo 1000 afuera" = set_outside_savings. ' : ''}'
+      'status: ok | invalid | needs_input.';
 
   @override
-  Map<String, Object?> get parameters => const {
+  Map<String, Object?> get parameters => {
     'type': 'object',
     'properties': {
       'goal_id': {'type': 'string'},
@@ -348,6 +360,7 @@ class ProposeGoalChangeTool implements DataTool {
           'mark_achieved',
           'set_holdings',
           'set_outside_savings',
+          if (ctx.goalContributionsEnabled) 'add_contribution',
         ],
       },
       'tickers': {
@@ -355,6 +368,15 @@ class ProposeGoalChangeTool implements DataTool {
         'items': {'type': 'string'},
       },
       'outside_savings_usd': {'type': 'number'},
+      if (ctx.goalContributionsEnabled) ...{
+        'amount': {'type': 'number'},
+        'date': {'type': 'string'},
+        'kind': {
+          'type': 'string',
+          'enum': ['outside', 'invested'],
+        },
+        'note': {'type': 'string'},
+      },
     },
     'required': ['goal_id', 'change'],
     'additionalProperties': false,
@@ -364,7 +386,8 @@ class ProposeGoalChangeTool implements DataTool {
   Future<Map<String, Object?>> run(Map<String, Object?> args) async {
     final op = _changes[ToolArgs.string(args, 'change')];
     final goal = GoalTools.byRef(ctx, ToolArgs.string(args, 'goal_id'));
-    if (op == null) {
+    if (op == null ||
+        (op == ManageOp.goalContribution && !ctx.goalContributionsEnabled)) {
       return ActionGuides.attachTo({
         'status': 'needs_input',
         'missing': ['change'],
@@ -406,6 +429,16 @@ class ProposeGoalChangeTool implements DataTool {
       }
       if (amount < 0 || amount >= 1e8) return ToolArgs.invalid();
       params['amount'] = amount;
+    } else if (op == ManageOp.goalContribution) {
+      final contribution = _contributionParams(args, goal);
+      if (contribution == null) {
+        return ActionGuides.attachTo({
+          'status': 'needs_input',
+          'missing': ['amount'],
+        });
+      }
+      if (contribution.isEmpty) return ToolArgs.invalid();
+      params.addAll(contribution);
     }
     return ActionGuides.attachTo({
       ...ActionProposal(
@@ -419,6 +452,58 @@ class ProposeGoalChangeTool implements DataTool {
       ).toToolResult(),
       'as_of': ctx.asOf,
     });
+  }
+
+  /// Los datos del aporte: `null` si falta el monto, vacío si algo no vale
+  /// (monto 0 o enorme, `invested` negativo, fecha mal escrita o futura).
+  /// La nota solo pasa si el usuario la escribió (ver [_dictated]): una que
+  /// inventa el modelo se descarta.
+  Map<String, Object?>? _contributionParams(
+    Map<String, Object?> args,
+    UserGoal goal,
+  ) {
+    final amount = ToolArgs.number(args, 'amount');
+    if (amount == null) return null;
+    final invested = ToolArgs.string(args, 'kind') == 'invested';
+    if (amount == 0 ||
+        amount.abs() >= _maxAmount ||
+        (invested && amount < 0)) {
+      return const {};
+    }
+    final params = <String, Object?>{
+      'amount': amount,
+      'kind': invested ? 'invested' : 'outside',
+      'currency': goal.currency.code,
+    };
+    final date = ToolArgs.string(args, 'date');
+    if (date != null) {
+      final parsed = _isoDate.hasMatch(date) ? DateTime.tryParse(date) : null;
+      final today = DateTime(ctx.now.year, ctx.now.month, ctx.now.day);
+      // `DateTime.tryParse` acepta "2026-02-31" y lo corre a marzo: se
+      // vuelve a escribir para exigir que sea el mismo día.
+      if (parsed == null ||
+          parsed.isAfter(today) ||
+          GoalContributionsRepository.formatDate(parsed) != date) {
+        return const {};
+      }
+      params['date'] = date;
+    }
+    final note = ToolArgs.string(args, 'note');
+    if (note != null && _dictated(note)) {
+      params['note'] = note.length > 140 ? note.substring(0, 140) : note;
+    }
+    return params;
+  }
+
+  /// Si [note] está tal cual en lo que escribió el usuario (sin acentos ni
+  /// mayúsculas). Un resumen o una traducción del modelo no cuenta.
+  bool _dictated(String note) {
+    final wanted = ActionRequestCheck.normalize(note).trim();
+    if (wanted.length < 3) return false;
+    return [
+      ...ctx.userTexts,
+      if (ctx.userQuestion != null) ctx.userQuestion!,
+    ].any((t) => ActionRequestCheck.normalize(t).contains(wanted));
   }
 }
 

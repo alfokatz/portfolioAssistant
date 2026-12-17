@@ -346,6 +346,7 @@ class _AllocationWizardScreenState
             _ScrollStep(
               children: [
                 PortySays(
+                  opensChat: false,
                   messageKey: 'alerts',
                   message: Text('allocation_alerts_porty'.tr()),
                   footnote: Text('allocation_alerts_porty_note'.tr()),
@@ -447,6 +448,7 @@ class _PickStep extends StatelessWidget {
     return _ScrollStep(
       children: [
         PortySays(
+          opensChat: false,
           messageKey: 'pick',
           message: Text(
             (hasHoldings
@@ -619,6 +621,7 @@ class _SplitStep extends StatelessWidget {
     return _ScrollStep(
       children: [
         PortySays(
+          opensChat: false,
           messageKey: 'split',
           message: Text(
             (single
@@ -1077,6 +1080,7 @@ class _ReviewStep extends StatelessWidget {
     return _ScrollStep(
       children: [
         PortySays(
+          opensChat: false,
           messageKey: 'review',
           mood: PortyAvatarState.answered,
           message: Text('allocation_review_porty'.tr()),

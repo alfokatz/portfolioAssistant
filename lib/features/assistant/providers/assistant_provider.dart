@@ -18,11 +18,8 @@ import 'package:portfolio_assistant/features/snaptrade/domain/snaptrade_connecti
 import 'package:portfolio_assistant/features/snaptrade/providers/snaptrade_provider.dart';
 import 'package:portfolio_assistant/features/snaptrade/view/snaptrade_screen.dart'
     show snaptradeErrorMessage;
-import 'package:portfolio_assistant/features/assistant/services/porty_haptics_service.dart';
 import 'package:portfolio_assistant/features/display_currency/domain/display_currency.dart';
 import 'package:portfolio_assistant/features/display_currency/providers/display_currency_provider.dart';
-import 'package:portfolio_assistant/features/notifications/domain/notification_preferences.dart';
-import 'package:portfolio_assistant/features/notifications/providers/notification_preferences_provider.dart';
 import 'package:portfolio_assistant/features/allocation/domain/allocation_plan.dart';
 import 'package:portfolio_assistant/features/allocation/providers/allocation_provider.dart';
 import 'package:portfolio_assistant/features/watchlist/data/watchlist_repository.dart';
@@ -41,7 +38,20 @@ import 'package:portfolio_assistant/features/assistant/data/plan/goal_projection
 import 'package:portfolio_assistant/domain/entities/subscription_tier.dart';
 import 'package:portfolio_assistant/features/assistant/tools/market_tools.dart';
 import 'package:portfolio_assistant/features/genui_core/tool_calling/data_tool.dart';
+import 'package:portfolio_assistant/features/assistant/models/action_batch.dart';
 import 'package:portfolio_assistant/features/assistant/models/action_proposal.dart';
+import 'package:portfolio_assistant/features/assistant/models/action_undo.dart';
+import 'package:portfolio_assistant/features/assistant/models/answer_feedback_choice.dart';
+import 'package:portfolio_assistant/features/assistant/models/porty_data_card.dart';
+import 'package:portfolio_assistant/features/porty_inbox/providers/porty_messages_provider.dart';
+import 'package:portfolio_assistant/features/porty_inbox/providers/why_moved_provider.dart';
+import 'package:portfolio_assistant/features/statement_import/domain/statement_import_result.dart';
+import 'package:portfolio_assistant/features/assistant/utils/user_named_tickers.dart';
+import 'package:portfolio_assistant/features/assistant/services/app_settings_gateway.dart';
+import 'package:portfolio_assistant/features/assistant/services/porty_undo_executor.dart';
+import 'package:portfolio_assistant/features/porty_activity/domain/answer_feedback.dart';
+import 'package:portfolio_assistant/features/porty_activity/domain/porty_action_record.dart';
+import 'package:portfolio_assistant/features/porty_activity/providers/porty_activity_provider.dart';
 import 'package:portfolio_assistant/features/assistant/models/manage_action.dart';
 import 'package:portfolio_assistant/features/assistant/models/portfolio_qa_message.dart';
 import 'package:portfolio_assistant/features/assistant/models/porty_screen_context.dart';
@@ -51,6 +61,7 @@ import 'package:portfolio_assistant/features/assistant/areas/area_specs.dart';
 import 'package:portfolio_assistant/features/assistant/services/assistant_openai_service.dart';
 import 'package:portfolio_assistant/features/assistant/states/assistant_state.dart';
 import 'package:portfolio_assistant/features/assistant/tools/action_tools.dart';
+import 'package:portfolio_assistant/features/assistant/tools/agenda_tools.dart';
 import 'package:portfolio_assistant/features/assistant/tools/assistant_tool_context.dart';
 import 'package:portfolio_assistant/features/assistant/tools/assistant_toolset.dart';
 import 'package:portfolio_assistant/features/assistant/tools/portfolio_tools.dart';
@@ -71,7 +82,11 @@ import 'package:portfolio_assistant/features/genui_core/utils/gen_ui_surface_rea
 import 'package:portfolio_assistant/features/investor_profile/providers/investor_profile_provider.dart';
 import 'package:portfolio_assistant/features/notifications/domain/price_alert.dart';
 import 'package:portfolio_assistant/features/notifications/providers/price_alerts_provider.dart';
+import 'package:portfolio_assistant/features/goals/data/goal_contributions_repository.dart';
 import 'package:portfolio_assistant/features/goals/data/goals_repository.dart';
+import 'package:portfolio_assistant/features/goals/domain/goal_contribution.dart';
+import 'package:portfolio_assistant/features/goals/domain/goal_contribution_pace.dart';
+import 'package:portfolio_assistant/features/goals/providers/goal_contributions_provider.dart';
 import 'package:portfolio_assistant/features/goals/domain/user_goal.dart';
 import 'package:portfolio_assistant/features/goals/providers/goals_provider.dart';
 import 'package:portfolio_assistant/features/porty_memory/domain/user_memory.dart';
@@ -89,6 +104,25 @@ import 'package:portfolio_assistant/features/porty_memory/domain/porty_topic.dar
 import 'package:portfolio_assistant/features/assistant/utils/porty_topics_extractor.dart';
 import 'package:portfolio_assistant/features/daily_brief/data/daily_brief_chat_loader.dart';
 import 'package:portfolio_assistant/features/daily_brief/domain/daily_brief_claim.dart';
+import 'package:portfolio_assistant/features/assistant/services/episode_recorder.dart';
+import 'package:portfolio_assistant/features/assistant/utils/answer_prose.dart';
+import 'package:portfolio_assistant/features/assistant/utils/answer_style.dart';
+import 'package:portfolio_assistant/features/assistant/utils/recent_episodes.dart';
+import 'package:portfolio_assistant/features/porty_agent/data/porty_agent_repository.dart';
+import 'package:portfolio_assistant/features/porty_agent/domain/porty_schedule.dart';
+import 'package:portfolio_assistant/features/porty_agent/domain/porty_watch_item.dart';
+import 'package:portfolio_assistant/features/porty_agent/providers/porty_agent_provider.dart';
+import 'package:portfolio_assistant/features/porty_agent/providers/porty_watch_provider.dart';
+import 'package:portfolio_assistant/features/porty_agent/providers/porty_agent_settings_provider.dart';
+import 'package:portfolio_assistant/features/porty_memory/data/porty_episodes_repository.dart';
+import 'package:portfolio_assistant/features/porty_memory/domain/porty_episode.dart';
+import 'package:portfolio_assistant/features/porty_memory/providers/porty_episodes_provider.dart';
+import 'package:portfolio_assistant/features/performance/data/price_performance_repository.dart';
+import 'package:portfolio_assistant/features/performance/domain/price_performance.dart';
+import 'package:portfolio_assistant/features/porty_opening/domain/porty_opening.dart';
+import 'package:portfolio_assistant/features/porty_opening/providers/porty_opening_provider.dart';
+import 'package:portfolio_assistant/infraestructure/managers/preferences_manager_impl.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// Un solo chat con Porty. Cada mensaje es un turno de tool calling: el
 /// modelo decide qué datos pedir (ver `AssistantToolset`), el plan del
@@ -124,6 +158,272 @@ class AssistantProvider extends StateNotifier<AssistantState> {
   /// Pregunta llegada de afuera mientras corría un turno: sale apenas
   /// termina (ver [askFromOutside]).
   _OutsideQuestion? _queuedQuestion;
+
+  EpisodeRecorder? _episodeRecorder;
+
+  /// Arma el resumen de la charla y decide cuándo mandarlo (F1). Nada sale
+  /// del teléfono sin el aviso de "Recordar mis charlas" reconocido.
+  @visibleForTesting
+  EpisodeRecorder get episodes => _episodeRecorder ??= _buildRecorder();
+
+  EpisodeRecorder _buildRecorder() {
+    SharedPreferences? prefs;
+    try {
+      prefs = ref.read(sharedPreferencesProvider);
+    } catch (_) {
+      // Sin preferencias (tests de otras pantallas): la pendiente, en memoria.
+    }
+    return EpisodeRecorder(
+      send: (request) => ref.read(portyEpisodesRepositoryProvider).send(request),
+      permission: _episodePermission,
+      userId: () {
+        try {
+          return ref.read(supabaseAuthServiceProvider).currentUser?.id;
+        } catch (_) {
+          return null;
+        }
+      },
+      language: () => AppLanguage.code,
+      store: EpisodePendingStore(prefs),
+      snapshot: _episodeSnapshot,
+      actionStatus:
+          (id) => switch (state.actionProgress(id).status) {
+            ActionProposalStatus.done => 'confirmed',
+            ActionProposalStatus.cancelled => 'cancelled',
+            _ => 'pending',
+          },
+    );
+  }
+
+  /// El flag, las preferencias y el aviso de primer uso (S2, S7).
+  Future<EpisodePermission> _episodePermission() async {
+    try {
+      var settings = ref.read(portyAgentSettingsProvider);
+      if (!settings.loaded) {
+        await ref.read(portyAgentSettingsProvider.notifier).load();
+        settings = ref.read(portyAgentSettingsProvider);
+      }
+      if (!settings.loaded || settings.loadFailed) {
+        return EpisodePermission.blocked;
+      }
+      if (!settings.settings.rememberConversations) {
+        return EpisodePermission.denied;
+      }
+      if (!settings.settings.rememberNoticeAcknowledged) {
+        return EpisodePermission.blocked;
+      }
+      return await ref.read(portyEpisodesEnabledProvider.future)
+          ? EpisodePermission.allowed
+          : EpisodePermission.blocked;
+    } catch (_) {
+      return EpisodePermission.blocked;
+    }
+  }
+
+  /// La foto de la cartera al cerrar la charla (determinista, de la app).
+  EpisodeSnapshot? _episodeSnapshot() {
+    final summary = ref.read(homeProvider).summary;
+    if (summary == null || summary.valuations.isEmpty) return null;
+    final total = summary.totalValue;
+    final sorted = [...summary.valuations]
+      ..sort((a, b) => b.marketValue.compareTo(a.marketValue));
+    return EpisodeSnapshot(
+      asOf: DateTime.now(),
+      totalValueUsd: total,
+      holdings: [
+        for (final v in sorted.take(EpisodeSnapshot.maxHoldings))
+          EpisodeHolding(
+            ticker: v.position.ticker.toUpperCase(),
+            price: v.currentPrice,
+            weightPct:
+                total > 0
+                    ? double.parse((v.marketValue / total * 100).toStringAsFixed(1))
+                    : 0,
+          ),
+      ],
+    );
+  }
+
+  /// El usuario salió del chat o la app pasó a segundo plano: se manda el
+  /// episodio si hay turnos sin mandar (y el aviso está reconocido).
+  Future<void> flushEpisode(EpisodeFlushReason reason) =>
+      episodes.flush(reason);
+
+  /// Los pendientes que ya se le ofrecieron al modelo en esta charla (cada
+  /// uno cuenta una aparición, como mucho dos en total: S4, S10).
+  final _offeredLoops = <String>{};
+
+  /// `recent_episodes` de este turno. Vacío con "Recordar mis charlas"
+  /// apagado, aviso sin reconocer o flag apagado (S3). Nunca tira.
+  Future<List<Map<String, Object?>>> _episodesForTurn() async {
+    try {
+      if (!await ref.read(portyEpisodesEnabledProvider.future)) {
+        return const [];
+      }
+      var settings = ref.read(portyAgentSettingsProvider);
+      if (!settings.loaded) {
+        await ref.read(portyAgentSettingsProvider.notifier).load();
+        settings = ref.read(portyAgentSettingsProvider);
+      }
+      if (!settings.settings.rememberEffective) return const [];
+      final List<PortyEpisode> saved =
+          await ref.read(portyEpisodesProvider.notifier).ensureLoaded();
+      final now = DateTime.now();
+      final brief = RecentEpisodes.build(
+        saved,
+        now: now,
+        currentConversationId: episodes.conversationId,
+        loopShown: ref.read(portyOpeningLoopShownProvider),
+        alreadyOffered: _offeredLoops,
+      );
+      for (final loop in brief.offeredLoops) {
+        if (_offeredLoops.add(loop.countKey)) {
+          unawaited(
+            ref
+                .read(portyOpeningLoopShownProvider.notifier)
+                .markShown(PortyOpening(since: now, loop: loop)),
+          );
+        }
+      }
+      return brief.entries;
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  /// `answer_style` de este turno (F6): el estilo guardado en
+  /// `porty_agent_settings`. Null con el flag `porty_dreaming` apagado o sin
+  /// preferencia: el brief no cambia. Nunca tira.
+  Future<Map<String, Object?>?> _answerStyleForTurn() async {
+    try {
+      if (!await ref.read(portyDreamingEnabledProvider.future)) return null;
+      var settings = ref.read(portyAgentSettingsProvider);
+      if (!settings.loaded) {
+        await ref.read(portyAgentSettingsProvider.notifier).load();
+        settings = ref.read(portyAgentSettingsProvider);
+      }
+      if (!settings.loaded || settings.loadFailed) return null;
+      return AnswerStyle.brief(settings.settings);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// B1: los titulares que Porty ya juntó en un aviso `why_moved` de las
+  /// últimas 48 h (`null` si no hay aviso de ese ticker: `get_news` busca
+  /// como siempre). Con aviso y sin titulares, lista vacía.
+  Future<List<Map<String, Object?>>?> _whyMovedForTool(String ticker) async {
+    final headlines = ref.read(whyMovedHeadlinesProvider(ticker));
+    final hasMessage = ref
+        .read(portyMessagesProvider)
+        .messages
+        .any(
+          (m) =>
+              m.isWhyMoved &&
+              m.whyMovedTicker?.toUpperCase() == ticker.toUpperCase() &&
+              DateTime.now().difference(m.createdAt) <= whyMovedFreshness,
+        );
+    if (!hasMessage) return null;
+    return [
+      for (final h in headlines)
+        {
+          'ticker': ticker.toUpperCase(),
+          'title': h.title,
+          'source': h.source,
+          'url': h.url.toString(),
+          if (h.publishedAt != null)
+            'published_at': h.publishedAt!.toUtc().toIso8601String(),
+        },
+    ];
+  }
+
+  /// Eventos de las tarjetas de la tanda 3a: sin ticker, monto ni nombre de
+  /// meta (O12).
+  void _logDataCards(List<PortyDataCard> cards, AssistantToolContext ctx) {
+    final events = ref.read(productEventsProvider);
+    for (final card in cards) {
+      switch (card) {
+        case XrayCard():
+          events.log(ProductEvent.xrayOpened, const {});
+        case DividendCard():
+          events.log(ProductEvent.dividendsOpened, const {});
+        case SimulationCard():
+          events.log(ProductEvent.simulateRun, {
+            'side': card.side.wire,
+            'surface': 'chat',
+            'held': ctx.heldTickers.contains(card.ticker.toUpperCase()),
+          });
+        case PerformanceCard():
+          // El evento `price_performance_viewed{surface: chat}` lo manda la
+          // vista al mostrarse (sin ticker ni monto).
+          break;
+        case ImportOfferCard():
+          break;
+      }
+    }
+  }
+
+  void logImportStarted() => ref.read(productEventsProvider).log(
+    ProductEvent.importFromChat,
+    const {'status': 'started', 'capped': false},
+  );
+
+  /// O4: terminó la importación que se ofreció en el chat. Solo una línea
+  /// local en pantalla: NO entra al `ConversationLog`, ni al episodio, ni a
+  /// una muestra, y no lleva texto del archivo ni de las filas. El modelo se
+  /// entera en el turno siguiente por el `PORTFOLIO_BRIEF` (las posiciones
+  /// nuevas), como con cualquier carga. Sin nada guardado, solo el evento.
+  void importFinished({required int saved, bool capped = false, int? max}) {
+    if (!mounted) return;
+    final result = StatementImportResult(saved: saved, capped: capped, max: max);
+    ref.read(productEventsProvider).log(ProductEvent.importFromChat, {
+      'status': result.eventStatus,
+      'capped': capped,
+    });
+    final line = result.chatLine;
+    if (line == null) return;
+    state = state.copyWith(
+      messages: [
+        ...state.messages,
+        PortfolioQaMessage(
+          role: PortfolioQaRole.assistant,
+          localNote: line.key.tr(namedArgs: line.args),
+          hasRevealed: true,
+        ),
+      ],
+    );
+  }
+
+  /// Anota el turno que terminó con respuesta final para el episodio.
+  void _recordEpisodeTurn(
+    String question,
+    String surfaceId,
+    TurnOutcome? outcome,
+  ) {
+    try {
+      final service = _service;
+      final prose =
+          service == null
+              ? ''
+              : AnswerProse.of(
+                service.controller.contextFor(surfaceId).definition.value,
+              );
+      final calls = outcome?.toolCalls ?? const <ToolCallRecord>[];
+      episodes.recordTurn(
+        user: question,
+        porty: prose,
+        tools: {for (final c in calls) c.name}.toList(),
+        proposals: [
+          for (final c in calls)
+            if (c.name.startsWith('propose_')) ...[
+              if (ActionProposal.fromToolResult(c.result) case final p?) p,
+            ],
+        ],
+      );
+    } catch (e) {
+      if (kDebugMode) debugPrint('[Assistant/episode] not recorded: $e');
+    }
+  }
 
   /// La pantalla desde donde se abrió el chat por última vez (ver
   /// [PortyScreenContext]) y cuántos turnos pasaron desde entonces.
@@ -374,10 +674,27 @@ class AssistantProvider extends StateNotifier<AssistantState> {
     // En paralelo: la lectura del interruptor del brief no suma espera.
     final leanF = _leanPromptForConversation();
     final briefStatusF = _dailyBriefStatusForConversation();
+    final followupsF = _followupsForConversation();
+    final heartbeatF = _heartbeatForConversation();
     _leanPrompt = await leanF;
     _dailyBriefStatus = await briefStatusF;
+    _followupsOn = await followupsF;
+    _heartbeatOn = await heartbeatF;
+    _xrayOn = await _flagForConversation(portyXrayEnabledProvider);
+    _dividendsOn = await _flagForConversation(portyDividendsEnabledProvider);
+    _simulateOn = await _flagForConversation(portySimulateEnabledProvider);
+    _chatImportOn = await _flagForConversation(portyChatImportEnabledProvider);
+    _pricePerformanceOn = await _flagForConversation(
+      portyPricePerformanceEnabledProvider,
+    );
+    _goalContributionsOn = await _flagForConversation(
+      portyGoalContributionsEnabledProvider,
+    );
+    _whyMovedOn = await _flagForConversation(portyWhyMovedEnabledProvider);
     // Para ofrecer retomar la última charla en el chat vacío.
     unawaited(ref.read(portyTopicsProvider.notifier).ensureLoaded());
+    // La transcripción que quedó sin mandar de una sesión anterior (F1).
+    unawaited(episodes.retryPending());
     _ensureService();
     state = state.copyWith(isServiceReady: true);
     // Arranca la función del proxy mientras el usuario lee o escribe.
@@ -440,7 +757,7 @@ class AssistantProvider extends StateNotifier<AssistantState> {
   Future<void> _submitFromOutside(_OutsideQuestion question) {
     _screenPending = true;
     _pendingScreen = question.screen;
-    return submitMessage(question.text, origin: question.origin);
+    return submitMessage(question.text, origin: question.origin, suggested: true);
   }
 
   /// La próxima pregunta que se escriba es de [screen] (el chat abierto como
@@ -499,6 +816,59 @@ class AssistantProvider extends StateNotifier<AssistantState> {
       return await status();
     } catch (_) {
       return DailyBriefStatus.off;
+    }
+  }
+
+  /// El flag `porty_followups` (pedidos agendados) de esta conversación. Se
+  /// decide una vez al abrir el chat, como el brief: la lista de tools no
+  /// cambia entre turnos. Apagado, o ante cualquier falla, el chat es el de
+  /// antes de la agenda (sin `propose_followup` ni `get_porty_agenda`).
+  bool _followupsOn = false;
+
+  /// El flag `porty_heartbeat` ("lo que vigilo") de esta conversación: con
+  /// [_followupsOn] prendido, `propose_followup` suma `watch_add` /
+  /// `watch_remove`. Mismo criterio: se decide al abrir el chat.
+  bool _heartbeatOn = false;
+
+  /// Flags de la tanda 3a (`porty_xray`, `porty_dividends`,
+  /// `porty_simulate`, `porty_chat_import`): se deciden al abrir el chat y
+  /// no cambian entre turnos. Apagados (o ante una falla), no hay tools.
+  bool _xrayOn = false;
+  bool _dividendsOn = false;
+  bool _simulateOn = false;
+  bool _chatImportOn = false;
+
+  /// Flag de la tanda 3b (`porty_price_performance`): mismo criterio.
+  bool _pricePerformanceOn = false;
+  bool _goalContributionsOn = false;
+  bool _whyMovedOn = false;
+
+  /// `search_symbol` resueltos en la conversación (ver `UserNamedTickers`).
+  final _symbolSearches = <SymbolSearch>[];
+
+  Future<bool> _flagForConversation(
+    FutureProvider<bool> provider,
+  ) async {
+    try {
+      return await ref.read(provider.future);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<bool> _heartbeatForConversation() async {
+    try {
+      return await ref.read(portyHeartbeatEnabledProvider.future);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<bool> _followupsForConversation() async {
+    try {
+      return await ref.read(portyFollowupsEnabledProvider.future);
+    } catch (_) {
+      return false;
     }
   }
 
@@ -564,9 +934,13 @@ class AssistantProvider extends StateNotifier<AssistantState> {
 
   /// [origin]: de dónde vino la pregunta (ver [AssistantQuestionOrigin]); si
   /// lo hay, el turno registra cómo terminó.
+  ///
+  /// [suggested]: la pregunta la tocó el usuario (chip, sugerencia): no
+  /// cuenta como repregunta.
   Future<void> submitMessage(
     String text, {
     AssistantQuestionOrigin? origin,
+    bool suggested = false,
   }) async {
     final trimmed = text.trim();
     if (trimmed.isEmpty) return;
@@ -577,6 +951,9 @@ class AssistantProvider extends StateNotifier<AssistantState> {
     if (!_sendGuard.tryAcquire()) return;
     // Con el lock ya tomado: la pantalla pendiente es de esta pregunta.
     final screenContext = _screenForTurn();
+    // Repreguntar enseguida de una respuesta es la señal de que no alcanzó.
+    final rephrased = suggested || origin != null ? null : _takeRephrasedTurn();
+    if (rephrased != null) unawaited(_logRephrase(rephrased));
     state = state.copyWith(clearError: true, isWaiting: true);
     _setActivity(TurnActivity.thinking);
     // Cómo terminó el turno para `widget_question_result`: cualquier salida
@@ -604,7 +981,10 @@ class AssistantProvider extends StateNotifier<AssistantState> {
       final profileF = _profileForTurn();
       final memoriesF = _memoriesForTurn();
       final goalsF = _goalsForTurn();
+      final paceF = _goalPaceForTurn(goalsF);
       final topicsF = _topicsForTurn();
+      final episodesF = _episodesForTurn();
+      final styleF = _answerStyleForTurn();
       final streamingF = _streamingForTurn();
       await Future.wait<Object?>([
         subscription.refresh(),
@@ -615,6 +995,7 @@ class AssistantProvider extends StateNotifier<AssistantState> {
         memoriesF,
         goalsF,
         topicsF,
+        episodesF,
       ]);
       // Con el plan ya refrescado: Premium y Gold no llaman a la RPC.
       final tasteAvailable = await _marketTasteAvailable();
@@ -662,6 +1043,26 @@ class AssistantProvider extends StateNotifier<AssistantState> {
         // nunca una tool del brief sin sus reglas (ni al revés).
         dailyBriefStatus:
             service.dailyBrief ? _dailyBriefStatus : DailyBriefStatus.off,
+        followupsEnabled: _followupsOn,
+        xrayEnabled: _xrayOn,
+        dividendsEnabled: _dividendsOn,
+        simulateEnabled: _simulateOn,
+        chatImportEnabled: _chatImportOn,
+        pricePerformanceEnabled: _pricePerformanceOn,
+        goalContributionsEnabled: _goalContributionsOn,
+        goalPace: await paceF,
+        loadPricePerformance:
+            _pricePerformanceOn ? _pricePerformanceForTool : null,
+        userTexts: [
+          for (final m in state.messages)
+            if (m.role == PortfolioQaRole.user) m.content,
+          trimmed,
+        ],
+        symbolSearches: _symbolSearches,
+        loadWhyMovedHeadlines: _whyMovedOn ? _whyMovedForTool : null,
+        loadPortyAgenda: _followupsOn ? _agendaForTool : null,
+        heartbeatEnabled: _followupsOn && _heartbeatOn,
+        loadPortyWatch: _followupsOn && _heartbeatOn ? _watchForTool : null,
         turnId: () => service.log.currentTurn?.id,
         userMemories: await memoriesF,
         saveMemory: _saveMemory,
@@ -671,6 +1072,8 @@ class AssistantProvider extends StateNotifier<AssistantState> {
         recentTopics: [
           for (final t in await topicsF) t.toBrief(DateTime.now()),
         ],
+        recentEpisodes: await episodesF,
+        answerStyle: await styleF,
       );
 
       // Análisis Gold de cortesía de la semana: se gasta solo si el modelo
@@ -758,12 +1161,18 @@ class AssistantProvider extends StateNotifier<AssistantState> {
           rememberedFacts: ctx.rememberedFacts,
         );
         if (notices.profileNudge != null) _profileNudgeShown = true;
+        final dataCards = AssistantTurnPolicy.dataCardsFor(
+          outcome ?? const TurnOutcome([]),
+          ctx,
+        );
+        _logDataCards(dataCards, ctx);
         _closePreview(surfaceId);
         state = state.copyWith(
           messages: AssistantMessageSync.applyTurnReady(
             state.messages,
             surfaceId,
             showsAdviceDisclaimer: notices.showsDisclaimer,
+            dataCards: dataCards,
             profileNudge: notices.profileNudge,
             rememberedFacts: notices.rememberedFacts,
             // Lo que ya muestra la card de noticias no se repite abajo.
@@ -773,8 +1182,24 @@ class AssistantProvider extends StateNotifier<AssistantState> {
             ),
           ),
         );
+        final turnId = service.log.currentTurn?.id;
+        if (turnId != null) {
+          _markTurnId(surfaceId, turnId);
+          _lastAnswerTurnId = turnId;
+          _lastAnswerAt = clock();
+        }
+        if (await _actionBatchOn()) {
+          final batch = ActionBatch.build(
+            surfaceId: surfaceId,
+            userText: trimmed,
+            calls: outcome?.toolCalls ?? const [],
+            turnId: turnId,
+          );
+          if (batch != null) registerBatch(batch);
+        }
         timing.ready();
         timingResult = 'answered';
+        _recordEpisodeTurn(trimmed, surfaceId, outcome);
         _markMarketTaste(surfaceId, ctx);
         // El contador del header refleja lo que cobró el servidor; con la
         // cuota ya refrescada se decide la línea de cuota baja.
@@ -870,6 +1295,16 @@ class AssistantProvider extends StateNotifier<AssistantState> {
         unawaited(Future.microtask(() => _submitFromOutside(queued)));
       }
     }
+  }
+
+  void _markTurnId(String surfaceId, String turnId) {
+    final i = state.messages.lastIndexWhere(
+      (m) => m.surfaceId == surfaceId && m.role == PortfolioQaRole.assistant,
+    );
+    if (i < 0) return;
+    final messages = [...state.messages];
+    messages[i] = messages[i].copyWith(turnId: turnId);
+    state = state.copyWith(messages: messages);
   }
 
   /// Las líneas de la consulta de mercado gratis de la respuesta de
@@ -969,115 +1404,13 @@ class AssistantProvider extends StateNotifier<AssistantState> {
       ActionProposalProgress(ActionProposalStatus.saving, draft: draft),
     );
 
-    // El plan con el que se propuso pudo cambiar (venció, o lo bajó el
-    // webhook): se vuelve a mirar antes de escribir.
-    try {
-      await ref.read(subscriptionProvider.notifier).refresh();
-    } catch (_) {}
+    final outcome = await _performAction(draft);
     if (!mounted) return;
-    final tier = ref.read(subscriptionProvider).tier;
-    // Seguir un ticker: cada plan tiene su tope (Free 3). Se mira antes de
-    // escribir para abrir el paywall en vez de un error. Las demás
-    // operaciones de la lista (dejar de seguir, avisos) no suman.
-    if (draft.kind == ActionKind.watch && await _watchlistFull(draft.ticker)) {
-      if (!mounted) return;
-      _setAction(id, ActionProposalProgress.pending);
-      state = state.copyWith(
-        paywallReason: PaywallReason.watchlistLimit,
-        paywallSource: PaywallSource.chatActionWatchlist,
-        paywallFeature: PlanFeature.marketData,
-        clearPaywallReason: false,
-      );
+    _applyOutcome(draft, outcome, deferPaywall: false);
+    if (outcome is! ActionDone) {
+      _maybeLogProposalResult(id);
       return;
     }
-    // Las cuentas conectadas son de Premium.
-    if (draft.manageOp?.link == ManageLink.broker &&
-        !PlanMatrix.allows(tier, PlanFeature.brokerSync)) {
-      _setAction(id, ActionProposalProgress.pending);
-      state = state.copyWith(
-        paywallReason: PaywallReason.brokerSync,
-        paywallSource: PaywallSource.chatActionBroker,
-        paywallFeature: PlanFeature.brokerSync,
-        clearPaywallReason: false,
-      );
-      return;
-    }
-    // Sumar otro bróker por SnapTrade es de Gold (Premium importa uno).
-    if (draft.manageOp == ManageOp.brokerConnect &&
-        !PlanMatrix.allows(tier, PlanFeature.multiBrokerSync)) {
-      final snaptrade = ref.read(snaptradeProvider.notifier);
-      if (!ref.read(snaptradeProvider).loaded) await snaptrade.load();
-      if (ref.read(snaptradeProvider).connection.isConnected) {
-        _setAction(id, ActionProposalProgress.pending);
-        state = state.copyWith(
-          paywallReason: PaywallReason.goldRequired,
-          paywallSource: PaywallSource.chatActionMultiBroker,
-          paywallFeature: PlanFeature.multiBrokerSync,
-          clearPaywallReason: false,
-        );
-        return;
-      }
-    }
-    // El plan de cartera es de Premium.
-    if (draft.manageOp?.link == ManageLink.allocation &&
-        !PlanMatrix.allows(tier, PlanFeature.allocationPlan)) {
-      _setAction(id, ActionProposalProgress.pending);
-      state = state.copyWith(
-        paywallReason: PaywallReason.allocationPlan,
-        paywallSource: PaywallSource.chatActionAllocation,
-        paywallFeature: PlanFeature.allocationPlan,
-        clearPaywallReason: false,
-      );
-      return;
-    }
-    // Registrar operaciones es de todos los planes; lo que Free no puede es
-    // pasar el tope de posiciones con un ticker nuevo (se vuelve a mirar
-    // acá: pudo cambiar desde que Porty lo propuso).
-    if (draft.kind == ActionKind.buy && _exceedsPositionLimit(draft, tier)) {
-      _setAction(id, ActionProposalProgress.pending);
-      state = state.copyWith(
-        paywallReason: PaywallReason.positionLimit,
-        paywallSource: PaywallSource.chatActionPositionLimit,
-        paywallFeature: PlanFeature.unlimitedPositions,
-        clearPaywallReason: false,
-      );
-      return;
-    }
-
-    String? error;
-    ClosedPosition? closed;
-    try {
-      error = _invalidDraft(draft);
-      if (error == null) {
-        final result = await _runAction(draft);
-        error = result.error;
-        closed = result.closed;
-      }
-    } catch (e) {
-      if (kDebugMode) debugPrint('[Assistant/action] failed: $e');
-      error = _actionFailedMessage;
-    }
-    if (!mounted) return;
-    if (error != null) {
-      _setAction(
-        id,
-        ActionProposalProgress(
-          ActionProposalStatus.failed,
-          errorMessage: error,
-          draft: draft,
-        ),
-      );
-      return;
-    }
-
-    _setAction(
-      id,
-      ActionProposalProgress(
-        ActionProposalStatus.done,
-        draft: draft,
-        closedPosition: closed,
-      ),
-    );
     ref
         .read(alertProvider.notifier)
         .showSuccess(
@@ -1092,21 +1425,532 @@ class AssistantProvider extends StateNotifier<AssistantState> {
                 ActionKind.manage => 'assistant_action_saved_watch',
               }.tr(namedArgs: {'ticker': draft.ticker}),
         );
+    _maybeLogProposalResult(id);
     if (draft.kind == ActionKind.alert ||
         draft.kind == ActionKind.watch ||
         draft.kind == ActionKind.manage) {
       return;
     }
-    // La Home y el PORTFOLIO_BRIEF del próximo turno ya con la operación.
-    // Si era la primera posición, la Home la registra como cargada desde el
-    // chat.
-    if (draft.kind == ActionKind.buy) {
+    await _refreshHomeAfter([draft]);
+  }
+
+  /// La hoja de varias acciones: ejecuta [drafts] (lo que el usuario dejó
+  /// marcado, con sus ediciones) de la hoja [batchId], de a una y en el
+  /// orden en que Porty las propuso.
+  ///
+  /// - Una falla no deshace lo que salió bien: cada línea queda con su
+  ///   estado y el recibo ofrece deshacer lo hecho.
+  /// - Si una necesita otro plan, queda pendiente y el paywall se abre
+  ///   **una sola vez, al terminar** la hoja (no en el medio).
+  /// - La Home se refresca una vez, al final.
+  /// - Doble toque: las marcadas pasan a `saving` de forma sincrónica y la
+  ///   hoja queda `running` hasta el final.
+  Future<void> executeBatch(String batchId, List<ActionDraft> drafts) async {
+    final batch = _batchById(batchId);
+    if (batch == null || batch.running || batch.sheetRan) return;
+    // En el orden de la propuesta, no el de las casillas; solo las que
+    // siguen pendientes.
+    final ordered = <ActionDraft>[
+      for (final item in batch.items)
+        for (final d in drafts)
+          if (d.proposalId == item.proposal.id &&
+              state.actionProgress(d.proposalId).canConfirm)
+            d,
+    ];
+    if (ordered.isEmpty) return;
+
+    _setBatch(batch.copyWith(running: true));
+    for (final d in ordered) {
+      _setAction(
+        d.proposalId,
+        ActionProposalProgress(ActionProposalStatus.saving, draft: d),
+      );
+    }
+
+    _deferPaywall = true;
+    _deferredPaywall = null;
+    _batchNewTickers = {};
+    final done = <ActionDraft>[];
+    try {
+      // El plan con el que se propuso pudo cambiar: se mira una vez.
+      try {
+        await ref.read(subscriptionProvider.notifier).refresh();
+      } catch (_) {}
+      for (final d in ordered) {
+        if (!mounted) return;
+        // Una excepción en una línea (el gate, un notifier) no puede dejar la
+        // hoja `running` ni sin recibo: esa línea falla y sigue la próxima.
+        ActionOutcome outcome;
+        try {
+          outcome = await _performAction(
+            d,
+            refreshPlan: false,
+            batchId: batchId,
+          );
+        } catch (e) {
+          if (kDebugMode) debugPrint('[Assistant/batch] failed: $e');
+          outcome = ActionFailed(_actionFailedMessage);
+        }
+        if (!mounted) return;
+        _applyOutcome(d, outcome, deferPaywall: true);
+        if (outcome is ActionDone) {
+          done.add(d);
+          // Home todavía no ve esta compra: se cuenta acá para el tope.
+          if (d.kind == ActionKind.buy) {
+            _batchNewTickers?.add(d.ticker.toUpperCase());
+          }
+        }
+      }
+    } finally {
+      _deferPaywall = false;
+      _batchNewTickers = null;
+    }
+    if (!mounted) return;
+    _setBatch((_batchById(batchId) ?? batch).copyWith(running: false, sheetRan: true));
+    final paywall = _deferredPaywall;
+    _deferredPaywall = null;
+    if (paywall != null) {
+      state = state.copyWith(
+        paywallReason: paywall.reason,
+        paywallSource: paywall.source,
+        paywallFeature: paywall.feature,
+        clearPaywallReason: false,
+      );
+    }
+    _maybeLogProposalResult(ordered.first.proposalId, force: true);
+    await _refreshHomeAfter(done);
+  }
+
+  /// Registra el grupo de propuestas de una respuesta (con el flag
+  /// `porty_action_batch`): la barra, la hoja y el recibo salen de acá.
+  /// Cada línea sabe si la pidió el usuario, si es una idea de Porty o si
+  /// le falta un dato (ver [ActionRequestCheck]).
+  void registerBatch(ActionBatch batch) {
+    if (!mounted) return;
+    state = state.copyWith(
+      actionBatches: {...state.actionBatches, batch.surfaceId: batch},
+    );
+    ref.read(productEventsProvider).log(ProductEvent.assistantProposalShown, {
+      'n_actions': batch.items.length,
+    });
+  }
+
+  ActionBatch? _batchById(String id) {
+    for (final b in state.actionBatches.values) {
+      if (b.id == id) return b;
+    }
+    return null;
+  }
+
+  void _setBatch(ActionBatch batch) {
+    if (!mounted) return;
+    state = state.copyWith(
+      actionBatches: {...state.actionBatches, batch.surfaceId: batch},
+    );
+  }
+
+  // Tickers comprados en la hoja que corre (la Home se refresca recién al
+  // final): suman al tope de posiciones de Free. `null` fuera de una hoja.
+  Set<String>? _batchNewTickers;
+
+  // Paywall pedido en el medio de una hoja: se guarda y se abre una vez al
+  // terminar.
+  bool _deferPaywall = false;
+  ({PaywallReason reason, String source, PlanFeature? feature})?
+  _deferredPaywall;
+
+  /// Abre el paywall de [reason] (o, dentro de una hoja, lo deja para el
+  /// final: el primero que se pidió).
+  void _requestPaywall(
+    PaywallReason reason,
+    String source, {
+    PlanFeature? feature,
+  }) {
+    if (_deferPaywall) {
+      _deferredPaywall ??= (reason: reason, source: source, feature: feature);
+      return;
+    }
+    state = state.copyWith(
+      paywallReason: reason,
+      paywallSource: source,
+      paywallFeature: feature,
+      clearPaywallReason: false,
+    );
+  }
+
+  /// Deja [draft] en el estado que corresponde a [outcome] y anota el
+  /// resultado en el grupo de la respuesta (recibo).
+  void _applyOutcome(
+    ActionDraft draft,
+    ActionOutcome outcome, {
+    required bool deferPaywall,
+  }) {
+    final id = draft.proposalId;
+    switch (outcome) {
+      case ActionNeedsPlan():
+        _setAction(id, ActionProposalProgress.pending);
+        final wasDeferring = _deferPaywall;
+        _deferPaywall = deferPaywall;
+        _requestPaywall(outcome.reason, outcome.source, feature: outcome.feature);
+        _deferPaywall = wasDeferring;
+      case ActionFailed():
+        _setAction(
+          id,
+          ActionProposalProgress(
+            ActionProposalStatus.failed,
+            errorMessage: outcome.message,
+            draft: draft,
+          ),
+        );
+      case ActionDone():
+        _setAction(
+          id,
+          ActionProposalProgress(
+            ActionProposalStatus.done,
+            draft: draft,
+            closedPosition: outcome.closedPosition,
+          ),
+        );
+    }
+    final batch = state.batchWithProposal(id);
+    if (batch != null) {
+      _setBatch(batch.copyWith(outcomes: {...batch.outcomes, id: outcome}));
+    }
+  }
+
+  /// Ejecuta [draft] y dice cómo terminó, sin tocar el estado de la card
+  /// ni abrir el paywall (lo hacen quienes llaman): así la hoja puede
+  /// seguir con la siguiente.
+  Future<ActionOutcome> _performAction(
+    ActionDraft draft, {
+    bool refreshPlan = true,
+    String? batchId,
+  }) async {
+    // El plan con el que se propuso pudo cambiar (venció, o lo bajó el
+    // webhook): se vuelve a mirar antes de escribir.
+    if (refreshPlan) {
+      try {
+        await ref.read(subscriptionProvider.notifier).refresh();
+      } catch (_) {}
+    }
+    if (!mounted) return const ActionFailed('');
+    final tier = ref.read(subscriptionProvider).tier;
+    ActionNeedsPlan? needsPlan;
+    try {
+      needsPlan = await _planGate(draft, tier);
+    } catch (e) {
+      // El gate lee otros notifiers (p. ej. SnapTrade): si falla, la acción
+      // falla con recibo en vez de quedar colgada.
+      if (kDebugMode) debugPrint('[Assistant/action] gate failed: $e');
+      return ActionFailed(_actionFailedMessage);
+    }
+    if (needsPlan != null) return needsPlan;
+    if (!mounted) return const ActionFailed('');
+
+    final recording = await _actionBatchOn();
+    final sink = _UndoSink();
+    String? error;
+    ClosedPosition? closed;
+    try {
+      error = _invalidDraft(draft);
+      if (error == null) {
+        final result = await _runAction(draft, sink: recording ? sink : null);
+        error = result.error;
+        closed = result.closed;
+      }
+    } catch (e) {
+      if (kDebugMode) debugPrint('[Assistant/action] failed: $e');
+      error = _actionFailedMessage;
+    }
+    if (!mounted) return const ActionFailed('');
+    if (error != null) return ActionFailed(error);
+    final record =
+        recording
+            ? await _recordAction(draft, sink.undo, batchId: batchId)
+            : null;
+    return ActionDone(record: record, closedPosition: closed);
+  }
+
+  /// El plan no incluye [draft]: `null` si puede seguir.
+  Future<ActionNeedsPlan?> _planGate(
+    ActionDraft draft,
+    SubscriptionTier tier,
+  ) async {
+    // Seguir un ticker: cada plan tiene su tope (Free 3). Se mira antes de
+    // escribir para abrir el paywall en vez de un error. Las demás
+    // operaciones de la lista (dejar de seguir, avisos) no suman.
+    if (draft.kind == ActionKind.watch && await _watchlistFull(draft.ticker)) {
+      return const ActionNeedsPlan(
+        reason: PaywallReason.watchlistLimit,
+        source: PaywallSource.chatActionWatchlist,
+        feature: PlanFeature.marketData,
+      );
+    }
+    // Las cuentas conectadas son de Premium.
+    if (draft.manageOp?.link == ManageLink.broker &&
+        !PlanMatrix.allows(tier, PlanFeature.brokerSync)) {
+      return const ActionNeedsPlan(
+        reason: PaywallReason.brokerSync,
+        source: PaywallSource.chatActionBroker,
+        feature: PlanFeature.brokerSync,
+      );
+    }
+    // Sumar otro bróker por SnapTrade es de Gold (Premium importa uno).
+    if (draft.manageOp == ManageOp.brokerConnect &&
+        !PlanMatrix.allows(tier, PlanFeature.multiBrokerSync)) {
+      final snaptrade = ref.read(snaptradeProvider.notifier);
+      if (!ref.read(snaptradeProvider).loaded) await snaptrade.load();
+      if (ref.read(snaptradeProvider).connection.isConnected) {
+        return const ActionNeedsPlan(
+          reason: PaywallReason.goldRequired,
+          source: PaywallSource.chatActionMultiBroker,
+          feature: PlanFeature.multiBrokerSync,
+        );
+      }
+    }
+    // El plan de cartera es de Premium.
+    if (draft.manageOp?.link == ManageLink.allocation &&
+        !PlanMatrix.allows(tier, PlanFeature.allocationPlan)) {
+      return const ActionNeedsPlan(
+        reason: PaywallReason.allocationPlan,
+        source: PaywallSource.chatActionAllocation,
+        feature: PlanFeature.allocationPlan,
+      );
+    }
+    // Los avisos agendados: la plantilla es de un plan y cada plan tiene su
+    // tope de pedidos activos (se mira otra vez acá: pudo cambiar desde que
+    // Porty lo propuso, o ser el tercero de una hoja).
+    final scheduleGate = await _scheduleGate(draft, tier);
+    if (scheduleGate != null) return scheduleGate;
+    // Lo que Porty vigila corre con el heartbeat, que Free no tiene.
+    if (draft.manageOp == ManageOp.watchAdd &&
+        !PlanMatrix.allows(tier, PlanFeature.portyHeartbeat)) {
+      return const ActionNeedsPlan(
+        reason: PaywallReason.plans,
+        source: PaywallSource.heartbeat,
+        feature: PlanFeature.portyHeartbeat,
+      );
+    }
+    // Registrar operaciones es de todos los planes; lo que Free no puede es
+    // pasar el tope de posiciones con un ticker nuevo (se vuelve a mirar
+    // acá: pudo cambiar desde que Porty lo propuso).
+    if (draft.kind == ActionKind.buy && _exceedsPositionLimit(draft, tier)) {
+      return const ActionNeedsPlan(
+        reason: PaywallReason.positionLimit,
+        source: PaywallSource.chatActionPositionLimit,
+        feature: PlanFeature.unlimitedPositions,
+      );
+    }
+    return null;
+  }
+
+  /// El plan no incluye el aviso de [draft] (la plantilla pide otro plan) o
+  /// ya tiene el tope de pedidos activos: `null` si puede seguir. Solo mira
+  /// crear y reactivar (pausar y cancelar no suman).
+  Future<ActionNeedsPlan?> _scheduleGate(
+    ActionDraft draft,
+    SubscriptionTier tier,
+  ) async {
+    final op = draft.manageOp;
+    if (op != ManageOp.scheduleCreate && op != ManageOp.scheduleResume) {
+      return null;
+    }
+    final agent = ref.read(portyAgentProvider.notifier);
+    if (op == ManageOp.scheduleCreate) {
+      final template = PortyScheduleTemplate.parse(
+        draft.manageTarget.params['template'],
+      );
+      final feature = template == null ? null : AgendaTools.featureFor(template);
+      if (feature != null && !PlanMatrix.allows(tier, feature)) {
+        return ActionNeedsPlan(
+          reason: AssistantToolContext.reasonFor(feature),
+          source: PaywallSource.chatTurnLocked(feature),
+          feature: feature,
+        );
+      }
+    }
+    if (!ref.read(portyAgentProvider).loaded) await agent.load();
+    if (!agent.hasRoom) {
+      return const ActionNeedsPlan(
+        reason: PaywallReason.plans,
+        source: PaywallSource.followupLimit,
+        feature: null,
+      );
+    }
+    return null;
+  }
+
+  /// La Home y el PORTFOLIO_BRIEF del próximo turno ya con la operación.
+  /// Si era la primera posición, la Home la registra como cargada desde el
+  /// chat. Una sola vez por tanda de acciones.
+  Future<void> _refreshHomeAfter(List<ActionDraft> done) async {
+    final touchesPortfolio = done.any(
+      (d) =>
+          d.kind == ActionKind.buy ||
+          d.kind == ActionKind.sell ||
+          d.kind == ActionKind.delete,
+    );
+    if (!touchesPortfolio) return;
+    if (done.any((d) => d.kind == ActionKind.buy)) {
       ref.read(portfolioLoadMethodProvider.notifier).state =
           PortfolioLoadMethod.chat;
     }
     try {
       await ref.read(homeProvider.notifier).refresh(silent: true);
     } catch (_) {}
+  }
+
+  /// Anota la acción hecha en "Lo que hizo Porty", con su inverso. Si no se
+  /// puede anotar (sin red, sin sesión), la acción igual quedó hecha: se
+  /// devuelve `null` y el recibo no ofrece "Deshacer".
+  Future<PortyActionRecord?> _recordAction(
+    ActionDraft draft,
+    ActionUndo? undo, {
+    String? batchId,
+  }) async {
+    try {
+      final label = ActionLabel.forDraft(draft);
+      final turn = state.batchWithProposal(draft.proposalId)?.turnId;
+      final id = draft.targetId;
+      return await ref
+          .read(portyActivityProvider.notifier)
+          .record(
+            PortyActionDraft(
+              proposalId: draft.proposalId,
+              kind: portyKindOf(draft.kind),
+              op: draft.manageOp?.wire,
+              labelKey: label.key,
+              labelArgs: label.args,
+              targetRef: {
+                if (draft.ticker.isNotEmpty) 'ticker': draft.ticker,
+                if (id != null) 'target_id': id,
+              },
+              undo: undo?.toColumn(),
+              turnId: turn != null && turn.length >= 8 && turn.length <= 64
+                  ? turn
+                  : null,
+              batchId: batchId,
+            ),
+          );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  bool? _batchFlag;
+
+  /// Si la hoja, el registro y el deshacer están prendidos
+  /// (`app_config.porty_action_batch`). Se lee una vez por conversación.
+  Future<bool> _actionBatchOn() async {
+    final cached = _batchFlag;
+    if (cached != null) return cached;
+    var on = false;
+    try {
+      on = await ref.read(portyActionBatchEnabledProvider.future);
+    } catch (_) {}
+    _batchFlag = on;
+    return on;
+  }
+
+  bool? _feedbackFlag;
+
+  /// Si el feedback por respuesta está prendido
+  /// (`app_config.porty_answer_feedback`). Se lee una vez por conversación.
+  Future<bool> _answerFeedbackOn() async {
+    final cached = _feedbackFlag;
+    if (cached != null) return cached;
+    var on = false;
+    try {
+      on = await ref.read(portyAnswerFeedbackEnabledProvider.future);
+    } catch (_) {}
+    _feedbackFlag = on;
+    return on;
+  }
+
+  // ------------------------------------------- feedback por respuesta (F5a)
+
+  /// Reloj del feedback (la repregunta cuenta 60 s); los tests lo mueven.
+  @visibleForTesting
+  DateTime Function() clock = DateTime.now;
+
+  DateTime? _lastAnswerAt;
+  String? _lastAnswerTurnId;
+
+  /// El turno de la última respuesta si el usuario repregunta ahora dentro
+  /// de [answerRephraseWindow] (una sola vez por turno).
+  String? _takeRephrasedTurn() {
+    final at = _lastAnswerAt;
+    final turn = _lastAnswerTurnId;
+    if (at == null || turn == null) return null;
+    _lastAnswerTurnId = null;
+    return clock().difference(at) < answerRephraseWindow ? turn : null;
+  }
+
+  Future<void> _logRephrase(String turnId) async {
+    if (!await _answerFeedbackOn() || !mounted) return;
+    ref.read(productEventsProvider).log(ProductEvent.assistantRephrased, {
+      'turn_id': turnId,
+    });
+  }
+
+  /// "Útil" / "No era eso" (y, después, el motivo) de la respuesta del turno
+  /// [turnId]. Queda en el estado y se mide como `assistant_feedback`; con
+  /// un motivo después de "No era eso" se anota de nuevo (vale el último de
+  /// cada `turn_id`). Nunca viaja el texto de la respuesta.
+  void rateAnswer(
+    String turnId,
+    AnswerFeedbackRating rating, {
+    AnswerFeedbackReason? reason,
+  }) {
+    if (!mounted) return;
+    final previous = state.feedback[turnId];
+    final choice =
+        previous != null && previous.rating == rating
+            ? previous.copyWith(reason: reason)
+            : AnswerFeedbackChoice(rating, reason: reason);
+    state = state.copyWith(feedback: {...state.feedback, turnId: choice});
+    ref
+        .read(productEventsProvider)
+        .log(
+          ProductEvent.assistantFeedback,
+          answerFeedbackProps(turnId: turnId, rating: rating, reason: reason),
+        );
+  }
+
+  /// El usuario mandó esta respuesta al equipo (tocó "Mandar" en la hoja de
+  /// consentimiento).
+  void markSampleSent(String turnId) {
+    final choice = state.feedback[turnId];
+    if (!mounted || choice == null) return;
+    state = state.copyWith(
+      feedback: {...state.feedback, turnId: choice.copyWith(sampleSent: true)},
+    );
+  }
+
+  final _resultLogged = <String>{};
+
+  /// `assistant_proposal_result` de la respuesta de [proposalId], una vez:
+  /// cuando todas sus propuestas se resolvieron (hecha o descartada) o, con
+  /// [force], al terminar la hoja. Solo conteos, nunca tickers ni montos.
+  void _maybeLogProposalResult(String proposalId, {bool force = false}) {
+    final batch = state.batchWithProposal(proposalId);
+    if (batch == null || _resultLogged.contains(batch.surfaceId)) return;
+    final progressOf = state.actionProgress;
+    final resolved = batch.items.every(
+      (i) => switch (progressOf(i.proposal.id).status) {
+        ActionProposalStatus.done || ActionProposalStatus.cancelled => true,
+        _ => false,
+      },
+    );
+    if (!force && !resolved) return;
+    _resultLogged.add(batch.surfaceId);
+    final counts = outcomeCounts(batch, progressOf);
+    ref.read(productEventsProvider).log(ProductEvent.assistantProposalResult, {
+      'n': batch.items.length,
+      'approved': counts.approved,
+      'failed': counts.failed,
+      'cancelled': counts.cancelled,
+    });
   }
 
   /// El usuario descartó la propuesta: no se guarda nada. [draft] es lo que
@@ -1184,13 +2028,13 @@ class AssistantProvider extends StateNotifier<AssistantState> {
   }
 
   /// Ejecuta [draft] con los use cases de siempre (los mismos que las
-  /// pantallas de alta, cierre y detalle). Devuelve el error para el
-  /// usuario, o `null` si salió bien.
-  /// Guarda [draft]. `error`: el mensaje para el usuario si falló; `closed`:
-  /// en una venta, la posición cerrada que quedó registrada.
+  /// pantallas de alta, cierre y detalle). `error`: el mensaje para el
+  /// usuario si falló; `closed`: en una venta, la posición cerrada que
+  /// quedó registrada. [sink] (con el flag de la hoja) recibe el inverso.
   Future<({String? error, ClosedPosition? closed})> _runAction(
-    ActionDraft draft,
-  ) async {
+    ActionDraft draft, {
+    _UndoSink? sink,
+  }) async {
     String? message(Either<HttpError, Object?> result) => result.fold(
       (e) =>
           e.message?.trim().isNotEmpty == true
@@ -1201,22 +2045,32 @@ class AssistantProvider extends StateNotifier<AssistantState> {
 
     switch (draft.kind) {
       case ActionKind.buy:
-        final error = message(
-          await ref
-              .read(addPositionUseCaseProvider)
-              .call(
-                params: AddPositionParams(
-                  ticker: draft.ticker,
-                  quantity: draft.shares!,
-                  purchasePrice: draft.price!,
-                  purchaseDate: draft.date!,
-                ),
+        final result = await ref
+            .read(addPositionUseCaseProvider)
+            .call(
+              params: AddPositionParams(
+                ticker: draft.ticker,
+                quantity: draft.shares!,
+                purchasePrice: draft.price!,
+                purchaseDate: draft.date!,
               ),
-        );
-        return (error: error, closed: null);
+            );
+        result.fold((_) {}, (p) {
+          // El id del lote solo se conoce después de escribir.
+          sink?.undo = ActionUndo(
+            op: UndoOp.deletePosition,
+            args: {'position_id': p.id},
+            expect: {
+              'ticker': p.ticker,
+              'quantity': p.quantity,
+              'purchase_price': p.purchasePrice,
+            },
+          );
+        });
+        return (error: message(result), closed: null);
       case ActionKind.sell:
         // Con el ticker (no un id de lote) el repositorio vende FIFO entre
-        // todas las compras, como estimó la card.
+        // todas las compras, como estimó la card. Sin inverso en v1.
         final result = await ref
             .read(closePositionUseCaseProvider)
             .call(
@@ -1239,17 +2093,25 @@ class AssistantProvider extends StateNotifier<AssistantState> {
         }
         return (error: null, closed: null);
       case ActionKind.alert:
-        return (error: await _createAlert(draft), closed: null);
+        return (error: await _createAlert(draft, sink), closed: null);
       case ActionKind.watch:
-        return (error: await _follow(draft), closed: null);
+        final error = await _follow(draft);
+        if (error == null) {
+          sink?.undo = ActionUndo(
+            op: UndoOp.unwatch,
+            args: {'ticker': draft.ticker},
+            expect: {'present': true, 'notify': draft.watchNotify},
+          );
+        }
+        return (error: error, closed: null);
       case ActionKind.manage:
-        return (error: await _manage(draft), closed: null);
+        return (error: await _manage(draft, sink), closed: null);
     }
   }
 
   /// Ejecuta una operación de gestión ([ManageOp]) con los mismos
   /// notifiers que las pantallas. Devuelve el error para el usuario.
-  Future<String?> _manage(ActionDraft draft) async {
+  Future<String?> _manage(ActionDraft draft, _UndoSink? sink) async {
     final op = draft.manageOp!;
     try {
       switch (op) {
@@ -1270,9 +2132,20 @@ class AssistantProvider extends StateNotifier<AssistantState> {
             );
           }
           if (op == ManageOp.unwatch) {
+            sink?.undo = ActionUndo(
+              op: UndoOp.watch,
+              args: {'ticker': item.symbol, 'notify': item.notify},
+              expect: const {'present': false},
+            );
             await notifier.remove(item);
           } else {
-            await notifier.setNotify(item, op == ManageOp.watchNotifyOn);
+            final on = op == ManageOp.watchNotifyOn;
+            sink?.undo = ActionUndo(
+              op: UndoOp.setWatchNotify,
+              args: {'ticker': item.symbol, 'notify': item.notify},
+              expect: {'present': true, 'notify': on},
+            );
+            await notifier.setNotify(item, on);
           }
         case ManageOp.alertPause ||
             ManageOp.alertResume ||
@@ -1287,35 +2160,116 @@ class AssistantProvider extends StateNotifier<AssistantState> {
                   .firstOrNull;
           if (alert == null) return 'qa_pv_alert_gone'.tr();
           if (op == ManageOp.alertDelete) {
+            if (alert.status != PriceAlertStatus.triggered) {
+              sink?.undo = ActionUndo(
+                op: UndoOp.restoreAlert,
+                args: {
+                  'alert': {
+                    'symbol': alert.symbol,
+                    'condition': alert.condition.storage,
+                    'target': alert.target,
+                    'reference_price': alert.referencePrice,
+                    'repeat_daily': alert.repeatDaily,
+                    'active': alert.status == PriceAlertStatus.active,
+                  },
+                },
+              );
+            }
             await notifier.delete(alert);
           } else {
-            await notifier.setActive(alert, active: op == ManageOp.alertResume);
+            final resume = op == ManageOp.alertResume;
+            // Una disparada no vuelve a "disparada": sin inverso.
+            if (alert.status != PriceAlertStatus.triggered) {
+              sink?.undo = ActionUndo(
+                op: UndoOp.setAlertStatus,
+                args: {
+                  'alert_id': alert.id,
+                  'active': alert.status == PriceAlertStatus.active,
+                },
+                expect: {'exists': true, 'active': resume},
+              );
+            }
+            await notifier.setActive(alert, active: resume);
           }
         case ManageOp.goalDelete ||
             ManageOp.goalAchieved ||
             ManageOp.goalHoldings ||
-            ManageOp.goalOutsideSavings:
+            ManageOp.goalOutsideSavings ||
+            ManageOp.goalContribution:
           final goals = ref.read(goalsProvider.notifier);
           await goals.ensureLoaded();
           final id = draft.targetId;
           if (id == null || ref.read(goalsProvider).byId(id) == null) {
             return 'qa_pv_goal_gone'.tr();
           }
+          final goal = ref.read(goalsProvider).byId(id)!;
           final target = draft.manageTarget;
           switch (op) {
             case ManageOp.goalDelete:
               await goals.delete(id);
             case ManageOp.goalAchieved:
+              sink?.undo = ActionUndo(
+                op: UndoOp.restoreGoal,
+                args: {
+                  'goal_id': id,
+                  'fields': {'status': goal.status.storageValue},
+                },
+                expect: const {'exists': true, 'status': 'achieved'},
+              );
               await goals.setStatus(id, GoalStatus.achieved);
             case ManageOp.goalHoldings:
+              final next = ([...target.tickers.toSet()]..sort());
+              sink?.undo = ActionUndo(
+                op: UndoOp.restoreGoal,
+                args: {
+                  'goal_id': id,
+                  'fields': {'linked_tickers': ([...goal.linkedTickers]..sort())},
+                },
+                expect: {'exists': true, 'linked_tickers': next},
+              );
               await goals.setLinkedTickers(id, target.tickers.toSet());
+            case ManageOp.goalContribution:
+              return await _addContribution(id, target, sink);
             default:
-              await goals.setExternalSavings(id, target.amount ?? 0);
+              final next = target.amount ?? 0;
+              sink?.undo = ActionUndo(
+                op: UndoOp.restoreGoal,
+                args: {
+                  'goal_id': id,
+                  'fields': {'external_savings': goal.externalSavings},
+                },
+                expect: {'exists': true, 'external_savings': next},
+              );
+              await goals.setExternalSavings(id, next);
           }
         case ManageOp.allocationSave:
-          return await _saveAllocation(draft.manageTarget);
+          return await _saveAllocation(draft.manageTarget, sink);
         case ManageOp.settingsChange:
-          return await _applySettings(draft.manageTarget.changes);
+          final changes = draft.manageTarget.changes;
+          Map<String, Object?>? previous;
+          if (sink != null && !changes.containsKey(AppSettingKeys.language)) {
+            // Los valores de antes, de las mismas claves.
+            final before = await AppSettingsGateway.read(ref);
+            previous = {
+              for (final k in changes.keys)
+                if (before.containsKey(k)) k: before[k],
+            };
+          }
+          final error = await AppSettingsGateway.apply(ref, changes);
+          if (error == null && sink != null && previous?.isNotEmpty == true) {
+            // Los valores nuevos tal como quedaron (normalizados): si al
+            // deshacer ya son otros, el usuario los cambió y no se pisan.
+            final after = await AppSettingsGateway.read(ref);
+            sink.undo = ActionUndo(
+              op: UndoOp.restoreSettings,
+              args: {'changes': previous},
+              expect: {
+                for (final k in previous!.keys)
+                  if (after.containsKey(k)) k: after[k],
+              },
+            );
+          }
+          return error;
         case ManageOp.memoryClear:
           await ref.read(userMemoryProvider.notifier).clear();
           await ref.read(portyTopicsProvider.notifier).clear();
@@ -1323,8 +2277,24 @@ class AssistantProvider extends StateNotifier<AssistantState> {
             ManageOp.brokerConnect ||
             ManageOp.brokerDisconnect:
           return await _brokerAction(draft.manageTarget, op);
+        case ManageOp.scheduleCreate ||
+            ManageOp.schedulePause ||
+            ManageOp.scheduleResume ||
+            ManageOp.scheduleCancel:
+          return await _manageSchedule(draft, op, sink);
+        case ManageOp.watchAdd || ManageOp.watchRemove:
+          return await _manageWatch(draft, op, sink);
       }
       return null;
+    } on GoalContributionFailure catch (e) {
+      return switch (e.type) {
+        GoalContributionFailureType.insufficientSavings =>
+          'goal_contrib_err_savings'.tr(),
+        GoalContributionFailureType.futureDate =>
+          'goal_contrib_err_future'.tr(),
+        GoalContributionFailureType.goalNotFound => 'qa_pv_goal_gone'.tr(),
+        _ => 'goal_contrib_err_generic'.tr(),
+      };
     } on GoalsFailure {
       return 'qa_pv_connect_failed'.tr();
     } on WatchlistFailure {
@@ -1334,7 +2304,164 @@ class AssistantProvider extends StateNotifier<AssistantState> {
           e.limit ??
           PlanMatrix.of(ref.read(subscriptionProvider).tier).priceAlertLimit;
       return 'qa_pv_alert_limit'.tr(namedArgs: {'limit': '$limit'});
+    } on PortyAgentFailure catch (e) {
+      return switch (e) {
+        PortyAgentLimitReached() => 'qa_pv_schedule_limit'.tr(
+          namedArgs: {
+            'limit':
+                '${PlanMatrix.of(ref.read(subscriptionProvider).tier).agentScheduleLimit}',
+          },
+        ),
+        PortyAgentDisabled() => 'qa_pv_schedule_disabled'.tr(),
+        PortyHeartbeatDisabled() => 'qa_pv_watch_disabled'.tr(),
+        PortyHeartbeatLocked() => 'qa_pv_watch_locked'.tr(),
+        PortyWatchLimitReached(:final limit) => 'qa_pv_watch_limit'.tr(
+          namedArgs: {'limit': '$limit'},
+        ),
+        PortyWatchAlreadyExists() => 'qa_pv_watch_exists'.tr(),
+        PortyWatchInvalid() => 'qa_pv_watch_invalid'.tr(),
+        _ => 'qa_pv_connect_failed'.tr(),
+      };
     }
+  }
+
+  /// Anota el aporte que el usuario confirmó en la card, con el mismo camino
+  /// que la hoja de la meta (`goalContributionActionsProvider.add`: RPC, saldo
+  /// de afuera, evento sin montos). Nunca llega acá sin la confirmación. Deja
+  /// su inverso en [sink]: borrar ese aporte (la RPC resta el saldo si era de
+  /// afuera).
+  Future<String?> _addContribution(
+    String goalId,
+    ManageTarget target,
+    _UndoSink? sink,
+  ) async {
+    final amount = target.amount;
+    if (amount == null ||
+        amount == 0 ||
+        !await _flagForConversation(portyGoalContributionsEnabledProvider)) {
+      return 'goal_contrib_err_generic'.tr();
+    }
+    final invested = target.params['kind'] == 'invested';
+    final added = await ref
+        .read(goalContributionActionsProvider)
+        .add(
+          goalId: goalId,
+          amount: amount,
+          on: DateTime.tryParse('${target.params['date'] ?? ''}'),
+          kind:
+              invested
+                  ? GoalContributionKind.invested
+                  : GoalContributionKind.outside,
+          note: target.params['note'] as String?,
+          source: GoalContributionSource.porty,
+        );
+    sink?.undo = ActionUndo(
+      op: UndoOp.deleteGoalContribution,
+      args: {'contribution_id': added.id, 'goal_id': goalId},
+      expect: const {'exists': true},
+    );
+    return null;
+  }
+
+  /// Agenda, pausa, reactiva o cancela un aviso de Porty con el mismo
+  /// notifier que la pantalla "Lo que Porty agenda". Devuelve el error para
+  /// el usuario. Lo que se puede deshacer deja su inverso en [sink]: un aviso
+  /// agendado se borra, uno pausado o reactivado vuelve a como estaba;
+  /// cancelar no tiene inverso.
+  Future<String?> _manageSchedule(
+    ActionDraft draft,
+    ManageOp op,
+    _UndoSink? sink,
+  ) async {
+    final agent = ref.read(portyAgentProvider.notifier);
+    if (op == ManageOp.scheduleCreate) {
+      final schedule = AgendaTools.draftOf(draft.params);
+      if (schedule == null || schedule.problem != null) {
+        return 'qa_pv_schedule_invalid'.tr();
+      }
+      final saved = await agent.create(schedule);
+      sink?.undo = ActionUndo(
+        op: UndoOp.deleteSchedule,
+        args: {'schedule_id': saved.id},
+        expect: const {'exists': true, 'status': 'active'},
+      );
+      return null;
+    }
+    final id = draft.targetId;
+    if (id == null) return 'qa_pv_schedule_gone'.tr();
+    if (!ref.read(portyAgentProvider).loaded) await agent.load();
+    final found =
+        ref.read(portyAgentProvider).schedules.where((s) => s.id == id).firstOrNull;
+    if (found == null) return 'qa_pv_schedule_gone'.tr();
+    switch (op) {
+      case ManageOp.schedulePause:
+        await agent.pause(id);
+        if (found.isActive) {
+          sink?.undo = ActionUndo(
+            op: UndoOp.setScheduleStatus,
+            args: {'schedule_id': id, 'active': true},
+            expect: const {'exists': true, 'status': 'paused'},
+          );
+        }
+      case ManageOp.scheduleResume:
+        await agent.resume(id);
+        if (found.isPaused) {
+          sink?.undo = ActionUndo(
+            op: UndoOp.setScheduleStatus,
+            args: {'schedule_id': id, 'active': false},
+            expect: const {'exists': true, 'status': 'active'},
+          );
+        }
+      default:
+        await agent.cancel(id);
+    }
+    return null;
+  }
+
+  /// Suma o saca algo de "lo que Porty vigila" con el mismo notifier que la
+  /// pantalla. Devuelve el error para el usuario. Sumar deja su inverso (se
+  /// saca); sacar deja el suyo (se vuelve a sumar con los mismos campos).
+  Future<String?> _manageWatch(
+    ActionDraft draft,
+    ManageOp op,
+    _UndoSink? sink,
+  ) async {
+    final notifier = ref.read(portyWatchProvider.notifier);
+    if (op == ManageOp.watchAdd) {
+      final watch = AgendaTools.watchDraftOf(draft.params);
+      if (watch == null) return 'qa_pv_watch_invalid'.tr();
+      final saved = await notifier.add(watch);
+      sink?.undo = ActionUndo(
+        op: UndoOp.deleteWatch,
+        args: {'watch_id': saved.id},
+        expect: const {'exists': true},
+      );
+      return null;
+    }
+    final id = draft.targetId;
+    if (id == null) return 'qa_pv_watch_gone'.tr();
+    if (!ref.read(portyWatchProvider).loaded) await notifier.load();
+    final found =
+        ref.read(portyWatchProvider).items.where((i) => i.id == id).firstOrNull;
+    if (found == null) return 'qa_pv_watch_gone'.tr();
+    await notifier.remove(id);
+    sink?.undo = ActionUndo(
+      op: UndoOp.restoreWatch,
+      args: {
+        'kind': found.kind.wire,
+        'params': found.params,
+        'source':
+            found.source == PortyWatchSource.user
+                ? PortyWatchSource.user.wire
+                : PortyWatchSource.porty.wire,
+        'reason_key': found.reasonKey,
+        'reason_args': found.reasonArgs,
+        'cooldown_days': found.cooldownDays,
+        'enabled': found.enabled,
+      },
+      expect: {'present': false},
+    );
+    return null;
   }
 
   /// Si [draft] es la compra de un ticker nuevo y la cartera ya está en el
@@ -1346,6 +2473,7 @@ class AssistantProvider extends StateNotifier<AssistantState> {
     final held = {
       for (final v in ref.read(homeProvider).summary?.valuations ?? const [])
         v.position.ticker.toUpperCase(),
+      ...?_batchNewTickers,
     };
     return !held.contains(draft.ticker.toUpperCase()) && held.length >= limit;
   }
@@ -1432,87 +2560,9 @@ class AssistantProvider extends StateNotifier<AssistantState> {
         : EtoroMessages.syncError(error);
   }
 
-  /// Aplica los ajustes de [changes] con los mismos notifiers que Ajustes.
-  /// El idioma lo cambia la pantalla (necesita su `BuildContext`).
-  Future<String?> _applySettings(Map<String, Object?> changes) async {
-    bool? flag(String key) =>
-        changes[key] is bool ? changes[key] as bool : null;
-    final touchesNotifications = changes.keys.any(
-      (key) =>
-          key.startsWith('notif') ||
-          key == AppSettingKeys.sensitivity ||
-          key == AppSettingKeys.quietHours,
-    );
-    if (touchesNotifications) {
-      final prefs = ref.read(notificationPreferencesProvider.notifier);
-      if (!ref.read(notificationPreferencesProvider).loaded) {
-        await prefs.load();
-      }
-      int? start;
-      int? end;
-      final quiet = changes[AppSettingKeys.quietHours];
-      if (quiet == 'off') {
-        start = 0;
-        end = 0;
-      } else if (quiet is String) {
-        final parts = quiet.split('-');
-        int? clock(String v) {
-          final hm = v.trim().split(':');
-          final h = int.tryParse(hm.first);
-          final m = hm.length > 1 ? int.tryParse(hm[1]) : 0;
-          return h == null || m == null ? null : h * 60 + m;
-        }
-
-        start = parts.isNotEmpty ? clock(parts.first) : null;
-        end = parts.length > 1 ? clock(parts[1]) : null;
-      }
-      await prefs.update(
-        (p) => p.copyWith(
-          enabled: flag(AppSettingKeys.notifications),
-          priceAlerts: flag(AppSettingKeys.priceAlerts),
-          bigMoves: flag(AppSettingKeys.bigMoves),
-          portfolioMoves: flag(AppSettingKeys.portfolioMoves),
-          weeklyReport: flag(AppSettingKeys.weeklyReport),
-          earnings: flag(AppSettingKeys.earnings),
-          showAmounts: flag(AppSettingKeys.showAmounts),
-          bigMoveSensitivity:
-              changes[AppSettingKeys.sensitivity] == null
-                  ? null
-                  : BigMoveSensitivity.parse(
-                    changes[AppSettingKeys.sensitivity],
-                  ),
-          quietStartMinutes: start,
-          quietEndMinutes: end,
-        ),
-      );
-      if (ref.read(notificationPreferencesProvider).saveFailed) {
-        return 'qa_pv_notif_save_failed'.tr();
-      }
-    }
-    final currency = changes[AppSettingKeys.currency];
-    if (currency is String) {
-      await ref
-          .read(displayCurrencyProvider.notifier)
-          .set(DisplayCurrency.fromCode(currency));
-    }
-    final theme = changes[AppSettingKeys.theme];
-    if (theme is String) {
-      await ref.read(themeModeProvider.notifier).setThemeMode(switch (theme) {
-        'light' => ThemeMode.light,
-        'dark' => ThemeMode.dark,
-        _ => ThemeMode.system,
-      });
-    }
-    final haptics = flag(AppSettingKeys.haptics);
-    if (haptics != null) {
-      await ref.read(hapticsEnabledProvider.notifier).setEnabled(haptics);
-    }
-    return null;
-  }
-
   /// Guarda el plan de cartera de [target] sobre el que ya tiene (lo que
   /// no viene en `params` queda como estaba).
-  Future<String?> _saveAllocation(ManageTarget target) async {
+  Future<String?> _saveAllocation(ManageTarget target, _UndoSink? sink) async {
     final notifier = ref.read(allocationProvider.notifier);
     await notifier.load();
     final saved = ref.read(allocationProvider).saved;
@@ -1540,13 +2590,19 @@ class AssistantProvider extends StateNotifier<AssistantState> {
     );
     if (plan.isEmpty) return 'qa_pv_no_plan'.tr();
     if (!plan.sumsTo100) return 'qa_pv_plan_100'.tr();
-    if (await notifier.save(plan)) return null;
+    if (await notifier.save(plan)) {
+      sink?.undo = ActionUndo(
+        op: UndoOp.restoreAllocation,
+        args: {'plan': saved.isEmpty ? null : saved.toRow()},
+        expect: {'plan': PortyUndoExecutor.planKey(plan)},
+      );
+      return null;
+    }
     if (ref.read(allocationProvider).error == AllocationError.locked) {
-      state = state.copyWith(
-        paywallReason: PaywallReason.allocationPlan,
-        paywallSource: PaywallSource.chatPlanSave,
-        paywallFeature: PlanFeature.allocationPlan,
-        clearPaywallReason: false,
+      _requestPaywall(
+        PaywallReason.allocationPlan,
+        PaywallSource.chatPlanSave,
+        feature: PlanFeature.allocationPlan,
       );
       return 'qa_pv_plan_premium'.tr();
     }
@@ -1555,9 +2611,9 @@ class AssistantProvider extends StateNotifier<AssistantState> {
 
   /// Crea la alerta de [draft] (la misma que la hoja de la app). Al tope
   /// del plan, ofrece el paywall (si hay un plan con más).
-  Future<String?> _createAlert(ActionDraft draft) async {
+  Future<String?> _createAlert(ActionDraft draft, _UndoSink? sink) async {
     try {
-      await ref
+      final created = await ref
           .read(priceAlertsProvider.notifier)
           .create(
             PriceAlertDraft(
@@ -1569,15 +2625,16 @@ class AssistantProvider extends StateNotifier<AssistantState> {
               source: 'porty',
             ),
           );
+      sink?.undo = ActionUndo(
+        op: UndoOp.deleteAlert,
+        args: {'alert_id': created.id},
+        expect: const {'exists': true},
+      );
       return null;
     } on PriceAlertLimitReached catch (e) {
       final tier = ref.read(subscriptionProvider).tier;
       if (tier != SubscriptionTier.gold) {
-        state = state.copyWith(
-          paywallReason: PaywallReason.priceAlerts,
-          paywallSource: PaywallSource.chatAlertLimit,
-          clearPaywallReason: false,
-        );
+        _requestPaywall(PaywallReason.priceAlerts, PaywallSource.chatAlertLimit);
       }
       final limit = e.limit ?? PlanMatrix.of(tier).priceAlertLimit;
       return 'qa_pv_alert_limit'.tr(namedArgs: {'limit': '$limit'});
@@ -1757,37 +2814,8 @@ class AssistantProvider extends StateNotifier<AssistantState> {
   }
 
   /// Para get_app_settings y propose_settings_change: lo que hay hoy.
-  Future<Map<String, Object?>> _settingsForTool() async {
-    final prefsNotifier = ref.read(notificationPreferencesProvider.notifier);
-    if (!ref.read(notificationPreferencesProvider).loaded) {
-      await prefsNotifier.load();
-    }
-    final p = ref.read(notificationPreferencesProvider).preferences;
-    final theme = ref.read(themeModeProvider);
-    return {
-      AppSettingKeys.notifications: p.enabled,
-      AppSettingKeys.priceAlerts: p.priceAlerts,
-      AppSettingKeys.bigMoves: p.bigMoves,
-      AppSettingKeys.portfolioMoves: p.portfolioMoves,
-      AppSettingKeys.weeklyReport: p.weeklyReport,
-      AppSettingKeys.earnings: p.earnings,
-      AppSettingKeys.showAmounts: p.showAmounts,
-      AppSettingKeys.sensitivity: p.bigMoveSensitivity.name,
-      AppSettingKeys.quietHours:
-          p.hasQuietHours
-              ? '${NotificationPreferences.formatClock(p.quietStartMinutes)}-'
-                  '${NotificationPreferences.formatClock(p.quietEndMinutes)}'
-              : 'off',
-      AppSettingKeys.currency: ref.read(displayCurrencyProvider).code,
-      AppSettingKeys.theme: switch (theme) {
-        ThemeMode.light => 'light',
-        ThemeMode.dark => 'dark',
-        _ => 'system',
-      },
-      AppSettingKeys.haptics: ref.read(hapticsEnabledProvider),
-      AppSettingKeys.language: AppLanguage.code,
-    };
-  }
+  Future<Map<String, Object?>> _settingsForTool() =>
+      AppSettingsGateway.read(ref);
 
   Future<List<Map<String, Object?>>> _priceAlertsForTool() async {
     final notifier = ref.read(priceAlertsProvider.notifier);
@@ -1808,6 +2836,34 @@ class AssistantProvider extends StateNotifier<AssistantState> {
         },
     ];
   }
+
+  /// Los pedidos agendados del usuario, en el formato de `get_porty_agenda`.
+  Future<List<Map<String, Object?>>> _agendaForTool() async {
+    final notifier = ref.read(portyAgentProvider.notifier);
+    await notifier.load();
+    final agent = ref.read(portyAgentProvider);
+    if (agent.loadFailed) throw const PortyAgentRequestFailed();
+    return [for (final s in agent.schedules) AgendaTools.scheduleToMap(s)];
+  }
+
+  /// Lo que Porty vigila del usuario, para `get_porty_agenda` y
+  /// `propose_followup` (`watch_add` / `watch_remove`).
+  Future<List<PortyWatchItem>> _watchForTool() async {
+    final notifier = ref.read(portyWatchProvider.notifier);
+    await notifier.load();
+    final watch = ref.read(portyWatchProvider);
+    if (watch.loadFailed) throw const PortyAgentRequestFailed();
+    return watch.items;
+  }
+
+  /// "Tu rendimiento (por precio)" para `get_price_performance`: el mismo
+  /// repositorio que la pantalla, así la tarjeta y la pantalla dan lo mismo.
+  /// Sin permiso para la tasa anual, la serie del S&P 500 ni se pide.
+  Future<PricePerformance> _pricePerformanceForTool({
+    required bool annualAllowed,
+  }) => ref
+      .read(pricePerformanceRepositoryProvider)
+      .load(annualAllowed: annualAllowed);
 
   void clearPaywall() {
     state = state.copyWith(clearPaywallReason: true);
@@ -1974,6 +3030,34 @@ class AssistantProvider extends StateNotifier<AssistantState> {
     }
   }
 
+  /// Lo aportado en 28 días de cada meta contra lo que pide su plan (B6),
+  /// para `saved_goals`. Solo con el flag de aportes; cualquier falla deja el
+  /// brief como estaba (sin esos dos campos).
+  Future<Map<String, GoalContributionPace>> _goalPaceForTurn(
+    Future<List<UserGoal>> goalsF,
+  ) async {
+    if (!_goalContributionsOn) return const {};
+    try {
+      final goals = await goalsF;
+      final repo = ref.read(goalContributionsRepositoryProvider);
+      final now = DateTime.now();
+      final out = <String, GoalContributionPace>{};
+      for (final g in goals) {
+        final monthly = g.snapshot.inputs.monthlyContribution;
+        if (monthly == null || monthly <= 0) continue;
+        final pace = GoalContributionPace.of(
+          await repo.list(g.id, limit: 100),
+          monthlyNeeded: monthly,
+          now: now,
+        );
+        if (pace != null) out[g.id] = pace;
+      }
+      return out;
+    } catch (_) {
+      return const {};
+    }
+  }
+
   Future<UserMemory> _saveMemory(
     String content,
     UserMemoryCategory category, {
@@ -2026,3 +3110,9 @@ typedef _OutsideQuestion =
 
 /// Cómo cerró el turno de una pregunta del widget (`result` del evento).
 enum _WidgetQuestionResult { answered, quota, paywall, failed }
+
+/// Donde las acciones dejan su inverso mientras se ejecutan (capturado
+/// antes de escribir; el id de lo creado, justo después).
+class _UndoSink {
+  ActionUndo? undo;
+}

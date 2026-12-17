@@ -344,6 +344,33 @@ void main() {
     expect(out, contains('la que mejor le fue'));
   });
 
+  test('over a list card, a sentence that points at ONE of its values is the '
+      'answer and stays; reciting two is still dropped', () {
+    Map<String, Object?> bar() => {
+      'id': 'b',
+      'component': 'QaConcentrationBar',
+      'items': [
+        {'ticker': 'NVDA', 'weightPct': 50, 'isHighlighted': true},
+        {'ticker': 'AAPL', 'weightPct': 30, 'isHighlighted': false},
+      ],
+    };
+    final one = AssistantAnswerReview.postProcess(
+      _answer([_intro('NVDA representa el 50 % de tu cartera.'), bar()]),
+      _evidence,
+    );
+    expect(one, contains('NVDA representa el 50 % de tu cartera.'));
+
+    final two = AssistantAnswerReview.postProcess(
+      _answer([
+        _intro('Pesás 50 % en NVDA y 30 % en AAPL. Es una cartera concentrada.'),
+        bar(),
+      ]),
+      _evidence,
+    );
+    expect(two, isNot(contains('30 %')));
+    expect(two, contains('Es una cartera concentrada.'));
+  });
+
   test('a card number repeated in one line drops only that line, keeping '
       'bullets and paragraphs', () {
     // "¿Por qué se movió mi cartera?": antes, sin punto al final de las
@@ -571,6 +598,82 @@ void main() {
       );
       final root = componentsOf(out).firstWhere((c) => c['id'] == 'root');
       expect(root['children'], ['a', 'p', 'newsCard']);
+    });
+
+    test('"how does it affect me?" from a news item: no card the text never '
+        'names, but a later turn gets it again', () {
+      String pinned(int turnsAgo) =>
+          'PORTFOLIO_BRIEF — …\n{"screen_context":{"screen":"news_item",'
+          '"news":{"title":"Amazon compra Decart","ticker":"AMZN"},'
+          '"turns_ago":$turnsAgo}}';
+      final answer = _answer([
+        _intro('Amazon negocia una compra.'),
+        {'id': 'p', 'component': 'QaTickerMove', 'ticker': 'AMZN'},
+      ]);
+      expect(
+        AssistantAnswerReview.postProcess(
+          answer,
+          TurnEvidence(
+            calls: const [news],
+            turnCalls: const [news],
+            pinnedContext: pinned(0),
+          ),
+        ),
+        isNot(contains('newsCard')),
+      );
+      expect(
+        AssistantAnswerReview.postProcess(
+          answer,
+          TurnEvidence(
+            calls: const [news],
+            turnCalls: const [news],
+            pinnedContext: pinned(1),
+          ),
+        ),
+        contains('newsCard'),
+      );
+    });
+
+    test('from a news item: the model\'s news card stays only if the text '
+        'names one of its outlets, and the weight sentence is kept', () {
+      const pinned =
+          'PORTFOLIO_BRIEF — …\n{"screen_context":{"screen":"news_item",'
+          '"news":{"title":"Amazon compra Decart","ticker":"AMZN"},'
+          '"turns_ago":0}}';
+      const evidence = TurnEvidence(
+        calls: [news],
+        turnCalls: [news],
+        pinnedContext: pinned,
+      );
+      Map<String, dynamic> card() => {
+        'id': 'n',
+        'component': 'QaNewsSummary',
+        'ticker': 'AMZN',
+      };
+      final silent = AssistantAnswerReview.postProcess(
+        _answer([
+          _intro('Una compra así suma tecnología. AMZN pesa 50 % de tu cartera.'),
+          {'id': 'p', 'component': 'QaTickerMove', 'ticker': 'AMZN'},
+          card(),
+        ]),
+        evidence,
+      );
+      final root = componentsOf(silent).firstWhere((c) => c['id'] == 'root');
+      expect(root['children'], ['a', 'p']);
+      expect(silent, contains('50 % de tu cartera'));
+
+      final named = AssistantAnswerReview.postProcess(
+        _answer([
+          _intro('Según Bloomberg, Amazon negocia la compra.'),
+          {'id': 'p', 'component': 'QaTickerMove', 'ticker': 'AMZN'},
+          card(),
+        ]),
+        evidence,
+      );
+      expect(
+        componentsOf(named).firstWhere((c) => c['id'] == 'root')['children'],
+        ['a', 'p', 'n'],
+      );
     });
 
     test('nothing added when the model already showed them, when another '

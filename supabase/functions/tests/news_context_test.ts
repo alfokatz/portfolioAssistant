@@ -148,8 +148,8 @@ Deno.test("news-context Gold: web_search con medios permitidos, citas limpias, c
 
   const { data: usage } = await db.from("ai_turn_usage").select("web_search_calls, web_search_cost_usd").eq("turn_id", turnId).single();
   assertEquals(usage!.web_search_calls, 1);
-  // gpt-5-mini: 1 búsqueda (US$0,01) + 9.000 × 0,25/M + 300 × 2/M.
-  assertEquals(Number(usage!.web_search_cost_usd), 0.01285);
+  // gpt-6-luna: 1 búsqueda (US$0,01) + 9.000 × 0,1/M + 300 × 0,5/M.
+  assertEquals(Number(usage!.web_search_cost_usd), 0.01105);
 
   // Mismos tickers y mismos nombres (b83dfba los suma a la clave) → la entrada es compartida.
   const again = await handle(req(b.jwt, { tickers: [ticker], names: { [ticker]: "Nvidia" } }), d);

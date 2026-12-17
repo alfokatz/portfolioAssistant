@@ -17,6 +17,7 @@ const _screens = [
   PortyScreenContext(PortyScreen.watchlist, ticker: 'AMZN'),
   PortyScreenContext(PortyScreen.allocation),
   PortyScreenContext(PortyScreen.weeklyReport),
+  PortyScreenContext(PortyScreen.pricePerformance),
   // Sin el ticker que necesita: cae en las de la cartera.
   PortyScreenContext(PortyScreen.positionDetail),
 ];

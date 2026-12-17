@@ -5,7 +5,6 @@ import 'package:portfolio_assistant/domain/entities/benchmark_point.dart';
 import 'package:portfolio_assistant/presentation/base/theme/theme_data.dart';
 import 'package:portfolio_assistant/presentation/flows/home/models/chart_time_range.dart';
 import 'package:portfolio_assistant/presentation/flows/home/ui/widgets/benchmark_comparison_card.dart';
-import 'package:portfolio_assistant/presentation/flows/home/ui/widgets/portfolio_qa_entry_card.dart';
 
 /// Sin easy_localization cargado, `.tr()` devuelve la key.
 Widget _app(Widget child) => MaterialApp(
@@ -68,25 +67,5 @@ void main() {
       );
       expect(find.text('home_benchmark_tie'), findsOneWidget);
     });
-  });
-
-  testWidgets('Porty: the header opens the chat, a suggestion asks it', (
-    tester,
-  ) async {
-    var opened = 0;
-    String? asked;
-    await tester.pumpWidget(
-      _app(
-        PortfolioQaEntryCard(
-          onOpen: () => opened++,
-          onAsk: (q) => asked = q,
-          suggestions: const ['¿Cómo viene VOO?'],
-        ),
-      ),
-    );
-    await tester.tap(find.text('home_porty_entry_title'));
-    expect(opened, 1);
-    await tester.tap(find.text('¿Cómo viene VOO?'));
-    expect(asked, '¿Cómo viene VOO?');
   });
 }

@@ -11,6 +11,7 @@ import 'package:portfolio_assistant/features/notifications/nav/notifications_rou
 import 'package:portfolio_assistant/features/notifications/providers/notification_preferences_provider.dart';
 import 'package:portfolio_assistant/features/notifications/providers/push_controller.dart';
 import 'package:portfolio_assistant/features/notifications/view/push_permission_sheet.dart';
+import 'package:portfolio_assistant/features/subscription/config/conversion_flags.dart';
 import 'package:portfolio_assistant/presentation/shared/widgets/porty_says.dart';
 import 'package:portfolio_assistant/presentation/base/alert/alert_provider.dart';
 import 'package:portfolio_assistant/presentation/base/core/base_stateful_widget.dart';
@@ -155,6 +156,8 @@ class _NotificationSettingsScreenState
     final colors = context.customColors;
     final canReceive = push.permission.canReceive;
     final typesEnabled = canReceive && prefs.enabled && prefsState.loaded;
+    final followups =
+        ref.watch(portyFollowupsEnabledProvider).valueOrNull ?? false;
 
     ValueChanged<bool>? toggle(
       NotificationPreferences Function(NotificationPreferences, bool) f,
@@ -186,6 +189,7 @@ class _NotificationSettingsScreenState
                 prefs.earnings,
                 prefs.service,
                 prefs.morningBrief,
+                followups && prefs.porty,
               ].where((on) => on).length,
             ),
             const SizedBox(height: AppDimens.sp20),
@@ -259,6 +263,18 @@ class _NotificationSettingsScreenState
                   value: prefs.earnings,
                   onChanged: toggle((p, v) => p.copyWith(earnings: v)),
                 ),
+                // "Avisos de Porty": solo con el flag de F4a prendido (sin él
+                // no hay nada que avisar).
+                if (followups) ...[
+                  const SettingsDivider(),
+                  SettingsToggleRow(
+                    icon: Icons.auto_awesome_outlined,
+                    label: 'notifications_porty'.tr(),
+                    subtitle: 'notifications_porty_desc'.tr(),
+                    value: prefs.porty,
+                    onChanged: toggle((p, v) => p.copyWith(porty: v)),
+                  ),
+                ],
                 const SettingsDivider(),
                 SettingsToggleRow(
                   icon: Icons.manage_accounts_outlined,

@@ -22,6 +22,9 @@ export const defaultPrefs: Prefs = {
 
 export class MemoryDispatchStore implements DispatchStore {
   cfg: PushConfig = { enabled: true, allowUsers: [], kinds: {} };
+  /// `agent_guard`: interruptor general y `push` del agente.
+  agentPush = true;
+  agentPushReads = 0;
   rows: (OutboxRow & { status: string; skip_reason?: string; not_before: number })[] = [];
   ctx = new Map<string, UserContext>();
   logs: { id: number; outbox_id: number; device_count: number }[] = [];
@@ -50,6 +53,8 @@ export class MemoryDispatchStore implements DispatchStore {
       tier: "premium",
       devices: [{ id: `dev-${id}`, token: `tok-${id}`, platform: "ios", locale: "es", timezone: "America/Argentina/Buenos_Aires" }],
       automaticLast24h: 0,
+      portyHeartbeat7d: 0,
+      portyHeartbeatCap: 2,
       ...over,
       prefs: { ...defaultPrefs, ...prefs },
     });
@@ -94,6 +99,10 @@ export class MemoryDispatchStore implements DispatchStore {
       r.status = r.attempts >= 3 ? "failed" : "pending";
     }
     return Promise.resolve();
+  }
+  agentPushAllowed() {
+    this.agentPushReads++;
+    return Promise.resolve(this.agentPush);
   }
   deleteDevices(ids: string[]) {
     this.deletedDevices.push(...ids);

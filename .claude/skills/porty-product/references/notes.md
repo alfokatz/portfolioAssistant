@@ -50,6 +50,12 @@
 - Widget: orden/prioridad/histéresis en Dart; cambios por hora como `segments[{from, prio,...}]`; el nativo solo filtra, reordena estable y avanza un cursor propio (`porty_widget_cursor`, reset por `feed_rev`).
 - Interacción del widget sin abrir la app: AppIntent iOS 17+ / broadcast explícito al provider en Android; nunca los callbacks de `home_widget` que levantan Dart.
 - Preguntas/acciones desde el widget viajan como plantilla cerrada + `ref` a caché privada (nunca texto, ticker ni nombre de meta en la URL).
+- Trabajo del modelo fuera del chat: funciones propias (`porty-episode` con JWT, `porty-agent` por cron), prompts del servidor con JSON estricto + validadores (números ⊆ facts, compliance), gpt-6-luna estándar (sin fast); nunca en `ai-chat` ni `daily-jobs`.
+- `porty_runs` es el libro único de costo y decisiones de todo trabajo de fondo (episodios, agenda, heartbeat, dreaming, evals); topes por usuario y cortacircuito leen de ahí.
+- Runner de fondo: service role solo vía RPCs `security definer` con `p_user_id`, claim idempotente `unique (kind, source_id, due_at)` + lease + 3 intentos; plan releído en cada corrida.
+- Tools que crean algo en el chat se llaman `propose_*` (el prompt asume que es card a confirmar); agrupar varias propuestas o mostrar recibos va fuera del catálogo para no cambiar el hash.
+- Deshacer de acciones del chat: inverso capturado antes de escribir + precondición `expect`; ventas/borrados de posiciones no se deshacen sin auditar el esquema pre-CLI en prod.
+- Feedback por respuesta va en `product_events` (con `turn_id`); solo contenido consentido (muestras para evals) tiene tabla.
 - Selectores nativos con lógica: implementación de referencia en Dart que genera `feed_cases.json`; Kotlin con test JVM (junit + org.json) y Swift puro Foundation chequeado con `swiftc` fuera del target.
 - Contenido por plan que depende de la cartera: edge function que lee positions/watchlist de la base (el cliente no manda tickers); evita abrir `gold_data_allowed` (el claim `generating` del semanal habilita TODO Gold 30 min).
 - GDELT: límite global 1 req/5,5 s; para usos masivos, caché por ticker+día y calentamiento por cron, nunca clave por conjunto de tickers de la cartera.
@@ -57,3 +63,14 @@
 - YouTube: prohibido vender acceso al contenido audiovisual → videos nunca detrás de un plan; usar `playlistItems.list` (1 unidad) de canales en allowlist, nunca `search.list`; purgar metadata ≤30 días.
 - Tests de hash de prompts nuevos van fuera de `test/security/` (CODEOWNERS) y se mudan en PR aparte con OK.
 - Precio efectivo de ai-chat: gpt-6-luna fast US$0,20/1,00 por M; búsqueda web US$0,01 + tokens de contenido (~US$0,015 por llamada).
+- Tarjetas de datos con rótulos obligatorios (compliance) en el chat: fuera del catálogo vía `AssistantTurnPolicy` → campo del mensaje; cuerpo = vista de la feature de flutter; evita hash/deploy de `ai-chat`.
+- "Ticker nombrado por el usuario" lo garantiza código (`UserNamedTickers`: literal en mensajes `role=user` o `search_symbol` cuya query escribió el usuario), nunca el prompt.
+- Flujos con archivos del usuario (capturas) desde el chat: la tool solo ofrece un botón al flujo existente; al chat vuelve un marcador fuera del `ConversationLog` (O4).
+- Heartbeat: Free sin cadencia y Premium semanal (lunes); toda feature que "reacciona a un movimiento" vía heartbeat llega tarde a Premium: decidirlo explícito.
+- `big_move` no está entre los ítems sembrados por defecto (concentration, goal_pace, plan_drift, alert_near) en F4b.
+- `goal_contributions` NO existe (borrada en 20261011080000); progreso de meta = valor de `linked_tickers` + `external_savings`. Ola 3b la recrea con `kind outside|invested` y escritura solo por RPC.
+- Cálculos sobre datos propios sin datos pagos del servidor (rendimiento, rayos X): builder puro en la app + tool que lo usa + tarjeta fuera del catálogo; sin backend.
+- Cortes de compliance que evitan mostrar algo (O2) se evalúan antes del candado del plan: nunca paywall por algo que el usuario igual no vería.
+- Avisos de "cambio de estado" en heartbeat necesitan señal `silent` (actualiza `last_signal` sin entregar) para no disparar en la primera evaluación.
+- Texto libre del usuario (nombre de meta, notas) nunca en `porty_messages` ni push: el servidor manda ids y la app resuelve el nombre local.
+- Reglas de nombre que compliance pide "en el prompt" van en la descripción de la tool (viaja en todas las requests) + AnswerGuide, para no cambiar el hash; pedir OK de compliance.

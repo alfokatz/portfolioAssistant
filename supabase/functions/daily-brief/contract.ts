@@ -112,8 +112,8 @@ export type PulseLine = {
 
 export type MarketBlock = { instruments: Instrument[]; pulse: PulseLine[] };
 
-/// Video de un canal de la allowlist (solo de mercado o de un tema, nunca de
-/// un ticker; gratis en todos los planes). `video_id` alcanza para el IFrame
+/// Video de un canal de la allowlist (de mercado, de un tema o, en
+/// `holding_videos`, de una empresa de la cartera; gratis en todos los planes). `video_id` alcanza para el IFrame
 /// Player; `url` abre YouTube afuera como respaldo. Los campos de abajo del
 /// thumbnail los manda el servidor desde la fase 2 (el reproductor embebido
 /// lo aprobó el usuario): son opcionales en el tipo porque los fixtures
@@ -136,6 +136,11 @@ export type Video = {
   embeddable?: boolean;
 };
 
+/// Video de una empresa de la cartera (`BundleResponse.holding_videos`): un
+/// `Video` con `topic_id` null y el `ticker` TAL COMO lo tiene el usuario
+/// (`AAPL.BA` si así lo tiene), aunque el título nombre a la empresa de EE. UU.
+export type HoldingVideo = Video & { ticker: string };
+
 export type SourceRef = {
   title: string;
   source: string;
@@ -156,6 +161,14 @@ export type BundleResponse = {
   topics: TopicDigest[];
   market: MarketBlock;
   videos: Video[];
+  /// Solo `scope=feed`, en TODOS los planes (free/premium/gold; no mira
+  /// `tier`): videos de canales de la allowlist (últimas 48 h, solo
+  /// `embeddable`) cuyo título nombra a una empresa de la cartera. A lo sumo 1
+  /// por ticker y 6 en total, los más nuevos primero; un video no se repite en
+  /// dos tickers. `[]` si la pieza `videos` está apagada, si no hay o si falla
+  /// la consulta. Ausente en los otros scopes y en versiones viejas del servidor
+  /// (la app lo lee como `[]`). Atribución: `attribution.videos`.
+  holding_videos?: HoldingVideo[];
   sources: Record<string, SourceRef>;
   attribution: { videos: "YouTube" };
   /// Solo `scope=brief`: clases de activo de la cartera (`crypto`, `bond`,

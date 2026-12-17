@@ -71,6 +71,7 @@ class NewsArticleRow extends ConsumerWidget {
               url: article.url,
               publishedAt: article.publishedAt,
               ticker: article.ticker,
+              filingForm: article.filingForm,
             ),
         compareLabel: onCompare == null ? null : 'news_feed_compare'.tr(),
         onCompare: onCompare,

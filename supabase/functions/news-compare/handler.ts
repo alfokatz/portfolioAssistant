@@ -16,6 +16,8 @@
 // - Costo: caché compartida de 6 h (un hit no gasta nada). Un miss gasta 3
 //   unidades de `news_context_quota_hit` (1 pedido del tope diario y 3 del
 //   mensual) y cuenta como la búsqueda del turno (1 por turno).
+// - Con `story_url` y un solo medio sobre esa nota (`insufficient_sources`),
+//   se compara el sujeto en general (caché general o una búsqueda más).
 // - Una llamada a la Responses API con `web_search`; el servidor arma los
 //   `points` desde las anotaciones y el validador de atribución
 //   (`_shared/news_attribution.ts`).
@@ -268,15 +270,41 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     } catch { /* sin nombre: el ticker solo */ }
   }
 
-  const s = await search(deps, {
-    apiKey, allow, subject, storyUrl, lang: body.lang,
-    model: deps.env("NEWS_CONTEXT_MODEL") ?? config.defaultModel,
-  });
-  if (s.calls > 0) {
-    const record = await deps.db.rpc("record_web_search_usage", {
-      p_user_id: userId, p_turn_id: turnId, p_calls: s.calls, p_cost_usd: s.cost,
+  const model = deps.env("NEWS_CONTEXT_MODEL") ?? config.defaultModel;
+  const record = async (x: Search) => {
+    if (x.calls === 0) return;
+    const r = await deps.db.rpc("record_web_search_usage", {
+      p_user_id: userId, p_turn_id: turnId, p_calls: x.calls, p_cost_usd: x.cost,
     });
-    if (record.error) console.error("[news-compare] record usage", record.error.message);
+    if (r.error) console.error("[news-compare] record usage", r.error.message);
+  };
+  let s = await search(deps, { apiKey, allow, subject, storyUrl, lang: body.lang, model });
+  await record(s);
+  // Una nota que cubrió un solo medio (p. ej. "Amazon amplía la entrega en 30
+  // minutos", solo en TechCrunch): se compara lo que dicen los medios sobre el
+  // sujeto en general, que es lo que pide "qué dice cada medio sobre AMZN".
+  // Primero la caché general; si no, una búsqueda más.
+  if (storyUrl && s.comparison?.status === "insufficient_sources") {
+    const generalKey = cacheKey(subjectId, "", body.lang);
+    const general = await readCache<CompareResponse>(deps, generalKey);
+    if (general && general.body.status === "ok" && general.ageSeconds < ttlOf(general.body)) {
+      await writeCache(deps, key, general.body);
+      log("general_hit", started, s.calls, s.cost, general.body.status);
+      return json(200, general.body, { "x-cache": "general" });
+    }
+    const g = await search(deps, { apiKey, allow, subject, storyUrl: "", lang: body.lang, model });
+    await record(g);
+    if (g.comparison?.status === "ok") {
+      s = { comparison: g.comparison, calls: s.calls + g.calls, cost: s.cost + g.cost };
+      await writeCache(deps, generalKey, {
+        status: "ok",
+        subject,
+        points: g.comparison.points,
+        outlets: g.comparison.outlets,
+        sources: g.comparison.sources,
+        as_of: new Date(deps.now()).toISOString(),
+      });
+    }
   }
   if (!s.comparison) {
     if (hit) return json(200, hit.body, { "x-cache": "stale" });
