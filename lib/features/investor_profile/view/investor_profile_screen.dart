@@ -10,6 +10,7 @@ import 'package:portfolio_assistant/presentation/base/theme/app_dimens.dart';
 import 'package:portfolio_assistant/presentation/base/theme/theme_extension.dart';
 import 'package:portfolio_assistant/presentation/flows/position/ui/widgets/position_primary_button.dart';
 import 'package:portfolio_assistant/presentation/shared/loading/porty_loader.dart';
+import 'package:portfolio_assistant/presentation/shared/loading/loader_phrases.dart';
 
 /// Ajustes → Perfil de inversor (también se llega desde el aviso de Porty
 /// en el chat). Dos modos, decididos una sola vez al abrir:
@@ -58,7 +59,9 @@ class _InvestorProfileScreenState
     return switch (_mode) {
       null => Scaffold(
         appBar: AppBar(),
-        body: Center(child: PortyLoader(message: 'loader_one_moment'.tr())),
+        body: Center(
+          child: PortyLoader(messages: LoaderPhrases.investorProfile.lines()),
+        ),
       ),
       _Mode.wizard => const _ProfileWizard(),
       _Mode.summary => const _ProfileSummary(),
@@ -70,14 +73,16 @@ class _InvestorProfileScreenState
 Future<bool> _saveAnswers(WidgetRef ref, ProfileAnswers answers) async {
   if (!answers.isComplete) return false;
   try {
-    await ref.read(investorProfileProvider.notifier).save(
-      risk: answers.risk!,
-      horizon: answers.horizon!,
-      objective: answers.objective!,
-      experience: answers.experience,
-      drawdownReaction: answers.drawdown,
-      notes: answers.notes,
-    );
+    await ref
+        .read(investorProfileProvider.notifier)
+        .save(
+          risk: answers.risk!,
+          horizon: answers.horizon!,
+          objective: answers.objective!,
+          experience: answers.experience,
+          drawdownReaction: answers.drawdown,
+          notes: answers.notes,
+        );
     return true;
   } catch (_) {
     ref
@@ -178,10 +183,7 @@ class _ProfileWizardState extends ConsumerState<_ProfileWizard> {
           leading:
               _done
                   ? const SizedBox.shrink()
-                  : IconButton(
-                    icon: const BackButtonIcon(),
-                    onPressed: _back,
-                  ),
+                  : IconButton(icon: const BackButtonIcon(), onPressed: _back),
           bottom:
               _done
                   ? null
@@ -194,9 +196,7 @@ class _ProfileWizardState extends ConsumerState<_ProfileWizard> {
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(2),
                         child: TweenAnimationBuilder<double>(
-                          tween: Tween(
-                            end: (_page + 1) / _questions.length,
-                          ),
+                          tween: Tween(end: (_page + 1) / _questions.length),
                           duration: _slide,
                           builder:
                               (context, value, _) => LinearProgressIndicator(
@@ -513,7 +513,9 @@ class _EditQuestionScreenState extends ConsumerState<_EditQuestionScreen> {
   }
 
   Future<void> _save(Object? value) async {
-    final current = ProfileAnswers.of(ref.read(investorProfileProvider).profile);
+    final current = ProfileAnswers.of(
+      ref.read(investorProfileProvider).profile,
+    );
     await _saveDraft(widget.question.answer(current, value));
   }
 
@@ -534,7 +536,8 @@ class _EditQuestionScreenState extends ConsumerState<_EditQuestionScreen> {
                     setState(() => _draft = question.answer(_draft, value)),
             note: question.noteIn(_draft),
             onNoteChanged:
-                (note) => setState(() => _draft = _draft.withNote(question, note)),
+                (note) =>
+                    setState(() => _draft = _draft.withNote(question, note)),
           ),
         ),
         bottomNavigationBar: SafeArea(
@@ -561,8 +564,9 @@ class _EditQuestionScreenState extends ConsumerState<_EditQuestionScreen> {
                     onPressed: _saving ? null : () => _save(null),
                     child: Text(
                       'investor_profile_clear'.tr(),
-                      style: Theme.of(context).textTheme.bodyMedium
-                          ?.copyWith(color: colors.textSecondary),
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: colors.textSecondary,
+                      ),
                     ),
                   ),
               ],
@@ -585,8 +589,7 @@ class _EditQuestionScreenState extends ConsumerState<_EditQuestionScreen> {
         ),
       ),
       bottomNavigationBar:
-          widget.question.isOptional &&
-                  widget.question.valueIn(answers) != null
+          widget.question.isOptional && widget.question.valueIn(answers) != null
               ? SafeArea(
                 child: Padding(
                   padding: const EdgeInsets.only(bottom: AppDimens.sp8),
@@ -594,8 +597,9 @@ class _EditQuestionScreenState extends ConsumerState<_EditQuestionScreen> {
                     onPressed: _saving ? null : () => _save(null),
                     child: Text(
                       'investor_profile_clear'.tr(),
-                      style: Theme.of(context).textTheme.bodyMedium
-                          ?.copyWith(color: colors.textSecondary),
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: colors.textSecondary,
+                      ),
                     ),
                   ),
                 ),
@@ -673,7 +677,8 @@ class _AnswersCard extends StatelessWidget {
                                   fontWeight: FontWeight.w600,
                                 ),
                               ),
-                              if (question.noteIn(answers) case final note?) ...[
+                              if (question.noteIn(answers)
+                                  case final note?) ...[
                                 const SizedBox(height: 2),
                                 Text(
                                   '“$note”',

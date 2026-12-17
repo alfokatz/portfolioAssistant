@@ -16,6 +16,7 @@ import 'package:portfolio_assistant/presentation/flows/position/ui/widgets/posit
 import 'package:portfolio_assistant/presentation/shared/formatting/app_number_format.dart';
 import 'package:portfolio_assistant/presentation/shared/loading/loader_timing.dart';
 import 'package:portfolio_assistant/presentation/shared/loading/porty_loader.dart';
+import 'package:portfolio_assistant/presentation/shared/loading/loader_phrases.dart';
 import 'package:portfolio_assistant/presentation/shared/widgets/porty_status_message.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -109,8 +110,9 @@ class _PortyMessageScreenState extends ConsumerState<PortyMessageScreen> {
       body: LoadingSwitcher(
         loading: _phase == _Phase.loading,
         placeholder:
-            (_) =>
-                Center(child: PortyLoader(message: 'loader_one_moment'.tr())),
+            (_) => Center(
+              child: PortyLoader(messages: LoaderPhrases.portyMessage.lines()),
+            ),
         child: (context) {
           if (_phase == _Phase.failed) {
             return PortyStatusMessage(

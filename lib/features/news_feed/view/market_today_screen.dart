@@ -16,6 +16,7 @@ import 'package:portfolio_assistant/presentation/base/theme/theme_extension.dart
 import 'package:portfolio_assistant/presentation/shared/formatting/app_number_format.dart';
 import 'package:portfolio_assistant/presentation/shared/loading/loader_timing.dart';
 import 'package:portfolio_assistant/presentation/shared/loading/porty_loader.dart';
+import 'package:portfolio_assistant/presentation/shared/loading/loader_phrases.dart';
 import 'package:portfolio_assistant/presentation/shared/widgets/news_headline_row.dart';
 
 /// "Mercado hoy" con ruta propia. El contenido es [MarketTodayBody], el mismo
@@ -91,7 +92,11 @@ class _MarketTodayBodyState extends ConsumerState<MarketTodayBody> {
     final bundle = state.bundle;
     return LoadingSwitcher(
       loading: bundle == null && state.phase == NewsLoadPhase.loading,
-      placeholder: (_) => const SizedBox(height: 240, child: PortyLoader()),
+      placeholder:
+          (_) => SizedBox(
+            height: 240,
+            child: PortyLoader(messages: LoaderPhrases.marketToday.lines()),
+          ),
       child: (context) {
         if (state.disabled) {
           return NewsMessage(

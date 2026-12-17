@@ -16,6 +16,7 @@ import 'package:portfolio_assistant/presentation/base/theme/app_dimens.dart';
 import 'package:portfolio_assistant/presentation/base/theme/theme_extension.dart';
 import 'package:portfolio_assistant/presentation/shared/loading/loader_timing.dart';
 import 'package:portfolio_assistant/presentation/shared/loading/porty_loader.dart';
+import 'package:portfolio_assistant/presentation/shared/loading/loader_phrases.dart';
 
 /// Noticias: un solo feed vertical, una pantalla por vez. Porty abre con lo
 /// tuyo, sigue con cada nota (con el video de su activo si hay), los videos
@@ -285,7 +286,8 @@ class _NewsFeedScreenState extends ConsumerState<NewsFeedScreen> {
             Expanded(
               child: LoadingSwitcher(
                 loading: bundle == null && state.phase == NewsLoadPhase.loading,
-                placeholder: (_) => const PortyLoader(),
+                placeholder:
+                    (_) => PortyLoader(messages: LoaderPhrases.news.lines()),
                 child: (context) {
                   if (bundle == null) {
                     return NewsStoryFrame(

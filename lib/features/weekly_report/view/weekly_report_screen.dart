@@ -14,7 +14,8 @@ import 'package:portfolio_assistant/features/notifications/view/push_permission_
 import 'package:portfolio_assistant/features/subscription/config/paywall_source.dart';
 import 'package:portfolio_assistant/features/subscription/providers/subscription_provider.dart';
 import 'package:portfolio_assistant/features/subscription/ui/subscription_paywall_sheet.dart';
-import 'package:portfolio_assistant/features/goals/providers/goals_provider.dart' show goalHoldingsProvider;
+import 'package:portfolio_assistant/features/goals/providers/goals_provider.dart'
+    show goalHoldingsProvider;
 import 'package:portfolio_assistant/features/weekly_report/data/weekly_report_repository.dart';
 import 'package:portfolio_assistant/features/weekly_report/domain/weekly_report.dart';
 import 'package:portfolio_assistant/features/weekly_report/providers/weekly_report_controller.dart';
@@ -25,6 +26,7 @@ import 'package:portfolio_assistant/presentation/base/theme/app_dimens.dart';
 import 'package:portfolio_assistant/presentation/flows/position/nav/position_nav.dart';
 import 'package:portfolio_assistant/presentation/shared/loading/loader_timing.dart';
 import 'package:portfolio_assistant/presentation/shared/loading/porty_loader.dart';
+import 'package:portfolio_assistant/presentation/shared/loading/loader_phrases.dart';
 import 'package:portfolio_assistant/presentation/base/theme/theme_extension.dart';
 import 'package:portfolio_assistant/presentation/shared/widgets/fade_slide_in.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -130,21 +132,22 @@ class _WeeklyReportScreenState extends ConsumerState<WeeklyReportScreen> {
         loading: report == null,
         placeholder:
             (_) => PortyLoader(
-              message:
-                  reportState.generating
-                      ? 'weekly_report_preparing'.tr()
-                      : 'loader_one_moment'.tr(),
+              messages:
+                  (reportState.generating
+                          ? LoaderPhrases.weeklyReportWriting
+                          : LoaderPhrases.weeklyReportOpening)
+                      .lines(),
             ),
         child:
             (_) =>
                 report == null
                     ? const SizedBox.shrink()
                     : SafeArea(
-                        top: false,
-                        // Column y no ListView: son pocas secciones y así se
-                        // construyen todas al abrir (la entrada escalonada pasa una
-                        // vez; un ListView las armaba al scrollear y las re-animaba).
-                        child: NotificationListener<ScrollNotification>(
+                      top: false,
+                      // Column y no ListView: son pocas secciones y así se
+                      // construyen todas al abrir (la entrada escalonada pasa una
+                      // vez; un ListView las armaba al scrollear y las re-animaba).
+                      child: NotificationListener<ScrollNotification>(
                         onNotification: _onScroll,
                         child: SingleChildScrollView(
                           padding: const EdgeInsets.fromLTRB(
@@ -157,7 +160,11 @@ class _WeeklyReportScreenState extends ConsumerState<WeeklyReportScreen> {
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
                               for (final (i, section)
-                                  in _sections(context, report, benchmark).indexed)
+                                  in _sections(
+                                    context,
+                                    report,
+                                    benchmark,
+                                  ).indexed)
                                 FadeSlideIn(
                                   delay: WeeklyReportScreen.stagger * i,
                                   duration: WeeklyReportScreen.entrance,
@@ -167,14 +174,15 @@ class _WeeklyReportScreenState extends ConsumerState<WeeklyReportScreen> {
                             ],
                           ),
                         ),
-                        ),
                       ),
+                    ),
       ),
     );
   }
 
   List<Widget> _sections(BuildContext context, WeeklyReport r, bool benchmark) {
-    final questions = r.hasProse ? WeeklyReportFormat.questions(r) : const <String>[];
+    final questions =
+        r.hasProse ? WeeklyReportFormat.questions(r) : const <String>[];
     final why = [
       if (r.movers.isNotEmpty) _Movers(report: r),
       if (r.variant == WeeklyReportVariant.numbersLocked) const _GoldTeaser(),
@@ -200,12 +208,8 @@ class _WeeklyReportScreenState extends ConsumerState<WeeklyReportScreen> {
     ];
     return [
       _Header(report: r),
-      _Group(
-        first: true,
-        children: [_Week(report: r, benchmark: benchmark)],
-      ),
-      if (why.isNotEmpty)
-        _Group(children: why),
+      _Group(first: true, children: [_Week(report: r, benchmark: benchmark)]),
+      if (why.isNotEmpty) _Group(children: why),
       if (r.upcomingEarnings.isNotEmpty)
         _Group(
           children: [
@@ -215,8 +219,7 @@ class _WeeklyReportScreenState extends ConsumerState<WeeklyReportScreen> {
             ),
           ],
         ),
-      if (deeper.isNotEmpty)
-        _Group(children: deeper),
+      if (deeper.isNotEmpty) _Group(children: deeper),
       if (questions.isNotEmpty) _Group(children: [_Questions(questions)]),
       const _Disclaimer(),
     ];
@@ -267,9 +270,7 @@ class _Header extends StatelessWidget {
                   const SizedBox(height: AppDimens.sp4),
                   Text(
                     WeeklyReportFormat.range(context, report),
-                    style: tt.bodyMedium?.copyWith(
-                      color: colors.textSecondary,
-                    ),
+                    style: tt.bodyMedium?.copyWith(color: colors.textSecondary),
                   ),
                 ],
               ),
@@ -343,98 +344,98 @@ class _WeekState extends ConsumerState<_Week> {
     final day = _scrub == null ? null : r.daily[_scrub!];
     final pct = day?.portfolioPct ?? r.changePct;
     return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _Meta(
-            day == null
-                ? 'weekly_report_this_week_label'.tr()
-                : 'weekly_report_scrub_day'.tr(
-                  namedArgs: {
-                    'day': DateFormat(
-                      'EEEE d',
-                      Localizations.localeOf(context).toLanguageTag(),
-                    ).format(day.day),
-                  },
-                ),
-          ),
-          const SizedBox(height: AppDimens.sp4),
-          Wrap(
-            crossAxisAlignment: WrapCrossAlignment.end,
-            spacing: AppDimens.sp12,
-            children: [
-              Text(
-                WeeklyReportFormat.pct(pct),
-                style: tt.displaySmall?.copyWith(
-                  fontSize: 34,
-                  fontWeight: FontWeight.w700,
-                  height: 1.05,
-                  letterSpacing: -0.8,
-                  color: colors.pnlColor(pct),
-                  fontFeatures: tabular,
-                ),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _Meta(
+          day == null
+              ? 'weekly_report_this_week_label'.tr()
+              : 'weekly_report_scrub_day'.tr(
+                namedArgs: {
+                  'day': DateFormat(
+                    'EEEE d',
+                    Localizations.localeOf(context).toLanguageTag(),
+                  ).format(day.day),
+                },
               ),
-              // El monto es de la semana entera: recorriendo, solo el %.
-              if (day == null)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 4),
-                  child: Text(
-                    WeeklyReportFormat.signedMoney(r.changeAbs),
-                    style: tt.bodyLarge?.copyWith(
-                      color: colors.textSecondary,
-                      fontFeatures: tabular,
-                    ),
+        ),
+        const SizedBox(height: AppDimens.sp4),
+        Wrap(
+          crossAxisAlignment: WrapCrossAlignment.end,
+          spacing: AppDimens.sp12,
+          children: [
+            Text(
+              WeeklyReportFormat.pct(pct),
+              style: tt.displaySmall?.copyWith(
+                fontSize: 34,
+                fontWeight: FontWeight.w700,
+                height: 1.05,
+                letterSpacing: -0.8,
+                color: colors.pnlColor(pct),
+                fontFeatures: tabular,
+              ),
+            ),
+            // El monto es de la semana entera: recorriendo, solo el %.
+            if (day == null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Text(
+                  WeeklyReportFormat.signedMoney(r.changeAbs),
+                  style: tt.bodyLarge?.copyWith(
+                    color: colors.textSecondary,
+                    fontFeatures: tabular,
                   ),
                 ),
-            ],
-          ),
-          if (r.daily.length >= 2) ...[
-            const SizedBox(height: AppDimens.sp20),
-            WeeklyReportChart(
-              points: r.daily,
-              showSp500: benchmark,
-              scrubIndex: _scrub,
-              onScrub: _onScrub,
-            ),
-          ],
-          const SizedBox(height: AppDimens.sp16),
-          if (comparison != null)
-            _Prose(comparison)
-          else if (!benchmark && r.sp500Pct != null)
-            _LockedRow(
-              text: 'weekly_report_sp500_locked'.tr(),
-              onTap:
-                  () => SubscriptionPaywallSheet.show(
-                    context,
-                    ref,
-                    reason: PaywallReason.benchmark,
-                    source: PaywallSource.weeklyReportSp500,
-                    lockedFeature: PlanFeature.benchmark,
-                  ),
-            ),
-          const SizedBox(height: AppDimens.sp8),
-          // El total de la Home es al precio actual; este, al cierre.
-          _Meta(
-            'weekly_report_value_friday'.tr(
-              namedArgs: {'amount': WeeklyReportFormat.money(r.valueEnd)},
-            ),
-          ),
-          if (r.newMoney > 0) ...[
-            const SizedBox(height: AppDimens.sp4),
-            _Meta(
-              'weekly_report_new_money'.tr(
-                namedArgs: {'amount': WeeklyReportFormat.money(r.newMoney)},
               ),
-            ),
           ],
-          if (r.tradingDays > 0 && r.tradingDays < 5) ...[
-            const SizedBox(height: AppDimens.sp4),
-            _Meta(
-              'weekly_report_short_week'.tr(
-                namedArgs: {'days': '${r.tradingDays}'},
-              ),
-            ),
-          ],
+        ),
+        if (r.daily.length >= 2) ...[
+          const SizedBox(height: AppDimens.sp20),
+          WeeklyReportChart(
+            points: r.daily,
+            showSp500: benchmark,
+            scrubIndex: _scrub,
+            onScrub: _onScrub,
+          ),
         ],
+        const SizedBox(height: AppDimens.sp16),
+        if (comparison != null)
+          _Prose(comparison)
+        else if (!benchmark && r.sp500Pct != null)
+          _LockedRow(
+            text: 'weekly_report_sp500_locked'.tr(),
+            onTap:
+                () => SubscriptionPaywallSheet.show(
+                  context,
+                  ref,
+                  reason: PaywallReason.benchmark,
+                  source: PaywallSource.weeklyReportSp500,
+                  lockedFeature: PlanFeature.benchmark,
+                ),
+          ),
+        const SizedBox(height: AppDimens.sp8),
+        // El total de la Home es al precio actual; este, al cierre.
+        _Meta(
+          'weekly_report_value_friday'.tr(
+            namedArgs: {'amount': WeeklyReportFormat.money(r.valueEnd)},
+          ),
+        ),
+        if (r.newMoney > 0) ...[
+          const SizedBox(height: AppDimens.sp4),
+          _Meta(
+            'weekly_report_new_money'.tr(
+              namedArgs: {'amount': WeeklyReportFormat.money(r.newMoney)},
+            ),
+          ),
+        ],
+        if (r.tradingDays > 0 && r.tradingDays < 5) ...[
+          const SizedBox(height: AppDimens.sp4),
+          _Meta(
+            'weekly_report_short_week'.tr(
+              namedArgs: {'days': '${r.tradingDays}'},
+            ),
+          ),
+        ],
+      ],
     );
   }
 }
@@ -569,11 +570,7 @@ class _MoverRow extends StatelessWidget {
           ],
         ),
         const SizedBox(height: AppDimens.sp8),
-        _GrowingImpactBar(
-          contribution: pct,
-          maxAbs: maxAbs,
-          index: index,
-        ),
+        _GrowingImpactBar(contribution: pct, maxAbs: maxAbs, index: index),
         if (m.why != null) ...[
           const SizedBox(height: AppDimens.sp8),
           _Prose(m.why!),
@@ -629,11 +626,7 @@ class _GrowingImpactBar extends StatelessWidget {
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: 1),
       duration: Duration(milliseconds: total),
-      curve: Interval(
-        _stagger * index / total,
-        1,
-        curve: Curves.easeOutQuart,
-      ),
+      curve: Interval(_stagger * index / total, 1, curve: Curves.easeOutQuart),
       builder:
           (context, t, _) =>
               WeeklyImpactBar(contribution: contribution * t, maxAbs: maxAbs),
@@ -652,70 +645,70 @@ class _GoldTeaser extends ConsumerWidget {
     // "se terminaron los regalos": otro source para medir esa conversión.
     final courtesyReceived = ref.watch(weeklyReportCourtesyCountProvider).value;
     return Semantics(
-        button: true,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(AppDimens.radiusLg),
-          onTap: () {
-            PortyHapticsService.maybeOf(context)?.lockedTap();
-            SubscriptionPaywallSheet.show(
-              context,
-              ref,
-              reason: PaywallReason.goldRequired,
-              source:
-                  (courtesyReceived ?? 0) >= 2
-                      ? PaywallSource.weeklyReportCourtesyEnded
-                      : PaywallSource.weeklyReportLocked,
-            );
-          },
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: AppDimens.touchTarget),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: AppDimens.sp8),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.only(top: 2),
-                    child: Icon(
-                      Icons.lock_outline,
-                      size: 18,
-                      color: colors.textSecondary,
-                    ),
-                  ),
-                  const SizedBox(width: AppDimens.sp12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'weekly_report_locked_title'.tr(),
-                          style: tt.titleSmall?.copyWith(
-                            fontWeight: FontWeight.w600,
-                            color: colors.textPrimary,
-                          ),
-                        ),
-                        const SizedBox(height: AppDimens.sp4),
-                        Text(
-                          'weekly_report_locked_body'.tr(),
-                          style: tt.bodyMedium?.copyWith(
-                            color: colors.textSecondary,
-                            height: 1.4,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: AppDimens.sp8),
-                  Icon(
-                    Icons.arrow_forward_ios_rounded,
-                    size: 14,
+      button: true,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(AppDimens.radiusLg),
+        onTap: () {
+          PortyHapticsService.maybeOf(context)?.lockedTap();
+          SubscriptionPaywallSheet.show(
+            context,
+            ref,
+            reason: PaywallReason.goldRequired,
+            source:
+                (courtesyReceived ?? 0) >= 2
+                    ? PaywallSource.weeklyReportCourtesyEnded
+                    : PaywallSource.weeklyReportLocked,
+          );
+        },
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: AppDimens.touchTarget),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppDimens.sp8),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Icon(
+                    Icons.lock_outline,
+                    size: 18,
                     color: colors.textSecondary,
                   ),
-                ],
-              ),
+                ),
+                const SizedBox(width: AppDimens.sp12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'weekly_report_locked_title'.tr(),
+                        style: tt.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w600,
+                          color: colors.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: AppDimens.sp4),
+                      Text(
+                        'weekly_report_locked_body'.tr(),
+                        style: tt.bodyMedium?.copyWith(
+                          color: colors.textSecondary,
+                          height: 1.4,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: AppDimens.sp8),
+                Icon(
+                  Icons.arrow_forward_ios_rounded,
+                  size: 14,
+                  color: colors.textSecondary,
+                ),
+              ],
             ),
           ),
         ),
+      ),
     );
   }
 }
@@ -878,10 +871,13 @@ class _Questions extends StatelessWidget {
                 child: InkWell(
                   onTap: () {
                     PortyHapticsService.maybeOf(context)?.selectionTap();
-                    PortyChatSheet.show(context, question: q,
+                    PortyChatSheet.show(
+                      context,
+                      question: q,
                       screen: const PortyScreenContext(
                         PortyScreen.weeklyReport,
-                      ),);
+                      ),
+                    );
                   },
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(

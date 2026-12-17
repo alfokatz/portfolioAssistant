@@ -11,6 +11,7 @@ import 'package:portfolio_assistant/presentation/flows/position/nav/position_rou
 import 'package:portfolio_assistant/presentation/shared/formatting/app_number_format.dart';
 import 'package:portfolio_assistant/presentation/shared/loading/loader_timing.dart';
 import 'package:portfolio_assistant/presentation/shared/loading/porty_loader.dart';
+import 'package:portfolio_assistant/presentation/shared/loading/loader_phrases.dart';
 import 'package:portfolio_assistant/presentation/shared/widgets/porty_status_message.dart';
 
 /// "Tu rendimiento (por precio)": el total, la tasa anual (si el plan y los
@@ -29,7 +30,10 @@ class PricePerformanceScreen extends ConsumerWidget {
       appBar: AppBar(title: Text('rr_title'.tr())),
       body: LoadingSwitcher(
         loading: async.isLoading && !async.hasValue,
-        placeholder: (_) => const Center(child: PortyLoader()),
+        placeholder:
+            (_) => Center(
+              child: PortyLoader(messages: LoaderPhrases.performance.lines()),
+            ),
         child: (_) {
           final data = async.value;
           if (data == null || data.status == PerfStatus.failed) {

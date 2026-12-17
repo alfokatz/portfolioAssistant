@@ -24,6 +24,7 @@ import 'package:portfolio_assistant/presentation/base/theme/app_dimens.dart';
 import 'package:portfolio_assistant/presentation/base/theme/theme_extension.dart';
 import 'package:portfolio_assistant/presentation/shared/loading/loader_timing.dart';
 import 'package:portfolio_assistant/presentation/shared/loading/porty_loader.dart';
+import 'package:portfolio_assistant/presentation/shared/loading/loader_phrases.dart';
 
 /// Un tema: lo que pasó (resumen con medio y link), los titulares de la
 /// allowlist que lo nombran y los videos de medios sobre el tema.
@@ -95,7 +96,8 @@ class _NewsTopicScreenState extends ConsumerState<NewsTopicScreen> {
       appBar: AppBar(),
       body: LoadingSwitcher(
         loading: bundle == null && state.phase == NewsLoadPhase.loading,
-        placeholder: (_) => const PortyLoader(),
+        placeholder:
+            (_) => PortyLoader(messages: LoaderPhrases.newsTopic.lines()),
         child: (context) {
           if (bundle == null) {
             return Padding(

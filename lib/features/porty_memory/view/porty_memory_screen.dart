@@ -22,6 +22,7 @@ import 'package:portfolio_assistant/presentation/base/core/base_stateful_widget.
 import 'package:portfolio_assistant/presentation/base/theme/app_dimens.dart';
 import 'package:portfolio_assistant/presentation/base/theme/theme_extension.dart';
 import 'package:portfolio_assistant/presentation/shared/loading/porty_loader.dart';
+import 'package:portfolio_assistant/presentation/shared/loading/loader_phrases.dart';
 import 'package:portfolio_assistant/features/porty_memory/providers/porty_topics_provider.dart';
 import 'package:portfolio_assistant/features/porty_memory/domain/porty_topic.dart';
 
@@ -241,7 +242,9 @@ class _PortyMemoryScreenState extends BaseStatefulWidget<PortyMemoryScreen> {
       appBar: AppBar(),
       body:
           !state.loaded
-              ? Center(child: PortyLoader(message: 'loader_one_moment'.tr()))
+              ? Center(
+                child: PortyLoader(messages: LoaderPhrases.portyMemory.lines()),
+              )
               : ListView(
                 padding: const EdgeInsets.fromLTRB(
                   AppDimens.pageHorizontal,

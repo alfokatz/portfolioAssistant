@@ -24,6 +24,7 @@ import 'package:portfolio_assistant/presentation/base/theme/theme_extension.dart
 import 'package:portfolio_assistant/presentation/shared/formatting/app_number_format.dart';
 import 'package:portfolio_assistant/presentation/shared/loading/loader_timing.dart';
 import 'package:portfolio_assistant/presentation/shared/loading/porty_loader.dart';
+import 'package:portfolio_assistant/presentation/shared/loading/loader_phrases.dart';
 import 'package:portfolio_assistant/presentation/shared/widgets/news_chips.dart';
 import 'package:portfolio_assistant/presentation/shared/widgets/news_image.dart';
 
@@ -845,7 +846,12 @@ class _NewsMarketCardState extends ConsumerState<NewsMarketCard> {
               LoadingSwitcher(
                 loading: bundle == null && state.phase == NewsLoadPhase.loading,
                 placeholder:
-                    (_) => const SizedBox(height: 160, child: PortyLoader()),
+                    (_) => SizedBox(
+                      height: 160,
+                      child: PortyLoader(
+                        messages: LoaderPhrases.marketToday.lines(),
+                      ),
+                    ),
                 child: (context) {
                   if (bundle == null ||
                       (bundle.pulse.isEmpty && bundle.instruments.isEmpty)) {
