@@ -695,6 +695,29 @@ class _AssistantScreenState extends BaseStatefulWidget<AssistantScreen>
   /// dejan de mostrarse).
   bool _askedFromSheet = false;
 
+  bool _awaitingService = false;
+
+  /// Espera a que `AssistantProvider` termine de preparar la conversación
+  /// (ver `bootstrap`). `false` si la pantalla se cerró o no llegó a estar.
+  Future<bool> _waitForService(AssistantProvider notifier) async {
+    final ready = Completer<void>();
+    final sub = ref.listenManual(
+      assistantProvider(_args).select((s) => s.isServiceReady),
+      (_, isReady) {
+        if (isReady && !ready.isCompleted) ready.complete();
+      },
+      fireImmediately: true,
+    );
+    try {
+      await ready.future.timeout(const Duration(seconds: 20));
+    } on TimeoutException {
+      // Sigue abajo: sin servicio no se manda.
+    } finally {
+      sub.close();
+    }
+    return mounted && notifier.service != null;
+  }
+
   Future<void> _submitMessage(
     AssistantProvider notifier,
     String text, {
@@ -702,6 +725,18 @@ class _AssistantScreenState extends BaseStatefulWidget<AssistantScreen>
   }) async {
     final trimmed = text.trim();
     if (trimmed.isEmpty) return;
+    // Sugerencias, mic y envío se ven habilitados desde el primer cuadro;
+    // si el usuario se adelanta a que termine de prepararse la
+    // conversación, el envío espera a que esté lista.
+    if (notifier.service == null) {
+      if (_awaitingService) return;
+      _awaitingService = true;
+      try {
+        if (!await _waitForService(notifier)) return;
+      } finally {
+        _awaitingService = false;
+      }
+    }
     if (widget.isSheet) {
       notifier.useScreenForNextQuestion(widget.screen);
       if (!_askedFromSheet) setState(() => _askedFromSheet = true);
@@ -1151,25 +1186,22 @@ class _AssistantScreenState extends BaseStatefulWidget<AssistantScreen>
                         // que se reconoce, no se manda nada.
                         const _RememberNoticeSlot(),
                         for (final (i, m) in state.messages.indexed)
+                          // Siempre la misma fila (avatar + texto), también
+                          // mientras se prepara la conversación: antes el
+                          // saludo salía sin avatar y saltaba al estar listo.
                           MessageAppearFade(
                             skipAnimation: m.hasRevealed,
-                            child:
-                                service != null
-                                    ? _buildMessageTile(
-                                      notifier,
-                                      service,
-                                      m,
-                                      index: i,
-                                      waitGateOpen: _waitGateOpen,
-                                      onUserTypingComplete: () {
-                                        _openWaitGate();
-                                        notifier.markUserMessageRevealed(i);
-                                      },
-                                    )
-                                    : PortfolioQaChatBubble(
-                                      message: m,
-                                      onTypingComplete: _openWaitGate,
-                                    ),
+                            child: _buildMessageTile(
+                              notifier,
+                              service,
+                              m,
+                              index: i,
+                              waitGateOpen: _waitGateOpen,
+                              onUserTypingComplete: () {
+                                _openWaitGate();
+                                notifier.markUserMessageRevealed(i);
+                              },
+                            ),
                           ),
                         // Como hoja con preguntas de la pantalla, esas van
                         // arriba del campo en lugar de las de siempre.
@@ -1180,9 +1212,7 @@ class _AssistantScreenState extends BaseStatefulWidget<AssistantScreen>
                             PortyOpeningCard(
                               opening: opening,
                               askEnabled:
-                                  !(state.isWaiting ||
-                                      service == null ||
-                                      _isAutoTyping),
+                                  !(state.isWaiting || _isAutoTyping),
                               onAsk: (q) => _startAutoType(notifier, q),
                               beforeNavigate:
                                   widget.isSheet
@@ -1256,9 +1286,7 @@ class _AssistantScreenState extends BaseStatefulWidget<AssistantScreen>
                                     ),
                               ],
                               onSelected:
-                                  state.isWaiting ||
-                                          service == null ||
-                                          _isAutoTyping
+                                  state.isWaiting || _isAutoTyping
                                       ? null
                                       : (text) =>
                                           _startAutoType(notifier, text),
@@ -1308,9 +1336,7 @@ class _AssistantScreenState extends BaseStatefulWidget<AssistantScreen>
                                 _SheetQuestions(
                                   questions: sheetQuestions,
                                   onSelected:
-                                      state.isWaiting ||
-                                              service == null ||
-                                              _isAutoTyping
+                                      state.isWaiting || _isAutoTyping
                                           ? null
                                           : (q) => _startAutoType(notifier, q),
                                 ),
@@ -1328,16 +1354,14 @@ class _AssistantScreenState extends BaseStatefulWidget<AssistantScreen>
                                           ? null
                                           : (text) =>
                                               _submitMessage(notifier, text),
-                                  enabled: !state.isWaiting && service != null,
+                                  enabled: !state.isWaiting,
                                 ),
                               ),
                               const SizedBox(width: AppDimens.sp8),
                               AssistantMicButton(
                                 listening: dictation.isListening,
                                 onTap:
-                                    state.isWaiting ||
-                                            service == null ||
-                                            _isAutoTyping
+                                    state.isWaiting || _isAutoTyping
                                         ? null
                                         : _toggleDictation,
                               ),
@@ -1346,9 +1370,7 @@ class _AssistantScreenState extends BaseStatefulWidget<AssistantScreen>
                                 scale: _pulseAnimation,
                                 child: AssistantSendButton(
                                   onTap:
-                                      state.isWaiting ||
-                                              service == null ||
-                                              _isAutoTyping
+                                      state.isWaiting || _isAutoTyping
                                           ? null
                                           : () => _submitMessage(
                                             notifier,
@@ -1375,7 +1397,7 @@ class _AssistantScreenState extends BaseStatefulWidget<AssistantScreen>
 
   Widget _buildMessageTile(
     AssistantProvider notifier,
-    AssistantOpenAiService service,
+    AssistantOpenAiService? service,
     PortfolioQaMessage message, {
     required int index,
     required bool waitGateOpen,
@@ -1438,7 +1460,7 @@ class _AssistantScreenState extends BaseStatefulWidget<AssistantScreen>
           );
         },
       );
-    } else if (message.isGenUiSurface) {
+    } else if (message.isGenUiSurface && service != null) {
       contentKey = const ValueKey('surface');
       final surface = QaPlanScope(
         tier: ref.watch(subscriptionProvider).tier,
@@ -1681,7 +1703,7 @@ class _AssistantScreenState extends BaseStatefulWidget<AssistantScreen>
     // de la respuesta van a todo el ancho, por debajo del avatar.
     const indent = _MessageAvatar.size + _MessageAvatar.gap;
     final Widget body;
-    if (contentKey == const ValueKey('surface')) {
+    if (contentKey == const ValueKey('surface') && service != null) {
       final leading = _leadingComponentType(
         service.controller.contextFor(message.surfaceId!).definition.value,
       );
@@ -1746,14 +1768,16 @@ String? _leadingComponentType(SurfaceDefinition? definition) {
 /// respondió bien, apenas triste si trae una mala noticia sobre la cartera,
 /// en error si no hubo respuesta (aviso, fallback), en reposo el saludo.
 PortyAvatarState _restingState(
-  AssistantOpenAiService service,
+  AssistantOpenAiService? service,
   PortfolioQaMessage message,
 ) {
   if (message.isFallback || message.notice != null) {
     return PortyAvatarState.error;
   }
   final surfaceId = message.surfaceId;
-  if (surfaceId == null || message.isStreaming) return PortyAvatarState.idle;
+  if (surfaceId == null || service == null || message.isStreaming) {
+    return PortyAvatarState.idle;
+  }
   final definition = service.controller.contextFor(surfaceId).definition.value;
   return PortyAnswerTone.showsLoss(definition)
       ? PortyAvatarState.concerned
