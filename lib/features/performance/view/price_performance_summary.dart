@@ -14,6 +14,7 @@ import 'package:portfolio_assistant/features/subscription/ui/subscription_paywal
 import 'package:portfolio_assistant/presentation/base/theme/app_dimens.dart';
 import 'package:portfolio_assistant/presentation/base/theme/theme_extension.dart';
 import 'package:portfolio_assistant/presentation/shared/formatting/app_number_format.dart';
+import 'package:portfolio_assistant/presentation/shared/widgets/porty_says.dart';
 
 /// La parte de arriba de la pantalla "Tu rendimiento (por precio)", pensada
 /// para leerse de un vistazo: el resultado grande, de dónde sale (lo que
@@ -35,6 +36,31 @@ class PricePerformanceSummary extends ConsumerStatefulWidget {
   @override
   ConsumerState<PricePerformanceSummary> createState() =>
       _PricePerformanceSummaryState();
+}
+
+/// Lo que dice Porty arriba de todo: qué posición sumó más y cuál restó
+/// más, armado con los números de la pantalla (no lo escribe el modelo). No
+/// juzga el resultado ni lo compara con nada; null si no hay posiciones.
+@visibleForTesting
+String? portyLine(PricePerformance d) {
+  PerfPosition? best;
+  PerfPosition? worst;
+  for (final p in d.positions) {
+    if (p.resultUsd > 0 && (best == null || p.resultUsd > best.resultUsd)) {
+      best = p;
+    }
+    if (p.resultUsd < 0 && (worst == null || p.resultUsd < worst.resultUsd)) {
+      worst = p;
+    }
+  }
+  return switch ((best, worst)) {
+    (final b?, final w?) => 'rr_porty_best_worst'.tr(
+      namedArgs: {'best': b.ticker, 'worst': w.ticker},
+    ),
+    (final b?, null) => 'rr_porty_best'.tr(namedArgs: {'best': b.ticker}),
+    (null, final w?) => 'rr_porty_worst'.tr(namedArgs: {'worst': w.ticker}),
+    _ => null,
+  };
 }
 
 class _PricePerformanceSummaryState
@@ -69,6 +95,10 @@ class _PricePerformanceSummaryState
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (portyLine(d) case final line?) ...[
+          PortySays(messageKey: line, opensChat: false, message: Text(line)),
+          const SizedBox(height: AppDimens.sp24),
+        ],
         Text(
           'rr_result'.tr(),
           style: tt.bodyMedium?.copyWith(color: colors.textSecondary),
@@ -440,12 +470,7 @@ class _PricePerformanceFooterState extends State<PricePerformanceFooter> {
         Text('rr_disclaimer'.tr(), style: muted),
         const SizedBox(height: AppDimens.sp4),
         Text(
-          'rr_as_of'.tr(
-            namedArgs: {
-              'fecha': _day(context, widget.asOf),
-              'source': 'Yahoo Finance',
-            },
-          ),
+          'rr_as_of'.tr(namedArgs: {'fecha': _day(context, widget.asOf)}),
           style: muted,
         ),
         InkWell(

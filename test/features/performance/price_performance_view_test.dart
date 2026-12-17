@@ -191,6 +191,10 @@ void main() {
     expect(find.text('Por posición'), findsOneWidget);
     expect(find.text('QQQ'), findsOneWidget);
     expect(find.text('VOO'), findsOneWidget);
+    // Porty: la frase armada con los números y la píldora para preguntarle.
+    expect(find.text('La que más sumó fue VOO.'), findsOneWidget);
+    expect(find.text('Preguntale'), findsOneWidget);
+    expect(find.textContaining('Yahoo'), findsNothing);
   });
 
   for (final b in Brightness.values) {

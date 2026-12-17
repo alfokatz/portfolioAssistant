@@ -5,6 +5,8 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:portfolio_assistant/features/performance/domain/price_performance.dart';
 import 'package:portfolio_assistant/features/performance/providers/price_performance_provider.dart';
 import 'package:portfolio_assistant/features/assistant/catalog/kit/qa_identity.dart';
+import 'package:portfolio_assistant/features/assistant/models/porty_screen_context.dart';
+import 'package:portfolio_assistant/features/assistant/view/porty_chat_sheet.dart';
 import 'package:portfolio_assistant/features/performance/view/price_performance_summary.dart';
 import 'package:portfolio_assistant/presentation/base/theme/app_dimens.dart';
 import 'package:portfolio_assistant/presentation/base/theme/theme_extension.dart';
@@ -28,7 +30,14 @@ class PricePerformanceScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final async = ref.watch(pricePerformanceProvider);
     return Scaffold(
-      appBar: AppBar(title: Text('rr_title'.tr())),
+      appBar: AppBar(
+        title: Text('rr_title'.tr()),
+        actions: const [
+          PortyAskButton(
+            screen: PortyScreenContext(PortyScreen.pricePerformance),
+          ),
+        ],
+      ),
       body: LoadingSwitcher(
         loading: async.isLoading && !async.hasValue,
         placeholder:

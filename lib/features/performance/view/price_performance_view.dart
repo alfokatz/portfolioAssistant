@@ -178,12 +178,7 @@ class _PricePerformanceViewState extends ConsumerState<PricePerformanceView> {
         gap(AppDimens.sp20),
         Text('rr_disclaimer'.tr(), style: muted),
         gap(AppDimens.sp4),
-        Text(
-          'rr_as_of'.tr(
-            namedArgs: {'fecha': _day(d.asOf), 'source': 'Yahoo Finance'},
-          ),
-          style: muted,
-        ),
+        Text('rr_as_of'.tr(namedArgs: {'fecha': _day(d.asOf)}), style: muted),
         gap(AppDimens.sp4),
         InkWell(
           onTap: () {

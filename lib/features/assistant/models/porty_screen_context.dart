@@ -16,7 +16,10 @@ enum PortyScreen {
   newsItem('news_item'),
 
   /// El primer diagnóstico de la cartera (lo que Porty vio al cargarla).
-  diagnosis('portfolio_diagnosis');
+  diagnosis('portfolio_diagnosis'),
+
+  /// "Tu rendimiento (por precio)".
+  pricePerformance('price_performance');
 
   const PortyScreen(this.briefValue);
 
