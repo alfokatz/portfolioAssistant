@@ -4,7 +4,8 @@ import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:portfolio_assistant/features/performance/domain/price_performance.dart';
 import 'package:portfolio_assistant/features/performance/providers/price_performance_provider.dart';
-import 'package:portfolio_assistant/features/performance/view/price_performance_view.dart';
+import 'package:portfolio_assistant/features/assistant/catalog/kit/qa_identity.dart';
+import 'package:portfolio_assistant/features/performance/view/price_performance_summary.dart';
 import 'package:portfolio_assistant/presentation/base/theme/app_dimens.dart';
 import 'package:portfolio_assistant/presentation/base/theme/theme_extension.dart';
 import 'package:portfolio_assistant/presentation/flows/position/nav/position_router.dart';
@@ -84,7 +85,7 @@ class _Body extends StatelessWidget {
         AppDimens.sp32,
       ),
       children: [
-        if (!focusUndated) PricePerformanceView(data: data, showTitle: false),
+        if (!focusUndated) PricePerformanceSummary(data: data),
         if (undated.isNotEmpty) ...[
           const SizedBox(height: AppDimens.sectionGap),
           _Section(
@@ -97,6 +98,9 @@ class _Body extends StatelessWidget {
           const SizedBox(height: AppDimens.sectionGap),
           _Section(title: 'rr_positions_title'.tr(), rows: rest),
         ],
+        // La letra chica al pie, donde no interrumpe la lectura.
+        const SizedBox(height: AppDimens.sectionGap),
+        PricePerformanceFooter(asOf: data.asOf),
       ],
     );
   }
@@ -170,6 +174,8 @@ class _Row extends StatelessWidget {
         constraints: const BoxConstraints(minHeight: AppDimens.touchTarget + 8),
         child: Row(
           children: [
+            ExcludeSemantics(child: QaTickerAvatar(ticker: p.ticker, size: 32)),
+            const SizedBox(width: AppDimens.sp12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -177,7 +183,7 @@ class _Row extends StatelessWidget {
                 children: [
                   Text(
                     p.ticker,
-                    style: tt.bodyLarge?.copyWith(
+                    style: tt.bodyMedium?.copyWith(
                       color: colors.textPrimary,
                       fontWeight: FontWeight.w600,
                     ),
@@ -200,6 +206,7 @@ class _Row extends StatelessWidget {
                   AppNumberFormat.signedMoney(p.resultUsd),
                   style: tt.bodyMedium?.copyWith(
                     color: colors.pnlColor(p.resultUsd),
+                    fontWeight: FontWeight.w600,
                     fontFeatures: numbers,
                   ),
                 ),

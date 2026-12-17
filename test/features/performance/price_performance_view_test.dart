@@ -12,6 +12,7 @@ import 'package:easy_localization/src/translations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:portfolio_assistant/presentation/base/theme/theme_extension.dart';
 import 'package:portfolio_assistant/domain/entities/position.dart';
 import 'package:portfolio_assistant/domain/entities/price_candle.dart';
 import 'package:portfolio_assistant/features/performance/domain/price_performance.dart';
@@ -191,6 +192,47 @@ void main() {
     expect(find.text('QQQ'), findsOneWidget);
     expect(find.text('VOO'), findsOneWidget);
   });
+
+  for (final b in Brightness.values) {
+    testWidgets('screen: the required labels stay, comparison without '
+        'success colors (${b.name})', (tester) async {
+      final h = PaywallHarness();
+      final data = await _data(undated: true);
+      await _pump(
+        tester,
+        const SizedBox(height: 1800, child: PricePerformanceScreen()),
+        brightness: b,
+        h: h,
+        extra: [pricePerformanceProvider.overrideWith((ref) async => data)],
+      );
+      await tester.pump(const Duration(milliseconds: 800));
+      expect(tester.takeException(), isNull);
+      expect(
+        find.textContaining('Rendimientos pasados no garantizan'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Diferencia:'), findsOneWidget);
+      expect(
+        find.text('S&P 500 (índice de precios, sin dividendos)'),
+        findsOneWidget,
+      );
+      expect(
+        find.text('Con la misma plata en las mismas fechas'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Comparación ilustrativa'), findsOneWidget);
+      expect(find.textContaining('Calculado sobre el'), findsOneWidget);
+      final diff = tester.widget<Text>(find.textContaining('Diferencia:'));
+      final colors =
+          Theme.of(
+            tester.element(find.textContaining('Diferencia:')),
+          ).extension<CustomColors>()!;
+      expect(diff.style?.color, colors.textPrimary);
+      expect(h.events.of(ProductEvent.pricePerformanceViewed), [
+        {'surface': 'screen', 'annual': 'ok'},
+      ]);
+    });
+  }
 
   group('new translation keys', () {
     test('es and en have the same keys and none says real/de verdad', () {
