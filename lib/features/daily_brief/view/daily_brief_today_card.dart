@@ -136,8 +136,7 @@ class _DailyBriefTodayCardState extends ConsumerState<DailyBriefTodayCard> {
 
   void _seeNews() {
     PortyHapticsService.maybeOf(context)?.selectionTap();
-    // Desde la hoja del detalle: se cierra antes de cambiar de pestaña.
-    Navigator.of(context).popUntil((r) => r is! ModalBottomSheetRoute);
+    _closeDetail();
     // Noticias es una pestaña: se va a ella (no se apila).
     context.goNamed(
       NewsFeedRouter.routeName,
@@ -145,10 +144,19 @@ class _DailyBriefTodayCardState extends ConsumerState<DailyBriefTodayCard> {
     );
   }
 
+  /// La hoja del detalle vive en el navegador raíz (por encima de la barra
+  /// de pestañas): se cierra antes de ir a otra pestaña o de abrir el chat,
+  /// que si no quedaría debajo de ella.
+  void _closeDetail() => Navigator.of(
+    context,
+    rootNavigator: true,
+  ).popUntil((r) => r is! ModalBottomSheetRoute);
+
   void _ask(TodayMover m) {
     final source = m.source;
     if (source == null) return;
     PortyHapticsService.maybeOf(context)?.selectionTap();
+    _closeDetail();
     NewsActions.askAffects(
       context,
       ref,
@@ -168,6 +176,9 @@ class _DailyBriefTodayCardState extends ConsumerState<DailyBriefTodayCard> {
     final colors = context.customColors;
     showModalBottomSheet<void>(
       context: context,
+      // Por encima de la barra de pestañas y del botón +, que viven en el
+      // shell: con el navegador de la pestaña, la hoja queda debajo de ellos.
+      useRootNavigator: true,
       isScrollControlled: true,
       useSafeArea: true,
       showDragHandle: true,

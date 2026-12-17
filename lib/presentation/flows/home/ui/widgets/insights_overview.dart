@@ -373,6 +373,9 @@ class InsightTile extends StatelessWidget {
 Future<void> showInsightSheet(BuildContext context, Widget card) =>
     showModalBottomSheet<void>(
       context: context,
+      // Por encima de la barra de pestañas y del botón +, que viven en el
+      // shell: con el navegador de la pestaña, la hoja queda debajo de ellos.
+      useRootNavigator: true,
       isScrollControlled: true,
       useSafeArea: true,
       showDragHandle: true,
