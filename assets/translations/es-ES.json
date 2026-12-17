@@ -938,6 +938,8 @@
   "porty_memory_category_preference": "Preferencias",
   "porty_memory_category_other": "Otros",
   "investor_profile_note_label": "Contale más a Porty (opcional)",
+  "investor_profile_note_mic": "Tocá el micrófono para decírmelo.",
+  "investor_profile_note_mic_stop": "Tocá de nuevo cuando termines.",
   "investor_profile_note_hint_objective": "Ej.: juntar para una compu, viajar, jubilarme a los 60…",
   "investor_profile_note_hint_horizon": "Ej.: lo necesito para dentro de un año",
   "investor_profile_note_hint_experience": "Ej.: tengo algo en plazo fijo, nunca compré acciones",

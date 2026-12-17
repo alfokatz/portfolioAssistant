@@ -938,6 +938,8 @@
   "porty_memory_category_preference": "Preferences",
   "porty_memory_category_other": "Other",
   "investor_profile_note_label": "Tell Porty more (optional)",
+  "investor_profile_note_mic": "Tap the mic to tell me.",
+  "investor_profile_note_mic_stop": "Tap again when you're done.",
   "investor_profile_note_hint_objective": "E.g.: save for a laptop, travel, retire at 60…",
   "investor_profile_note_hint_horizon": "E.g.: I need it in a year",
   "investor_profile_note_hint_experience": "E.g.: I have a savings account, never bought stocks",

@@ -5,6 +5,7 @@ import 'package:portfolio_assistant/config/supabase/supabase_auth_service.dart';
 import 'package:portfolio_assistant/domain/entities/investor_profile.dart';
 import 'package:portfolio_assistant/domain/repositories/investor_profile_repository.dart';
 import 'package:portfolio_assistant/features/assistant/services/chat_dictation.dart';
+import 'package:portfolio_assistant/features/assistant/view/widgets/assistant_composer_field.dart';
 import 'package:portfolio_assistant/features/investor_profile/providers/investor_profile_provider.dart';
 import 'package:portfolio_assistant/features/investor_profile/view/investor_profile_screen.dart';
 import 'package:portfolio_assistant/features/investor_profile/view/widgets/profile_questions.dart';
@@ -247,14 +248,16 @@ void main() {
     await _choose(tester, 'investor_profile_risk_moderate');
     await _choose(tester, 'investor_profile_horizon_short');
 
-    final mic = find.bySemanticsLabel('tell_porty_speak');
+    final mic = find.byType(AssistantMicButton);
     expect(mic, findsOneWidget);
     await tester.tap(mic);
     await _settle(tester);
     expect(find.text('Lo necesito para dentro de un año'), findsOneWidget);
     // Escuchando, el mismo botón frena el dictado.
-    expect(find.bySemanticsLabel('assistant_mic_stop'), findsOneWidget);
-    await tester.tap(find.bySemanticsLabel('assistant_mic_stop'));
+    expect(find.text('investor_profile_note_mic_stop'), findsOneWidget);
+    await tester.tap(find.byType(AssistantMicButton));
+    await _settle(tester);
+    expect(find.text('investor_profile_note_mic'), findsOneWidget);
     await _settle(tester);
 
     await _tapButton(tester, 'investor_profile_next');
