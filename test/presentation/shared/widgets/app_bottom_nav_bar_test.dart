@@ -112,11 +112,13 @@ void main() {
     );
   }
 
-  test('the enum order is the bar order: Porty second', () {
+  // El enum es el orden de las ramas del shell, que es el orden en que se
+  // pasa deslizando: tiene que ser el mismo que el de la barra.
+  test('the enum (swipe) order is the bar order: Porty in the middle', () {
     expect(AppNavDestination.values, [
       AppNavDestination.home,
-      AppNavDestination.assistant,
       AppNavDestination.news,
+      AppNavDestination.assistant,
       AppNavDestination.goals,
       AppNavDestination.settings,
     ]);

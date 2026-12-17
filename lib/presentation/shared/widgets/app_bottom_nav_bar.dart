@@ -4,15 +4,15 @@ import 'package:portfolio_assistant/presentation/base/theme/app_dimens.dart';
 import 'package:portfolio_assistant/presentation/base/theme/theme_extension.dart';
 import 'package:portfolio_assistant/features/assistant/view/widgets/porty_avatar.dart';
 
-/// En el orden de las ramas del shell (`app_router`). El orden de la barra
-/// es otro (ver `AppBottomNavBar._items`): el índice de cada rama no cambia.
+/// En el orden de las ramas del shell (`app_router`) y de la barra: deslizar
+/// entre pestañas sigue este orden, así que tienen que coincidir.
 ///
 /// Con el brief y el feed prendidos (`daily_brief` + pieza `feed`) son cinco
 /// pestañas: Inicio · Noticias · Porty · Metas · Ajustes. Porty va en el
 /// centro: el lugar que más se ve y mejor alcanza el pulgar. Con el
 /// interruptor apagado, [news] no se dibuja y la barra queda
 /// Inicio · Porty · Metas · Ajustes.
-enum AppNavDestination { home, assistant, news, goals, settings }
+enum AppNavDestination { home, news, assistant, goals, settings }
 
 /// Floating pill nav bar used to move between the app's main sections.
 class AppBottomNavBar extends StatelessWidget {
@@ -33,8 +33,7 @@ class AppBottomNavBar extends StatelessWidget {
   /// Punto de "hay algo nuevo" en Noticias (brief o notas sin ver).
   final bool newsBadge;
 
-  /// Orden visual de la barra (Porty al centro). Independiente del orden
-  /// del enum, que es el de las ramas del shell.
+  /// Mismo orden que [AppNavDestination] (Porty al centro).
   static const _items = [
     (
       destination: AppNavDestination.home,

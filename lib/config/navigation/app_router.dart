@@ -152,12 +152,13 @@ class AppRouter {
                 onPageSwiped: navigationShell.goBranch,
                 children: children,
               ),
-          // El orden es el de `AppNavDestination`. Noticias es la tercera
-          // rama pero solo se ve con `daily_brief` + `feed` prendidos.
+          // El orden es el de `AppNavDestination` y el de la barra (deslizar
+          // pasa por las pestañas en ese orden). Noticias es la segunda rama
+          // pero solo se ve con `daily_brief` + `feed` prendidos.
           branches: [
             StatefulShellBranch(routes: [HomeRouter.getRoute()]),
-            StatefulShellBranch(routes: [AssistantRouter.getRoute()]),
             StatefulShellBranch(routes: [NewsFeedRouter.getRoute()]),
+            StatefulShellBranch(routes: [AssistantRouter.getRoute()]),
             StatefulShellBranch(routes: [GoalsRouter.getRoute()]),
             StatefulShellBranch(routes: [SettingsRouter.getRoute()]),
           ],
