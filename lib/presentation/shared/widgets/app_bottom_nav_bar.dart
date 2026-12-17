@@ -4,12 +4,14 @@ import 'package:portfolio_assistant/presentation/base/theme/app_dimens.dart';
 import 'package:portfolio_assistant/presentation/base/theme/theme_extension.dart';
 import 'package:portfolio_assistant/features/assistant/view/widgets/porty_avatar.dart';
 
-/// En el orden de las ramas del shell (`app_router`) y de la barra.
+/// En el orden de las ramas del shell (`app_router`). El orden de la barra
+/// es otro (ver `AppBottomNavBar._items`): el índice de cada rama no cambia.
 ///
 /// Con el brief y el feed prendidos (`daily_brief` + pieza `feed`) son cinco
-/// pestañas: Inicio · Porty · Noticias · Metas · Ajustes. Porty va segundo,
-/// cerca del pulgar. Con el interruptor apagado, [news] no se dibuja y la
-/// barra queda como siempre: Inicio · Porty · Metas · Ajustes.
+/// pestañas: Inicio · Noticias · Porty · Metas · Ajustes. Porty va en el
+/// centro: el lugar que más se ve y mejor alcanza el pulgar. Con el
+/// interruptor apagado, [news] no se dibuja y la barra queda
+/// Inicio · Porty · Metas · Ajustes.
 enum AppNavDestination { home, assistant, news, goals, settings }
 
 /// Floating pill nav bar used to move between the app's main sections.
@@ -31,6 +33,8 @@ class AppBottomNavBar extends StatelessWidget {
   /// Punto de "hay algo nuevo" en Noticias (brief o notas sin ver).
   final bool newsBadge;
 
+  /// Orden visual de la barra (Porty al centro). Independiente del orden
+  /// del enum, que es el de las ramas del shell.
   static const _items = [
     (
       destination: AppNavDestination.home,
@@ -39,17 +43,17 @@ class AppBottomNavBar extends StatelessWidget {
       labelKey: 'nav_home',
     ),
     (
+      destination: AppNavDestination.news,
+      icon: Icons.article_outlined,
+      porty: false,
+      labelKey: 'nav_news',
+    ),
+    (
       destination: AppNavDestination.assistant,
       // Porty en una sola tinta, con el color de la pestaña.
       icon: null,
       porty: true,
       labelKey: 'nav_assistant',
-    ),
-    (
-      destination: AppNavDestination.news,
-      icon: Icons.article_outlined,
-      porty: false,
-      labelKey: 'nav_news',
     ),
     (
       destination: AppNavDestination.goals,

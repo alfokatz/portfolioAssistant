@@ -32,6 +32,7 @@ import 'package:portfolio_assistant/presentation/shared/widgets/fade_slide_in.da
 import 'package:url_launcher/url_launcher.dart';
 import 'package:portfolio_assistant/features/assistant/models/porty_screen_context.dart';
 import 'package:portfolio_assistant/features/assistant/view/porty_chat_sheet.dart';
+import 'package:portfolio_assistant/presentation/shared/widgets/porty_chat_link.dart';
 
 /// El informe semanal. Responde tres preguntas, en orden: ¿cómo me fue?
 /// (número, gráfico, mercado), ¿por qué? (qué movió la cartera) y ¿qué
@@ -278,9 +279,11 @@ class _Header extends StatelessWidget {
             const SizedBox(width: AppDimens.sp12),
             // La misma cara que en la card de la Home: cómo le fue a la
             // cartera esta semana.
-            PortyAvatar(
-              size: 48,
-              state: WeeklyReportCard.moodFor(report.changePct),
+            PortyChatLink(
+              child: PortyAvatar(
+                size: 48,
+                state: WeeklyReportCard.moodFor(report.changePct),
+              ),
             ),
           ],
         ),

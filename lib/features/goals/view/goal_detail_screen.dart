@@ -25,6 +25,7 @@ import 'package:portfolio_assistant/presentation/flows/position/nav/position_nav
 import 'package:portfolio_assistant/presentation/flows/position/ui/widgets/position_primary_button.dart';
 import 'package:portfolio_assistant/features/assistant/models/porty_screen_context.dart';
 import 'package:portfolio_assistant/features/assistant/view/porty_chat_sheet.dart';
+import 'package:portfolio_assistant/presentation/shared/widgets/porty_chat_link.dart';
 
 /// Una meta: cuánto lleva y si va en camino (el análisis de Porty), el plan
 /// que armó Porty (ahorro mensual, cartera y compra mensual) y qué cuenta
@@ -338,10 +339,12 @@ class _ProgressCard extends StatelessWidget {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  ExcludeSemantics(
-                    child: PortyAvatar(
-                      size: 40,
-                      state: goalMood(progress.status),
+                  PortyChatLink(
+                    child: ExcludeSemantics(
+                      child: PortyAvatar(
+                        size: 40,
+                        state: goalMood(progress.status),
+                      ),
                     ),
                   ),
                   const SizedBox(width: AppDimens.sp12),

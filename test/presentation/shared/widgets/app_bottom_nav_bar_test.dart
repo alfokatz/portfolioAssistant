@@ -1,6 +1,7 @@
 // La barra de pestañas: con el interruptor `daily_brief` apagado son las
 // cuatro de siempre (mismos rótulos, mismo orden); prendido, cinco: Inicio,
-// Porty, Noticias, Metas y Ajustes, con el punto de "hay algo nuevo".
+// Noticias, Porty (en el centro), Metas y Ajustes, con el punto de "hay algo
+// nuevo".
 // Correr: flutter test test/presentation/shared/widgets/app_bottom_nav_bar_test.dart
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -73,7 +74,7 @@ void main() {
 
   for (final brightness in Brightness.values) {
     testWidgets(
-      'switch on: five tabs, Porty second, Settings last (${brightness.name})',
+      'switch on: five tabs, Porty in the middle, Settings last (${brightness.name})',
       (tester) async {
         final taps = await _pump(
           tester,
@@ -83,8 +84,8 @@ void main() {
         );
         final order = [
           'nav_home',
-          'nav_assistant',
           'nav_news',
+          'nav_assistant',
           'nav_goals',
           'nav_settings',
         ];
@@ -93,6 +94,14 @@ void main() {
         }
         final xs = [for (final k in order) tester.getCenter(find.text(k)).dx];
         expect(xs, [...xs]..sort());
+        // Porty en el centro exacto de la barra.
+        expect(
+          tester.getCenter(find.text('nav_assistant')).dx,
+          moreOrLessEquals(
+            tester.getCenter(find.byType(AppBottomNavBar)).dx,
+            epsilon: 1,
+          ),
+        );
         expect(find.text('nav_profile'), findsNothing);
         expect(find.byKey(const Key('nav_news_badge')), findsOneWidget);
         await tester.tap(find.text('nav_news'));

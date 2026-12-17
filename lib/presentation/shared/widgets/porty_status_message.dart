@@ -3,6 +3,7 @@ import 'package:portfolio_assistant/features/assistant/view/widgets/porty_avatar
 import 'package:portfolio_assistant/presentation/base/theme/app_dimens.dart';
 import 'package:portfolio_assistant/presentation/base/theme/theme_extension.dart';
 import 'package:portfolio_assistant/presentation/flows/position/ui/widgets/position_primary_button.dart';
+import 'package:portfolio_assistant/presentation/shared/widgets/porty_chat_link.dart';
 
 /// Una pantalla que no tiene nada que mostrar (no encontrada, error de
 /// carga): Porty con la expresión que corresponde, un título, una línea que
@@ -42,8 +43,10 @@ class PortyStatusMessage extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            ExcludeSemantics(
-              child: PortyAvatar(size: 64, state: mood, animated: true),
+            PortyChatLink(
+              child: ExcludeSemantics(
+                child: PortyAvatar(size: 64, state: mood, animated: true),
+              ),
             ),
             const SizedBox(height: AppDimens.sp20),
             Semantics(

@@ -19,6 +19,7 @@ import 'package:portfolio_assistant/presentation/shared/loading/porty_loader.dar
 import 'package:portfolio_assistant/presentation/shared/loading/loader_phrases.dart';
 import 'package:portfolio_assistant/presentation/shared/widgets/porty_status_message.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:portfolio_assistant/presentation/shared/widgets/porty_chat_link.dart';
 
 /// Un mensaje de Porty: lo que dice, de dónde sale cada número, los
 /// próximos pasos, "¿Te sirvió?" y "Preguntale a Porty" (que abre el chat
@@ -188,11 +189,13 @@ class _MessageBody extends ConsumerWidget {
       children: [
         Row(
           children: [
-            ExcludeSemantics(
-              child: PortyAvatar(
-                size: 32,
-                state: PortyAvatarState.idle,
-                animated: false,
+            PortyChatLink(
+              child: ExcludeSemantics(
+                child: PortyAvatar(
+                  size: 32,
+                  state: PortyAvatarState.idle,
+                  animated: false,
+                ),
               ),
             ),
             const SizedBox(width: AppDimens.sp8),

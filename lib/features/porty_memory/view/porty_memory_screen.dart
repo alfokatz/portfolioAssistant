@@ -25,6 +25,7 @@ import 'package:portfolio_assistant/presentation/shared/loading/porty_loader.dar
 import 'package:portfolio_assistant/presentation/shared/loading/loader_phrases.dart';
 import 'package:portfolio_assistant/features/porty_memory/providers/porty_topics_provider.dart';
 import 'package:portfolio_assistant/features/porty_memory/domain/porty_topic.dart';
+import 'package:portfolio_assistant/presentation/shared/widgets/porty_chat_link.dart';
 
 /// Ajustes → "Lo que Porty sabe de vos": todo lo que Porty anotó en el
 /// chat (y lo que el usuario agregó a mano), agrupado por tema. Cada dato
@@ -255,8 +256,10 @@ class _PortyMemoryScreenState extends BaseStatefulWidget<PortyMemoryScreen> {
                 children: [
                   Row(
                     children: [
-                      const ExcludeSemantics(
-                        child: PortyAvatar(size: 56, animated: true),
+                      PortyChatLink(
+                        child: const ExcludeSemantics(
+                          child: PortyAvatar(size: 56, animated: true),
+                        ),
                       ),
                       const SizedBox(width: AppDimens.sp12),
                       Expanded(

@@ -4,6 +4,7 @@ import 'package:portfolio_assistant/features/assistant/view/widgets/porty_avatar
 import 'package:portfolio_assistant/features/news_feed/domain/news_bundle.dart';
 import 'package:portfolio_assistant/presentation/base/theme/app_dimens.dart';
 import 'package:portfolio_assistant/presentation/base/theme/theme_extension.dart';
+import 'package:portfolio_assistant/presentation/shared/widgets/porty_chat_link.dart';
 
 /// "Leer en Reuters"; en un comunicado de la SEC, "Leer en la SEC".
 String newsReadLabel(NewsArticle a) =>
@@ -86,8 +87,10 @@ class NewsPortyLine extends StatelessWidget {
       crossAxisAlignment:
           alignTop ? CrossAxisAlignment.start : CrossAxisAlignment.center,
       children: [
-        ExcludeSemantics(
-          child: PortyAvatar(size: 32, state: mood, animated: true),
+        PortyChatLink(
+          child: ExcludeSemantics(
+            child: PortyAvatar(size: 32, state: mood, animated: true),
+          ),
         ),
         const SizedBox(width: AppDimens.sp12),
         Expanded(

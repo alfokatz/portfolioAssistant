@@ -27,6 +27,7 @@ import 'package:portfolio_assistant/presentation/shared/loading/porty_loader.dar
 import 'package:portfolio_assistant/presentation/shared/loading/loader_phrases.dart';
 import 'package:portfolio_assistant/presentation/shared/widgets/news_chips.dart';
 import 'package:portfolio_assistant/presentation/shared/widgets/news_image.dart';
+import 'package:portfolio_assistant/presentation/shared/widgets/porty_chat_link.dart';
 
 String _pct(double v, {bool signed = true}) =>
     AppNumberFormat.percent(v, signed: signed);
@@ -199,8 +200,10 @@ class NewsIntroCard extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const Spacer(),
-        ExcludeSemantics(
-          child: PortyAvatar(size: 64, state: mood, animated: true),
+        PortyChatLink(
+          child: ExcludeSemantics(
+            child: PortyAvatar(size: 64, state: mood, animated: true),
+          ),
         ),
         const SizedBox(height: AppDimens.sp20),
         Semantics(
@@ -1072,11 +1075,13 @@ class NewsOutroCard extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const Spacer(),
-        const ExcludeSemantics(
-          child: PortyAvatar(
-            size: 64,
-            state: PortyAvatarState.answered,
-            animated: true,
+        PortyChatLink(
+          child: const ExcludeSemantics(
+            child: PortyAvatar(
+              size: 64,
+              state: PortyAvatarState.answered,
+              animated: true,
+            ),
           ),
         ),
         const SizedBox(height: AppDimens.sp20),

@@ -284,6 +284,7 @@ class _Intro extends ConsumerWidget {
     return _Layout(
       content: [
         PortySays(
+          opensChat: false,
           messageKey: error ?? 'intro',
           mood: mood,
           message: Text(
@@ -476,6 +477,7 @@ class _NoteSheetState extends ConsumerState<_NoteSheet> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           PortySays(
+            opensChat: false,
             messageKey: listening,
             mood: listening ? PortyAvatarState.thinking : PortyAvatarState.idle,
             message: Text(
@@ -684,6 +686,7 @@ class _Preview extends ConsumerWidget {
     return _Layout(
       content: [
         PortySays(
+          opensChat: false,
           messageKey: 'preview',
           mood: mood,
           message: Text(

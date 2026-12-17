@@ -18,6 +18,7 @@ import 'package:portfolio_assistant/presentation/shared/loading/skeleton.dart';
 import 'package:portfolio_assistant/presentation/shared/widgets/pnl_badge.dart';
 import 'package:portfolio_assistant/presentation/shared/widgets/porty_says.dart';
 import 'package:portfolio_assistant/presentation/shared/widgets/skeleton_text.dart';
+import 'package:portfolio_assistant/presentation/shared/widgets/porty_chat_link.dart';
 
 /// Tus ventas: arriba, Porty hace el balance en una frase (y una barra de
 /// lo que pusiste contra lo que recibiste); abajo, las ventas por mes. Sin ventas, Porty explica qué
@@ -537,7 +538,9 @@ class _EmptyState extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const ExcludeSemantics(child: PortyAvatar(size: 64)),
+            PortyChatLink(
+              child: const ExcludeSemantics(child: PortyAvatar(size: 64)),
+            ),
             const SizedBox(height: AppDimens.sp20),
             Text(
               'closed_positions_empty'.tr(),

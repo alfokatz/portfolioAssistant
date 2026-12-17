@@ -11,6 +11,7 @@ import 'package:portfolio_assistant/presentation/base/theme/theme_extension.dart
 import 'package:portfolio_assistant/presentation/flows/position/ui/widgets/position_primary_button.dart';
 import 'package:portfolio_assistant/presentation/shared/loading/porty_loader.dart';
 import 'package:portfolio_assistant/presentation/shared/loading/loader_phrases.dart';
+import 'package:portfolio_assistant/presentation/shared/widgets/porty_chat_link.dart';
 
 /// Ajustes → Perfil de inversor (también se llega desde el aviso de Porty
 /// en el chat). Dos modos, decididos una sola vez al abrir:
@@ -300,11 +301,13 @@ class _ProfileDone extends StatelessWidget {
       ),
       children: [
         const Center(
-          child: ExcludeSemantics(
-            child: PortyAvatar(
-              size: 88,
-              state: PortyAvatarState.answered,
-              animated: true,
+          child: PortyChatLink(
+            child: ExcludeSemantics(
+              child: PortyAvatar(
+                size: 88,
+                state: PortyAvatarState.answered,
+                animated: true,
+              ),
             ),
           ),
         ),
@@ -382,8 +385,10 @@ class _ProfileSummary extends ConsumerWidget {
         children: [
           Row(
             children: [
-              const ExcludeSemantics(
-                child: PortyAvatar(size: 56, animated: true),
+              PortyChatLink(
+                child: const ExcludeSemantics(
+                  child: PortyAvatar(size: 56, animated: true),
+                ),
               ),
               const SizedBox(width: AppDimens.sp12),
               Expanded(
