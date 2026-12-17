@@ -1,9 +1,12 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:portfolio_assistant/domain/entities/investor_profile.dart';
+import 'package:portfolio_assistant/features/assistant/services/chat_dictation.dart';
 import 'package:portfolio_assistant/features/assistant/services/porty_haptics_service.dart';
 import 'package:portfolio_assistant/features/assistant/view/widgets/porty_avatar.dart';
 import 'package:portfolio_assistant/features/investor_profile/view/widgets/investor_profile_option_row.dart';
+import 'package:portfolio_assistant/presentation/base/alert/alert_provider.dart';
 import 'package:portfolio_assistant/presentation/base/theme/app_dimens.dart';
 import 'package:portfolio_assistant/presentation/base/theme/theme_extension.dart';
 
@@ -102,8 +105,7 @@ enum ProfileQuestion {
         (
           value: v,
           label: 'investor_profile_objective_${v.storageValue}'.tr(),
-          description:
-              'investor_profile_objective_${v.storageValue}_desc'.tr(),
+          description: 'investor_profile_objective_${v.storageValue}_desc'.tr(),
         ),
     ],
     experience => [
@@ -310,9 +312,16 @@ class ProfileQuestionView extends StatelessWidget {
   }
 }
 
+/// Crea el dictado de cada campo de nota (los tests lo reemplazan por uno
+/// falso: el reconocimiento de voz real necesita el dispositivo).
+final profileNoteDictationFactoryProvider = Provider<ChatDictation Function()>(
+  (ref) => ChatDictation.new,
+);
+
 /// "Contale más a Porty (opcional)": lo que el usuario quiera sumar con
-/// sus palabras a la opción elegida.
-class ProfileNoteField extends StatefulWidget {
+/// sus palabras a la opción elegida, escribiendo o dictándolo con el
+/// micrófono (el texto queda en el campo para revisarlo antes de seguir).
+class ProfileNoteField extends ConsumerStatefulWidget {
   const ProfileNoteField({
     super.key,
     required this.initialValue,
@@ -325,22 +334,71 @@ class ProfileNoteField extends StatefulWidget {
   final ValueChanged<String> onChanged;
 
   @override
-  State<ProfileNoteField> createState() => _ProfileNoteFieldState();
+  ConsumerState<ProfileNoteField> createState() => _ProfileNoteFieldState();
 }
 
-class _ProfileNoteFieldState extends State<ProfileNoteField> {
+class _ProfileNoteFieldState extends ConsumerState<ProfileNoteField> {
   late final _controller = TextEditingController(text: widget.initialValue);
+  late final ChatDictation _dictation =
+      ref.read(profileNoteDictationFactoryProvider)()
+        ..addListener(_onDictationChanged);
+
+  void _onDictationChanged() {
+    if (mounted) setState(() {});
+  }
 
   @override
   void dispose() {
+    _dictation
+      ..removeListener(_onDictationChanged)
+      ..dispose();
     _controller.dispose();
     super.dispose();
+  }
+
+  void _setText(String text) {
+    final clipped =
+        text.length > InvestorProfile.maxNoteLength
+            ? text.substring(0, InvestorProfile.maxNoteLength)
+            : text;
+    _controller.value = TextEditingValue(
+      text: clipped,
+      selection: TextSelection.collapsed(offset: clipped.length),
+    );
+    widget.onChanged(clipped);
+  }
+
+  Future<void> _toggleMic() async {
+    if (_dictation.isListening) {
+      await _dictation.stop();
+      return;
+    }
+    PortyHapticsService.maybeOf(context)?.selectionTap();
+    FocusScope.of(context).unfocus();
+    final current = _controller.text.trim();
+    final prefix = current.isEmpty ? '' : '$current ';
+    final failure = await _dictation.start(
+      languageCode: Localizations.localeOf(context).languageCode,
+      onText: (words) {
+        if (mounted) _setText('$prefix$words');
+      },
+    );
+    if (!mounted || failure == null) return;
+    ref
+        .read(alertProvider.notifier)
+        .showError(
+          message:
+              failure == DictationFailure.permission
+                  ? 'assistant_mic_permission'.tr()
+                  : 'assistant_mic_unavailable'.tr(),
+        );
   }
 
   @override
   Widget build(BuildContext context) {
     final colors = context.customColors;
     final tt = Theme.of(context).textTheme;
+    final listening = _dictation.isListening;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -360,9 +418,63 @@ class _ProfileNoteFieldState extends State<ProfileNoteField> {
           maxLines: 5,
           maxLength: InvestorProfile.maxNoteLength,
           textCapitalization: TextCapitalization.sentences,
-          decoration: InputDecoration(hintText: widget.hint),
+          decoration: InputDecoration(
+            hintText: listening ? 'tell_porty_listening'.tr() : widget.hint,
+            suffixIcon: Padding(
+              padding: const EdgeInsets.only(right: AppDimens.sp4),
+              child: _NoteMicButton(listening: listening, onTap: _toggleMic),
+            ),
+          ),
         ),
       ],
+    );
+  }
+}
+
+/// El micrófono del campo de nota: terracota y con el contorno del acento
+/// en reposo; relleno y con "stop" mientras escucha.
+class _NoteMicButton extends StatelessWidget {
+  const _NoteMicButton({required this.listening, required this.onTap});
+
+  final bool listening;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.customColors;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return Semantics(
+      button: true,
+      label: listening ? 'assistant_mic_stop'.tr() : 'tell_porty_speak'.tr(),
+      excludeSemantics: true,
+      child: Tooltip(
+        message:
+            listening ? 'assistant_mic_stop'.tr() : 'tell_porty_speak'.tr(),
+        child: Material(
+          color: listening ? colors.accentBlue : Colors.transparent,
+          shape: CircleBorder(
+            side:
+                listening
+                    ? BorderSide.none
+                    : BorderSide(color: colors.accentBlue, width: 1.5),
+          ),
+          child: InkWell(
+            onTap: onTap,
+            customBorder: const CircleBorder(),
+            child: SizedBox.square(
+              dimension: 44,
+              child: Icon(
+                listening ? Icons.stop_rounded : Icons.mic_rounded,
+                size: AppDimens.iconMd,
+                color:
+                    listening
+                        ? (dark ? colors.onAccent : colors.textPrimary)
+                        : colors.accentBlue,
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

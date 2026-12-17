@@ -1,6 +1,7 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:portfolio_assistant/config/env/app_env.dart';
 import 'package:portfolio_assistant/features/assistant/view/widgets/porty_avatar.dart';
 import 'package:portfolio_assistant/features/investor_profile/providers/investor_profile_provider.dart';
 import 'package:portfolio_assistant/features/investor_profile/view/widgets/profile_questions.dart';
@@ -12,6 +13,8 @@ import 'package:portfolio_assistant/presentation/flows/position/ui/widgets/posit
 import 'package:portfolio_assistant/presentation/shared/loading/porty_loader.dart';
 import 'package:portfolio_assistant/presentation/shared/loading/loader_phrases.dart';
 import 'package:portfolio_assistant/presentation/shared/widgets/porty_chat_link.dart';
+import 'package:supabase_flutter/supabase_flutter.dart'
+    show AuthException, PostgrestException;
 
 /// Ajustes → Perfil de inversor (también se llega desde el aviso de Porty
 /// en el chat). Dos modos, decididos una sola vez al abrir:
@@ -70,6 +73,18 @@ class _InvestorProfileScreenState
   }
 }
 
+/// El motivo de un guardado fallido, corto, para los builds de prueba.
+@visibleForTesting
+String saveErrorDetail(Object error) {
+  final text = switch (error) {
+    PostgrestException(:final code, :final message) =>
+      '${code ?? 'postgrest'}: $message',
+    AuthException(:final message) => 'auth: $message',
+    _ => error.toString(),
+  };
+  return text.length > 160 ? '${text.substring(0, 160)}…' : text;
+}
+
 /// Guarda [answers] y avisa si falló. `true` si salió bien.
 Future<bool> _saveAnswers(WidgetRef ref, ProfileAnswers answers) async {
   if (!answers.isComplete) return false;
@@ -85,10 +100,16 @@ Future<bool> _saveAnswers(WidgetRef ref, ProfileAnswers answers) async {
           notes: answers.notes,
         );
     return true;
-  } catch (_) {
+  } catch (e, st) {
+    debugPrint('[InvestorProfile] save failed: $e\n$st');
+    final message = 'investor_profile_save_error'.tr();
     ref
         .read(alertProvider.notifier)
-        .showError(message: 'investor_profile_save_error'.tr());
+        .showError(
+          // Fuera de producción se ve el motivo real (código de PostgREST o
+          // de auth), para diagnosticar desde TestFlight sin consola.
+          message: AppEnv.isProd ? message : '$message\n${saveErrorDetail(e)}',
+        );
     return false;
   }
 }
