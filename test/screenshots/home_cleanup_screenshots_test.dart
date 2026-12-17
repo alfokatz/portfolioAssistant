@@ -35,7 +35,6 @@ import 'package:portfolio_assistant/features/daily_brief/view/daily_brief_today_
 import 'package:portfolio_assistant/features/display_currency/providers/display_currency_provider.dart';
 import 'package:portfolio_assistant/features/goals/providers/goals_provider.dart';
 import 'package:portfolio_assistant/features/portfolio_diagnosis/providers/portfolio_diagnosis_provider.dart';
-import 'package:portfolio_assistant/features/portfolio_diagnosis/view/widgets/diagnosis_revisit_card.dart';
 import 'package:portfolio_assistant/features/porty_agent/domain/porty_message.dart';
 import 'package:portfolio_assistant/features/porty_inbox/domain/porty_insight.dart';
 import 'package:portfolio_assistant/features/porty_inbox/providers/porty_inbox_provider.dart';
@@ -44,6 +43,9 @@ import 'package:portfolio_assistant/features/porty_inbox/view/porty_inbox_sectio
 import 'package:portfolio_assistant/features/weekly_report/domain/weekly_report.dart';
 import 'package:portfolio_assistant/features/weekly_report/providers/weekly_report_controller.dart';
 import 'package:portfolio_assistant/features/weekly_report/view/weekly_report_card.dart';
+import 'package:portfolio_assistant/domain/entities/benchmark_point.dart';
+import 'package:portfolio_assistant/presentation/flows/home/ui/widgets/insights_overview.dart';
+import 'package:portfolio_assistant/features/subscription/config/conversion_flags.dart';
 import 'package:portfolio_assistant/infraestructure/managers/preferences_manager_impl.dart';
 import 'package:portfolio_assistant/presentation/base/theme/app_dimens.dart';
 import 'package:portfolio_assistant/presentation/base/theme/theme_data.dart';
@@ -212,8 +214,9 @@ Widget _page(bool insights) {
           history: history(),
           lots: lots,
           footer: const PortyInboxEmbedded(),
+          footerCount: 2,
         ),
-        WeeklyReportCard(lots: lots),
+        WeeklyReportCard(lots: lots, compact: true),
         HomeSectionTabs(selected: HomeSection.assets, onSelected: (_) {}),
         const SizedBox(height: 200),
       ],
@@ -224,12 +227,26 @@ Widget _page(bool insights) {
     children: [
       HomeSectionTabs(selected: HomeSection.insights, onSelected: (_) {}),
       const SizedBox(height: AppDimens.sp16),
-      WeeklyReportCard(lots: lots, bottomSpacing: AppDimens.sp16),
-      const PortyInboxSection(
-        scope: PortyInboxScope.standing,
-        bottomSpacing: AppDimens.sp16,
+      InsightsOverview(
+        valuations: _summary.valuations,
+        benchmarkAllowed: true,
+        portfolioPercent: -8.3,
+        benchmarkPoints: [
+          BenchmarkPoint(
+            date: DateTime(2026, 11, 1),
+            portfolioNormalized: 100,
+            sp500Normalized: 100,
+          ),
+          BenchmarkPoint(
+            date: DateTime(2026, 11, 30),
+            portfolioNormalized: 91.7,
+            sp500Normalized: 94,
+          ),
+        ],
+        range: ChartTimeRange.m1,
+        closedCount: 4,
+        onOpenClosed: () {},
       ),
-      const DiagnosisRevisitCard(bottomSpacing: AppDimens.sp16),
       const SizedBox(height: 400),
     ],
   );
@@ -260,7 +277,10 @@ Widget _app(Brightness brightness, bool insights, SharedPreferences sp) {
       weeklyReportBenchmarkAllowedProvider.overrideWithValue(true),
       goalHoldingsProvider.overrideWithValue(const {}),
       diagnosisSeenProvider.overrideWith((ref) => _Seen()),
-      homeProvider.overrideWith((ref) => _Home(HomeState(summary: _summary, loading: false))),
+      portyPricePerformanceEnabledProvider.overrideWith((ref) async => true),
+      homeProvider.overrideWith(
+        (ref) => _Home(HomeState(summary: _summary, loading: false)),
+      ),
     ],
     child: MaterialApp(
       debugShowCheckedModeBanner: false,
@@ -304,9 +324,9 @@ void main() {
 
   for (final MapEntry(key: device, value: (size, dpr)) in _devices.entries) {
     for (final brightness in Brightness.values) {
-      for (final insights in [false, true]) {
-        final id =
-            'home_${insights ? 'insights' : 'top'}_${device}_${brightness.name}';
+      for (final scene in ['top', 'insights', 'detail']) {
+        final insights = scene == 'insights';
+        final id = 'home_${scene}_${device}_${brightness.name}';
         testWidgets(id, (tester) async {
           tester.view.physicalSize = Size(size.width, 1250) * dpr;
           tester.view.devicePixelRatio = dpr;
@@ -329,6 +349,11 @@ void main() {
             await tester.runAsync(
               () => Future<void>.delayed(const Duration(milliseconds: 200)),
             );
+            await tester.pump(const Duration(seconds: 1));
+          }
+          if (scene == 'detail') {
+            await tester.tap(find.text('Hoy en tu cartera'));
+            await tester.pump();
             await tester.pump(const Duration(seconds: 1));
           }
           final render =

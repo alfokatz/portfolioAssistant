@@ -12,7 +12,6 @@ import 'package:portfolio_assistant/features/etoro/providers/etoro_connection_pr
 import 'package:portfolio_assistant/features/etoro/view/widgets/etoro_extras_card.dart';
 import 'package:portfolio_assistant/features/etoro/view/widgets/etoro_home_widgets.dart';
 import 'package:portfolio_assistant/features/subscription/providers/subscription_provider.dart';
-import 'package:portfolio_assistant/features/portfolio_diagnosis/view/widgets/diagnosis_revisit_card.dart';
 import 'package:portfolio_assistant/features/daily_brief/view/daily_brief_today_card.dart';
 import 'package:portfolio_assistant/features/daily_brief/providers/daily_brief_provider.dart';
 import 'package:portfolio_assistant/features/weekly_report/providers/weekly_report_controller.dart';
@@ -25,15 +24,12 @@ import 'package:portfolio_assistant/presentation/flows/home/providers/home_greet
 import 'package:portfolio_assistant/presentation/flows/home/providers/home_provider.dart';
 import 'package:portfolio_assistant/presentation/flows/home/providers/home_intraday_provider.dart';
 import 'package:portfolio_assistant/features/display_currency/providers/display_currency_provider.dart';
-import 'package:portfolio_assistant/features/performance/view/widgets/price_performance_entry_card.dart';
-import 'package:portfolio_assistant/presentation/flows/home/ui/widgets/benchmark_comparison_card.dart';
-import 'package:portfolio_assistant/presentation/flows/home/ui/widgets/benchmark_locked_card.dart';
-import 'package:portfolio_assistant/presentation/flows/home/ui/widgets/closed_positions_entry_card.dart';
 import 'package:portfolio_assistant/presentation/flows/home/ui/widgets/home_app_bar.dart';
 import 'package:portfolio_assistant/presentation/flows/home/ui/widgets/home_empty_state.dart';
 import 'package:portfolio_assistant/presentation/flows/home/ui/widgets/home_section_tabs.dart';
 import 'package:portfolio_assistant/presentation/flows/home/ui/widgets/home_skeleton.dart';
-import 'package:portfolio_assistant/presentation/flows/home/ui/widgets/pnl_distribution_card.dart';
+import 'package:portfolio_assistant/presentation/flows/home/ui/widgets/insights_overview.dart';
+import 'package:portfolio_assistant/features/porty_inbox/providers/porty_messages_provider.dart';
 import 'package:portfolio_assistant/domain/utils/portfolio_day_move.dart';
 import 'package:portfolio_assistant/presentation/flows/home/ui/widgets/portfolio_hero_section.dart';
 import 'package:portfolio_assistant/presentation/flows/home/ui/widgets/positions_section.dart';
@@ -247,6 +243,7 @@ class _HomeScreenState extends BaseStatefulWidget<HomeScreen> {
                     history: state.history,
                     lots: [for (final lot in summary.lots) lot.position],
                     footer: const PortyInboxEmbedded(),
+                    footerCount: ref.watch(portyTodayInboxCountProvider),
                   ),
                   // Hasta que vea su primer diagnóstico: "Miré tu
                   // cartera". Trae su propio espacio inferior.
@@ -261,6 +258,7 @@ class _HomeScreenState extends BaseStatefulWidget<HomeScreen> {
                   if (!weeklySeen)
                     WeeklyReportCard(
                       lots: [for (final lot in summary.lots) lot.position],
+                      compact: true,
                     ),
                   _enter(
                     1,
@@ -310,49 +308,14 @@ class _HomeScreenState extends BaseStatefulWidget<HomeScreen> {
                                     ],
                                   ),
                       insights:
-                          (_) => Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              // El análisis, arriba de Insights: el
-                              // informe semanal ya leído (se oculta solo
-                              // sin posiciones), lo que Porty marca que
-                              // sigue igual día tras día y, después del
-                              // primer diagnóstico, "Lo que vi en tu
-                              // cartera". Cada uno trae su propio espacio
-                              // inferior.
-                              if (weeklySeen)
-                                WeeklyReportCard(
-                                  lots: [
-                                    for (final lot in summary.lots)
-                                      lot.position,
-                                  ],
-                                  bottomSpacing: AppDimens.sp16,
-                                ),
-                              const PortyInboxSection(
-                                scope: PortyInboxScope.standing,
-                                bottomSpacing: AppDimens.sp16,
-                              ),
-                              const DiagnosisRevisitCard(
-                                bottomSpacing: AppDimens.sp16,
-                              ),
-                              if (isBenchmarkAllowed)
-                                BenchmarkComparisonCard(
-                                  portfolioPercent: periodPnl.percent,
-                                  benchmarkPoints: filteredBenchmark,
-                                  range: state.selectedRange,
-                                )
-                              else
-                                const BenchmarkLockedCard(),
-                              if (valuations.isNotEmpty)
-                                PnlDistributionCard(valuations: valuations),
-                              const PricePerformanceEntryCard(),
-                              // Al final: es historial, no el estado actual
-                              // de la cartera.
-                              ClosedPositionsEntryCard(
-                                count: state.closedPositionsCount,
-                                onTap: notifier.openClosedPositions,
-                              ),
-                            ],
+                          (_) => InsightsOverview(
+                            valuations: valuations,
+                            benchmarkAllowed: isBenchmarkAllowed,
+                            portfolioPercent: periodPnl.percent,
+                            benchmarkPoints: filteredBenchmark,
+                            range: state.selectedRange,
+                            closedCount: state.closedPositionsCount,
+                            onOpenClosed: notifier.openClosedPositions,
                           ),
                     ),
                   ),

@@ -2,6 +2,8 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:portfolio_assistant/features/porty_agent/data/porty_agent_repository.dart';
 import 'package:portfolio_assistant/features/porty_agent/domain/porty_message.dart';
 import 'package:portfolio_assistant/features/subscription/config/conversion_flags.dart';
+import 'package:portfolio_assistant/features/porty_inbox/domain/porty_insights_builder.dart';
+import 'package:portfolio_assistant/features/porty_inbox/providers/porty_inbox_provider.dart';
 
 class PortyMessagesState {
   const PortyMessagesState({
@@ -149,3 +151,13 @@ final portyMessagesProvider =
 final portyUnreadMessagesProvider = Provider<List<PortyMessage>>(
   (ref) => ref.watch(portyMessagesProvider.select((s) => s.unread)),
 );
+
+/// Cuántas filas trae hoy la bandeja de la Home (mensajes sin leer y lo
+/// urgente que marca la app, como mucho PortyInsightsBuilder.max): la franja
+/// de "Hoy en tu cartera" lo avisa en una línea.
+final portyTodayInboxCountProvider = Provider<int>((ref) {
+  final total =
+      ref.watch(portyUnreadMessagesProvider).length +
+      ref.watch(portyTodayInsightsProvider).length;
+  return total > PortyInsightsBuilder.max ? PortyInsightsBuilder.max : total;
+});

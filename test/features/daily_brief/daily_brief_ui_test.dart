@@ -107,6 +107,15 @@ void main() {
     return h;
   }
 
+  /// La Home muestra una franja; el detalle (filas, noticias) está en una
+  /// hoja que se abre al tocarla.
+  Future<void> openDetail(WidgetTester tester) async {
+    await tester.tap(find.text('today_card_eyebrow'));
+    // Porty anima siempre: se avanza lo que dura abrir la hoja.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+  }
+
   testWidgets('switch off: nothing is drawn', (tester) async {
     final store = FakeDailyBriefStore(statusResult: DailyBriefStatus.off);
     await pumpHome(tester, _controller(store), feedAvailable: true);
@@ -124,12 +133,16 @@ void main() {
         brightness: brightness,
       );
       expect(tester.takeException(), isNull);
+      // La franja: Porty, "Hoy en tu cartera" y la frase; sin filas.
       expect(find.byType(PortyAvatar), findsOneWidget);
       expect(find.text('today_card_eyebrow'), findsOneWidget);
       expect(
         find.textContaining(RegExp('today_card_(up|down|flat)'), findRichText: true),
         findsOneWidget,
       );
+      expect(find.text('today_card_cta'), findsNothing);
+      await openDetail(tester);
+      expect(tester.takeException(), isNull);
       // Una fila por posición que se movió, con su ticker.
       expect(find.text('NVDA'), findsOneWidget);
       expect(find.text('AAPL'), findsOneWidget);
@@ -152,6 +165,7 @@ void main() {
     tester,
   ) async {
     final h = await pumpHome(tester, _controller(_premiumStore()));
+    await openDetail(tester);
     await tester.tap(find.text('Subió 4,1 % el día que presentó resultados.'));
     await tester.pumpAndSettle();
     expect(find.text('assistant'), findsOneWidget);
@@ -166,6 +180,7 @@ void main() {
 
   testWidgets('"see all news" goes to the News tab', (tester) async {
     await pumpHome(tester, _controller(_premiumStore()), feedAvailable: true);
+    await openDetail(tester);
     await tester.tap(find.text('today_card_cta'));
     await tester.pumpAndSettle();
     expect(find.text('news:home_card'), findsOneWidget);
@@ -173,6 +188,7 @@ void main() {
 
   testWidgets('without the News tab there is no button', (tester) async {
     await pumpHome(tester, _controller(_premiumStore()));
+    await openDetail(tester);
     expect(find.text('today_card_cta'), findsNothing);
   });
 
@@ -181,6 +197,7 @@ void main() {
   ) async {
     await pumpHome(tester, _controller(FakeDailyBriefStore()));
     expect(find.text('today_card_eyebrow'), findsOneWidget);
+    await openDetail(tester);
     expect(find.text('today_card_mover_ask'), findsNothing);
     expect(
       find.textContaining(RegExp('today_card_mover_(added|subtracted)')),

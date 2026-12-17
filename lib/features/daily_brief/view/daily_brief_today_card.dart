@@ -83,12 +83,16 @@ class DailyBriefTodayCard extends ConsumerStatefulWidget {
     required this.history,
     required this.lots,
     this.footer,
+    this.footerCount = 0,
   });
 
-  /// Lo que va al pie de la tarjeta, debajo de las noticias (en la Home, lo
+  /// Lo que va al pie del detalle, debajo de las noticias (en la Home, lo
   /// que Porty marca hoy: un solo bloque de Porty). Se encarga de su propio
   /// divisor y, sin nada para mostrar, no ocupa lugar.
   final Widget? footer;
+
+  /// Cuántas cosas trae [footer]: la franja lo avisa en una línea.
+  final int footerCount;
 
   /// El historial de la Home (`HomeState.history`): de ahí sale el número.
   final List<PortfolioHistoryPoint> history;
@@ -132,6 +136,8 @@ class _DailyBriefTodayCardState extends ConsumerState<DailyBriefTodayCard> {
 
   void _seeNews() {
     PortyHapticsService.maybeOf(context)?.selectionTap();
+    // Desde la hoja del detalle: se cierra antes de cambiar de pestaña.
+    Navigator.of(context).popUntil((r) => r is! ModalBottomSheetRoute);
     // Noticias es una pestaña: se va a ella (no se apila).
     context.goNamed(
       NewsFeedRouter.routeName,
@@ -152,6 +158,26 @@ class _DailyBriefTodayCardState extends ConsumerState<DailyBriefTodayCard> {
       url: source.url,
       publishedAt: source.publishedAt,
       ticker: m.mover.ticker,
+    );
+  }
+
+  /// El detalle del día en una hoja con la misma superficie oscura: las
+  /// posiciones que más movieron, las noticias y, al pie, lo que Porty marca.
+  void _openDetail() {
+    PortyHapticsService.maybeOf(context)?.selectionTap();
+    final colors = context.customColors;
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      backgroundColor: colors.inverse,
+      builder:
+          (sheet) => _TodayDetail(
+            footer: widget.footer,
+            onAsk: _ask,
+            onSeeNews: _seeNews,
+          ),
     );
   }
 
@@ -176,18 +202,11 @@ class _DailyBriefTodayCardState extends ConsumerState<DailyBriefTodayCard> {
           child: KeyedSubtree(
             key: ValueKey(brief == null ? 'loading' : 'ready-${brief.day}'),
             child: _TodayShell(
-              footer: widget.footer,
+              onTap: brief == null ? null : _openDetail,
               child:
                   brief == null
                       ? const _Preparing()
-                      : _Ready(
-                        brief: brief,
-                        onAsk: _ask,
-                        onSeeNews:
-                            ref.watch(newsFeedAvailableProvider)
-                                ? _seeNews
-                                : null,
-                      ),
+                      : _Strip(brief: brief, marks: widget.footerCount),
             ),
           ),
         ),
@@ -199,30 +218,202 @@ class _DailyBriefTodayCardState extends ConsumerState<DailyBriefTodayCard> {
 /// La superficie oscura de la tarjeta (token `inverse`: tinta en claro, un
 /// escalón sobre la card en oscuro). Plana, sin sombra.
 class _TodayShell extends StatelessWidget {
-  const _TodayShell({required this.child, this.footer});
+  const _TodayShell({required this.child, this.onTap});
   final Widget child;
-  final Widget? footer;
+
+  /// Null mientras Porty prepara el día: no hay detalle que abrir.
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.customColors;
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(AppDimens.cardPadding),
-      decoration: BoxDecoration(
+    final shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(AppDimens.radiusXl),
+      side: BorderSide(color: colors.inverseLine),
+    );
+    return Semantics(
+      button: onTap != null,
+      onTapHint: onTap == null ? null : 'today_card_open_hint'.tr(),
+      child: Material(
         color: colors.inverse,
-        borderRadius: BorderRadius.circular(AppDimens.radiusXl),
-        border: Border.all(color: colors.inverseLine),
+        shape: shape,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppDimens.cardPadding,
+              vertical: AppDimens.sp16,
+            ),
+            child: child,
+          ),
+        ),
       ),
-      child:
-          footer == null
-              ? child
-              : Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [child, footer!],
-              ),
     );
   }
+}
+
+/// La hoja del detalle: lo que antes era la tarjeta entera. Lee el brief en
+/// vivo (si se oculta una fila de lo marcado, la hoja lo refleja).
+class _TodayDetail extends ConsumerWidget {
+  const _TodayDetail({
+    required this.footer,
+    required this.onAsk,
+    required this.onSeeNews,
+  });
+
+  final Widget? footer;
+  final ValueChanged<TodayMover> onAsk;
+  final VoidCallback onSeeNews;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final state = ref.watch(dailyBriefControllerProvider);
+    final brief = state.phase == DailyBriefPhase.ready ? state.brief : null;
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(
+        AppDimens.cardPadding,
+        0,
+        AppDimens.cardPadding,
+        AppDimens.sp24,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (brief == null)
+            const _Preparing()
+          else
+            _Ready(
+              brief: brief,
+              onAsk: onAsk,
+              onSeeNews:
+                  ref.watch(newsFeedAvailableProvider) ? onSeeNews : null,
+            ),
+          if (footer case final f?) f,
+        ],
+      ),
+    );
+  }
+}
+
+/// La franja de la Home: Porty, cómo cerró el día en una frase, los logos
+/// de las que más movieron y, si hay, "También te marco N cosas". Tocarla
+/// abre el detalle.
+class _Strip extends StatelessWidget {
+  const _Strip({required this.brief, required this.marks});
+
+  final DailyBrief brief;
+  final int marks;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.customColors;
+    final tt = Theme.of(context).textTheme;
+    final movers = TodayMover.of(brief, max: DailyBriefTodayCard.maxMovers);
+    return Row(
+      children: [
+        const ExcludeSemantics(child: PortyAvatar(size: 36, animated: true)),
+        const SizedBox(width: AppDimens.sp12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'today_card_eyebrow'.tr(),
+                style: tt.labelMedium?.copyWith(
+                  color: colors.onInverseMuted,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text.rich(
+                TextSpan(
+                  children: DailyBriefFormat.markedSpans(
+                    _phrase(context, brief),
+                    _bold,
+                  ),
+                ),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: tt.titleSmall?.copyWith(
+                  color: colors.onInverse,
+                  fontWeight: FontWeight.w500,
+                  height: 1.3,
+                ),
+              ),
+              if (marks > 0) ...[
+                const SizedBox(height: AppDimens.sp4),
+                Text(
+                  (marks == 1
+                          ? 'porty_inbox_also_one'
+                          : 'porty_inbox_also_many')
+                      .tr(namedArgs: {'count': '$marks'}),
+                  style: tt.labelMedium?.copyWith(
+                    color: colors.accentWarm,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+        if (movers.isNotEmpty) ...[
+          const SizedBox(width: AppDimens.sp8),
+          ExcludeSemantics(
+            child: SizedBox(
+              width: 24.0 + 16 * (movers.length - 1),
+              height: 24,
+              child: Stack(
+                children: [
+                  for (final (i, m) in movers.indexed)
+                    Positioned(
+                      left: 16.0 * i,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(color: colors.inverse, width: 2),
+                        ),
+                        child: QaTickerAvatar(ticker: m.mover.ticker, size: 22),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ],
+        const SizedBox(width: AppDimens.sp4),
+        ExcludeSemantics(
+          child: Icon(
+            Icons.chevron_right_rounded,
+            size: AppDimens.iconMd,
+            color: colors.onInverseMuted,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+const _bold = TextStyle(
+  fontWeight: FontWeight.w700,
+  fontFeatures: [FontFeature.tabularFigures()],
+);
+
+/// "Tu cartera subió **0.4%**, **$21.00**." (o "quedó casi igual").
+String _phrase(BuildContext context, DailyBrief brief) {
+  final pct = brief.numbers.pct;
+  final flat = !pct.isFinite || pct.abs() < 0.05;
+  return (flat
+          ? 'today_card_flat'
+          : pct > 0
+          ? 'today_card_up'
+          : 'today_card_down')
+      .tr(
+        namedArgs: {
+          'pct': DailyBriefFormat.weight(pct.abs()),
+          'abs': _amount(context, brief.numbers.abs.abs()),
+        },
+      );
 }
 
 class _Preparing extends StatelessWidget {
@@ -274,23 +465,8 @@ class _Ready extends StatelessWidget {
     final colors = context.customColors;
     final tt = Theme.of(context).textTheme;
     final movers = TodayMover.of(brief, max: DailyBriefTodayCard.maxMovers);
-    final pct = brief.numbers.pct;
-    final flat = !pct.isFinite || pct.abs() < 0.05;
-    final phrase = (flat
-            ? 'today_card_flat'
-            : pct > 0
-            ? 'today_card_up'
-            : 'today_card_down')
-        .tr(
-          namedArgs: {
-            'pct': DailyBriefFormat.weight(pct.abs()),
-            'abs': _amount(context, brief.numbers.abs.abs()),
-          },
-        );
-    final bold = const TextStyle(
-      fontWeight: FontWeight.w700,
-      fontFeatures: [FontFeature.tabularFigures()],
-    );
+    final phrase = _phrase(context, brief);
+    const bold = _bold;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
