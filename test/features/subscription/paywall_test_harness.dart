@@ -119,10 +119,11 @@ class FakeProductEvents extends ProductEvents {
   ];
 }
 
-TierPrice usd(double price) => TierPrice(
+TierPrice usd(double price, {int? trialDays}) => TierPrice(
   priceString: 'US\$${price.toStringAsFixed(2)}',
   price: price,
   currencyCode: 'USD',
+  trialDays: trialDays,
 );
 
 /// Mensuales y anuales de los dos planes (anual ≈ 10 × mensual).
@@ -134,6 +135,18 @@ final fullOffer = PaywallOffer({
   SubscriptionTier.gold: {
     BillingPeriod.monthly: usd(9.99),
     BillingPeriod.annual: usd(99.99),
+  },
+});
+
+/// Los precios de referencia, todos con 7 días de prueba.
+final trialOffer = PaywallOffer({
+  SubscriptionTier.premium: {
+    BillingPeriod.monthly: usd(9.99, trialDays: 7),
+    BillingPeriod.annual: usd(89.99, trialDays: 7),
+  },
+  SubscriptionTier.gold: {
+    BillingPeriod.monthly: usd(14.99, trialDays: 7),
+    BillingPeriod.annual: usd(119.99, trialDays: 7),
   },
 });
 

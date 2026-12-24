@@ -24,6 +24,9 @@ abstract final class ConversionFlags {
   /// del diagnóstico.
   static final diagnosisBridge = PortyRolloutFlag('diagnosis_bridge');
 
+  /// Mostrar los planes una vez, al cerrar el primer diagnóstico.
+  static final plansAfterDiagnosis = PortyRolloutFlag('plans_after_diagnosis');
+
   /// La línea de cuota baja del chat (la lee el asistente).
   static final quotaNudge = PortyRolloutFlag('quota_nudge');
 
@@ -68,6 +71,11 @@ final brokerScreenshotExitEnabledProvider = FutureProvider<bool>(
 
 final diagnosisBridgeEnabledProvider = FutureProvider<bool>(
   (ref) => _flagEnabled(ref, ConversionFlags.diagnosisBridge),
+);
+
+/// false sin sesión, sin red o sin la fila (falla cerrado).
+final plansAfterDiagnosisEnabledProvider = FutureProvider<bool>(
+  (ref) => _flagEnabled(ref, ConversionFlags.plansAfterDiagnosis),
 );
 
 /// Lo lee el asistente para decidir la línea de cuota.

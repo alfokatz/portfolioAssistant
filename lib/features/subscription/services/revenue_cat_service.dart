@@ -45,6 +45,7 @@ class RevenueCatService {
     Future<void> Function(Map<String, String> attributes)? setAttributes,
     Future<void> Function(Package package)? purchasePackage,
     Future<void> Function()? restorePurchases,
+    Future<Set<String>> Function(List<String> productIds)? trialEligibility,
     bool configuredForTest = false,
   }) : _getOfferings = getOfferings ?? Purchases.getOfferings,
        _setAttributes = setAttributes ?? Purchases.setAttributes,
@@ -52,13 +53,27 @@ class RevenueCatService {
            purchasePackage ??
            ((package) => Purchases.purchase(PurchaseParams.package(package))),
        _restorePurchases = restorePurchases ?? Purchases.restorePurchases,
+       _trialEligibility = trialEligibility ?? _eligibleFromStore,
        _configuredForTest = configuredForTest;
 
   final Future<Offerings> Function() _getOfferings;
   final Future<void> Function(Map<String, String> attributes) _setAttributes;
   final Future<void> Function(Package package) _purchasePackage;
   final Future<void> Function() _restorePurchases;
+  final Future<Set<String>> Function(List<String> productIds) _trialEligibility;
   final bool _configuredForTest;
+
+  static Future<Set<String>> _eligibleFromStore(List<String> ids) async {
+    final result = await Purchases.checkTrialOrIntroductoryPriceEligibility(
+      ids,
+    );
+    return {
+      for (final MapEntry(:key, :value) in result.entries)
+        if (value.status ==
+            IntroEligibilityStatus.introEligibilityStatusEligible)
+          key,
+    };
+  }
 
   bool _configured = false;
 
@@ -157,9 +172,25 @@ class RevenueCatService {
     try {
       final current = (await _getOfferings()).current;
       if (current == null) return PaywallOffer.empty;
-      return PaywallOffer.fromOffering(current);
+      return PaywallOffer.fromOffering(
+        current,
+        trialEligible: await _eligibleTrials(current),
+      );
     } catch (_) {
       return PaywallOffer.empty;
+    }
+  }
+
+  /// Los productos con prueba que este usuario puede usar. Ante la duda
+  /// (error o demora), ninguno: se muestra el precio normal y no se promete
+  /// una prueba que la tienda puede no dar.
+  Future<Set<String>> _eligibleTrials(Offering offering) async {
+    final ids = PaywallOffer.trialProductsToCheck(offering);
+    if (ids.isEmpty) return const {};
+    try {
+      return await _trialEligibility(ids).timeout(const Duration(seconds: 3));
+    } catch (_) {
+      return const {};
     }
   }
 

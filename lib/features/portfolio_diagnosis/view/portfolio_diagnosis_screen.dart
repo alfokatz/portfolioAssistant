@@ -58,6 +58,10 @@ class _PortfolioDiagnosisScreenState
   void _onLoaded(PortfolioDiagnosis d) {
     if (_logged || d.findings.isEmpty) return;
     _logged = true;
+    // Solo el primero: después de este, los planes una vez (al cerrarlo).
+    if (!ref.read(diagnosisSeenProvider)) {
+      ref.read(plansAfterDiagnosisProvider.notifier).state = true;
+    }
     unawaited(ref.read(diagnosisSeenProvider.notifier).markSeen());
     ref.read(productEventsProvider).log(ProductEvent.diagnosisSeen, {
       'findings': [for (final f in d.findings) f.kind.name],

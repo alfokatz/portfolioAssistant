@@ -43,6 +43,9 @@ abstract final class PaywallSource {
   /// Diagnóstico: la fila "que se actualice sola" (plan sin `brokerSync`).
   static const diagnosisSync = 'diagnosis_sync';
 
+  /// Los planes, una vez, al cerrar el primer diagnóstico.
+  static const afterDiagnosis = 'after_diagnosis';
+
   /// Chat: la línea "te quedan N consultas".
   static const quotaSoft = 'quota_soft';
 
@@ -117,6 +120,7 @@ abstract final class PaywallSource {
     snaptradeConnect,
     snaptradeMulti,
     diagnosisSync,
+    afterDiagnosis,
     quotaSoft,
     quotaZero,
     quotaZeroHeader,

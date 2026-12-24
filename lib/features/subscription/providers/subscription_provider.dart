@@ -50,7 +50,10 @@ enum PaywallReason {
   watchlistLimit,
 
   /// Noticias de lo que tiene en cartera (`PlanFeature.heldNews`).
-  heldNews;
+  heldNews,
+
+  /// Los planes, una vez, al cerrar el primer diagnóstico.
+  afterDiagnosis;
 
   /// Qué plan se ofrece primero: `premium`, `gold` o `null` (sin
   /// preferencia: el paywall muestra Gold y Premium). [currentTier] solo
@@ -67,9 +70,9 @@ enum PaywallReason {
     PaywallReason.priceAlerts ||
     PaywallReason.benchmark ||
     PaywallReason.watchlistLimit ||
-    PaywallReason.heldNews => SubscriptionTier.premium,
-    PaywallReason.quotaExceeded ||
-    PaywallReason.quotaLow =>
+    PaywallReason.heldNews ||
+    PaywallReason.afterDiagnosis => SubscriptionTier.premium,
+    PaywallReason.quotaExceeded || PaywallReason.quotaLow =>
       currentTier == SubscriptionTier.free ? SubscriptionTier.premium : null,
     PaywallReason.goldRequired => SubscriptionTier.gold,
     PaywallReason.plans => null,
@@ -225,6 +228,11 @@ class SubscriptionNotifier extends StateNotifier<SubscriptionState> {
     }
   }
 }
+
+/// Terminó de cargar su primer diagnóstico y todavía no vio los planes: se los
+/// muestra una sola vez, al volver a la Home (`PlansAfterDiagnosisWatcher`).
+/// Se apaga si antes abrió cualquier paywall.
+final plansAfterDiagnosisProvider = StateProvider<bool>((_) => false);
 
 final aiUsageTrackerProvider = Provider<AiUsageTracker>(
   (ref) =>

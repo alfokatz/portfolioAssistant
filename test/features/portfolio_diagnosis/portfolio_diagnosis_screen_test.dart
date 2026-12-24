@@ -121,15 +121,21 @@ HomeState _homeWith(int positions, {PositionSource? source}) => HomeState(
   ),
 );
 
+/// Si al volver a la Home se muestran los planes.
+bool _plansArmed(WidgetTester tester) => ProviderScope.containerOf(
+  tester.element(find.byType(PortfolioDiagnosisScreen)),
+).read(plansAfterDiagnosisProvider);
+
 void main() {
   setUp(() => PortyAvatar.ambientMotion = false);
   tearDown(() => PortyAvatar.ambientMotion = true);
 
   Future<_Seen> pump(
     WidgetTester tester,
-    Future<PortfolioDiagnosis> Function() load,
-  ) async {
-    final seen = _Seen(false);
+    Future<PortfolioDiagnosis> Function() load, {
+    bool alreadySeen = false,
+  }) async {
+    final seen = _Seen(alreadySeen);
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -157,6 +163,13 @@ void main() {
     expect(find.text('diagnosis_top_question'), findsOneWidget);
     expect(find.text('diagnosis_cta_done'), findsOneWidget);
     expect(seen.marks, 1);
+    expect(_plansArmed(tester), isTrue);
+  });
+
+  testWidgets('volver a abrirlo no vuelve a pedir los planes', (tester) async {
+    await pump(tester, () async => _diagnosis, alreadySeen: true);
+    expect(find.text('diagnosis_porty_many'), findsOneWidget);
+    expect(_plansArmed(tester), isFalse);
   });
 
   testWidgets('sin datos: Porty lo dice, deja reintentar y no lo marca', (
@@ -170,6 +183,7 @@ void main() {
     expect(find.text('diagnosis_unavailable'), findsOneWidget);
     expect(find.text('retry'), findsOneWidget);
     expect(seen.marks, 0);
+    expect(_plansArmed(tester), isFalse);
   });
 
   group('puente al final (diagnosis_bridge)', () {

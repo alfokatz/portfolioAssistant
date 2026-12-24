@@ -85,6 +85,8 @@ class SubscriptionPaywallSheet extends ConsumerStatefulWidget {
       return Future.value();
     }
 
+    // Ya ve los planes: no se los muestra otra vez al cerrar el diagnóstico.
+    ref.read(plansAfterDiagnosisProvider.notifier).state = false;
     ref.invalidate(paywallOfferProvider);
     ref.invalidate(paywallAnnualEnabledProvider);
     ref.invalidate(paywallAnnualFirstProvider);
@@ -157,6 +159,7 @@ class SubscriptionPaywallSheet extends ConsumerStatefulWidget {
     PaywallReason.benchmark => 'paywall_title_benchmark',
     PaywallReason.watchlistLimit => 'paywall_title_watchlist_limit',
     PaywallReason.heldNews => 'paywall_title_held_news',
+    PaywallReason.afterDiagnosis => 'paywall_title_after_diagnosis',
   };
 
   static String subtitleKeyFor(PaywallReason reason) => switch (reason) {
@@ -174,6 +177,7 @@ class SubscriptionPaywallSheet extends ConsumerStatefulWidget {
     PaywallReason.benchmark => 'paywall_subtitle_benchmark',
     PaywallReason.watchlistLimit => 'paywall_subtitle_watchlist_limit',
     PaywallReason.heldNews => 'paywall_subtitle_held_news',
+    PaywallReason.afterDiagnosis => 'paywall_subtitle_after_diagnosis',
   };
 
   @override
@@ -255,13 +259,18 @@ class _SubscriptionPaywallSheetState
         },
       };
 
-  Future<void> _purchase(SubscriptionTier tier, BillingPeriod period) async {
+  Future<void> _purchase(
+    SubscriptionTier tier,
+    BillingPeriod period, {
+    int? trialDays,
+  }) async {
     _tappedPlan = true;
     _events.log(ProductEvent.paywallPlanTapped, {
       'tier': tier.name,
       'period': period.name,
       'source': _source,
       if (_defaultPeriod != null) 'default_period': _defaultPeriod!.name,
+      if (trialDays != null) 'trial_days': trialDays,
     });
     _inFlight = true;
     final RevenueCatPurchaseResult result;
@@ -277,6 +286,7 @@ class _SubscriptionPaywallSheetState
       'tier': tier.name,
       'period': period.name,
       'source': _source,
+      if (trialDays != null) 'trial_days': trialDays,
       ..._resultProps(result),
     });
     if (result is RevenueCatPurchaseSuccess) {
@@ -574,11 +584,22 @@ class _SubscriptionPaywallSheetState
                               isPriceLoading ||
                               offer.priceOf(visibleTiers[i], period) == null
                           ? null
-                          : () => _purchase(visibleTiers[i], period),
+                          : () => _purchase(
+                            visibleTiers[i],
+                            period,
+                            trialDays:
+                                offer
+                                    .priceOf(visibleTiers[i], period)
+                                    ?.trialDays,
+                          ),
                 ),
               ],
               const SizedBox(height: AppDimens.sp16),
-              const _PaywallTerms(),
+              _PaywallTerms(
+                hasTrial: visibleTiers.any(
+                  (t) => offer.priceOf(t, period)?.trialDays != null,
+                ),
+              ),
               const SizedBox(height: AppDimens.sp4),
               Center(
                 child: TextButton(
@@ -605,7 +626,10 @@ class _SubscriptionPaywallSheetState
 /// se renueva y cómo se cancela, y los links a Términos y Privacidad.
 /// Siempre visible, aunque falte el precio.
 class _PaywallTerms extends StatelessWidget {
-  const _PaywallTerms();
+  const _PaywallTerms({required this.hasTrial});
+
+  /// Algún plan a la vista tiene prueba gratis: el cobro no es al confirmar.
+  final bool hasTrial;
 
   static String storeName(TargetPlatform platform) => switch (platform) {
     TargetPlatform.iOS || TargetPlatform.macOS => 'App Store',
@@ -635,7 +659,7 @@ class _PaywallTerms extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          'paywall_terms_block'.tr(
+          (hasTrial ? 'paywall_terms_block_trial' : 'paywall_terms_block').tr(
             namedArgs: {'store': storeName(Theme.of(context).platform)},
           ),
           style: small?.copyWith(color: colors.textSecondary, height: 1.45),
@@ -730,7 +754,7 @@ class _PaywallUsageMeter extends StatelessWidget {
   }
 }
 
-class _PaywallPlanCard extends StatelessWidget {
+class _PaywallPlanCard extends ConsumerWidget {
   const _PaywallPlanCard({
     required this.tier,
     required this.period,
@@ -761,6 +785,12 @@ class _PaywallPlanCard extends StatelessWidget {
     SubscriptionTier.free => '',
   };
 
+  /// El día del primer cobro si empieza la prueba ahora.
+  static DateTime _trialEnd(WidgetRef ref, int days) {
+    final now = ref.read(paywallClockProvider)();
+    return DateTime(now.year, now.month, now.day + days);
+  }
+
   String get _titleKey => titleKeyFor(tier);
 
   String get _promiseKey => switch (tier) {
@@ -779,13 +809,25 @@ class _PaywallPlanCard extends StatelessWidget {
       SubscriptionPaywallSheet.featureKeysFor(tier);
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final colors = context.customColors;
     final features = _featureKeysFor(tier);
     final secondary =
         featured ? Colors.white.withValues(alpha: 0.72) : colors.textSecondary;
     final small = Theme.of(context).textTheme.bodySmall;
     final price = this.price;
+    final trialDays = price?.trialDays;
+    final buttonLabel =
+        trialDays == null
+            ? _buttonKey.tr()
+            : 'paywall_trial_button'.tr(
+              namedArgs: {'plan': _titleKey.tr(), 'days': '$trialDays'},
+            );
+    final periodLabel =
+        (period == BillingPeriod.annual
+                ? 'paywall_period_year'
+                : 'paywall_period_month')
+            .tr();
 
     return Semantics(
       container: true,
@@ -877,6 +919,18 @@ class _PaywallPlanCard extends StatelessWidget {
                               isLoading: showSkeleton,
                             ),
               ),
+              // Secundario a propósito: lo que más se ve es lo que se cobra
+              // (lo pide Apple cuando hay prueba gratis).
+              if (trialDays != null) ...[
+                const SizedBox(height: AppDimens.sp2),
+                Text(
+                  'paywall_trial_days'.tr(namedArgs: {'days': '$trialDays'}),
+                  style: small?.copyWith(
+                    color: secondary,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ],
               if (savingsPercent != null && price != null) ...[
                 const SizedBox(height: AppDimens.sp2),
                 Text(
@@ -913,29 +967,36 @@ class _PaywallPlanCard extends StatelessWidget {
               const SizedBox(height: AppDimens.sp16),
               if (featured)
                 _GoldPlanButton(
-                  label: _buttonKey.tr(),
+                  label: buttonLabel,
                   loading: loading,
                   onPressed: onSelect,
                 )
               else
                 PositionPrimaryButton(
-                  label: _buttonKey.tr(),
+                  label: buttonLabel,
                   loading: loading,
                   onPressed: onSelect,
                 ),
               if (price != null) ...[
                 const SizedBox(height: AppDimens.sp8),
                 Text(
-                  'paywall_renews_line'.tr(
-                    namedArgs: {
-                      'period':
-                          (period == BillingPeriod.annual
-                                  ? 'paywall_period_year'
-                                  : 'paywall_period_month')
-                              .tr(),
-                      'price': price.priceString,
-                    },
-                  ),
+                  trialDays == null
+                      ? 'paywall_renews_line'.tr(
+                        namedArgs: {
+                          'period': periodLabel,
+                          'price': price.priceString,
+                        },
+                      )
+                      : 'paywall_trial_line'.tr(
+                        namedArgs: {
+                          'days': '$trialDays',
+                          'date': DateFormat.MMMMd(
+                            Localizations.localeOf(context).toLanguageTag(),
+                          ).format(_trialEnd(ref, trialDays)),
+                          'period': periodLabel,
+                          'price': price.priceString,
+                        },
+                      ),
                   textAlign: TextAlign.center,
                   style: small?.copyWith(
                     color: secondary,

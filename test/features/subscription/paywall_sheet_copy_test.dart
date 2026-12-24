@@ -15,7 +15,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:portfolio_assistant/domain/subscription/subscription_policy.dart';
 import 'package:portfolio_assistant/domain/entities/subscription_tier.dart';
 import 'package:portfolio_assistant/features/assistant/view/widgets/porty_avatar.dart';
+import 'package:portfolio_assistant/features/product_events/data/product_events.dart';
+import 'package:portfolio_assistant/features/subscription/config/subscription_catalog.dart';
 import 'package:portfolio_assistant/features/subscription/providers/subscription_provider.dart';
+import 'package:portfolio_assistant/features/subscription/services/paywall_offer.dart';
 import 'package:portfolio_assistant/features/subscription/ui/subscription_paywall_sheet.dart';
 
 import 'paywall_test_harness.dart';
@@ -78,6 +81,76 @@ void main() {
       expect(find.text('Ahorrás 16 % frente al mensual'), findsNWidgets(2));
       expect(
         find.text('Se renueva cada año a US\$99.99. Cancelás cuando quieras.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('free trial: full price, first charge date, trial terms, '
+        'button and trial_days in the events', (tester) async {
+      final h = PaywallHarness(
+        offer: trialOffer,
+        annualEnabled: true,
+        clock: () => DateTime(2026, 12, 28, 23, 30),
+      );
+      await h.pump(tester, reason: PaywallReason.goals);
+      await h.open(tester);
+
+      // Mensual: el precio completo, y el cobro cae en enero.
+      expect(find.text('US\$9.99/mes'), findsOneWidget);
+      expect(find.text('Primeros 7 días gratis'), findsNWidgets(2));
+      expect(
+        find.textContaining(
+          RegExp(
+            r'7 días gratis\. El .*4.* se cobran US\$9\.99 y se renueva '
+            r'cada mes\. Para que no se cobre, cancelá',
+          ),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining(
+          'el cobro se hace en tu cuenta de Google Play '
+          'cuando termina la prueba',
+        ),
+        findsOneWidget,
+      );
+      expect(find.textContaining('al confirmar la compra'), findsNothing);
+
+      await tester.tap(find.text('Anual'));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('US\$89.99/año'), findsOneWidget);
+      // floor(1 - 89,99 / 119,88) y floor(1 - 119,99 / 179,88).
+      expect(find.text('Ahorrás 24 % frente al mensual'), findsOneWidget);
+      expect(find.text('Ahorrás 33 % frente al mensual'), findsOneWidget);
+
+      await tester.tap(find.text('Probar Premium 7 días gratis'));
+      await tester.pump();
+      await tester.pump();
+      expect(h.revenueCat.purchases, ['premium:annual:add_position_limit']);
+      expect(
+        h.events.of(ProductEvent.paywallPlanTapped).single['trial_days'],
+        7,
+      );
+      expect(h.events.of(ProductEvent.purchaseResult).single['trial_days'], 7);
+    });
+
+    testWidgets('trial only on one plan: the other keeps the normal copy', (
+      tester,
+    ) async {
+      final h = PaywallHarness(
+        offer: PaywallOffer({
+          SubscriptionTier.premium: {
+            BillingPeriod.monthly: usd(9.99, trialDays: 7),
+          },
+          SubscriptionTier.gold: {BillingPeriod.monthly: usd(14.99)},
+        }),
+      );
+      await h.pump(tester, reason: PaywallReason.goals);
+      await h.open(tester);
+      expect(find.text('Probar Premium 7 días gratis'), findsOneWidget);
+      expect(find.text('Actualizar a Gold'), findsOneWidget);
+      expect(
+        find.text('Se renueva cada mes a US\$14.99. Cancelás cuando quieras.'),
         findsOneWidget,
       );
     });

@@ -156,6 +156,133 @@ void main() {
       expect((await unconfigured.fetchOffer()).prices, isEmpty);
     });
 
+    group('free trial', () {
+      StoreProduct product(
+        String id, {
+        double introPrice = 0,
+        SubscriptionOption? option,
+      }) => StoreProduct(
+        id,
+        '',
+        '',
+        9.99,
+        'US\$9.99',
+        'USD',
+        introductoryPrice: IntroductoryPrice(
+          introPrice,
+          '',
+          'P1W',
+          1,
+          PeriodUnit.week,
+          1,
+        ),
+        defaultOption: option,
+      );
+
+      Offerings offerings(StoreProduct premium) => Offerings(
+        const {},
+        current: Offering('default', '', const {}, [
+          Package(
+            'premium_monthly',
+            PackageType.custom,
+            premium,
+            const PresentedOfferingContext('default', null, null),
+          ),
+        ]),
+      );
+
+      Future<int?> daysFor(
+        StoreProduct product, {
+        required Future<Set<String>> Function(List<String>) eligibility,
+      }) async {
+        final offer =
+            await RevenueCatService(
+              configuredForTest: true,
+              getOfferings: () async => offerings(product),
+              trialEligibility: eligibility,
+            ).fetchOffer();
+        final price = offer.priceOf(
+          SubscriptionTier.premium,
+          BillingPeriod.monthly,
+        );
+        expect(price?.price, 9.99);
+        return price?.trialDays;
+      }
+
+      test('App Store: one week is 7 days if the user is eligible', () async {
+        expect(
+          await daysFor(product('p'), eligibility: (ids) async => ids.toSet()),
+          7,
+        );
+      });
+
+      test('App Store: already used or check failed, no trial', () async {
+        expect(
+          await daysFor(product('p'), eligibility: (_) async => const {}),
+          isNull,
+        );
+        expect(
+          await daysFor(
+            product('p'),
+            eligibility: (_) async => throw StateError('offline'),
+          ),
+          isNull,
+        );
+      });
+
+      test('a paid intro offer is not a free trial', () async {
+        expect(
+          await daysFor(
+            product('p', introPrice: 1.99),
+            eligibility: (_) async => {'p'},
+          ),
+          isNull,
+        );
+      });
+
+      test('Google Play: the free phase of the option it buys, without '
+          'asking for eligibility', () async {
+        SubscriptionOption option({required bool trial}) => SubscriptionOption(
+          'o',
+          'p:monthly',
+          'p',
+          const [],
+          const [],
+          !trial,
+          null,
+          false,
+          null,
+          trial
+              ? const PricingPhase(
+                Period(PeriodUnit.day, 7, 'P7D'),
+                RecurrenceMode.nonRecurring,
+                1,
+                Price('Free', 0, 'USD'),
+                OfferPaymentMode.freeTrial,
+              )
+              : null,
+          null,
+          null,
+          null,
+        );
+        Future<Set<String>> never(List<String> _) => fail('not on Android');
+        expect(
+          await daysFor(
+            product('p', option: option(trial: true)),
+            eligibility: never,
+          ),
+          7,
+        );
+        expect(
+          await daysFor(
+            product('p', option: option(trial: false)),
+            eligibility: never,
+          ),
+          isNull,
+        );
+      });
+    });
+
     test('fetchOffer reads monthly and annual prices', () async {
       final offer = await service().fetchOffer();
       expect(

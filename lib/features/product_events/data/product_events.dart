@@ -33,13 +33,15 @@ enum ProductEvent {
   paywallViewed('paywall_viewed'),
 
   /// Tocó el botón de un plan, antes de comprar. Props: `tier`, `period`,
-  /// `source` y, si se vio el selector, `default_period` (con cuál abrió).
+  /// `source`, `default_period` si se vio el selector (con cuál abrió) y
+  /// `trial_days` si la tienda ofrecía prueba gratis.
   paywallPlanTapped('paywall_plan_tapped'),
 
   /// Volvió de comprar o de restaurar. Props: `action` (`purchase` |
   /// `restore`), `tier` y `period` (solo en compras), `source`, `result`
   /// (`success` | `cancelled` | `failed` | `not_configured`) y
-  /// `error_code` (solo en `failed`).
+  /// `error_code` (solo en `failed`). Con `trial_days`, `success` es una
+  /// prueba empezada y no un pago: lo cobrado está en `subscription_events`.
   purchaseResult('purchase_result'),
 
   /// La hoja se cerró sin compra ni restauración exitosa. Props: `source`,
