@@ -1,6 +1,6 @@
 # Auditoría de paywall, precios y retención con `paywall-expert`
 
-**Fecha:** 2026-12-24 · **Estado:** §1 implementado; §3 a §6 son propuestas que decide el usuario
+**Fecha:** 2026-12-24 · **Estado:** §1 implementado; las decisiones del usuario están en §7 y mandan sobre las recomendaciones de §3 y §4
 **Fuente de los benchmarks:** Adapty, State of Paywalls 2026 (App Store, oct 2025 a sep 2026), vía la skill `paywall-expert`.
 
 > **Límites.** Este repo no tiene datos medidos de conversión de Porty. Adapty no tiene categoría Finanzas: todo es "All categories", solo App Store, y la conversión es por región. Un benchmark dice dónde mirar, no qué va a pasar en Porty. US$10 y US$15 son los precios de referencia de los documentos, no precios confirmados en las tiendas.
@@ -85,7 +85,7 @@ with visto as (
   group by user_id
   having count(distinct props->>'default_period') = 1
 ), compra as (
-  select distinct on (user_id) user_id, props->>'tier' as tier, props->>'period' as period
+  select distinct on (user_id) user_id, props->>'tier' as tier, props->>'period' as period -- con trial_days es una prueba, no un pago
   from public.product_events
   where name = 'purchase_result'
     and props->>'action' = 'purchase' and props->>'result' = 'success'
@@ -113,6 +113,7 @@ Costo por instalación máximo para empatar, por cada 1 % de instalaciones que p
 | Plan comprado | Neto | CPI máximo por cada 1 % |
 |---|---|---|
 | Premium mensual US$10 | 8,50 | US$0,085 |
+| Premium anual US$89,99 (decidido) | 76,49 | US$0,765 |
 | Premium anual US$69,99 | 59,49 | US$0,595 |
 
 El mensual suma renovaciones después, pero la plata del anuncio sale hoy. **No escalar ads hasta tener el anual vendiéndose y una conversión instalación → pago propia.** La conversión "vio el paywall → pagó" de Adapty no sirve para esta cuenta.
@@ -126,11 +127,32 @@ Los mensajes de planes en redes y Google Play ya distinguen qué es gratis, Prem
 3. **Informe del sábado y brief diario**: ya son el gancho recurrente; falta confirmar que el push llega (`docs/ops/tareas.md`).
 4. **Oferta de regreso** para quien canceló, cuando haya bajas suficientes. Hasta 30 % de descuento: a seis meses conserva 90 % del ingreso por suscriptor, contra 70 % con 31 a 60 %. Los que vuelven con oferta son el mejor uso del descuento (56 % sigue pagando a los tres meses).
 
-## 7. Decisiones del usuario
+## 7. Decisiones del usuario (2026-12-24)
 
-1. Precio anual: US$69,99 / US$119,99, o mantener 10×.
-2. Planes una vez después del primer diagnóstico: sí o no.
-3. Prueba gratis de 7 días en el anual: sí o no, y después del punto 2.
-4. Cuándo prender `paywall_annual_first`.
+1. **Precio anual para probar: Premium US$89,99 y Gold US$119,99** (la recomendación de §3 era US$69,99 y US$119,99). Mensuales sin cambios.
+2. **Planes una vez después del primer diagnóstico: sí.** Implementado, interruptor `plans_after_diagnosis` (sale en 100 %), `source = after_diagnosis`.
+3. **Prueba gratis de 7 días en los cuatro productos**, mensuales y anuales. La app ya la muestra; falta configurarla en las tiendas.
+4. **`paywall_annual_first` queda en 0 %** (decisión delegada). Precio, prueba y hoja nueva salen juntos: sumar una cuarta variable no dejaría saber qué funcionó. Revisar con 4 semanas de ventas anuales.
+
+### Qué significa US$89,99 / US$119,99
+
+| | Premium 89,99 | Gold 119,99 |
+|---|---|---|
+| Ahorro frente a 12 meses de US$9,99 / US$14,99 | 24 % | 33 % |
+| Neto por mes, comisión 15 % | 6,37 | 8,50 |
+| Margen con uso 50 % / 100 % (turnos típicos, supuesto) | 4,47 / 2,67 | 4,05 / −0,35 |
+| Compradores extra para empatar con el 10× en el primer pago | 11 % | 25 % |
+
+- **A favor:** Premium deja más margen que a US$69,99 y Gold queda a solo US$30 por año, así que Premium empuja hacia Gold.
+- **En contra:** US$89,99 sigue 2,3 veces arriba de la mediana de EE. UU. (US$39,99) y del p90 (US$69,99), y ese salto corto lleva gente al plan de margen más frágil. Vigilar el p99 de costo de IA de Gold.
+- **Si el anual no se elige:** con 25 compradores o más y menos de 30 % en anual (umbral a criterio), probar US$69,99. Bajar un precio es fácil; subirlo a quien ya paga, no.
+
+### La prueba de 7 días
+
+- La app muestra la cantidad de días que informa la tienda, nunca un número fijo, y solo si al usuario le corresponde. En iOS lo confirma la tienda; ante la duda se muestra el precio normal.
+- El precio completo es lo más visible; la fecha del primer cobro y cómo evitarlo van debajo del botón.
+- **Costo:** hoy la prueba da la cuota completa del plan. Quien la agote en 7 días cuesta unos US$3,70 en Premium y US$8,85 en Gold con turnos típicos, más con turnos caros, sin pagar nada. Lo normal debería ser mucho menos. La recomendación del 02/11 era un tope de 100 consultas durante la prueba: **no está implementado**.
+- **Medición:** `purchase_result = success` con `trial_days` es una prueba empezada, no una venta. Lo cobrado está en `subscription_events` con `is_trial = false` y `price_usd > 0`; la conversión llega como `RENEWAL`, y ahí no filtrar solo por `INITIAL_PURCHASE`.
+- **Apagar si:** menos de 1 de cada 5 pruebas termina en pago (referencia del reporte: 21,3 % en anual con 4 a 7 días) o suben los reembolsos.
 
 Pendiente para mirar con datos: en motivos de Premium, Premium va primero pero "Recomendado" queda en Gold. Puede funcionar como ancla o confundir; es una decisión vigente y no se tocó.

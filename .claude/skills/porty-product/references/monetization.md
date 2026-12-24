@@ -19,7 +19,8 @@ Para auditar el paywall, leer un test, cambiar un precio, compararse con el merc
 - Los números salen de Porty, de `pw.py` o de una fuente citada, nunca de memoria.
 - Decide el ingreso neto por usuario después del costo de IA, no la conversión.
 - Con menos de 25 compradores por grupo el veredicto es HOLD.
-- Interruptores del paywall en `app_config`: `paywall_annual` (selector) y `paywall_annual_first` (abre en Anual).
+- Interruptores del paywall en `app_config`: `paywall_annual` (selector), `paywall_annual_first` (abre en Anual, en 0 %) y `plans_after_diagnosis` (planes una vez tras el primer diagnóstico).
+- Precios anuales y prueba de 7 días decididos el 2026-12-24: `docs/product/decisions.md`. La app muestra los días de prueba que informa la tienda, nunca un número fijo.
 
 ## Lo tuyo
 

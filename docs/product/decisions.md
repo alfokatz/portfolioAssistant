@@ -44,4 +44,7 @@ Una línea por decisión. Formato: fecha · decisión · por qué · quién deci
 - 2026-11-20 · Brief diario: Free ve números + 1 hecho de mercado + aviso sin ticker; las altas nuevas tienen 7 días hábiles completos; push prendido por defecto reemplazando `morning_brief`; v1 solo texto, audio después · usuario.
 - 2026-12-24 · Se suma la skill `paywall-expert`; el contexto y los límites de Porty mandan sobre sus consejos generales (`references/local-context.md`) · da calculadora, benchmarks con fuente y chequeo de rechazo · usuario.
 - 2026-12-24 · Paywall: sin precio no se puede comprar, y "Gestionar suscripción" está en Ajustes para planes pagos · Apple pide el precio a la vista y Google Play un acceso para cancelar en la app · implementado, sin publicar.
-- 2026-12-24 · PROPUESTO, sin decidir: anual a US$69,99 / US$119,99 en vez de 10×; planes una vez después del primer diagnóstico; prueba de 7 días en el anual; prender `paywall_annual_first` · `docs/business/monetization/2026-12-24-auditoria-paywall-expert.md` · decide el usuario.
+- 2026-12-24 · Anual a US$89,99 (Premium) y US$119,99 (Gold), para probar; pisa el 10× propuesto el 02/11 · se había recomendado US$69,99 para Premium · usuario.
+- 2026-12-24 · Los planes se muestran una vez al cerrar el primer diagnóstico (`plans_after_diagnosis`); pisa "una fila tranquila, sin modal" del 02/11. El diagnóstico sigue completo y gratis · usuario.
+- 2026-12-24 · Prueba gratis de tienda de 7 días en los 4 productos, mensuales y anuales; pisa la decisión del 26/10. Se activa en las tiendas recién con la versión que la muestra · usuario.
+- 2026-12-24 · `paywall_annual_first` queda en 0 % hasta tener 4 semanas de ventas anuales · ya salen tres cambios juntos · decisión delegada por el usuario.
