@@ -82,11 +82,21 @@ class SubscriptionPaywallSheet extends ConsumerStatefulWidget {
     );
     final subscription = ref.read(subscriptionProvider);
     if (subscription.tier == SubscriptionTier.gold && !subscription.isLoading) {
+      // No hay plan más alto que ofrecer, pero sin cupo hay que decir por qué
+      // no hubo respuesta.
+      if (reason == PaywallReason.quotaExceeded) {
+        ref
+            .read(alertProvider.notifier)
+            .showWarning(message: _quotaNote(context, ref, subscription));
+      }
       return Future.value();
     }
 
+    // Ya ve los planes: no se los muestra otra vez al cerrar el diagnóstico.
+    ref.read(plansAfterDiagnosisProvider.notifier).state = false;
     ref.invalidate(paywallOfferProvider);
     ref.invalidate(paywallAnnualEnabledProvider);
+    ref.invalidate(paywallAnnualFirstProvider);
     // Toque leve al abrir; el de "tocaste algo bloqueado" ya lo dio el
     // widget en el mismo frame del toque.
     PortyHapticsService.maybeOf(context)?.paywallOpened();
@@ -112,6 +122,31 @@ class SubscriptionPaywallSheet extends ConsumerStatefulWidget {
             preview: preview,
             lockedFeature: lockedFeature,
           ),
+    );
+  }
+
+  /// Cuándo vuelve a tener consultas quien agotó el cupo. En la prueba gratis,
+  /// cuando empieza el plan.
+  static String _quotaNote(
+    BuildContext context,
+    WidgetRef ref,
+    SubscriptionState subscription,
+  ) {
+    if (subscription.isTrial) {
+      return 'paywall_quota_trial'.tr(
+        namedArgs: {
+          'trial': '${AiUsageLimits.trialQueries}',
+          'plan': _PaywallPlanCard.titleKeyFor(subscription.tier).tr(),
+          'count': '${subscription.tier.monthlyQuota}',
+        },
+      );
+    }
+    return 'paywall_quota_returns'.tr(
+      namedArgs: {
+        'date': DateFormat.MMMMd(
+          Localizations.localeOf(context).toLanguageTag(),
+        ).format(nextQuotaReset(ref.read(paywallClockProvider)())),
+      },
     );
   }
 
@@ -156,6 +191,7 @@ class SubscriptionPaywallSheet extends ConsumerStatefulWidget {
     PaywallReason.benchmark => 'paywall_title_benchmark',
     PaywallReason.watchlistLimit => 'paywall_title_watchlist_limit',
     PaywallReason.heldNews => 'paywall_title_held_news',
+    PaywallReason.afterDiagnosis => 'paywall_title_after_diagnosis',
   };
 
   static String subtitleKeyFor(PaywallReason reason) => switch (reason) {
@@ -173,6 +209,7 @@ class SubscriptionPaywallSheet extends ConsumerStatefulWidget {
     PaywallReason.benchmark => 'paywall_subtitle_benchmark',
     PaywallReason.watchlistLimit => 'paywall_subtitle_watchlist_limit',
     PaywallReason.heldNews => 'paywall_subtitle_held_news',
+    PaywallReason.afterDiagnosis => 'paywall_subtitle_after_diagnosis',
   };
 
   @override
@@ -184,7 +221,13 @@ class _SubscriptionPaywallSheetState
     extends ConsumerState<SubscriptionPaywallSheet> {
   late final ProductEvents _events;
   late final DateTime _openedAt;
-  BillingPeriod _period = BillingPeriod.monthly;
+
+  /// El período que eligió el usuario; `null` = todavía no tocó el selector.
+  BillingPeriod? _period;
+
+  /// Con qué período abrió el selector (`paywall_annual_first`). Se fija la
+  /// primera vez que aparece y ya no cambia; `null` = no se vio.
+  BillingPeriod? _defaultPeriod;
   bool _tappedPlan = false;
 
   /// Compró o restauró con éxito: cerrar no es "se fue sin comprar".
@@ -230,6 +273,7 @@ class _SubscriptionPaywallSheetState
         'source': _source,
         'seconds_open': DateTime.now().difference(_openedAt).inSeconds,
         'tapped_plan': _tappedPlan,
+        if (_defaultPeriod != null) 'default_period': _defaultPeriod!.name,
       });
     }
     super.dispose();
@@ -247,12 +291,18 @@ class _SubscriptionPaywallSheetState
         },
       };
 
-  Future<void> _purchase(SubscriptionTier tier, BillingPeriod period) async {
+  Future<void> _purchase(
+    SubscriptionTier tier,
+    BillingPeriod period, {
+    int? trialDays,
+  }) async {
     _tappedPlan = true;
     _events.log(ProductEvent.paywallPlanTapped, {
       'tier': tier.name,
       'period': period.name,
       'source': _source,
+      if (_defaultPeriod != null) 'default_period': _defaultPeriod!.name,
+      if (trialDays != null) 'trial_days': trialDays,
     });
     _inFlight = true;
     final RevenueCatPurchaseResult result;
@@ -268,6 +318,7 @@ class _SubscriptionPaywallSheetState
       'tier': tier.name,
       'period': period.name,
       'source': _source,
+      if (trialDays != null) 'trial_days': trialDays,
       ..._resultProps(result),
     });
     if (result is RevenueCatPurchaseSuccess) {
@@ -343,12 +394,19 @@ class _SubscriptionPaywallSheetState
 
   String _subtitle() {
     final key = SubscriptionPaywallSheet.subtitleKeyFor(widget.reason);
-    if (widget.reason == PaywallReason.quotaLow) {
+    if (widget.reason == PaywallReason.quotaLow ||
+        widget.reason == PaywallReason.quotaExceeded) {
       final next =
           PlanMatrix.nextTier(ref.read(subscriptionProvider).tier) ??
           SubscriptionTier.premium;
       return key.tr(
-        namedArgs: {'count': '${PlanMatrix.of(next).monthlyQueries}'},
+        namedArgs: {
+          // El plan se nombra solo en la cuota agotada: ahí también llega
+          // quien ya es Premium, y lo que sigue es Gold.
+          if (widget.reason == PaywallReason.quotaExceeded)
+            'plan': _PaywallPlanCard.titleKeyFor(next).tr(),
+          'count': '${PlanMatrix.of(next).monthlyQueries}',
+        },
       );
     }
     if (widget.reason == PaywallReason.watchlistLimit) {
@@ -372,16 +430,39 @@ class _SubscriptionPaywallSheetState
     final subscription = ref.watch(subscriptionProvider);
     final offerAsync = ref.watch(paywallOfferProvider);
     final offer = offerAsync.value ?? PaywallOffer.empty;
-    final isPriceLoading = offerAsync.isLoading;
-    final annualEnabled =
-        ref.watch(paywallAnnualEnabledProvider).value ?? false;
+    final annualEnabled = ref.watch(paywallAnnualEnabledProvider);
+    final annualFirst = ref.watch(paywallAnnualFirstProvider);
     final isPurchasing = subscription.isPurchasing;
     final visibleTiers = SubscriptionPaywallSheet.visibleTiersFor(
       reason,
       subscription.tier,
     );
-    final showPeriods = annualEnabled && offer.hasAnnualFor(visibleTiers);
-    final period = showPeriods ? _period : BillingPeriod.monthly;
+    final hasAnnual = offer.hasAnnualFor(visibleTiers);
+    // Con anuales en la tienda, los precios esperan a los dos interruptores
+    // (van juntos y con tope de 4 s): si no, el precio cambiaría de mensual
+    // a anual con la hoja ya abierta.
+    final isPriceLoading =
+        offerAsync.isLoading ||
+        (hasAnnual &&
+            _defaultPeriod == null &&
+            (annualEnabled.isLoading || annualFirst.isLoading));
+    final showPeriods =
+        hasAnnual && !isPriceLoading && (annualEnabled.value ?? false);
+    if (showPeriods) {
+      _defaultPeriod ??=
+          (annualFirst.value ?? false)
+              ? BillingPeriod.annual
+              : BillingPeriod.monthly;
+    }
+    final period =
+        showPeriods
+            ? _period ?? _defaultPeriod ?? BillingPeriod.monthly
+            : BillingPeriod.monthly;
+    // Sin precio a la vista no se puede comprar (Apple 3.1.2 pide mostrarlo
+    // antes): el botón se apaga y se ofrece reintentar.
+    final missingPrice =
+        !isPriceLoading &&
+        visibleTiers.any((t) => offer.priceOf(t, period) == null);
     final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
 
     return PopScope(
@@ -444,14 +525,10 @@ class _SubscriptionPaywallSheetState
                 ),
                 const SizedBox(height: AppDimens.sp8),
                 Text(
-                  'paywall_quota_returns'.tr(
-                    namedArgs: {
-                      'date': DateFormat.MMMMd(
-                        Localizations.localeOf(context).toLanguageTag(),
-                      ).format(
-                        nextQuotaReset(ref.read(paywallClockProvider)()),
-                      ),
-                    },
+                  SubscriptionPaywallSheet._quotaNote(
+                    context,
+                    ref,
+                    subscription,
                   ),
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     color: colors.textSecondary,
@@ -488,12 +565,28 @@ class _SubscriptionPaywallSheetState
                       label: 'paywall_period_annual'.tr(),
                     ),
                   ],
-                  selected: _period,
+                  selected: period,
                   onChanged: (value) {
                     if (!isPurchasing) setState(() => _period = value);
                   },
                 ),
                 const SizedBox(height: AppDimens.sp16),
+              ],
+              if (missingPrice) ...[
+                Center(
+                  child: TextButton(
+                    onPressed:
+                        isPurchasing
+                            ? null
+                            : () => ref.invalidate(paywallOfferProvider),
+                    style: TextButton.styleFrom(
+                      foregroundColor: colors.accentBlue,
+                      minimumSize: const Size(AppDimens.touchTarget, 48),
+                    ),
+                    child: Text('paywall_price_retry'.tr()),
+                  ),
+                ),
+                const SizedBox(height: AppDimens.sp8),
               ],
               for (var i = 0; i < visibleTiers.length; i++) ...[
                 if (i > 0) const SizedBox(height: AppDimens.sp12),
@@ -515,13 +608,26 @@ class _SubscriptionPaywallSheetState
                   isPriceLoading: isPriceLoading,
                   loading: subscription.purchasingTier == visibleTiers[i],
                   onSelect:
-                      isPurchasing
+                      isPurchasing ||
+                              isPriceLoading ||
+                              offer.priceOf(visibleTiers[i], period) == null
                           ? null
-                          : () => _purchase(visibleTiers[i], period),
+                          : () => _purchase(
+                            visibleTiers[i],
+                            period,
+                            trialDays:
+                                offer
+                                    .priceOf(visibleTiers[i], period)
+                                    ?.trialDays,
+                          ),
                 ),
               ],
               const SizedBox(height: AppDimens.sp16),
-              const _PaywallTerms(),
+              _PaywallTerms(
+                hasTrial: visibleTiers.any(
+                  (t) => offer.priceOf(t, period)?.trialDays != null,
+                ),
+              ),
               const SizedBox(height: AppDimens.sp4),
               Center(
                 child: TextButton(
@@ -548,7 +654,10 @@ class _SubscriptionPaywallSheetState
 /// se renueva y cómo se cancela, y los links a Términos y Privacidad.
 /// Siempre visible, aunque falte el precio.
 class _PaywallTerms extends StatelessWidget {
-  const _PaywallTerms();
+  const _PaywallTerms({required this.hasTrial});
+
+  /// Algún plan a la vista tiene prueba gratis: el cobro no es al confirmar.
+  final bool hasTrial;
 
   static String storeName(TargetPlatform platform) => switch (platform) {
     TargetPlatform.iOS || TargetPlatform.macOS => 'App Store',
@@ -578,7 +687,7 @@ class _PaywallTerms extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          'paywall_terms_block'.tr(
+          (hasTrial ? 'paywall_terms_block_trial' : 'paywall_terms_block').tr(
             namedArgs: {'store': storeName(Theme.of(context).platform)},
           ),
           style: small?.copyWith(color: colors.textSecondary, height: 1.45),
@@ -673,7 +782,7 @@ class _PaywallUsageMeter extends StatelessWidget {
   }
 }
 
-class _PaywallPlanCard extends StatelessWidget {
+class _PaywallPlanCard extends ConsumerWidget {
   const _PaywallPlanCard({
     required this.tier,
     required this.period,
@@ -698,11 +807,19 @@ class _PaywallPlanCard extends StatelessWidget {
   final bool isPriceLoading;
   final bool loading;
 
-  String get _titleKey => switch (tier) {
+  static String titleKeyFor(SubscriptionTier tier) => switch (tier) {
     SubscriptionTier.premium => 'paywall_premium_title',
     SubscriptionTier.gold => 'paywall_gold_title',
     SubscriptionTier.free => '',
   };
+
+  /// El día del primer cobro si empieza la prueba ahora.
+  static DateTime _trialEnd(WidgetRef ref, int days) {
+    final now = ref.read(paywallClockProvider)();
+    return DateTime(now.year, now.month, now.day + days);
+  }
+
+  String get _titleKey => titleKeyFor(tier);
 
   String get _promiseKey => switch (tier) {
     SubscriptionTier.premium => 'paywall_premium_promise',
@@ -720,13 +837,25 @@ class _PaywallPlanCard extends StatelessWidget {
       SubscriptionPaywallSheet.featureKeysFor(tier);
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final colors = context.customColors;
     final features = _featureKeysFor(tier);
     final secondary =
         featured ? Colors.white.withValues(alpha: 0.72) : colors.textSecondary;
     final small = Theme.of(context).textTheme.bodySmall;
     final price = this.price;
+    final trialDays = price?.trialDays;
+    final buttonLabel =
+        trialDays == null
+            ? _buttonKey.tr()
+            : 'paywall_trial_button'.tr(
+              namedArgs: {'plan': _titleKey.tr(), 'days': '$trialDays'},
+            );
+    final periodLabel =
+        (period == BillingPeriod.annual
+                ? 'paywall_period_year'
+                : 'paywall_period_month')
+            .tr();
 
     return Semantics(
       container: true,
@@ -818,6 +947,18 @@ class _PaywallPlanCard extends StatelessWidget {
                               isLoading: showSkeleton,
                             ),
               ),
+              // Secundario a propósito: lo que más se ve es lo que se cobra
+              // (lo pide Apple cuando hay prueba gratis).
+              if (trialDays != null) ...[
+                const SizedBox(height: AppDimens.sp2),
+                Text(
+                  'paywall_trial_days'.tr(namedArgs: {'days': '$trialDays'}),
+                  style: small?.copyWith(
+                    color: secondary,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ],
               if (savingsPercent != null && price != null) ...[
                 const SizedBox(height: AppDimens.sp2),
                 Text(
@@ -843,9 +984,13 @@ class _PaywallPlanCard extends StatelessWidget {
               ],
               const SizedBox(height: AppDimens.sp12),
               Text(
-                'paywall_fair_use'.tr(
-                  namedArgs: {'count': '${tier.monthlyQuota}'},
-                ),
+                (trialDays == null ? 'paywall_fair_use' : 'paywall_fair_use_trial')
+                    .tr(
+                      namedArgs: {
+                        'count': '${tier.monthlyQuota}',
+                        'trial': '${AiUsageLimits.trialQueries}',
+                      },
+                    ),
                 style: small?.copyWith(
                   color: secondary,
                   fontFeatures: const [FontFeature.tabularFigures()],
@@ -854,29 +999,36 @@ class _PaywallPlanCard extends StatelessWidget {
               const SizedBox(height: AppDimens.sp16),
               if (featured)
                 _GoldPlanButton(
-                  label: _buttonKey.tr(),
+                  label: buttonLabel,
                   loading: loading,
                   onPressed: onSelect,
                 )
               else
                 PositionPrimaryButton(
-                  label: _buttonKey.tr(),
+                  label: buttonLabel,
                   loading: loading,
                   onPressed: onSelect,
                 ),
               if (price != null) ...[
                 const SizedBox(height: AppDimens.sp8),
                 Text(
-                  'paywall_renews_line'.tr(
-                    namedArgs: {
-                      'period':
-                          (period == BillingPeriod.annual
-                                  ? 'paywall_period_year'
-                                  : 'paywall_period_month')
-                              .tr(),
-                      'price': price.priceString,
-                    },
-                  ),
+                  trialDays == null
+                      ? 'paywall_renews_line'.tr(
+                        namedArgs: {
+                          'period': periodLabel,
+                          'price': price.priceString,
+                        },
+                      )
+                      : 'paywall_trial_line'.tr(
+                        namedArgs: {
+                          'days': '$trialDays',
+                          'date': DateFormat.MMMMd(
+                            Localizations.localeOf(context).toLanguageTag(),
+                          ).format(_trialEnd(ref, trialDays)),
+                          'period': periodLabel,
+                          'price': price.priceString,
+                        },
+                      ),
                   textAlign: TextAlign.center,
                   style: small?.copyWith(
                     color: secondary,

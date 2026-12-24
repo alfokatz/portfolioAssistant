@@ -106,14 +106,15 @@ begin
 end $$;
 
 -- C tiene 40 memorias; A solo con feedback reciente; D sin nada; B con episodio viejo.
+-- Lo de A va relativo a now(): el ítem mira los últimos 7 días reales, no los de p_now.
 update public.app_config set value = '{"percent": 100, "users": []}' where key = 'porty_dreaming';
 insert into public.product_events (user_id, name, props, created_at) values
-  ('00000000-0000-0000-0000-0000000d6001', 'assistant_feedback', '{"turn_id":"t1","rating":"not_it","reason":"too_long"}', '2026-12-10T10:00:00Z'),
-  ('00000000-0000-0000-0000-0000000d6001', 'assistant_feedback', '{"turn_id":"t2","rating":"not_it","reason":"too_long"}', '2026-12-11T10:00:00Z'),
-  ('00000000-0000-0000-0000-0000000d6001', 'assistant_feedback', '{"turn_id":"t3","rating":"useful"}', '2026-12-11T11:00:00Z'),
+  ('00000000-0000-0000-0000-0000000d6001', 'assistant_feedback', '{"turn_id":"t1","rating":"not_it","reason":"too_long"}', now() - interval '3 hours'),
+  ('00000000-0000-0000-0000-0000000d6001', 'assistant_feedback', '{"turn_id":"t2","rating":"not_it","reason":"too_long"}', now() - interval '2 hours'),
+  ('00000000-0000-0000-0000-0000000d6001', 'assistant_feedback', '{"turn_id":"t3","rating":"useful"}', now() - interval '1 hour'),
   ('00000000-0000-0000-0000-0000000d6002', 'assistant_feedback', '{"turn_id":"t9","rating":"useful"}', '2026-11-01T10:00:00Z');
 insert into public.porty_episodes (user_id, conversation_id, started_at, ended_at, turn_count, language, summary) values
-  ('00000000-0000-0000-0000-0000000d6001', gen_random_uuid(), '2026-12-12T10:00:00Z', '2026-12-12T10:05:00Z', 4, 'es', 'Habló de su meta para la Neo.'),
+  ('00000000-0000-0000-0000-0000000d6001', gen_random_uuid(), now() - interval '1 hour', now() - interval '55 minutes', 4, 'es', 'Habló de su meta para la Neo.'),
   ('00000000-0000-0000-0000-0000000d6002', gen_random_uuid(), '2026-11-02T10:00:00Z', '2026-11-02T10:05:00Z', 4, 'es', 'Charla vieja.');
 
 create temp table claimed as select * from public.agent_claim_dream(50, 300, '2026-12-13T07:00:00Z') as j;

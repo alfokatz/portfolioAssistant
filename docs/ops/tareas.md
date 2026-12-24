@@ -6,7 +6,11 @@ Lista maestra que mantiene `porty-chief-of-staff`. Prioridad: **P0** bloquea el 
 
 ## Release 1 a las tiendas (bloqueantes)
 
-- [ ] P0 · F · **Productos anuales**: crear `portfolio_premium_annual` y `portfolio_gold_annual` en App Store Connect y Google Play (sin ofertas introductorias) y sumarlos a los offerings de RevenueCat; decidir el precio (propuesta: 10× el mensual). La revisión de las tiendas tarda. — `docs/product/roadmap.md`
+- [ ] P0 · F · **Productos anuales**: crear `portfolio_premium_annual` y `portfolio_gold_annual` en App Store Connect y Google Play a **US$89,99** y **US$119,99**, y sumarlos a los offerings de RevenueCat (`docs/runbooks/revenuecat-subscriptions.md`). La revisión de las tiendas tarda. — `docs/product/roadmap.md`
+- [ ] P0 · F · **Probar el cambio de plan en Android** con cuenta de prueba: Premium → Gold tiene que dejar una sola suscripción en Google Play (caso 7.4 de QA). El arreglo ya está en el código.
+- [ ] P1 · F · **Prueba gratis de 7 días** en los 4 productos, después de publicar la versión que la muestra y de aplicar `20261224120000_trial_quota.sql` + `revenuecat-webhook` (tope de 100 consultas). — `docs/runbooks/revenuecat-subscriptions.md`
+- [ ] P1 · F · **Precios en la web**: `porty-web/src/config/pricing.ts` todavía dice US$99,99 y US$149,99 al año; pasarlos a 89.99 y 119.99 cuando estén en las tiendas.
+- [ ] P1 · F · **Términos**: publicar el párrafo de prueba gratis (§4.1, agregado del 24/12) en `porty-web/src/pages/app/terminos.astro` antes de activarla. — `docs/legal/reviews/2026-11-02-paywall-y-nudges.md`
 - [ ] P0 · F · **Consulta de solo lectura en producción** antes del `db push` del borrado: confirmar que `positions`/`closed_positions` borran en cascada. — `docs/runbooks/account-deletion.md`
 - [x] 2026-11-05 · CI en GitHub Actions (Flutter + migraciones + Deno + SQL) en verde.
 - [ ] P0 · F · **Configurar el deploy automático de Supabase**: GitHub → Settings → Environments → `production` con vos como *Required reviewer* y los secretos `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD`, `SUPABASE_PROJECT_REF`. Con eso el `db push` y los deploys de abajo se hacen solos al mergear, con tu aprobación. — `docs/runbooks/ci-cd.md`
@@ -38,7 +42,8 @@ Lista maestra que mantiene `porty-chief-of-staff`. Prioridad: **P0** bloquea el 
 - [ ] P1 · F · Correr las consultas SQL Q1–Q8 en producción y `select key, value from app_config;`. — `docs/business/metrics/2026-11-02-embudo-a-pago.md`
 - [ ] P2 · F · **23/11**: primera lectura del % de altas que pagan en 14 días (pedí a Claude que la analice con los resultados).
 - [ ] P2 · F · **Semana 4**: prender los interruptores en `app_config` (`broker_screenshot_exit`, `diagnosis_bridge`, `quota_nudge`, `weekly_report_courtesy`, `market_taste`).
-- [ ] P2 · F · **27/11**: decidir si se levanta la decisión de no hacer prueba de Gold en diciembre. — `docs/product/decisions.md`
+- [ ] P2 · F · **Período de gracia de cobro**: activarlo en App Store Connect y Play Console, y probar en sandbox que el plan se mantiene. — auditoría del 24/12 §6
+- [x] 2026-12-24 · P2 · F · **27/11**: decidir si se levanta la decisión de no hacer prueba de Gold en diciembre. — `docs/product/decisions.md` Resuelto: prueba de tienda de 7 días en Premium y Gold.
 
 ## Infraestructura
 

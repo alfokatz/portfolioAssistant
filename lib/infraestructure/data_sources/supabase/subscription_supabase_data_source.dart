@@ -38,6 +38,7 @@ class SubscriptionSupabaseDataSource {
       queriesUsed: (map['queries_used'] as num?)?.toInt() ?? 0,
       queriesLimit: (map['queries_limit'] as num?)?.toInt() ?? 0,
       month: map['month'] as String? ?? '',
+      isTrial: map['is_trial'] == true,
     );
   }
 }

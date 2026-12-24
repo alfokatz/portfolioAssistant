@@ -72,7 +72,7 @@ Comparación con lo que queda afuera (mismo método):
 
 - **Problema:** todos los comparables tienen anual (Snowball, getquin, Delta, Copilot, Robinhood Gold) y en finanzas ~la mitad lo elige (dato de terceros, metodología dudosa). Las apps con IA pierden suscriptores ~30 % más rápido: el anual es la defensa más barata contra eso. Porty solo tiene mensual.
 - **Qué:** productos `portfolio_premium_annual` y `portfolio_gold_annual`; selector Mensual / Anual en el paywall (sobrio, sin badge saturado, según `diferenciacion-planes.md` §d); ahorro calculado con el precio real de la tienda. Si el offering no tiene anuales, el selector no aparece (se puede publicar el código antes de que la tienda apruebe los productos).
-- **Precio propuesto:** 10× el mensual ("2 meses gratis"). **Lo decide el usuario.**
+- **Precio:** US$89,99 Premium y US$119,99 Gold (usuario, 2026-12-24; antes se proponía 10× el mensual).
 - **Métrica:** % de compras anuales sobre el total; ingreso por comprador a 30 días (`subscription_events.price`).
 - **Dueños:** usuario (crear productos esta semana: la revisión tarda), porty-flutter-dev, porty-monetization (configuración del offering).
 - **Diciembre:** experimento de orden de planes; oferta introductoria en el anual si se decide prueba de tienda.

@@ -16,6 +16,7 @@ import 'package:portfolio_assistant/features/home_widget/view/widget_prompt_watc
 import 'package:portfolio_assistant/features/notifications/view/push_open_listener.dart';
 import 'package:portfolio_assistant/features/portfolio_diagnosis/view/first_portfolio_watcher.dart';
 import 'package:portfolio_assistant/features/porty_agent/providers/porty_agent_settings_provider.dart';
+import 'package:portfolio_assistant/features/portfolio_diagnosis/view/plans_after_diagnosis_watcher.dart';
 import 'package:portfolio_assistant/features/product_events/view/app_open_tracker.dart';
 import 'package:portfolio_assistant/features/subscription/config/paywall_source.dart';
 import 'package:portfolio_assistant/features/subscription/providers/subscription_provider.dart';
@@ -124,7 +125,8 @@ class AppShell extends ConsumerWidget with BaseScreen {
       // notificación abre su pantalla
       // (también desde cerrada).
       // La primera vez que la cartera tiene posiciones, Porty muestra lo
-      // que vio en ella (el diagnóstico). Tocar el widget abre el chat (con
+      // que vio en ella (el diagnóstico) y, al cerrarlo, los planes una sola
+      // vez. Tocar el widget abre el chat (con
       // la pregunta enviada) y `AppOpenTracker` anota cómo se abrió la app.
       // Al entrar a la Home, Porty ofrece las notificaciones (o, si se
       // rechazaron, cada tanto recuerda cómo prenderlas).
@@ -138,13 +140,16 @@ class AppShell extends ConsumerWidget with BaseScreen {
           child: PushOpenListener(
             child: FirstPortfolioWatcher(
               isHome: isHome,
-              child: PushReminderWatcher(
+              child: PlansAfterDiagnosisWatcher(
                 isHome: isHome,
-                child: WidgetPromptWatcher(
+                child: PushReminderWatcher(
                   isHome: isHome,
-                  child: EtoroAutoSync(
-                    child: BinanceAutoSync(
-                      child: SnaptradeAutoSync(child: navigationShell),
+                  child: WidgetPromptWatcher(
+                    isHome: isHome,
+                    child: EtoroAutoSync(
+                      child: BinanceAutoSync(
+                        child: SnaptradeAutoSync(child: navigationShell),
+                      ),
                     ),
                   ),
                 ),
