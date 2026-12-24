@@ -151,7 +151,7 @@ Los mensajes de planes en redes y Google Play ya distinguen qué es gratis, Prem
 
 - La app muestra la cantidad de días que informa la tienda, nunca un número fijo, y solo si al usuario le corresponde. En iOS lo confirma la tienda; ante la duda se muestra el precio normal.
 - El precio completo es lo más visible; la fecha del primer cobro y cómo evitarlo van debajo del botón.
-- **Costo:** hoy la prueba da la cuota completa del plan. Quien la agote en 7 días cuesta unos US$3,70 en Premium y US$8,85 en Gold con turnos típicos, más con turnos caros, sin pagar nada. Lo normal debería ser mucho menos. La recomendación del 02/11 era un tope de 100 consultas durante la prueba: **no está implementado**.
+- **Costo:** la prueba tiene un tope de 100 consultas en los dos planes (`20261224120000_trial_quota.sql`; aprobado por el usuario el 24/12). Sin tope, agotar la cuota costaba unos US$3,70 en Premium y US$8,85 en Gold con turnos típicos; con tope, alrededor de US$0,75 a US$0,90. Las búsquedas siguen con el límite del plan. Lo ya usado en el mes cuenta para las 100, y al cobrarse el plan rige el cupo completo.
 - **Medición:** `purchase_result = success` con `trial_days` es una prueba empezada, no una venta. Lo cobrado está en `subscription_events` con `is_trial = false` y `price_usd > 0`; la conversión llega como `RENEWAL`, y ahí no filtrar solo por `INITIAL_PURCHASE`.
 - **Apagar si:** menos de 1 de cada 5 pruebas termina en pago (referencia del reporte: 21,3 % en anual con 4 a 7 días) o suben los reembolsos.
 

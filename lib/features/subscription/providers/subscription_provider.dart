@@ -87,6 +87,9 @@ class SubscriptionState {
   final SubscriptionTier? purchasingTier;
   final bool isRestoring;
 
+  /// En la prueba gratis: [queriesLimit] es el de la prueba, no el del plan.
+  final bool isTrial;
+
   const SubscriptionState({
     required this.tier,
     required this.queriesUsed,
@@ -94,6 +97,7 @@ class SubscriptionState {
     this.isLoading = false,
     this.purchasingTier,
     this.isRestoring = false,
+    this.isTrial = false,
   });
 
   bool get isPurchasing => purchasingTier != null || isRestoring;
@@ -118,6 +122,7 @@ class SubscriptionState {
       purchasingTier:
           clearPurchasingTier ? null : (purchasingTier ?? this.purchasingTier),
       isRestoring: isRestoring ?? this.isRestoring,
+      isTrial: isTrial,
     );
   }
 
@@ -169,6 +174,7 @@ class SubscriptionNotifier extends StateNotifier<SubscriptionState> {
         isLoading: false,
         purchasingTier: state.purchasingTier,
         isRestoring: state.isRestoring,
+        isTrial: status.isTrial,
       );
     } catch (_) {
       state = state.copyWith(isLoading: false);

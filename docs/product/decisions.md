@@ -48,3 +48,5 @@ Una línea por decisión. Formato: fecha · decisión · por qué · quién deci
 - 2026-12-24 · Los planes se muestran una vez al cerrar el primer diagnóstico (`plans_after_diagnosis`); pisa "una fila tranquila, sin modal" del 02/11. El diagnóstico sigue completo y gratis · usuario.
 - 2026-12-24 · Prueba gratis de tienda de 7 días en los 4 productos, mensuales y anuales; pisa la decisión del 26/10. Se activa en las tiendas recién con la versión que la muestra · usuario.
 - 2026-12-24 · `paywall_annual_first` queda en 0 % hasta tener 4 semanas de ventas anuales · ya salen tres cambios juntos · decisión delegada por el usuario.
+- 2026-12-24 · Tope de 100 consultas durante la prueba gratis, en Premium y Gold, dicho en el paywall · acota el costo de quien prueba y no paga; al cobrarse el plan rige el cupo completo · usuario.
+- 2026-12-24 · Premium → Gold en Android reemplaza la suscripción: cobra Gold completo y acredita lo que quedaba de Premium · sirve entre mensual y anual, coincide con lo que dice el paywall y no regala Gold · propuesto por Claude.

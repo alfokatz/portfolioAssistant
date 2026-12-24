@@ -29,11 +29,13 @@ class FakeSubscriptionRepo implements SubscriptionRepository {
     this.tier = SubscriptionTier.free,
     this.used = 7,
     this.limit = 20,
+    this.isTrial = false,
   });
 
   final SubscriptionTier tier;
   final int used;
   final int limit;
+  final bool isTrial;
 
   @override
   Future<SubscriptionStatus> fetchStatus() async => SubscriptionStatus(
@@ -41,6 +43,7 @@ class FakeSubscriptionRepo implements SubscriptionRepository {
     queriesUsed: used,
     queriesLimit: limit,
     month: '2026-11',
+    isTrial: isTrial,
   );
 
   @override
@@ -161,6 +164,7 @@ class PaywallHarness {
     this.tier = SubscriptionTier.free,
     this.used = 7,
     this.limit = 20,
+    this.isTrial = false,
     PaywallOffer? offer,
     this.annualEnabled = false,
     this.annualFirst = false,
@@ -174,6 +178,7 @@ class PaywallHarness {
   final SubscriptionTier tier;
   final int used;
   final int limit;
+  final bool isTrial;
   final bool annualEnabled;
 
   /// `paywall_annual_first`: el selector abre en Anual.
@@ -187,7 +192,12 @@ class PaywallHarness {
 
   List<Override> get overrides {
     final tracker = AiUsageTracker(
-      repository: FakeSubscriptionRepo(tier: tier, used: used, limit: limit),
+      repository: FakeSubscriptionRepo(
+        tier: tier,
+        used: used,
+        limit: limit,
+        isTrial: isTrial,
+      ),
     );
     return [
       portyHapticsServiceProvider.overrideWithValue(

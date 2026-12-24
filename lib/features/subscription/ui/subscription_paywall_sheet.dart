@@ -82,6 +82,13 @@ class SubscriptionPaywallSheet extends ConsumerStatefulWidget {
     );
     final subscription = ref.read(subscriptionProvider);
     if (subscription.tier == SubscriptionTier.gold && !subscription.isLoading) {
+      // No hay plan más alto que ofrecer, pero sin cupo hay que decir por qué
+      // no hubo respuesta.
+      if (reason == PaywallReason.quotaExceeded) {
+        ref
+            .read(alertProvider.notifier)
+            .showWarning(message: _quotaNote(context, ref, subscription));
+      }
       return Future.value();
     }
 
@@ -115,6 +122,31 @@ class SubscriptionPaywallSheet extends ConsumerStatefulWidget {
             preview: preview,
             lockedFeature: lockedFeature,
           ),
+    );
+  }
+
+  /// Cuándo vuelve a tener consultas quien agotó el cupo. En la prueba gratis,
+  /// cuando empieza el plan.
+  static String _quotaNote(
+    BuildContext context,
+    WidgetRef ref,
+    SubscriptionState subscription,
+  ) {
+    if (subscription.isTrial) {
+      return 'paywall_quota_trial'.tr(
+        namedArgs: {
+          'trial': '${AiUsageLimits.trialQueries}',
+          'plan': _PaywallPlanCard.titleKeyFor(subscription.tier).tr(),
+          'count': '${subscription.tier.monthlyQuota}',
+        },
+      );
+    }
+    return 'paywall_quota_returns'.tr(
+      namedArgs: {
+        'date': DateFormat.MMMMd(
+          Localizations.localeOf(context).toLanguageTag(),
+        ).format(nextQuotaReset(ref.read(paywallClockProvider)())),
+      },
     );
   }
 
@@ -493,14 +525,10 @@ class _SubscriptionPaywallSheetState
                 ),
                 const SizedBox(height: AppDimens.sp8),
                 Text(
-                  'paywall_quota_returns'.tr(
-                    namedArgs: {
-                      'date': DateFormat.MMMMd(
-                        Localizations.localeOf(context).toLanguageTag(),
-                      ).format(
-                        nextQuotaReset(ref.read(paywallClockProvider)()),
-                      ),
-                    },
+                  SubscriptionPaywallSheet._quotaNote(
+                    context,
+                    ref,
+                    subscription,
                   ),
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     color: colors.textSecondary,
@@ -956,9 +984,13 @@ class _PaywallPlanCard extends ConsumerWidget {
               ],
               const SizedBox(height: AppDimens.sp12),
               Text(
-                'paywall_fair_use'.tr(
-                  namedArgs: {'count': '${tier.monthlyQuota}'},
-                ),
+                (trialDays == null ? 'paywall_fair_use' : 'paywall_fair_use_trial')
+                    .tr(
+                      namedArgs: {
+                        'count': '${tier.monthlyQuota}',
+                        'trial': '${AiUsageLimits.trialQueries}',
+                      },
+                    ),
                 style: small?.copyWith(
                   color: secondary,
                   fontFeatures: const [FontFeature.tabularFigures()],

@@ -32,9 +32,13 @@ type Entitlement = {
   expires_date?: string | null;
   grace_period_expires_date?: string | null;
   product_identifier?: string;
+  product_plan_identifier?: string | null;
 };
 
-type Subscriber = { entitlements?: Record<string, Entitlement> };
+type Subscriber = {
+  entitlements?: Record<string, Entitlement>;
+  subscriptions?: Record<string, { period_type?: string }>;
+};
 
 const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -54,10 +58,21 @@ export function affectedUserIds(event: Record<string, unknown>): string[] {
   return [...ids];
 }
 
+/// Si el producto que da [e] está en su prueba gratis. En Google Play la clave
+/// puede llevar el plan base (`producto:plan`).
+function inTrial(subscriber: Subscriber, e: Entitlement): boolean {
+  const id = e.product_identifier;
+  if (!id) return false;
+  const subs = subscriber.subscriptions ?? {};
+  const sub = subs[`${id}:${e.product_plan_identifier}`] ?? subs[id];
+  return sub?.period_type?.toLowerCase() === "trial";
+}
+
 /// El plan efectivo según los entitlements vigentes a [nowMs].
 export function planFrom(subscriber: Subscriber, nowMs: number): {
   tier: string;
-  status: "active" | "expired";
+  /// `trialing`: mismo plan, con el cupo de la prueba gratis.
+  status: "active" | "trialing" | "expired";
   periodEnd: string | null;
   product: string | null;
 } {
@@ -78,7 +93,7 @@ export function planFrom(subscriber: Subscriber, nowMs: number): {
     if (until === null) continue;
     return {
       tier,
-      status: "active",
+      status: inTrial(subscriber, e) ? "trialing" : "active",
       periodEnd: Number.isFinite(until) ? new Date(until).toISOString() : null,
       product: e.product_identifier ?? null,
     };

@@ -91,6 +91,21 @@ class SettingsSubscriptionCard extends ConsumerWidget {
                     : colors.border,
                 fill: isGold ? SubscriptionGoldTheme.accent : colors.accentBlue,
               ),
+              if (subscription.isTrial) ...[
+                const SizedBox(height: AppDimens.sp8),
+                Text(
+                  'settings_plan_trial'.tr(
+                    namedArgs: {'count': '${tier.monthlyQuota}'},
+                  ),
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: isGold
+                            ? Colors.white.withValues(alpha: 0.72)
+                            : colors.textSecondary,
+                        height: 1.4,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                ),
+              ],
               const SizedBox(height: AppDimens.sp12),
               Text(
                 _description(tier),

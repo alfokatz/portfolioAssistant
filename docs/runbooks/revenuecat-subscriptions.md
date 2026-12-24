@@ -67,7 +67,7 @@ Bundle iOS y package Android de producción: `com.portyassistant.app`.
 ## 4. Supabase
 
 - [ ] `npx supabase secrets list`: tienen que estar `REVENUECAT_WEBHOOK_SECRET` y `REVENUECAT_SECRET_API_KEY` (v1, `sk_`).
-- [ ] `revenuecat-webhook` desplegada (ya lo está si corriste `npx supabase functions deploy`).
+- [ ] Migración `20261224120000_trial_quota.sql` aplicada (tope de 100 consultas en la prueba) y `revenuecat-webhook` desplegada **después** de ese cambio. Las dos van antes de activar la prueba en las tiendas.
 
 ## 5. Build
 
@@ -87,9 +87,10 @@ Compilar siempre con el archivo de entorno: `scripts/build_prod.sh` / `scripts/b
 - [ ] Con una cuenta Free de prueba (no la tuya):
   - [ ] El paywall muestra precio y período reales de la tienda (si dice "No pudimos cargar el precio", la tienda no devolvió los productos y el botón queda apagado).
   - [ ] Con la prueba activa: el paywall dice "Primeros 7 días gratis", el botón "Probar Premium 7 días gratis" y la fecha del cobro; la hoja de la tienda coincide. Con una cuenta que ya la usó, vuelve el texto normal.
+  - [ ] Durante la prueba: Ajustes dice "Estás en la prueba gratis" con 100 consultas de tope, y `user_subscriptions.status = trialing`. Cuando se cobra, pasa a `active` y al cupo del plan. **Si durante la prueba queda `active`, el tope no está funcionando:** no lanzar la prueba y avisar.
   - [ ] Comprar Premium mensual: se cierra el paywall y la app pasa a Premium.
   - [ ] En Supabase, `user_subscriptions` de ese usuario: `tier = premium`, `status = active`, `provider` de RevenueCat.
-  - [ ] Pasar de Premium a Gold: queda `gold`. **En Android, mirar en Google Play que quede una sola suscripción activa:** la app no le pasa a la tienda el producto anterior y podrían quedar las dos cobrando.
+  - [ ] Pasar de Premium a Gold: queda `gold`. **En Android, mirar en Google Play → Suscripciones que quede una sola activa:** la app pide reemplazar Premium por Gold, cobrar Gold completo y acreditar lo que quedaba de Premium. Probarlo también desde Premium anual y durante la prueba gratis.
   - [ ] Cancelar en la tienda (sandbox renueva cada pocos minutos): al vencer vuelve a `free`.
   - [ ] Reinstalar y "Restaurar compras": vuelve el plan.
 - [ ] RevenueCat → Integrations → Webhooks: los eventos figuran con respuesta 200. Si dan 401, el header no coincide con `REVENUECAT_WEBHOOK_SECRET`.

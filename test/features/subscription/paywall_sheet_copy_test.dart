@@ -12,6 +12,7 @@ import 'package:easy_localization/src/localization.dart';
 import 'package:easy_localization/src/translations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart' show ProviderScope;
 import 'package:portfolio_assistant/domain/subscription/subscription_policy.dart';
 import 'package:portfolio_assistant/domain/entities/subscription_tier.dart';
 import 'package:portfolio_assistant/features/assistant/view/widgets/porty_avatar.dart';
@@ -20,6 +21,7 @@ import 'package:portfolio_assistant/features/subscription/config/subscription_ca
 import 'package:portfolio_assistant/features/subscription/providers/subscription_provider.dart';
 import 'package:portfolio_assistant/features/subscription/services/paywall_offer.dart';
 import 'package:portfolio_assistant/features/subscription/ui/subscription_paywall_sheet.dart';
+import 'package:portfolio_assistant/presentation/base/alert/alert_provider.dart';
 
 import 'paywall_test_harness.dart';
 
@@ -98,6 +100,10 @@ void main() {
       // Mensual: el precio completo, y el cobro cae en enero.
       expect(find.text('US\$9.99/mes'), findsOneWidget);
       expect(find.text('Primeros 7 días gratis'), findsNWidgets(2));
+      expect(
+        find.text('En la prueba, hasta 100 consultas. Después, 500 por mes'),
+        findsOneWidget,
+      );
       expect(
         find.textContaining(
           RegExp(
@@ -209,6 +215,53 @@ void main() {
         await h.open(tester);
         expect(find.text('Seguí con Porty este mes'), findsOneWidget);
         expect(find.textContaining(line), findsOneWidget);
+      });
+    }
+
+    testWidgets('quota exhausted during the Premium trial: the full quota '
+        'comes with the plan, not next month', (tester) async {
+      final h = PaywallHarness(
+        tier: SubscriptionTier.premium,
+        used: 100,
+        limit: 100,
+        isTrial: true,
+      );
+      await h.pump(tester, reason: PaywallReason.quotaExceeded);
+      await h.open(tester);
+      expect(
+        find.text(
+          'La prueba gratis incluye hasta 100 consultas. Cuando empiece '
+          'Premium tenés 500 por mes.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Tus consultas vuelven'), findsNothing);
+    });
+
+    for (final (trial, message) in [
+      (true, 'Cuando empiece Gold tenés 1000 por mes.'),
+      (false, 'Tus consultas vuelven el'),
+    ]) {
+      testWidgets('Gold without queries (trial: $trial): says why instead of '
+          'nothing', (tester) async {
+        final h = PaywallHarness(
+          tier: SubscriptionTier.gold,
+          used: 100,
+          limit: 100,
+          isTrial: trial,
+        );
+        await h.pump(tester, reason: PaywallReason.quotaExceeded);
+        final container = ProviderScope.containerOf(
+          tester.element(find.text('open')),
+        );
+        // La suscripción ya cargada, como en la app.
+        container.read(subscriptionProvider);
+        await tester.pump();
+        final alerts = <String>[];
+        container.listen(alertProvider, (_, next) => alerts.add('${next?.message}'));
+        await h.open(tester);
+        expect(find.byType(SubscriptionPaywallSheet), findsNothing);
+        expect(alerts.first, contains(message));
       });
     }
 
