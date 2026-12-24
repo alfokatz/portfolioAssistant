@@ -1,0 +1,18 @@
+{
+  "name": "paywall-expert",
+  "version": "1.0.0",
+  "description": "Paywall and pricing decisions for subscription apps: ship, hold or roll back, with the money behind it.",
+  "author": {
+    "name": "ABurakk"
+  },
+  "homepage": "https://github.com/ABurakk/paywall-expert",
+  "repository": "https://github.com/ABurakk/paywall-expert",
+  "keywords": [
+    "paywall",
+    "pricing",
+    "subscriptions",
+    "ios",
+    "ab-testing"
+  ],
+  "license": "MIT"
+}

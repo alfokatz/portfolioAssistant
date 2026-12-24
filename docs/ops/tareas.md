@@ -6,7 +6,7 @@ Lista maestra que mantiene `porty-chief-of-staff`. Prioridad: **P0** bloquea el 
 
 ## Release 1 a las tiendas (bloqueantes)
 
-- [ ] P0 · F · **Productos anuales**: crear `portfolio_premium_annual` y `portfolio_gold_annual` en App Store Connect y Google Play (sin ofertas introductorias) y sumarlos a los offerings de RevenueCat; decidir el precio (propuesta: 10× el mensual). La revisión de las tiendas tarda. — `docs/product/roadmap.md`
+- [ ] P0 · F · **Productos anuales**: crear `portfolio_premium_annual` y `portfolio_gold_annual` en App Store Connect y Google Play (sin ofertas introductorias) y sumarlos a los offerings de RevenueCat; decidir el precio (propuesta original: 10× el mensual; la auditoría del 24/12 recomienda US$69,99 y US$119,99, `docs/business/monetization/2026-12-24-auditoria-paywall-expert.md` §3). La revisión de las tiendas tarda. — `docs/product/roadmap.md`
 - [ ] P0 · F · **Consulta de solo lectura en producción** antes del `db push` del borrado: confirmar que `positions`/`closed_positions` borran en cascada. — `docs/runbooks/account-deletion.md`
 - [x] 2026-11-05 · CI en GitHub Actions (Flutter + migraciones + Deno + SQL) en verde.
 - [ ] P0 · F · **Configurar el deploy automático de Supabase**: GitHub → Settings → Environments → `production` con vos como *Required reviewer* y los secretos `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD`, `SUPABASE_PROJECT_REF`. Con eso el `db push` y los deploys de abajo se hacen solos al mergear, con tu aprobación. — `docs/runbooks/ci-cd.md`
@@ -38,6 +38,7 @@ Lista maestra que mantiene `porty-chief-of-staff`. Prioridad: **P0** bloquea el 
 - [ ] P1 · F · Correr las consultas SQL Q1–Q8 en producción y `select key, value from app_config;`. — `docs/business/metrics/2026-11-02-embudo-a-pago.md`
 - [ ] P2 · F · **23/11**: primera lectura del % de altas que pagan en 14 días (pedí a Claude que la analice con los resultados).
 - [ ] P2 · F · **Semana 4**: prender los interruptores en `app_config` (`broker_screenshot_exit`, `diagnosis_bridge`, `quota_nudge`, `weekly_report_courtesy`, `market_taste`).
+- [ ] P2 · F · **Período de gracia de cobro**: activarlo en App Store Connect y Play Console, y probar en sandbox que el plan se mantiene. — auditoría del 24/12 §6
 - [ ] P2 · F · **27/11**: decidir si se levanta la decisión de no hacer prueba de Gold en diciembre. — `docs/product/decisions.md`
 
 ## Infraestructura
