@@ -1,6 +1,7 @@
 import 'dart:io' show Platform;
 
-import 'package:flutter/foundation.dart' show kDebugMode, kIsWeb;
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kDebugMode, kIsWeb;
 import 'package:portfolio_assistant/config/env/app_env.dart';
 import 'package:flutter/services.dart';
 import 'package:purchases_flutter/purchases_flutter.dart';
@@ -43,7 +44,9 @@ class RevenueCatService {
   RevenueCatService({
     Future<Offerings> Function()? getOfferings,
     Future<void> Function(Map<String, String> attributes)? setAttributes,
-    Future<void> Function(Package package)? purchasePackage,
+    Future<void> Function(Package package, StoreProductChangeInfo? change)?
+    purchasePackage,
+    Future<CustomerInfo> Function()? getCustomerInfo,
     Future<void> Function()? restorePurchases,
     Future<Set<String>> Function(List<String> productIds)? trialEligibility,
     bool configuredForTest = false,
@@ -51,14 +54,19 @@ class RevenueCatService {
        _setAttributes = setAttributes ?? Purchases.setAttributes,
        _purchasePackage =
            purchasePackage ??
-           ((package) => Purchases.purchase(PurchaseParams.package(package))),
+           ((package, change) => Purchases.purchase(
+             PurchaseParams.package(package, productChangeInfo: change),
+           )),
+       _getCustomerInfo = getCustomerInfo ?? Purchases.getCustomerInfo,
        _restorePurchases = restorePurchases ?? Purchases.restorePurchases,
        _trialEligibility = trialEligibility ?? _eligibleFromStore,
        _configuredForTest = configuredForTest;
 
   final Future<Offerings> Function() _getOfferings;
   final Future<void> Function(Map<String, String> attributes) _setAttributes;
-  final Future<void> Function(Package package) _purchasePackage;
+  final Future<void> Function(Package package, StoreProductChangeInfo? change)
+  _purchasePackage;
+  final Future<CustomerInfo> Function() _getCustomerInfo;
   final Future<void> Function() _restorePurchases;
   final Future<Set<String>> Function(List<String> productIds) _trialEligibility;
   final bool _configuredForTest;
@@ -146,12 +154,14 @@ class RevenueCatService {
         );
       }
 
+      final change = await _planChange(package);
+
       try {
         await _setAttributes({'paywall_source': source});
       } catch (_) {
         // La atribución nunca frena una compra.
       }
-      await _purchasePackage(package);
+      await _purchasePackage(package, change);
       return const RevenueCatPurchaseSuccess();
     } on PlatformException catch (e) {
       final code = PurchasesErrorHelper.getErrorCode(e);
@@ -162,6 +172,34 @@ class RevenueCatService {
     } catch (e) {
       return RevenueCatPurchaseFailed('unknown', e.toString());
     }
+  }
+
+  /// En Google Play cada plan es una suscripción aparte: si no se le dice cuál
+  /// reemplaza la nueva, quedan las dos cobrando. En App Store lo resuelve el
+  /// grupo de suscripciones.
+  ///
+  /// Se cobra el plan nuevo completo y la tienda acredita lo que quedaba del
+  /// anterior: es lo que dice el paywall, sirve entre mensual y anual, y
+  /// termina la prueba gratis si estaba en una.
+  ///
+  /// Si no se puede saber qué tiene activo, tira y no se compra: mejor
+  /// reintentar que cobrar dos planes.
+  Future<StoreProductChangeInfo?> _planChange(Package package) async {
+    if (defaultTargetPlatform != TargetPlatform.android) return null;
+    // Google usa `suscripción:plan base`; se reemplaza la suscripción.
+    String subscriptionId(String id) => id.split(':').first;
+    final target = subscriptionId(package.storeProduct.identifier);
+    final info = await _getCustomerInfo();
+    for (final active in info.subscriptionsByProductIdentifier.values) {
+      final id = subscriptionId(active.productIdentifier);
+      if (active.isActive && active.store == Store.playStore && id != target) {
+        return StoreProductChangeInfo(
+          id,
+          replacementMode: StoreReplacementMode.chargeFullPrice,
+        );
+      }
+    }
+    return null;
   }
 
   /// Precios mensuales y anuales de la tienda ([PaywallOffer.empty] si

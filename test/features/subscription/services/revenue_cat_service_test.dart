@@ -1,6 +1,7 @@
 // RevenueCatService con las costuras de Purchases: el atributo
 // `paywall_source` va antes de comprar, el package se elige por plan y
 // período, y las fallas llevan un código corto (nunca el texto de la tienda).
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:portfolio_assistant/domain/entities/subscription_tier.dart';
@@ -24,7 +25,100 @@ final _offerings = Offerings(
   ]),
 );
 
+CustomerInfo _customer(List<SubscriptionInfo> subscriptions) => CustomerInfo(
+  const EntitlementInfos({}, {}),
+  const {},
+  const [],
+  const [],
+  const [],
+  '',
+  '',
+  const {},
+  '',
+  subscriptionsByProductIdentifier: {
+    for (final s in subscriptions) s.productIdentifier: s,
+  },
+);
+
+SubscriptionInfo _sub(
+  String id, {
+  bool active = true,
+  Store store = Store.playStore,
+}) => SubscriptionInfo(id, '', false, active, true, store: store);
+
 void main() {
+  group('changing plans on Google Play', () {
+    /// El producto que se reemplaza al comprar Gold, o el resultado si falló.
+    Future<(StoreProductChangeInfo?, RevenueCatPurchaseResult, int)> buyGold(
+      Future<CustomerInfo> Function() customer,
+    ) async {
+      StoreProductChangeInfo? change;
+      var purchases = 0;
+      final result = await RevenueCatService(
+        configuredForTest: true,
+        getOfferings:
+            () async => Offerings(
+              const {},
+              current: Offering('default', '', const {}, [
+                _pkg('gold_monthly', 'portfolio_gold:monthly', 14.99),
+              ]),
+            ),
+        setAttributes: (_) async {},
+        getCustomerInfo: customer,
+        purchasePackage: (_, c) async {
+          purchases++;
+          change = c;
+        },
+      ).purchase(
+        SubscriptionTier.gold,
+        BillingPeriod.monthly,
+        source: 'settings',
+      );
+      return (change, result, purchases);
+    }
+
+    test('Premium → Gold replaces Premium and charges the new plan', () async {
+      final (change, result, _) = await buyGold(
+        () async => _customer([_sub('portfolio_premium:annual')]),
+      );
+      expect(result, isA<RevenueCatPurchaseSuccess>());
+      expect(change?.oldProductIdentifier, 'portfolio_premium');
+      expect(change?.replacementMode, StoreReplacementMode.chargeFullPrice);
+    });
+
+    test('nothing active on Google Play: a normal purchase', () async {
+      for (final subs in [
+        <SubscriptionInfo>[],
+        [_sub('portfolio_premium:monthly', active: false)],
+        [_sub('portfolio_premium_monthly', store: Store.appStore)],
+        [_sub('rc_promo_premium', store: Store.promotional)],
+        [_sub('portfolio_gold:annual')],
+      ]) {
+        final (change, result, _) = await buyGold(() async => _customer(subs));
+        expect(result, isA<RevenueCatPurchaseSuccess>());
+        expect(change, isNull, reason: '$subs');
+      }
+    });
+
+    test('unknown active plan: does not buy (could charge twice)', () async {
+      final (_, result, purchases) = await buyGold(
+        () async => throw StateError('offline'),
+      );
+      expect(result, isA<RevenueCatPurchaseFailed>());
+      expect(purchases, 0);
+    });
+
+    test('App Store: the subscription group handles it', () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      final (change, result, _) = await buyGold(
+        () async => fail('not needed on iOS'),
+      );
+      expect(result, isA<RevenueCatPurchaseSuccess>());
+      expect(change, isNull);
+    });
+  });
+
   group('RevenueCatService.purchase', () {
     late List<String> calls;
 
@@ -39,7 +133,8 @@ void main() {
         calls.add('attributes:${attributes['paywall_source']}');
         if (attributesError != null) throw attributesError;
       },
-      purchasePackage: (package) async {
+      getCustomerInfo: () async => _customer(const []),
+      purchasePackage: (package, change) async {
         calls.add('purchase:${package.identifier}');
         if (purchaseError != null) throw purchaseError;
       },
