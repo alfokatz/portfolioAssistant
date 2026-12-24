@@ -104,6 +104,16 @@ class DividendFetcher {
       'five_year_avg_yield_pct',
       n(summary?['fiveYearAvgDividendYield']), // Yahoo ya lo manda en %.
     );
+    // B5 (tanda 3a): lo que pagó en los últimos 12 meses (no el "indicado"):
+    // base de `get_dividend_estimate`. Aditivo: `get_dividends` sigue igual.
+    final ttmYield =
+        n(summary?['trailingAnnualDividendYield']) ?? n(summary?['yield']);
+    put('dividend_per_share_ttm', n(summary?['trailingAnnualDividendRate']));
+    put('trailing_yield_pct', ttmYield == null ? null : _pct(ttmYield));
+    final currency = summary?['currency'];
+    if (currency is String && currency.trim().isNotEmpty) {
+      put('currency', currency.trim().toUpperCase());
+    }
     final exDate = n(summary?['exDividendDate']);
     if (exDate != null && exDate > 0) {
       final d = DateTime.fromMillisecondsSinceEpoch(

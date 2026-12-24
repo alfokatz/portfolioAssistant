@@ -1,10 +1,13 @@
 import 'package:portfolio_assistant/domain/subscription/plan_matrix.dart';
 import 'package:portfolio_assistant/domain/subscription/subscription_policy.dart';
 import 'package:portfolio_assistant/features/assistant/models/portfolio_qa_message.dart';
+import 'package:portfolio_assistant/features/assistant/models/porty_data_card.dart';
 import 'package:portfolio_assistant/features/assistant/tools/action_tools.dart';
+import 'package:portfolio_assistant/features/assistant/tools/agenda_tools.dart';
 import 'package:portfolio_assistant/features/assistant/tools/advice_tools.dart';
 import 'package:portfolio_assistant/features/assistant/tools/alert_tools.dart';
 import 'package:portfolio_assistant/features/assistant/tools/assistant_tool_context.dart';
+import 'package:portfolio_assistant/features/assistant/tools/insight_tools.dart';
 import 'package:portfolio_assistant/features/assistant/tools/manage_tools.dart';
 import 'package:portfolio_assistant/features/assistant/tools/market_tools.dart';
 import 'package:portfolio_assistant/features/assistant/tools/memory_tools.dart';
@@ -80,6 +83,14 @@ abstract final class AssistantToolset {
     // prompt, así no cambia entre turnos).
     if (ctx.hasDailyBriefTool) GetDailyBriefTool(ctx),
     if (ctx.hasCompareSourcesTool) CompareSourcesTool(ctx),
+    // Agenda de Porty (F4a): solo con el flag `porty_followups` prendido al
+    // abrir la conversación; apagado, la lista es la de antes.
+    if (ctx.followupsEnabled) ...AgendaTools.build(ctx),
+    // Tanda 3a: rayos X, simular, importar y dividendos, cada una con su flag
+    // (`porty_xray`, `porty_simulate`, `porty_chat_import`,
+    // `porty_dividends`) leído al abrir la conversación. Apagados, la lista
+    // es la de antes. Tanda 3b: `get_price_performance` (`porty_price_performance`).
+    ...InsightTools.build(ctx),
   ];
 }
 
@@ -125,6 +136,32 @@ abstract final class AssistantTurnPolicy {
       }
     }
     return pending;
+  }
+
+  /// Las tarjetas de la tanda 3a que la app agrega debajo de la respuesta
+  /// (fuera del catálogo): una por tool, solo si su ÚLTIMA llamada del turno
+  /// volvió `ok`. Los números salen de lo que calcularon las tools
+  /// (`ctx.xrayResult`, etc.), nunca del modelo.
+  static List<PortyDataCard> dataCardsFor(
+    TurnOutcome outcome,
+    AssistantToolContext ctx,
+  ) {
+    String? last(String tool) =>
+        outcome.toolCalls.where((c) => c.name == tool).lastOrNull?.status;
+    final xray = ctx.xrayResult;
+    final dividends = ctx.dividendResult;
+    final sim = ctx.simulationResult;
+    final performance = ctx.pricePerformanceResult;
+    return [
+      if (xray != null && last(InsightTools.xray) == 'ok') XrayCard(xray),
+      if (sim != null && last(InsightTools.simulate) == 'ok')
+        SimulationCard(sim),
+      if (last(InsightTools.importOffer) == 'ok') const ImportOfferCard(),
+      if (dividends != null && last(InsightTools.dividends) == 'ok')
+        DividendCard(dividends),
+      if (performance != null && last(InsightTools.pricePerformance) == 'ok')
+        PerformanceCard(performance),
+    ];
   }
 
   /// Paywall a mostrar en vez de responder: solo si todo lo que pidió el

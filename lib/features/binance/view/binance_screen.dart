@@ -21,6 +21,7 @@ import 'package:portfolio_assistant/presentation/base/theme/app_dimens.dart';
 import 'package:portfolio_assistant/presentation/base/theme/theme_extension.dart';
 import 'package:portfolio_assistant/presentation/flows/position/ui/widgets/position_primary_button.dart';
 import 'package:portfolio_assistant/presentation/shared/loading/porty_loader.dart';
+import 'package:portfolio_assistant/presentation/shared/loading/loader_phrases.dart';
 
 /// Mensaje simple para un error de Binance (nunca el código).
 String binanceErrorMessage(String type) => switch (type) {
@@ -137,7 +138,9 @@ class _BinanceScreenState extends ConsumerState<BinanceScreen> {
 
     final Widget body;
     if (!state.loaded) {
-      body = Center(child: PortyLoader(message: 'loader_one_moment'.tr()));
+      body = Center(
+        child: PortyLoader(messages: LoaderPhrases.binance.lines()),
+      );
     } else {
       final children = <Widget>[
         _Header(connection: connection),

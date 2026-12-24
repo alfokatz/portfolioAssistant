@@ -16,7 +16,10 @@ import 'package:portfolio_assistant/features/snaptrade/providers/snaptrade_provi
 import 'package:portfolio_assistant/features/display_currency/domain/display_currency.dart';
 import 'package:portfolio_assistant/features/display_currency/providers/display_currency_provider.dart';
 import 'package:portfolio_assistant/features/etoro/providers/etoro_connection_provider.dart';
+import 'package:portfolio_assistant/features/porty_activity/nav/porty_activity_router.dart';
+import 'package:portfolio_assistant/features/porty_agent/nav/porty_agent_router.dart';
 import 'package:portfolio_assistant/features/porty_memory/nav/porty_memory_router.dart';
+import 'package:portfolio_assistant/features/subscription/config/conversion_flags.dart';
 import 'package:portfolio_assistant/features/statement_import/nav/statement_import_router.dart';
 import 'package:portfolio_assistant/features/porty_outfit/nav/porty_outfit_router.dart';
 import 'package:portfolio_assistant/features/investor_profile/nav/investor_profile_router.dart';
@@ -320,6 +323,33 @@ class _SettingsScreenState extends BaseStatefulWidget<SettingsScreen> {
                   subtitle: 'settings_porty_memory_subtitle'.tr(),
                   onTap: () => context.pushNamed(PortyMemoryRouter.routeName),
                 ),
+                // Lo que Porty hizo en el chat: solo con el flag de F2
+                // prendido (sin él no hay nada que mostrar).
+                if (ref.watch(portyActionBatchEnabledProvider).valueOrNull ??
+                    false) ...[
+                  const SettingsDivider(),
+                  SettingsNavRow(
+                    icon: Icons.history_rounded,
+                    label: 'settings_porty_activity'.tr(),
+                    subtitle: 'settings_porty_activity_subtitle'.tr(),
+                    onTap:
+                        () => context.pushNamed(PortyActivityRouter.routeName),
+                  ),
+                ],
+                // Los pedidos agendados y lo que Porty vigila: solo con el flag
+                // de F4a o el de F4b prendido.
+                if ((ref.watch(portyFollowupsEnabledProvider).valueOrNull ??
+                        false) ||
+                    (ref.watch(portyHeartbeatEnabledProvider).valueOrNull ??
+                        false)) ...[
+                  const SettingsDivider(),
+                  SettingsNavRow(
+                    icon: Icons.event_repeat_rounded,
+                    label: 'settings_porty_agenda'.tr(),
+                    subtitle: 'settings_porty_agenda_subtitle'.tr(),
+                    onTap: () => context.pushNamed(PortyAgentRouter.routeName),
+                  ),
+                ],
                 const SettingsDivider(),
                 SettingsNavRow(
                   icon: Icons.checkroom_rounded,

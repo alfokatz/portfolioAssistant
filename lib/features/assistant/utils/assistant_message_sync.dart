@@ -1,4 +1,5 @@
 import 'package:portfolio_assistant/features/assistant/models/portfolio_qa_message.dart';
+import 'package:portfolio_assistant/features/assistant/models/porty_data_card.dart';
 import 'package:portfolio_assistant/features/assistant/utils/answer_sources.dart';
 import 'package:portfolio_assistant/features/genui_core/utils/llm_json_sanitizer.dart';
 
@@ -51,6 +52,7 @@ abstract final class AssistantMessageSync {
     InvestorProfileNudge? profileNudge,
     List<String> rememberedFacts = const [],
     List<MessageSource> sources = const [],
+    List<PortyDataCard> dataCards = const [],
   }) {
     for (var i = messages.length - 1; i >= 0; i--) {
       final message = messages[i];
@@ -64,6 +66,7 @@ abstract final class AssistantMessageSync {
         profileNudge: profileNudge,
         rememberedFacts: rememberedFacts,
         sources: sources,
+        dataCards: dataCards,
       );
       return updated;
     }

@@ -30,6 +30,7 @@ import 'package:portfolio_assistant/domain/entities/position.dart';
 import 'package:portfolio_assistant/domain/entities/position_valuation.dart';
 import 'package:portfolio_assistant/presentation/base/theme/theme_data.dart';
 import 'package:portfolio_assistant/presentation/shared/loading/app_bootstrap.dart';
+import 'package:portfolio_assistant/presentation/shared/loading/loader_phrases.dart';
 import 'package:portfolio_assistant/presentation/shared/loading/porty_loader.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -66,7 +67,12 @@ Future<void> _loadFonts() async {
   }
 }
 
-PositionValuation _valuation(String ticker, double qty, double buy, double now) {
+PositionValuation _valuation(
+  String ticker,
+  double qty,
+  double buy,
+  double now,
+) {
   final value = qty * now;
   return PositionValuation(
     position: Position(
@@ -134,10 +140,15 @@ Widget _themed(Brightness brightness, Widget home) {
   );
 }
 
-Future<void> _capture(WidgetTester tester, GlobalKey boundary, String name) async {
+Future<void> _capture(
+  WidgetTester tester,
+  GlobalKey boundary,
+  String name,
+) async {
   final render =
       boundary.currentContext!.findRenderObject()! as RenderRepaintBoundary;
-  final image = (await tester.runAsync(() => render.toImage(pixelRatio: _dpr)))!;
+  final image =
+      (await tester.runAsync(() => render.toImage(pixelRatio: _dpr)))!;
   final bytes =
       (await tester.runAsync(
         () => image.toByteData(format: ui.ImageByteFormat.png),
@@ -242,11 +253,50 @@ void main() {
       );
       await fonts(tester);
       await tester.pump();
-      // Con la línea ya visible (pasaron 2 s).
-      await tester.pump(const Duration(milliseconds: 2100));
+      // Con la línea ya visible (pasó 1 s).
+      await tester.pump(const Duration(milliseconds: 1100));
       await tester.pump(const Duration(milliseconds: 500)); // fade de la línea
       await _capture(tester, boundary, 'porty_loader_$b');
     }, skip: !_enabled);
+
+    // Frases de cada contexto: la primera (a 1 s) y, en Noticias, también
+    // la segunda (rota a los 3,8 s).
+    for (final (set, step) in [
+      (LoaderPhrases.news, 0),
+      (LoaderPhrases.news, 1),
+      (LoaderPhrases.marketToday, 0),
+      (LoaderPhrases.weeklyReportWriting, 0),
+      (LoaderPhrases.allocation, 0),
+      (LoaderPhrases.performance, 1),
+    ]) {
+      final name = 'porty_loader_${set.name}_${step + 1}_$b';
+      testWidgets(name, (tester) async {
+        await setUp(tester, brightness);
+        final boundary = GlobalKey();
+        await tester.pumpWidget(
+          RepaintBoundary(
+            key: boundary,
+            child: _themed(
+              brightness,
+              Scaffold(
+                appBar: AppBar(),
+                body: PortyLoader(messages: set.lines()),
+              ),
+            ),
+          ),
+        );
+        await fonts(tester);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 1100));
+        await tester.pump(const Duration(milliseconds: 500));
+        if (step == 1) {
+          await tester.pump(const Duration(milliseconds: 2300));
+          await tester.pump(const Duration(milliseconds: 500));
+        }
+        await _capture(tester, boundary, name);
+        await tester.pumpWidget(const SizedBox());
+      }, skip: !_enabled);
+    }
 
     testWidgets('boot_first_frame_$b', (tester) async {
       await setUp(tester, brightness);

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:portfolio_assistant/features/assistant/services/chat_dictation.dart';
 import 'package:portfolio_assistant/features/assistant/view/widgets/assistant_composer_field.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:portfolio_assistant/config/networking/error/http_error.dart';
 import 'package:portfolio_assistant/domain/entities/company_brand.dart';
@@ -23,6 +24,7 @@ import 'package:portfolio_assistant/features/statement_import/data/statement_imp
 import 'package:portfolio_assistant/features/statement_import/domain/holding_change.dart';
 import 'package:portfolio_assistant/features/statement_import/domain/import_row.dart';
 import 'package:portfolio_assistant/features/statement_import/providers/statement_import_provider.dart';
+import 'package:portfolio_assistant/features/statement_import/view/import_ai_notice.dart';
 import 'package:portfolio_assistant/features/statement_import/view/statement_import_screen.dart';
 import 'package:portfolio_assistant/presentation/base/theme/theme_data.dart';
 
@@ -450,6 +452,77 @@ void main() {
       expect(find.text('statement_import_error_network'), findsOneWidget);
       expect(notifier.state.phase, ImportPhase.preview);
       expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('aviso de OpenAI antes del selector (O7)', () {
+    setUp(() => SharedPreferences.setMockInitialValues({}));
+
+    testWidgets('aparece antes de elegir y "Ahora no" no abre el selector', (
+      tester,
+    ) async {
+      await pump(tester, height: 2400);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('statement_import_way_file_title'));
+      await tester.pumpAndSettle();
+      expect(find.text('import_ai_notice'), findsOneWidget);
+      expect(find.text('import_ai_notice_accept'), findsOneWidget);
+      await tester.tap(find.text('import_ai_notice_skip'));
+      await tester.pumpAndSettle();
+      // Sigue en el inicio: no se abrió el selector (que devolvería un archivo).
+      expect(find.text('statement_import_way_file_title'), findsOneWidget);
+      expect(find.text('statement_import_preview_porty'), findsNothing);
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getInt(ImportAiNotice.prefsKey), isNull);
+    });
+
+    testWidgets('al aceptar abre el selector y no se repite en la misma '
+        'versión', (tester) async {
+      await pump(tester, height: 2400);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('statement_import_way_file_title'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('import_ai_notice_accept'));
+      await tester.pumpAndSettle();
+      expect(find.text('statement_import_preview_porty'), findsOneWidget);
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getInt(ImportAiNotice.prefsKey), ImportAiNotice.version);
+    });
+
+    testWidgets('la captura también pasa por el aviso; ya aceptado, no vuelve',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({
+        ImportAiNotice.prefsKey: ImportAiNotice.version,
+      });
+      await pump(tester, height: 2400);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('statement_import_way_screenshot_title'));
+      await tester.pumpAndSettle();
+      expect(find.text('import_ai_notice'), findsNothing);
+      expect(find.text('statement_import_preview_porty_screenshot'), findsOneWidget);
+    });
+
+    testWidgets('si sube la versión del aviso vuelve a mostrarse', (
+      tester,
+    ) async {
+      SharedPreferences.setMockInitialValues({
+        ImportAiNotice.prefsKey: ImportAiNotice.version - 1,
+      });
+      await pump(tester, height: 2400);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('statement_import_way_file_title'));
+      await tester.pumpAndSettle();
+      expect(find.text('import_ai_notice'), findsOneWidget);
+    });
+
+    testWidgets('escribirla no pasa por el aviso (no hay archivo)', (
+      tester,
+    ) async {
+      await pump(tester, height: 2400);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('statement_import_way_write_title'));
+      await tester.pumpAndSettle();
+      expect(find.text('import_ai_notice'), findsNothing);
     });
   });
 }

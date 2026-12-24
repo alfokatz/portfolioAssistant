@@ -208,13 +208,22 @@ class DailyBriefController extends StateNotifier<DailyBriefState> {
 
   Future<void> _load(String day, int epoch) async {
     final hadBrief = state.brief?.day == day;
-    // El completo ya está guardado y no cambia en el día.
-    if (hadBrief && state.brief!.variant == DailyBriefVariant.full) {
-      _settledDay = day;
-      return;
-    }
+    // El completo ya está guardado y no cambia en el día, pero el estado
+    // (piezas: feed, comparar…) sí hay que pedirlo: `_hydrate` lo deja con
+    // todo apagado y, sin esto, Noticias desaparecía el resto del día.
+    final hadFull = hadBrief && state.brief!.variant == DailyBriefVariant.full;
     final status = await _store.status();
     if (_stale(epoch)) return;
+    if (hadFull && status.reachable && status.enabled) {
+      _unreachableUntil = null;
+      _settledDay = day;
+      state = DailyBriefState(
+        phase: state.phase,
+        brief: state.brief,
+        status: status,
+      );
+      return;
+    }
     if (!status.reachable) {
       // Falla transitoria (red, servidor): se deja lo que había, sin cerrar
       // el día ni borrar la caché; se vuelve a preguntar en un rato.

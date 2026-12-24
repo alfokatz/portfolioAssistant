@@ -18,7 +18,14 @@ export type Kind =
   | "watchlist_move"
   | "morning_brief"
   | "contribution_reminder"
-  | "daily_brief";
+  | "daily_brief"
+  | "porty_followup"
+  | "porty_heartbeat";
+
+/// Los kinds que escribe el agente de fondo (`porty-agent`). Su texto lo
+/// redactó el servidor (o un modelo) y `notify-dispatch` lo vuelve a pasar por
+/// el filtro de compliance antes de mandarlo.
+export const portyKinds: readonly Kind[] = ["porty_followup", "porty_heartbeat"];
 
 /// Preferencia del usuario que la controla (columna de
 /// `notification_preferences`).
@@ -29,10 +36,15 @@ export type PrefKey =
   | "weekly_report"
   | "earnings"
   | "service"
-  | "morning_brief";
+  | "morning_brief"
+  | "porty_followup"
+  | "porty_heartbeat";
 
 export type KindMeta = {
   pref: PrefKey | null;
+  /// Opt-in: solo se manda si la preferencia es `true` (un dato que falta
+  /// cuenta como que no). Para lo que Porty decide solo (H15).
+  optIn?: boolean;
   /// automatic: cuenta para el tope diario. requested: la pidió el usuario
   /// (alerta). service: algo de su cuenta que no puede esperar.
   category: "automatic" | "requested" | "service" | "test";
@@ -186,7 +198,36 @@ export const kinds: Record<Kind, KindMeta> = {
     androidChannel: "portfolio",
     interruption: "active",
   },
+  // Lo que el usuario le pidió a Porty (un pedido agendado): transaccional, no
+  // cuenta para el tope diario de automáticas; tiene su propio tope por día
+  // (`plan_limits.agent_followup_push_per_day`) que aplica el runner. El filtro
+  // de compliance corre otra vez en `decide()`.
+  porty_followup: {
+    pref: "porty_followup",
+    category: "requested",
+    minTier: "free",
+    quiet: "defer",
+    maxAgeMinutes: 12 * 60,
+    androidChannel: "reports",
+    interruption: "active",
+  },
+  // Lo que Porty decide solo (F4b): opt-in, automática (entra en el tope de 3
+  // por día) y con su tope semanal por plan (`weekly_budget`).
+  porty_heartbeat: {
+    pref: "porty_heartbeat",
+    optIn: true,
+    category: "automatic",
+    minTier: "premium",
+    quiet: "defer",
+    maxAgeMinutes: 12 * 60,
+    androidChannel: "reports",
+    interruption: "active",
+  },
 };
+
+export function isPortyKind(value: string): boolean {
+  return (portyKinds as readonly string[]).includes(value);
+}
 
 export function isKind(value: string): value is Kind {
   return Object.hasOwn(kinds, value);

@@ -490,3 +490,236 @@ Deno.test("daily_brief: se apaga con la preferencia morning_brief, respeta el si
   // Pasadas 6 h, ya no se manda.
   assertEquals(decide(row(noonBA - 7 * 3600_000), ctxOf(s, "quiet"), on, noonBA), { action: "skip", reason: "stale" });
 });
+
+// ── Porty agente: porty_followup / porty_heartbeat (F7b-2 + F4a) ─────────────
+
+import { buildGoal, buildReminder, buildTickerCheck, type Built, toComplianceFacts } from "../_shared/porty_agent/templates.ts";
+import { portyKinds } from "../notify-dispatch/kinds.ts";
+import { recheckPortyPush } from "../notify-dispatch/porty_recheck.ts";
+
+const onCfg: PushConfig = { enabled: true, allowUsers: [], kinds: {} };
+const todayStr = "2026-10-13";
+
+/// `data` de un push de Porty, igual que lo arma `porty-agent` al entregar.
+function portyData(b: Built, lang: "es" | "en" = "es", over: Record<string, unknown> = {}) {
+  return {
+    message_id: "11111111-1111-4111-8111-111111111111",
+    run_id: "22222222-2222-4222-8222-222222222222",
+    template: "ticker_check",
+    title: b.title,
+    body: b.body,
+    lang,
+    facts: toComplianceFacts(b.facts),
+    tickers: b.tickers,
+    ...over,
+  };
+}
+const goodPush = () =>
+  portyData(buildTickerCheck({
+    today: todayStr,
+    tickers: [{ ticker: "NVDA", price: 142.3, currency: "USD", changePct: 1.2, asOf: todayStr }],
+  }, "es"));
+
+const prow = (kind: string, data: Record<string, unknown>, id = 1, user = "u1"): OutboxRow => ({
+  id, user_id: user, kind, dedupe_key: `porty:${id}`, data, created_at: new Date(noonBA).toISOString(), attempts: 1,
+});
+const run = (agentPush = true, heartbeatThisRun = 0) => ({ agentPush, heartbeatThisRun });
+
+Deno.test("porty: kinds del agente (categoría, plan, silencio, canal, opt-in)", () => {
+  assertEquals(kinds.porty_followup, {
+    pref: "porty_followup",
+    category: "requested",
+    minTier: "free",
+    quiet: "defer",
+    maxAgeMinutes: 720,
+    androidChannel: "reports",
+    interruption: "active",
+  });
+  assertEquals(kinds.porty_heartbeat, {
+    pref: "porty_heartbeat",
+    optIn: true,
+    category: "automatic",
+    minTier: "premium",
+    quiet: "defer",
+    maxAgeMinutes: 720,
+    androidChannel: "reports",
+    interruption: "active",
+  });
+  assertEquals([...portyKinds], ["porty_followup", "porty_heartbeat"]);
+  assert(isKind("porty_followup") && isKind("porty_heartbeat"));
+});
+
+Deno.test("porty: un pedido del usuario sale, con ruta al mensaje y sin consumir el tope diario de automáticas", async () => {
+  const s = new MemoryDispatchStore(() => noonBA);
+  s.user("u1", { tier: "free", automaticLast24h: 3 });
+  const id = s.add("u1", "porty_followup", goodPush());
+  const sender = new FakeSender();
+  const r = await runDispatch(s, sender, () => noonBA);
+  assertEquals(r.sent, 1);
+  assertEquals(s.row(id).status, "sent");
+  const m = sender.sent[0];
+  assertEquals(m.data.kind, "porty_followup");
+  assertEquals(m.data.route, "porty_message");
+  assertEquals(m.data.message_id, "11111111-1111-4111-8111-111111111111");
+  assertEquals(m.androidChannel, "reports");
+  assertMatch(m.body, /NVDA/);
+});
+
+Deno.test("porty: compliance_block, el texto que no pasa el filtro no sale", async () => {
+  const s = new MemoryDispatchStore(() => noonBA);
+  s.user("u1");
+  const bad = s.add("u1", "porty_followup", { ...goodPush(), title: "Comprá NVDA ya", body: "Tu NVDA subió 1,2 % hoy." });
+  const hype = s.add("u1", "porty_followup", { ...goodPush(), body: "Tu NVDA subió 1,2 % hoy 🚀." });
+  const noShape = s.add("u1", "porty_followup", { title: "x", body: "y" });
+  const foreignTicker = s.add("u1", "porty_followup", { ...goodPush(), body: "Tu TSLA subió 1,2 % hoy." });
+  const sender = new FakeSender();
+  const r = await runDispatch(s, sender, () => noonBA);
+  assertEquals(r.sent, 0);
+  assertEquals(r.skipped, { compliance_block: 4 });
+  for (const id of [bad, hype, noShape, foreignTicker]) assertEquals(s.row(id).skip_reason, "compliance_block");
+  assertEquals(sender.sent.length, 0);
+});
+
+Deno.test("porty: R8, una cifra privada no sale en el push aunque show_amounts sea true", () => {
+  const goal = buildGoal({
+    today: todayStr,
+    goal: { progressPct: 42.4, monthsRemaining: 18, savedUsd: 4246, targetUsd: 10000 },
+  }, "es");
+  const data = portyData(goal, "es", { template: "goal_check" });
+  assertEquals(recheckPortyPush(data).ok, true);
+  const s = new MemoryDispatchStore(() => noonBA);
+  s.user("u1", {}, { show_amounts: true });
+  // Mismo texto pero con el monto ahorrado escrito (cifra marcada private en facts).
+  const leaked = { ...data, body: "Tu meta lleva US$ 4.246 hoy." };
+  const r = recheckPortyPush(leaked);
+  assertEquals(r.ok, false);
+  assert(r.rules.includes("R8"), `reglas: ${r.rules}`);
+  assertEquals(decide(prow("porty_followup", leaked), ctxOf(s, "u1"), onCfg, noonBA, 0, run()), {
+    action: "skip",
+    reason: "compliance_block",
+  });
+});
+
+Deno.test("porty: recordatorio con prefijo pasa; sin prefijo, con enlace o sin forma no", () => {
+  const rem = buildReminder("Cargar el aporte", "", "es");
+  const ok = portyData(rem, "es", { template: "reminder" });
+  assertEquals(recheckPortyPush(ok), { ok: true, rules: [] });
+  // El recordatorio es texto del usuario: "comprá" no lo bloquea.
+  const own = portyData(buildReminder("Comprá el regalo", "", "es"), "es", { template: "reminder" });
+  assertEquals(recheckPortyPush(own).ok, true);
+  assertEquals(recheckPortyPush({ ...ok, body: "Cargar el aporte" }).ok, false);
+  assertEquals(recheckPortyPush({ ...ok, body: "Me pediste que te recuerde: mirá https://x.io/a" }).rules, ["R7"]);
+  assertEquals(recheckPortyPush({ ...ok, lang: "fr" }).rules, ["SHAPE"]);
+  assertEquals(recheckPortyPush(null).rules, ["SHAPE"]);
+  assertEquals(recheckPortyPush({ ...goodPush(), facts: "nope" }).rules, ["SHAPE"]);
+});
+
+Deno.test("porty: porty_followup respeta su preferencia, el plan y el silencio", () => {
+  const s = new MemoryDispatchStore(() => noonBA);
+  s.user("u1");
+  s.user("off", {}, { porty_followup: false });
+  s.user("sinDato", {}, { porty_followup: undefined });
+  s.user("quiet");
+  const d = goodPush();
+  assertEquals(decide(prow("porty_followup", d), ctxOf(s, "u1"), onCfg, noonBA, 0, run()), { action: "send" });
+  assertEquals(decide(prow("porty_followup", d, 2, "off"), ctxOf(s, "off"), onCfg, noonBA, 0, run()), {
+    action: "skip",
+    reason: "user_disabled_kind",
+  });
+  // Sin dato de la preferencia (base vieja): el pedido del usuario sale.
+  assertEquals(decide(prow("porty_followup", d, 3, "sinDato"), ctxOf(s, "sinDato"), onCfg, noonBA, 0, run()), { action: "send" });
+  // Silencio (BA 23:30): se difiere a la mañana.
+  const night = nightBA;
+  const row = { ...prow("porty_followup", d, 4, "quiet"), created_at: new Date(night).toISOString() };
+  assertEquals(decide(row, ctxOf(s, "quiet"), onCfg, night, 0, run()).action, "defer");
+});
+
+Deno.test("porty: porty_heartbeat es opt-in, premium, y tiene tope semanal", () => {
+  const s = new MemoryDispatchStore(() => noonBA);
+  const d = goodPush();
+  s.user("opt", {}, { porty_heartbeat: true });
+  s.user("sinDato", {}, { porty_heartbeat: undefined });
+  s.user("apagado", {}, { porty_heartbeat: false });
+  s.user("free", { tier: "free", portyHeartbeatCap: 1 }, { porty_heartbeat: true });
+  s.user("tope", { portyHeartbeat7d: 2, portyHeartbeatCap: 2 }, { porty_heartbeat: true });
+  s.user("sinCap", { portyHeartbeatCap: 0 }, { porty_heartbeat: true });
+  const hb = (u: string) => prow("porty_heartbeat", { ...d, template: "heartbeat" }, 1, u);
+
+  assertEquals(decide(hb("opt"), ctxOf(s, "opt"), onCfg, noonBA, 0, run()), { action: "send" });
+  // Opt-in: sin un true explícito no se manda.
+  assertEquals(decide(hb("sinDato"), ctxOf(s, "sinDato"), onCfg, noonBA, 0, run()), { action: "skip", reason: "user_disabled_kind" });
+  assertEquals(decide(hb("apagado"), ctxOf(s, "apagado"), onCfg, noonBA, 0, run()), { action: "skip", reason: "user_disabled_kind" });
+  assertEquals(decide(hb("free"), ctxOf(s, "free"), onCfg, noonBA, 0, run()), { action: "skip", reason: "plan" });
+  assertEquals(decide(hb("tope"), ctxOf(s, "tope"), onCfg, noonBA, 0, run()), { action: "skip", reason: "weekly_budget" });
+  // Sin dato del tope (base sin la migración): falla cerrado.
+  assertEquals(decide(hb("sinCap"), ctxOf(s, "sinCap"), onCfg, noonBA, 0, run()), { action: "skip", reason: "weekly_budget" });
+  // Los que salieron en esta misma corrida cuentan.
+  s.user("uno", { portyHeartbeat7d: 1, portyHeartbeatCap: 2 }, { porty_heartbeat: true });
+  assertEquals(decide(hb("uno"), ctxOf(s, "uno"), onCfg, noonBA, 0, run(true, 0)), { action: "send" });
+  assertEquals(decide(hb("uno"), ctxOf(s, "uno"), onCfg, noonBA, 0, run(true, 1)), { action: "skip", reason: "weekly_budget" });
+});
+
+Deno.test("porty: el tope semanal se aplica dentro de una corrida y los pedidos no lo consumen", async () => {
+  const s = new MemoryDispatchStore(() => noonBA);
+  s.user("u1", { portyHeartbeat7d: 1, portyHeartbeatCap: 2 }, { porty_heartbeat: true });
+  const d = goodPush();
+  const h1 = s.add("u1", "porty_heartbeat", { ...d, template: "heartbeat" });
+  const h2 = s.add("u1", "porty_heartbeat", { ...d, template: "heartbeat" });
+  const f1 = s.add("u1", "porty_followup", d);
+  const f2 = s.add("u1", "porty_followup", d);
+  const sender = new FakeSender();
+  const r = await runDispatch(s, sender, () => noonBA);
+  assertEquals(r.skipped, { weekly_budget: 1 });
+  assertEquals([h1, h2].map((id) => s.row(id).status), ["sent", "skipped"]);
+  assertEquals(s.row(h2).skip_reason, "weekly_budget");
+  assertEquals([f1, f2].map((id) => s.row(id).status), ["sent", "sent"]);
+  // Los pedidos salen primero (categoría requested) y el heartbeat después.
+  assertEquals(sender.sent.map((m) => m.data.kind), ["porty_followup", "porty_followup", "porty_heartbeat"]);
+});
+
+Deno.test("porty: con el interruptor del agente en push=false solo queda la bandeja (el resto de los push sigue)", async () => {
+  const s = new MemoryDispatchStore(() => noonBA);
+  s.agentPush = false;
+  s.user("u1");
+  const f = s.add("u1", "porty_followup", goodPush());
+  const alert = s.add("u1", "price_alert", { symbol: "VOO", condition: "above", target: 750, price: 751.2 });
+  const sender = new FakeSender();
+  const r = await runDispatch(s, sender, () => noonBA);
+  assertEquals(r.skipped, { agent_push_off: 1 });
+  assertEquals(s.row(f).skip_reason, "agent_push_off");
+  assertEquals(s.row(alert).status, "sent");
+  assertEquals(s.agentPushReads, 1);
+
+  // Sin filas de Porty en la tanda no se consulta la guarda.
+  const s2 = new MemoryDispatchStore(() => noonBA);
+  s2.user("u1");
+  s2.add("u1", "price_alert", { symbol: "VOO", condition: "above", target: 750, price: 751.2 });
+  await runDispatch(s2, new FakeSender(), () => noonBA);
+  assertEquals(s2.agentPushReads, 0);
+
+  // Sin dato de la guarda, decide() falla cerrado.
+  assertEquals(decide(prow("porty_followup", goodPush()), ctxOf(s2, "u1"), onCfg, noonBA), {
+    action: "skip",
+    reason: "agent_push_off",
+  });
+});
+
+Deno.test("porty: un texto viejo no se manda y el kind apagado en app_config corta", () => {
+  const s = new MemoryDispatchStore(() => noonBA);
+  s.user("u1");
+  const old = { ...prow("porty_followup", goodPush()), created_at: new Date(noonBA - 13 * 3600_000).toISOString() };
+  assertEquals(decide(old, ctxOf(s, "u1"), onCfg, noonBA, 0, run()), { action: "skip", reason: "stale" });
+  assertEquals(
+    decide(prow("porty_followup", goodPush()), ctxOf(s, "u1"), { ...onCfg, kinds: { porty_followup: false } }, noonBA, 0, run()),
+    { action: "skip", reason: "kind_disabled" },
+  );
+});
+
+Deno.test("porty: la plantilla del push solo pasa el texto ya revisado y la ruta", () => {
+  const r = render("porty_followup", { title: "Tu recordatorio", body: "Me pediste que te recuerde: algo", message_id: "abc" }, {
+    locale: "es",
+    showAmounts: true,
+  });
+  assertEquals(r, { title: "Tu recordatorio", body: "Me pediste que te recuerde: algo", route: "porty_message", routeArgs: { message_id: "abc" } });
+  assertEquals(render("porty_heartbeat", {}, { locale: "en", showAmounts: false }).route, "porty_message");
+});

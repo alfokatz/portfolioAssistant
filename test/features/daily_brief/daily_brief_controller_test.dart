@@ -352,8 +352,15 @@ void main() {
       // Antes de cualquier llamada: ya hay brief.
       expect(c.state.phase, DailyBriefPhase.ready);
       expect(c.state.brief!.courtesyNumber, 1);
+      // Hasta que llega el estado real, sin piezas (ni Noticias).
+      expect(c.state.status.piece('feed'), isFalse);
       await c.ensureFor(history(), lots);
-      expect(second.statusCalls, 0);
+      // El brief completo no se vuelve a reclamar, pero el estado sí se pide:
+      // sin esto, Noticias quedaba escondida el resto del día.
+      expect(second.statusCalls, 1);
+      expect(second.claimCalls, 0);
+      expect(c.state.brief!.courtesyNumber, 1);
+      expect(c.state.status.piece('feed'), isTrue);
     });
 
     test('another account never sees the cached brief', () async {

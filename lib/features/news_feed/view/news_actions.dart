@@ -1,4 +1,5 @@
 import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:portfolio_assistant/domain/subscription/plan_matrix.dart';
@@ -48,12 +49,21 @@ abstract final class NewsActions {
     DateTime? publishedAt,
     String? ticker,
     String? topicId,
+    String? filingForm,
+    String? summary,
+    List<String> points = const [],
   }) {
     ref.read(productEventsProvider).log(ProductEvent.newsHowAffectsTapped, {
       'from': from,
     });
     GotoAssistant(
-      initialQuestion: 'news_ask_affects'.tr(namedArgs: {'title': title}),
+      // Con el ticker en la pregunta: "un 8-K" solo no dice de qué empresa.
+      initialQuestion:
+          ticker == null || ticker.isEmpty
+              ? 'news_ask_affects'.tr(namedArgs: {'title': title})
+              : 'news_ask_affects_ticker'.tr(
+                namedArgs: {'ticker': ticker.toUpperCase(), 'title': title},
+              ),
       screen: PortyScreenContext.newsItem(
         PortyNewsItem(
           title: title,
@@ -62,6 +72,9 @@ abstract final class NewsActions {
           publishedAt: publishedAt,
           ticker: ticker,
           topicId: topicId,
+          filingForm: filingForm,
+          summary: summary,
+          points: points,
         ),
       ),
     ).navigate(context: context);
@@ -148,4 +161,20 @@ abstract final class NewsActions {
       ref.read(productEventsProvider).log(ProductEvent.newsVideoOpened, {
         'kind': video.topicId == null ? 'market' : 'topic',
       });
+
+  /// El reproductor embebido no pudo mostrar el video y la app cae a "Ver
+  /// en YouTube". [reason]: ver `YoutubeIframePlayer.onError`, o
+  /// `server_not_embeddable`. [where]: `feed` | `sheet`.
+  static void videoFailed(
+    WidgetRef ref,
+    NewsVideo video, {
+    required String reason,
+    required String where,
+  }) => ref.read(productEventsProvider).log(ProductEvent.newsVideoFailed, {
+    'reason': reason,
+    'where': where,
+    'platform': defaultTargetPlatform.name,
+    'video_id': video.videoId,
+    'channel': video.channel,
+  });
 }

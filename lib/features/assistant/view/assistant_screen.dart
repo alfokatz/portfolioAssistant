@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:easy_localization/easy_localization.dart';
+import 'package:portfolio_assistant/features/assistant/models/porty_data_card.dart';
+import 'package:portfolio_assistant/features/assistant/view/widgets/porty_data_card.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -17,6 +19,7 @@ import 'package:portfolio_assistant/features/assistant/catalog/kit/qa_evidence_s
 import 'package:portfolio_assistant/features/assistant/catalog/kit/qa_follow_up_scope.dart';
 import 'package:portfolio_assistant/features/assistant/catalog/kit/qa_goal_scope.dart';
 import 'package:portfolio_assistant/features/allocation/nav/allocation_router.dart';
+import 'package:portfolio_assistant/features/porty_agent/nav/porty_agent_router.dart';
 import 'package:portfolio_assistant/features/porty_memory/nav/porty_memory_router.dart';
 import 'package:portfolio_assistant/presentation/flows/settings/nav/settings_router.dart';
 import 'package:portfolio_assistant/features/assistant/models/manage_action.dart';
@@ -36,6 +39,7 @@ import 'package:portfolio_assistant/features/assistant/catalog/kit/qa_plan_scope
 import 'package:portfolio_assistant/features/assistant/catalog/widgets/reveal_step.dart';
 import 'package:portfolio_assistant/features/assistant/models/portfolio_qa_message.dart';
 import 'package:portfolio_assistant/features/assistant/providers/assistant_provider.dart';
+import 'package:portfolio_assistant/features/assistant/providers/goal_contribution_ask_provider.dart';
 import 'package:portfolio_assistant/features/assistant/services/assistant_openai_service.dart';
 import 'package:portfolio_assistant/features/assistant/services/chat_dictation.dart';
 import 'package:portfolio_assistant/features/assistant/states/assistant_state.dart';
@@ -75,6 +79,24 @@ import 'package:portfolio_assistant/features/porty_memory/providers/porty_topics
 import 'package:portfolio_assistant/presentation/shared/widgets/porty_question_pill.dart';
 import 'package:portfolio_assistant/features/assistant/utils/porty_screen_suggestions.dart';
 import 'package:portfolio_assistant/features/assistant/models/porty_screen_context.dart';
+import 'package:portfolio_assistant/features/assistant/models/action_batch.dart';
+import 'package:portfolio_assistant/features/assistant/utils/answer_prose.dart';
+import 'package:portfolio_assistant/features/assistant/utils/pii_scrubber.dart';
+import 'package:portfolio_assistant/features/assistant/view/widgets/action_batch_bar.dart';
+import 'package:portfolio_assistant/features/assistant/view/widgets/action_batch_sheet.dart';
+import 'package:portfolio_assistant/features/assistant/view/widgets/action_receipt.dart';
+import 'package:portfolio_assistant/features/assistant/view/widgets/answer_feedback_bar.dart';
+import 'package:portfolio_assistant/features/porty_activity/domain/answer_feedback.dart';
+import 'package:portfolio_assistant/features/porty_activity/view/sample_consent_sheet.dart';
+import 'package:portfolio_assistant/features/subscription/config/conversion_flags.dart';
+import 'package:portfolio_assistant/features/assistant/services/episode_recorder.dart';
+import 'package:portfolio_assistant/features/assistant/view/widgets/goal_contribution_ask_card.dart';
+import 'package:portfolio_assistant/features/assistant/view/widgets/porty_opening_card.dart';
+import 'package:portfolio_assistant/features/porty_memory/providers/porty_episodes_provider.dart';
+import 'package:portfolio_assistant/features/porty_memory/view/remember_notice_card.dart';
+import 'package:portfolio_assistant/features/porty_opening/providers/porty_opening_provider.dart';
+import 'package:portfolio_assistant/features/product_events/data/product_events.dart';
+import 'package:portfolio_assistant/config/translate/app_language.dart';
 
 /// `true` una vez que el avatar del header hizo su entrada en esta sesión de
 /// la app: volver al chat no la repite. Global (no autoDispose) a propósito.
@@ -126,10 +148,13 @@ class AssistantScreen extends StatefulHookConsumerWidget {
 }
 
 class _AssistantScreenState extends BaseStatefulWidget<AssistantScreen>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   final _textController = TextEditingController();
   final _scrollController = ScrollController();
   late final AssistantArgs _args;
+
+  /// Para mandar el episodio al cerrar (en `dispose` no se usa `ref`).
+  late final AssistantProvider _episodeNotifier;
   late final AnimationController _pulseController;
   late final Animation<double> _pulseAnimation;
 
@@ -260,6 +285,8 @@ class _AssistantScreenState extends BaseStatefulWidget<AssistantScreen>
     ]).animate(_pulseController);
     _textController.addListener(_handleTextChanged);
     super.initState();
+    _episodeNotifier = ref.read(assistantProvider(_args).notifier);
+    WidgetsBinding.instance.addObserver(this);
     _activity =
         ref.read(assistantProvider(_args).notifier).activity
           ..addListener(_handleActivity);
@@ -285,6 +312,7 @@ class _AssistantScreenState extends BaseStatefulWidget<AssistantScreen>
     runAfterPostFrameCallback(
       () => ref.read(assistantProvider(_args).notifier).bootstrap(),
     );
+    runAfterPostFrameCallback(_logChatOpened);
     if (widget.isSheet) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _openAtLatest());
     }
@@ -348,8 +376,37 @@ class _AssistantScreenState extends BaseStatefulWidget<AssistantScreen>
     });
   }
 
+  /// `chat_opened`: se abrió el chat y si había tarjeta de apertura. Nunca
+  /// frena nada.
+  Future<void> _logChatOpened() async {
+    var hadOpener = false;
+    try {
+      final opening = await ref
+          .read(portyOpeningProvider.future)
+          .timeout(const Duration(seconds: 5));
+      hadOpener = opening != null;
+    } catch (_) {}
+    if (!mounted) return;
+    ref.read(productEventsProvider).log(ProductEvent.chatOpened, {
+      'source': widget.isSheet ? 'sheet' : 'tab',
+      'had_opener': hadOpener,
+    });
+  }
+
+  // La app pasó a segundo plano con el chat abierto: se manda el episodio
+  // (si hay turnos nuevos y el aviso está reconocido).
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused) {
+      unawaited(_episodeNotifier.flushEpisode(EpisodeFlushReason.paused));
+    }
+  }
+
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    // El usuario salió del chat (cerró la hoja o se desmontó la pantalla).
+    unawaited(_episodeNotifier.flushEpisode(EpisodeFlushReason.closed));
     _activity.removeListener(_handleActivity);
     _mood.dispose();
     _finishFollowTimer?.cancel();
@@ -638,9 +695,48 @@ class _AssistantScreenState extends BaseStatefulWidget<AssistantScreen>
   /// dejan de mostrarse).
   bool _askedFromSheet = false;
 
-  Future<void> _submitMessage(AssistantProvider notifier, String text) async {
+  bool _awaitingService = false;
+
+  /// Espera a que `AssistantProvider` termine de preparar la conversación
+  /// (ver `bootstrap`). `false` si la pantalla se cerró o no llegó a estar.
+  Future<bool> _waitForService(AssistantProvider notifier) async {
+    final ready = Completer<void>();
+    final sub = ref.listenManual(
+      assistantProvider(_args).select((s) => s.isServiceReady),
+      (_, isReady) {
+        if (isReady && !ready.isCompleted) ready.complete();
+      },
+      fireImmediately: true,
+    );
+    try {
+      await ready.future.timeout(const Duration(seconds: 20));
+    } on TimeoutException {
+      // Sigue abajo: sin servicio no se manda.
+    } finally {
+      sub.close();
+    }
+    return mounted && notifier.service != null;
+  }
+
+  Future<void> _submitMessage(
+    AssistantProvider notifier,
+    String text, {
+    bool suggested = false,
+  }) async {
     final trimmed = text.trim();
     if (trimmed.isEmpty) return;
+    // Sugerencias, mic y envío se ven habilitados desde el primer cuadro;
+    // si el usuario se adelanta a que termine de prepararse la
+    // conversación, el envío espera a que esté lista.
+    if (notifier.service == null) {
+      if (_awaitingService) return;
+      _awaitingService = true;
+      try {
+        if (!await _waitForService(notifier)) return;
+      } finally {
+        _awaitingService = false;
+      }
+    }
     if (widget.isSheet) {
       notifier.useScreenForNextQuestion(widget.screen);
       if (!_askedFromSheet) setState(() => _askedFromSheet = true);
@@ -649,7 +745,143 @@ class _AssistantScreenState extends BaseStatefulWidget<AssistantScreen>
     unawaited(ref.read(chatDictationProvider).cancel());
     _textController.clear();
     setState(() => _waitGateOpen = false);
-    await notifier.submitMessage(trimmed);
+    await notifier.submitMessage(trimmed, suggested: suggested);
+  }
+
+  // ------------------------------------------------ hoja de acciones (F2)
+
+  /// Abre la hoja con las propuestas pendientes de [batch] y ejecuta lo que
+  /// el usuario deje marcado.
+  Future<void> _reviewBatch(
+    AssistantProvider notifier,
+    ActionBatch batch,
+  ) async {
+    final progress = ref.read(assistantProvider(_args)).actionProgress;
+    final lines = [
+      for (final item in batch.items)
+        if (item.line != BatchLine.outsideSheet &&
+            progress(item.proposal.id).status == ActionProposalStatus.pending)
+          BatchSheetLine.of(item),
+    ];
+    final drafts = await ActionBatchSheet.show(context, lines: lines);
+    if (drafts == null || drafts.isEmpty || !mounted) return;
+    await notifier.executeBatch(batch.id, drafts);
+    if (!mounted) return;
+    final after = ref.read(assistantProvider(_args));
+    final done = [
+      for (final d in drafts)
+        if (after.actionProgress(d.proposalId).status ==
+            ActionProposalStatus.done)
+          d,
+    ];
+    // El idioma necesita el contexto de la pantalla.
+    for (final d in done) {
+      final language = d.manageTarget.changes[AppSettingKeys.language];
+      if (language is String) {
+        await context.setLocale(
+          language == 'en'
+              ? const Locale('en', 'US')
+              : const Locale('es', 'ES'),
+        );
+      }
+    }
+    if (!mounted || !done.any((d) => d.kind == ActionKind.alert)) return;
+    await PushPermissionSheet.maybeShow(
+      context,
+      ref,
+      reason: PushPromptReason.priceAlert,
+    );
+  }
+
+  // ------------------------------------------- feedback por respuesta (F5a)
+
+  /// "Mandar esta respuesta para mejorar a Porty": la hoja de consentimiento
+  /// con la pregunta y la prosa de la respuesta, ya sin datos personales.
+  /// Solo si el usuario toca "Mandar" se sube.
+  Future<void> _sendSample(
+    AssistantProvider notifier,
+    PortfolioQaMessage message,
+    int index,
+  ) async {
+    final surfaceId = message.surfaceId;
+    final turnId = message.turnId;
+    final service = notifier.service;
+    if (surfaceId == null || turnId == null || service == null) return;
+    final messages = ref.read(assistantProvider(_args)).messages;
+    final asked =
+        index > 0 && messages[index - 1].role == PortfolioQaRole.user
+            ? messages[index - 1].content
+            : '';
+    final answer = PortyPiiScrubber.clean(
+      AnswerProse.of(service.controller.contextFor(surfaceId).definition.value),
+    );
+    if (answer.isEmpty) return;
+    final choice = ref.read(assistantProvider(_args)).feedback[turnId];
+    final sent = await offerSampleToTeam(
+      context,
+      ref,
+      question: PortyPiiScrubber.clean(asked),
+      answer: answer,
+      turnId: turnId,
+      language: AppLanguage.detect(answer),
+      reason: choice?.reason?.wire,
+      tools: [
+        for (final c in service.evidenceListenable(surfaceId).value.turnCalls)
+          {'name': c.name, 'status': c.status},
+      ],
+    );
+    if (sent) notifier.markSampleSent(turnId);
+  }
+
+  /// Lo que va debajo de una respuesta final y no es del catálogo: la barra
+  /// de varias acciones, el recibo y el "Útil" / "No era eso".
+  List<Widget> _answerExtras(
+    AssistantProvider notifier,
+    PortfolioQaMessage message,
+    int index,
+  ) {
+    final surfaceId = message.surfaceId;
+    if (surfaceId == null || !message.hasRevealed) return const [];
+    final state = ref.watch(assistantProvider(_args));
+    final batch = state.batchOf(surfaceId);
+    final turnId = message.turnId;
+    return [
+      for (final card in message.dataCards)
+        PortyDataCardView(
+          card: card,
+          onAsk: (q) => _submitMessage(notifier, q, suggested: true),
+          askEnabled: !state.isWaiting,
+          heldTickers: ref.read(goalHoldingsProvider).keys,
+          onImportStarted: notifier.logImportStarted,
+          onImportFinished:
+              (o) => notifier.importFinished(
+                saved: o?.saved ?? 0,
+                capped: o?.capped ?? false,
+                max: o?.max,
+              ),
+        ),
+      if (batch != null && batch.showsBar(state.actionProgress))
+        ActionBatchBar(
+          count: batch.openSheetItems(state.actionProgress).length,
+          onReview: () => _reviewBatch(notifier, batch),
+        ),
+      if (batch != null && batch.outcomes.isNotEmpty)
+        ActionReceipt(batch: batch, progressOf: state.actionProgress),
+      if (turnId != null &&
+          (ref.watch(portyAnswerFeedbackEnabledProvider).valueOrNull ?? false))
+        AnswerFeedbackBar(
+          choice: state.feedback[turnId],
+          onRate: (r) => notifier.rateAnswer(turnId, r),
+          onReason:
+              (reason) => notifier.rateAnswer(
+                turnId,
+                AnswerFeedbackRating.notIt,
+                reason: reason,
+              ),
+          onSendSample: () => _sendSample(notifier, message, index),
+          allowSample: !message.dataCards.any((c) => c is ImportOfferCard),
+        ),
+    ];
   }
 
   /// "Guardar en Metas" desde la card del plan: directo, sin el modelo.
@@ -767,7 +999,7 @@ class _AssistantScreenState extends BaseStatefulWidget<AssistantScreen>
 
     _autoTypingText = null;
     setState(() => _isAutoTyping = false);
-    await _submitMessage(notifier, suggestion);
+    await _submitMessage(notifier, suggestion, suggested: true);
   }
 
   Future<void> _pulseSendButton() async {
@@ -872,6 +1104,14 @@ class _AssistantScreenState extends BaseStatefulWidget<AssistantScreen>
       }
     });
 
+    // La apertura (F3) reemplaza a "retomar la última charla" cuando hay.
+    final openingAsync = ref.watch(portyOpeningProvider);
+    final opening = openingAsync.valueOrNull;
+    final resume =
+        opening == null && !openingAsync.isLoading
+            ? notifier.resumeTopic(ref.watch(portyTopicsProvider).topics)
+            : null;
+
     final sheetQuestions =
         widget.isSheet && widget.screen != null && !_askedFromSheet
             ? [
@@ -942,32 +1182,60 @@ class _AssistantScreenState extends BaseStatefulWidget<AssistantScreen>
                         AppDimens.sp8 + _composerInset,
                       ),
                       children: [
+                        // Aviso de primer uso de "Recordar mis charlas": hasta
+                        // que se reconoce, no se manda nada.
+                        const _RememberNoticeSlot(),
                         for (final (i, m) in state.messages.indexed)
+                          // Siempre la misma fila (avatar + texto), también
+                          // mientras se prepara la conversación: antes el
+                          // saludo salía sin avatar y saltaba al estar listo.
                           MessageAppearFade(
                             skipAnimation: m.hasRevealed,
-                            child:
-                                service != null
-                                    ? _buildMessageTile(
-                                      notifier,
-                                      service,
-                                      m,
-                                      index: i,
-                                      waitGateOpen: _waitGateOpen,
-                                      onUserTypingComplete: () {
-                                        _openWaitGate();
-                                        notifier.markUserMessageRevealed(i);
-                                      },
-                                    )
-                                    : PortfolioQaChatBubble(
-                                      message: m,
-                                      onTypingComplete: _openWaitGate,
-                                    ),
+                            child: _buildMessageTile(
+                              notifier,
+                              service,
+                              m,
+                              index: i,
+                              waitGateOpen: _waitGateOpen,
+                              onUserTypingComplete: () {
+                                _openWaitGate();
+                                notifier.markUserMessageRevealed(i);
+                              },
+                            ),
                           ),
                         // Como hoja con preguntas de la pantalla, esas van
                         // arriba del campo en lugar de las de siempre.
                         if (state.messages.length <= 1 &&
                             sheetQuestions.isEmpty) ...[
                           const SizedBox(height: AppDimens.sp8),
+                          if (opening != null) ...[
+                            PortyOpeningCard(
+                              opening: opening,
+                              askEnabled:
+                                  !(state.isWaiting || _isAutoTyping),
+                              onAsk: (q) => _startAutoType(notifier, q),
+                              beforeNavigate:
+                                  widget.isSheet
+                                      ? () => Navigator.of(context).maybePop()
+                                      : null,
+                            ),
+                            const SizedBox(height: AppDimens.sp12),
+                            // B6.2: solo en la apertura, nunca por push. Sin
+                            // pregunta (flag apagado, sin compras nuevas) no
+                            // ocupa lugar.
+                            if (ref
+                                .watch(goalContributionAskProvider)
+                                .valueOrNull
+                                case final ask?) ...[
+                              GoalContributionAskCard(
+                                key: ValueKey(
+                                  'goal_contrib_ask_${ask.candidate.positionId}',
+                                ),
+                                ask: ask,
+                              ),
+                              const SizedBox(height: AppDimens.sp12),
+                            ],
+                          ],
                           FadeSlideIn(
                             skipAnimation: state.introRevealed,
                             child: Padding(
@@ -992,10 +1260,7 @@ class _AssistantScreenState extends BaseStatefulWidget<AssistantScreen>
                               suggestions: [
                                 // La última charla primero, en lugar de la
                                 // última sugerencia fija (siguen siendo 4).
-                                if (notifier.resumeTopic(
-                                      ref.watch(portyTopicsProvider).topics,
-                                    )
-                                    case final topic?) ...[
+                                if (resume case final topic?) ...[
                                   (
                                     label: 'assistant_chip_resume'.tr(
                                       namedArgs: {'ticker': topic.ticker},
@@ -1021,9 +1286,7 @@ class _AssistantScreenState extends BaseStatefulWidget<AssistantScreen>
                                     ),
                               ],
                               onSelected:
-                                  state.isWaiting ||
-                                          service == null ||
-                                          _isAutoTyping
+                                  state.isWaiting || _isAutoTyping
                                       ? null
                                       : (text) =>
                                           _startAutoType(notifier, text),
@@ -1073,9 +1336,7 @@ class _AssistantScreenState extends BaseStatefulWidget<AssistantScreen>
                                 _SheetQuestions(
                                   questions: sheetQuestions,
                                   onSelected:
-                                      state.isWaiting ||
-                                              service == null ||
-                                              _isAutoTyping
+                                      state.isWaiting || _isAutoTyping
                                           ? null
                                           : (q) => _startAutoType(notifier, q),
                                 ),
@@ -1093,16 +1354,14 @@ class _AssistantScreenState extends BaseStatefulWidget<AssistantScreen>
                                           ? null
                                           : (text) =>
                                               _submitMessage(notifier, text),
-                                  enabled: !state.isWaiting && service != null,
+                                  enabled: !state.isWaiting,
                                 ),
                               ),
                               const SizedBox(width: AppDimens.sp8),
                               AssistantMicButton(
                                 listening: dictation.isListening,
                                 onTap:
-                                    state.isWaiting ||
-                                            service == null ||
-                                            _isAutoTyping
+                                    state.isWaiting || _isAutoTyping
                                         ? null
                                         : _toggleDictation,
                               ),
@@ -1111,9 +1370,7 @@ class _AssistantScreenState extends BaseStatefulWidget<AssistantScreen>
                                 scale: _pulseAnimation,
                                 child: AssistantSendButton(
                                   onTap:
-                                      state.isWaiting ||
-                                              service == null ||
-                                              _isAutoTyping
+                                      state.isWaiting || _isAutoTyping
                                           ? null
                                           : () => _submitMessage(
                                             notifier,
@@ -1140,7 +1397,7 @@ class _AssistantScreenState extends BaseStatefulWidget<AssistantScreen>
 
   Widget _buildMessageTile(
     AssistantProvider notifier,
-    AssistantOpenAiService service,
+    AssistantOpenAiService? service,
     PortfolioQaMessage message, {
     required int index,
     required bool waitGateOpen,
@@ -1203,7 +1460,7 @@ class _AssistantScreenState extends BaseStatefulWidget<AssistantScreen>
           );
         },
       );
-    } else if (message.isGenUiSurface) {
+    } else if (message.isGenUiSurface && service != null) {
       contentKey = const ValueKey('surface');
       final surface = QaPlanScope(
         tier: ref.watch(subscriptionProvider).tier,
@@ -1232,6 +1489,7 @@ class _AssistantScreenState extends BaseStatefulWidget<AssistantScreen>
               // por el modelo (ver `AssistantProvider.executeAction`).
               child: QaActionScope(
                 proposals: ref.watch(assistantProvider(_args)).actionProposals,
+                batched: ref.watch(assistantProvider(_args)).batchedProposalIds,
                 onConfirm: (draft) async {
                   await notifier.executeAction(draft);
                   // El idioma necesita el contexto de la pantalla.
@@ -1296,6 +1554,8 @@ class _AssistantScreenState extends BaseStatefulWidget<AssistantScreen>
                             : SettingsRouter.open(context),
                 onOpenMemory:
                     () => context.pushNamed(PortyMemoryRouter.routeName),
+                onOpenAgenda:
+                    () => context.pushNamed(PortyAgentRouter.routeName),
                 onOpenBroker:
                     (broker) => context.pushNamed(switch (broker) {
                       'binance' => BinanceRouter.routeName,
@@ -1340,10 +1600,12 @@ class _AssistantScreenState extends BaseStatefulWidget<AssistantScreen>
       // cuando la respuesta terminó su reveal, para no cortar la secuencia.
       final quotaLeft = message.quotaNudgeRemaining;
       final hasMarketTaste = AssistantMarketTasteNotice.hasContent(message);
+      final extras = _answerExtras(notifier, message, index);
       content =
           AssistantAdviceFooter.hasContent(message) ||
                   quotaLeft != null ||
-                  hasMarketTaste
+                  hasMarketTaste ||
+                  extras.isNotEmpty
               ? Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -1379,6 +1641,7 @@ class _AssistantScreenState extends BaseStatefulWidget<AssistantScreen>
                               onSeePlans: _openQuotaLowPaywall,
                             ),
                           ),
+                        ...extras,
                       ],
                     ),
                   ),
@@ -1440,7 +1703,7 @@ class _AssistantScreenState extends BaseStatefulWidget<AssistantScreen>
     // de la respuesta van a todo el ancho, por debajo del avatar.
     const indent = _MessageAvatar.size + _MessageAvatar.gap;
     final Widget body;
-    if (contentKey == const ValueKey('surface')) {
+    if (contentKey == const ValueKey('surface') && service != null) {
       final leading = _leadingComponentType(
         service.controller.contextFor(message.surfaceId!).definition.value,
       );
@@ -1505,14 +1768,16 @@ String? _leadingComponentType(SurfaceDefinition? definition) {
 /// respondió bien, apenas triste si trae una mala noticia sobre la cartera,
 /// en error si no hubo respuesta (aviso, fallback), en reposo el saludo.
 PortyAvatarState _restingState(
-  AssistantOpenAiService service,
+  AssistantOpenAiService? service,
   PortfolioQaMessage message,
 ) {
   if (message.isFallback || message.notice != null) {
     return PortyAvatarState.error;
   }
   final surfaceId = message.surfaceId;
-  if (surfaceId == null || message.isStreaming) return PortyAvatarState.idle;
+  if (surfaceId == null || service == null || message.isStreaming) {
+    return PortyAvatarState.idle;
+  }
   final definition = service.controller.contextFor(surfaceId).definition.value;
   return PortyAnswerTone.showsLoss(definition)
       ? PortyAvatarState.concerned
@@ -1727,6 +1992,26 @@ class _ReportableAnswer extends ConsumerWidget {
         },
         child: child,
       ),
+    );
+  }
+}
+
+
+/// La tarjeta de primer uso de "Recordar mis charlas" (S7): solo con el flag
+/// `porty_episodes` prendido y mientras el aviso no esté reconocido. Mientras
+/// tanto, el chat no manda nada del resumen (ver `EpisodeRecorder`).
+class _RememberNoticeSlot extends ConsumerWidget {
+  const _RememberNoticeSlot();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final enabled = ref.watch(portyEpisodesEnabledProvider).valueOrNull ?? false;
+    if (!enabled || !ref.watch(rememberNoticePendingProvider)) {
+      return const SizedBox.shrink();
+    }
+    return const Padding(
+      padding: EdgeInsets.only(bottom: AppDimens.sp12),
+      child: RememberNoticeCard(),
     );
   }
 }

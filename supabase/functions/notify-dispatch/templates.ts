@@ -432,6 +432,19 @@ export function render(kind: Kind, data: Data, opts: RenderOptions): Rendered {
       };
     }
 
+    // El texto ya viene redactado por el servidor (plantilla o modelo) y
+    // revisado por compliance en el runner y de nuevo en `decide()`: acá solo
+    // se pasa. Sin montos del usuario aunque `showAmounts` sea true (pantalla
+    // de bloqueo, H15): los datos privados nunca llegan en `title`/`body`.
+    case "porty_followup":
+    case "porty_heartbeat":
+      return {
+        title: str(data.title),
+        body: str(data.body),
+        route: "porty_message",
+        routeArgs: { message_id: str(data.message_id) },
+      };
+
     case "earnings_result": {
       const symbol = str(data.symbol);
       const actual = num(data.eps_actual);

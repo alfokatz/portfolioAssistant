@@ -14,6 +14,7 @@ import 'package:portfolio_assistant/presentation/base/theme/theme_extension.dart
 import 'package:portfolio_assistant/presentation/flows/settings/ui/widgets/settings_picker_sheet.dart';
 import 'package:portfolio_assistant/presentation/shared/loading/loader_timing.dart';
 import 'package:portfolio_assistant/presentation/shared/loading/porty_loader.dart';
+import 'package:portfolio_assistant/presentation/shared/loading/loader_phrases.dart';
 
 /// Ajustes → Noticias: qué temas seguís y qué medios preferís o silenciás.
 /// Cada sección aparece solo si su pieza del interruptor está prendida.
@@ -91,7 +92,8 @@ class _NewsPreferencesScreenState extends ConsumerState<NewsPreferencesScreen> {
       appBar: AppBar(title: Text('news_prefs_title'.tr())),
       body: LoadingSwitcher(
         loading: !state.loaded && !state.loadFailed,
-        placeholder: (_) => const PortyLoader(),
+        placeholder:
+            (_) => PortyLoader(messages: LoaderPhrases.newsPreferences.lines()),
         child: (context) {
           if (!state.loaded) {
             return Padding(

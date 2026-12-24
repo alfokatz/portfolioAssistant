@@ -21,6 +21,9 @@ import { companyFilings, resolveCik } from "./sec_data.ts";
 export const secNewsConfig = {
   /// Ventana de lo "reciente".
   windowHours: 72,
+  /// Ventana del respaldo de "Para vos" cuando la prensa no se pudo consultar
+  /// (ver `daily-brief`): mejor una presentación de hace días que nada.
+  fallbackWindowHours: 14 * 24,
   /// Presentaciones por ticker.
   maxPerTicker: 2,
 };
@@ -88,13 +91,17 @@ const priority: Record<FilingKind, number> = {
 };
 
 /// Puro: presentaciones de [filings] dentro de la ventana, como titulares.
-export function filingsToHeadlines(filings: Filing[], nowMs: number): Headline[] {
+export function filingsToHeadlines(
+  filings: Filing[],
+  nowMs: number,
+  windowHours = secNewsConfig.windowHours,
+): Headline[] {
   const out: Headline[] = [];
   for (const f of filings) {
     const kind = classifyFiling(f);
     if (!kind) continue;
     const at = Date.parse(filedAt(f));
-    if (!Number.isFinite(at) || nowMs - at > secNewsConfig.windowHours * 3600_000) continue;
+    if (!Number.isFinite(at) || nowMs - at > windowHours * 3600_000) continue;
     out.push({
       title: filingTitle(kind, f.form, "es"),
       url: f.url,
@@ -122,13 +129,17 @@ type SecDeps = Pick<Deps, "db" | "fetch" | "env" | "now" | "background">;
 /// Presentaciones recientes de [symbol] (ya el subyacente de EE. UU.). `skipped`
 /// = no aplica (no es un emisor de la SEC); `failed` = la SEC no respondió.
 /// Nunca lanza.
-export async function secHeadlines(deps: SecDeps, symbol: string): Promise<SecNewsResult> {
+export async function secHeadlines(
+  deps: SecDeps,
+  symbol: string,
+  windowHours = secNewsConfig.windowHours,
+): Promise<SecNewsResult> {
   if (!isUsPlainSymbol(symbol)) return { status: "skipped", items: [] };
   try {
     const row = await resolveCik(deps, normalizeTicker(symbol));
     if (!row) return { status: "skipped", items: [] };
     const { value } = await companyFilings(deps, row.cik);
-    return { status: "ok", items: filingsToHeadlines(value.filings, deps.now()) };
+    return { status: "ok", items: filingsToHeadlines(value.filings, deps.now(), windowHours) };
   } catch (e) {
     console.error("[sec-news]", symbol, String(e));
     return { status: "failed", items: [] };

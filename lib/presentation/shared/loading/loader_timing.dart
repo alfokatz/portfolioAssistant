@@ -17,7 +17,7 @@ abstract final class LoaderTiming {
   static const swapCurve = Curves.easeOutCubic;
 
   /// Si la espera de un `PortyLoader` pasa de esto, aparece su línea.
-  static const messageDelay = Duration(seconds: 2);
+  static const messageDelay = Duration(seconds: 1);
 }
 
 /// Decide si un loader tiene que estar en pantalla para [loading]: aparece

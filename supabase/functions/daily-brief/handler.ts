@@ -35,7 +35,8 @@ import {
 } from "../_shared/news_digest.ts";
 import { looksLikeInstructions } from "../_shared/news_attribution.ts";
 import { safeImageUrl } from "../_shared/news_fallback.ts";
-import { localizedFilingTitle, secNewsConfig } from "../_shared/sec_news.ts";
+import { localizedFilingTitle, secHeadlines, secNewsConfig } from "../_shared/sec_news.ts";
+import { normalizeTicker } from "../_shared/sec.ts";
 import { resolveUnderlyings } from "../_shared/ticker_map.ts";
 import { loadTickerSearchCosts, tickerSearchConfig, tickerSearchLayer } from "../_shared/ticker_search.ts";
 import { isRecommendation } from "../_shared/recommendation.ts";
@@ -43,7 +44,7 @@ import { fetchQuotes } from "../market-watch/quotes.ts";
 import { earningsFor } from "./earnings.ts";
 import type {
   BundleResponse, Entitlement, Instrument, Lang, MarketBlock, NewsItem, PulseLine, Scope, SourceRef,
-  TopicDigest, TopicNewsItem, Video,
+  HoldingVideo, TopicDigest, TopicNewsItem, Video,
 } from "./contract.ts";
 import { scopes } from "./contract.ts";
 
@@ -58,6 +59,10 @@ export const config = {
   instrumentsTtlSeconds: 10 * 60,
   maxVideosPerBlock: 3,
   videoWindowHours: 48,
+  /// Videos por activo de la cartera: 1 por ticker, 6 en total, de los primeros
+  /// [holdingVideoMaxTickers] símbolos de la cartera.
+  maxHoldingVideos: 6,
+  holdingVideoMaxTickers: 30,
 };
 
 type Db = Deps["db"];
@@ -69,11 +74,17 @@ type TopicRow = {
 
 const isoDay = /^\d{4}-\d{2}-\d{2}$/;
 
-function validDay(day: string | null, nowMs: number): day is string {
+/// Ayer, hoy o mañana en UTC, por fecha de calendario (igual que
+/// `_daily_brief_valid_day`). Antes se medía "24 h desde las 00:00 UTC del
+/// día pedido": en Argentina, de 21 a 24 h el día local ya era "ayer" en UTC
+/// y quedaba afuera (400 `invalid_day`), así que Noticias no cargaba.
+export function validDay(day: string | null, nowMs: number): day is string {
   if (!day || !isoDay.test(day)) return false;
   const t = Date.parse(`${day}T00:00:00Z`);
   if (!Number.isFinite(t) || new Date(t).toISOString().slice(0, 10) !== day) return false;
-  return Math.abs(t - nowMs) <= 24 * 3600 * 1000;
+  const oneDay = 24 * 3600 * 1000;
+  const today = Math.floor(nowMs / oneDay) * oneDay;
+  return t >= today - oneDay && t <= today + oneDay;
 }
 
 const pieceOf: Record<Scope, "feed" | "market" | "topics" | null> = {
@@ -135,12 +146,13 @@ const hoursAgo = (iso: string, nowMs: number) => (nowMs - Date.parse(iso)) / 360
 /// después los más nuevos.
 export function pickNews(
   list: Headline[], nowMs: number, prefer: Set<string>, mute: Set<string>, max: number,
+  filingWindowHours = secNewsConfig.windowHours,
 ): (Headline & { preferred: boolean })[] {
   return list
     .filter((h) =>
       !mute.has(h.domain) && !isRecommendation(h.title) && !looksLikeInstructions(h.title) &&
       // Las presentaciones de la SEC valen 72 h (un 8-K del viernes se ve el lunes).
-      hoursAgo(h.published_at, nowMs) <= (h.source_kind === "filing" ? secNewsConfig.windowHours : config.newsWindowHours) && Date.parse(h.published_at) <= nowMs + 5 * 60_000
+      hoursAgo(h.published_at, nowMs) <= (h.source_kind === "filing" ? filingWindowHours : config.newsWindowHours) && Date.parse(h.published_at) <= nowMs + 5 * 60_000
     )
     .map((h) => ({ ...h, preferred: prefer.has(h.domain) }))
     .sort((a, b) => Number(b.preferred) - Number(a.preferred) || b.published_at.localeCompare(a.published_at))
@@ -210,9 +222,12 @@ async function build(
       }
     }
     let n = 0;
-    const add = (symbols: string[], kind: "held" | "watch") => {
+    const add = (
+      symbols: string[], kind: "held" | "watch",
+      source: Record<string, Headline[]> = byTicker, filingWindowHours = secNewsConfig.windowHours,
+    ) => {
       for (const sym of symbols) {
-        for (const h of pickNews(byTicker[sym] ?? [], nowMs, prefer, mute, isBrief ? config.briefPerTicker : config.feedPerTicker)) {
+        for (const h of pickNews(source[sym] ?? [], nowMs, prefer, mute, isBrief ? config.briefPerTicker : config.feedPerTicker, filingWindowHours)) {
           out.mine.push({
             id: `h${++n}`, ticker: sym, kind, title: localizedFilingTitle(h, lang), source: h.source, domain: h.domain,
             url: h.url, published_at: h.published_at, lang: h.filing ? lang : h.language, preferred: h.preferred,
@@ -223,9 +238,23 @@ async function build(
     };
     add(held, "held");
     add(watch, "watch");
+    const asked = [...held, ...watch];
+    // Respaldo: sin notas, sin búsqueda en curso y con la prensa sin consultar
+    // (GDELT caído o con 429), presentaciones de la SEC de las últimas 2 semanas.
+    // Gratis y oficiales (solo emisores de EE. UU.): mejor un hecho de hace días
+    // que "no pude consultar". `companyFilings` ya está cacheado 1 h por empresa.
+    // Solo en el feed: en el brief del día una presentación vieja se leería como novedad.
+    if (!isBrief && out.mine.length === 0 && searching.length === 0 && asked.some((s) => status[s.toUpperCase()] === "failed")) {
+      const sec: Record<string, Headline[]> = {};
+      await Promise.all(asked.map(async (sym) => {
+        const r = await secHeadlines(deps, underlying[sym.toUpperCase()] ?? sym, secNewsConfig.fallbackWindowHours);
+        sec[sym] = r.items;
+      }));
+      add(held, "held", sec, secNewsConfig.fallbackWindowHours);
+      add(watch, "watch", sec, secNewsConfig.fallbackWindowHours);
+    }
     // Con notas = ok; sin notas y alguna consulta fallida (sin dato cacheado) =
     // unavailable ("no se pudo consultar"); si todas respondieron = empty.
-    const asked = [...held, ...watch];
     out.mine_status = out.mine.length > 0
       ? "ok"
       : searching.length > 0
@@ -339,6 +368,12 @@ async function build(
 
   if (ent.pieces.videos && (scope === "feed" || scope === "market" || scope === "topic")) {
     out.videos = await videosFor(deps.db, nowMs, scope === "market" ? [] : scope === "topic" ? [topicId!] : ent.topics, scope === "market", prefer, lang);
+  }
+  // Videos de lo que el usuario tiene: en TODOS los planes (las políticas de
+  // YouTube no dejan condicionar el acceso a un plan), por eso no mira `tier`
+  // ni `variant`. Solo el feed; con la pieza apagada, vacío.
+  if (scope === "feed") {
+    out.holding_videos = ent.pieces.videos ? await holdingVideosFor(deps, nowMs, heldSymbols) : [];
   }
   return out;
 }
@@ -486,4 +521,64 @@ async function videosFor(
       lang: v.lang === "en" ? "en" : "es",
       embeddable: v.embeddable === true,
     }));
+}
+
+/// Videos de canales de la allowlist (48 h) cuyo título nombra a una empresa de
+/// la cartera: a lo sumo 1 por ticker y [config.maxHoldingVideos] en total, los
+/// más nuevos primero. Sin mirar el plan. [heldSymbols] son los símbolos TAL
+/// COMO los tiene el usuario (`AAPL.BA`): el video se etiqueta con el emisor de
+/// EE. UU. (`news_videos.tickers`), así que se resuelve el subyacente de cada
+/// uno; el `ticker` devuelto es el del usuario. Un video no se repite para dos
+/// tickers (gana el primero de la cartera). Nunca lanza: ante un error, [].
+export async function holdingVideosFor(
+  deps: Pick<Deps, "db" | "fetch" | "env" | "now">, nowMs: number, heldSymbols: string[],
+): Promise<HoldingVideo[]> {
+  try {
+    const held = [...new Set(heldSymbols.map((s) => s.trim()).filter((s) => s !== ""))].slice(0, config.holdingVideoMaxTickers);
+    if (held.length === 0) return [];
+    const resolved = await resolveUnderlyings(deps, held);
+    const issuerOf = (s: string) => normalizeTicker(resolved.get(s.toUpperCase())?.underlying ?? s);
+    const issuers = [...new Set(held.map(issuerOf))];
+    const since = new Date(nowMs - config.videoWindowHours * 3600_000).toISOString();
+    const { data, error } = await deps.db.from("news_videos")
+      .select("video_id, channel_id, title, published_at, lang, topic_ids, tickers, embeddable, channel:video_channel_allowlist(name, outlet_domain, enabled, require_topic)")
+      .gte("published_at", since).eq("embeddable", true).overlaps("tickers", issuers)
+      .order("published_at", { ascending: false }).limit(60);
+    if (error || !data) return [];
+    type Row = {
+      video_id: string; channel_id: string; title: string; published_at: string; lang: string; topic_ids: string[];
+      tickers: string[]; embeddable: boolean;
+      channel: { name: string; outlet_domain: string | null; enabled: boolean; require_topic: boolean } | null;
+    };
+    // Mismos filtros que `videosFor`; más nuevos primero.
+    const rows = (data as unknown as Row[])
+      .filter((v) =>
+        v.embeddable === true && v.channel?.enabled && !isRecommendation(v.title) &&
+        !(v.channel.require_topic && (v.topic_ids ?? []).length === 0) && Array.isArray(v.tickers)
+      )
+      .sort((a, b) => b.published_at.localeCompare(a.published_at));
+    const used = new Set<string>();
+    const picked: HoldingVideo[] = [];
+    for (const symbol of held) {
+      const issuer = issuerOf(symbol);
+      const v = rows.find((r) => !used.has(r.video_id) && r.tickers.includes(issuer));
+      if (!v) continue;
+      used.add(v.video_id);
+      picked.push({
+        video_id: v.video_id, title: v.title, channel: v.channel!.name, published_at: v.published_at,
+        topic_id: null,
+        url: `https://www.youtube.com/watch?v=${v.video_id}`,
+        thumbnail: `https://i.ytimg.com/vi/${v.video_id}/mqdefault.jpg`,
+        embed_url: embedUrl(v.video_id),
+        channel_id: v.channel_id,
+        lang: v.lang === "en" ? "en" : "es",
+        embeddable: true,
+        ticker: symbol,
+      });
+    }
+    return picked.sort((a, b) => b.published_at.localeCompare(a.published_at)).slice(0, config.maxHoldingVideos);
+  } catch (e) {
+    console.error("[daily-brief] holding videos", e instanceof Error ? e.message : "error");
+    return [];
+  }
 }

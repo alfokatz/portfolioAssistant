@@ -65,6 +65,17 @@ class PortyInsight {
   /// Los números del texto (porcentajes en puntos, montos en dólares).
   final Map<String, double> numbers;
 
+  /// Un rasgo de la cartera que sigue igual día tras día (concentración,
+  /// desvío del plan, pérdida grande): va en Insights, no en lo de hoy de la
+  /// Home, donde se repetía todos los días. Lo demás (metas, alertas, temas
+  /// de charla) pide hacer algo ahora y queda en la Home.
+  bool get standing => switch (kind) {
+    PortyInsightKind.concentration ||
+    PortyInsightKind.allocationDrift ||
+    PortyInsightKind.deepLoss => true,
+    _ => false,
+  };
+
   /// Identifica el insight para ocultarlo ("ya lo vi").
   String get id => '${kind.name}:$subject';
 

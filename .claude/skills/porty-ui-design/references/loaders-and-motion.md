@@ -9,7 +9,7 @@
 | Acción de un botón | `LoadingButtonContent` / `ButtonSpinner` (el único spinner de la app) |
 | Dentro del chat | `QaSkeleton`, `QaChartSkeleton` |
 
-Regla de tiempos (`LoaderTiming`): aparece a los **300 ms** (esperas más cortas no muestran nada), una vez visible queda **400 ms** mínimo, cruce de **200 ms** `easeOutCubic`, la frase de `PortyLoader` aparece a los 2 s.
+Regla de tiempos (`LoaderTiming`): aparece a los **300 ms** (esperas más cortas no muestran nada), una vez visible queda **400 ms** mínimo, cruce de **200 ms** `easeOutCubic`, la frase de `PortyLoader` aparece a los 1 s y rota cada 2,8 s. Cada pantalla pasa sus frases desde `LoaderPhrases` (`loader_phrases.dart`): qué está haciendo Porty en esa espera, nunca un "Un momento…" genérico.
 
 ```dart
 LoadingSwitcher(

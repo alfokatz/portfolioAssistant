@@ -114,6 +114,9 @@ Deno.test("sec_news: tipo de hecho legible, ventana de 72 h, resultados primero,
   // Sin `accepted` (caché vieja): la fecha a mediodía UTC, nunca en el futuro.
   const old = filingsToHeadlines([filing("8-K", ["2.02"], 1, { accepted: undefined, filed: new Date(now + 86400_000).toISOString().slice(0, 10) })], now);
   assert(Date.parse(old[0].published_at) <= now);
+  // Ventana del respaldo de "Para vos" (14 días): entra el 8-K de hace 100 h.
+  const wide = filingsToHeadlines([filing("8-K", ["1.01"], 100), filing("10-Q", [], 400)], now, 14 * 24);
+  assertEquals(wide.map((h) => h.filing?.kind), ["agreement"]);
 });
 
 Deno.test("secHeadlines: EDGAR por CIK con el User-Agent del secreto; no emisores y símbolos locales no pegan a la SEC", async () => {
@@ -355,10 +358,12 @@ Deno.test("contador mensual: las búsquedas acumulan costo real y el tope las co
   await cleanTicker(sym);
 });
 
-Deno.test("tickerSearchLayer: solo sin noticias frescas, con tope por pedido, y CEDEAR comparte el subyacente", async () => {
+Deno.test("tickerSearchLayer: solo sin noticias frescas, con tope por pedido, CEDEAR comparte el subyacente y con fuentes caídas busca sin exigir movimiento", async () => {
   const [a, b, c] = [rand(), rand(), rand()];
   for (const s of [a, b, c]) await cleanTicker(s);
-  for (const s of [a, b, c]) await writeCache(deps(noNet().fetch), moveKey(s, today()), { pct: 4 });
+  // `c` no tiene variación cacheada (y sin red no se puede pedir): si buscara
+  // por la regla del movimiento quedaría en `no_move`.
+  for (const s of [a, b]) await writeCache(deps(noNet().fetch), moveKey(s, today()), { pct: 4 });
   const fresh = { title: "x", url: "https://www.reuters.com/a-b-c", source: "Reuters", domain: "reuters.com", published_at: hoursAgo(5), language: "en" as const };
   const f = fakeFetch((_u, _i, n) => openAiReply("x", "Name"));
   const d = deps(f.fetch, envKey);
@@ -370,10 +375,10 @@ Deno.test("tickerSearchLayer: solo sin noticias frescas, con tope por pedido, y 
     day: today(), allow, costs: { ...costs, maxPerRequest: 3 },
   });
   await d.settle();
-  assertEquals(r.searching.sort(), [a, `${a}.BA`].sort(), "el CEDEAR y su subyacente comparten la búsqueda");
+  assertEquals(r.searching.sort(), [a, `${a}.BA`, c].sort(), "el CEDEAR y su subyacente comparten la búsqueda");
   assertEquals(r.outcomes[b], undefined, "con noticias frescas no se evalúa");
-  assertEquals(r.outcomes[c], undefined, "fuentes caídas (failed): no se sabe si hay noticias, no se gasta");
-  assertEquals(f.calls.length, 1);
+  assertEquals(r.outcomes[c], "searching", "fuentes caídas (failed): es la única fuente, busca aunque no se haya movido");
+  assertEquals(f.calls.length, 2);
   // Tope por pedido: 0 = no dispara.
   const sym2 = rand();
   await cleanTicker(sym2);
@@ -436,6 +441,46 @@ Deno.test("daily-brief: Premium recibe `searching`, la app vuelve a pedir y ve l
   });
   await cleanTicker(sym);
   // Los digests de temas fallaron (500): sacar sus marcas para no afectar a otros tests.
+  await db.from("data_source_cache").delete().or("cache_key.like.digest:%,cache_key.like.digestfail:%");
+  await db.from("data_source_cache").delete().eq("cache_key", gdeltBreakerKey);
+});
+
+Deno.test("daily-brief: con GDELT caído y sin búsqueda posible, \"Para vos\" muestra presentaciones de la SEC de hasta 2 semanas", async () => {
+  const sym = rand();
+  await cleanTicker(sym);
+  const cik = `00097${String(Math.floor(Math.random() * 90000) + 10000)}`;
+  await db.from("sec_ticker_cik").upsert({ ticker: sym, cik, title: `${sym} CORP`, refreshed_at: new Date().toISOString() });
+  await db.from("upstream_rate_gate").upsert({ source: "gdelt", next_allowed_at: new Date(Date.now() - 1000).toISOString() });
+  await db.from("data_source_cache").delete().eq("cache_key", gdeltBreakerKey);
+  // Un 8-K de hace 5 días: fuera de las 72 h de la capa 3, dentro del respaldo.
+  const at = new Date(Date.now() - 120 * 3600_000);
+  const submissions = { name: sym, filings: { recent: {
+    form: ["8-K"], filingDate: [at.toISOString().slice(0, 10)], acceptanceDateTime: [at.toISOString()],
+    accessionNumber: ["0003-26-000001"], primaryDocument: ["a.htm"], items: ["1.01"], reportDate: [""],
+  } } };
+  const premium = await createUser("premium");
+  await addPosition(premium.id, sym);
+  const f = fakeFetch((url) =>
+    url.includes("gdeltproject")
+      ? new Response("Please limit requests to one every 5 seconds", { status: 429 })
+      : url.includes(`CIK${cik}`)
+      ? Response.json(submissions)
+      : new Response("x", { status: 500 })
+  );
+  const get = new Request(`http://local/functions/v1/daily-brief?scope=feed&lang=es&day=${today()}`, {
+    headers: { Authorization: `Bearer ${premium.jwt}` },
+  });
+  await withBrief([premium.id], async () => {
+    // Sin clave de OpenAI: la capa 4 no puede correr (`no_key`).
+    const d = deps(f.fetch, { SEC_USER_AGENT: "Porty test@example.com" });
+    const body = await (await handle(get, d)).json();
+    await d.settle();
+    assertEquals(body.mine_status, "ok");
+    assertEquals(body.searching, undefined);
+    assertEquals(body.mine.map((m: { ticker: string; domain: string; source_kind?: string }) => [m.ticker, m.domain, m.source_kind]), [[sym, "sec.gov", "filing"]]);
+    assertEquals(body.mine[0].title, "Firmó un acuerdo relevante (8-K)");
+  });
+  await cleanTicker(sym);
   await db.from("data_source_cache").delete().or("cache_key.like.digest:%,cache_key.like.digestfail:%");
   await db.from("data_source_cache").delete().eq("cache_key", gdeltBreakerKey);
 });

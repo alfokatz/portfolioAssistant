@@ -1,3 +1,4 @@
+import 'package:portfolio_assistant/features/assistant/models/porty_data_card.dart';
 import 'package:portfolio_assistant/features/assistant/utils/answer_sources.dart';
 
 /// Mensaje de la conversación Portfolio Q&A (UI).
@@ -27,6 +28,9 @@ class PortfolioQaMessage {
     this.quotaNudgeRemaining,
     this.marketTasteRemaining,
     this.marketTeaser = false,
+    this.turnId,
+    this.dataCards = const [],
+    this.localNote,
   });
 
   final PortfolioQaRole role;
@@ -73,6 +77,21 @@ class PortfolioQaMessage {
   /// app, nunca el modelo.
   final bool marketTeaser;
 
+  /// Tarjetas de la app debajo de la respuesta (rayos X, dividendos,
+  /// simulación, importar): salen de los resultados de las tools del turno
+  /// (`AssistantTurnPolicy.dataCardsFor`). Solo en memoria.
+  final List<PortyDataCard> dataCards;
+
+  /// Línea local de la app (no del modelo ni de la charla): hoy, "Importación
+  /// terminada: N posiciones" (O4). No va al `ConversationLog`, ni al
+  /// episodio, ni a una muestra: es solo un marcador en pantalla.
+  final String? localNote;
+
+  /// El id del turno que generó esta respuesta (`ai_turn_usage.turn_id`):
+  /// lo que une el "Útil" / "No era eso" con el costo y el modelo. Lo fija
+  /// la app al cerrar un turno respondido.
+  final String? turnId;
+
   /// `true` cuando [content] es un mensaje de fallback en texto plano
   /// mostrado porque la generación de esta surface falló, pero [surfaceId]
   /// se conserva a propósito (no se limpia): si un reintento tardío
@@ -114,6 +133,9 @@ class PortfolioQaMessage {
     int? quotaNudgeRemaining,
     int? marketTasteRemaining,
     bool? marketTeaser,
+    String? turnId,
+    List<PortyDataCard>? dataCards,
+    String? localNote,
   }) {
     return PortfolioQaMessage(
       role: role ?? this.role,
@@ -131,6 +153,9 @@ class PortfolioQaMessage {
       quotaNudgeRemaining: quotaNudgeRemaining ?? this.quotaNudgeRemaining,
       marketTasteRemaining: marketTasteRemaining ?? this.marketTasteRemaining,
       marketTeaser: marketTeaser ?? this.marketTeaser,
+      turnId: turnId ?? this.turnId,
+      dataCards: dataCards ?? this.dataCards,
+      localNote: localNote ?? this.localNote,
     );
   }
 }

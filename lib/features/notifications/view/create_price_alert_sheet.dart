@@ -5,6 +5,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:portfolio_assistant/domain/entities/subscription_tier.dart';
 import 'package:portfolio_assistant/domain/subscription/plan_matrix.dart';
 import 'package:portfolio_assistant/features/assistant/services/porty_haptics_service.dart';
+import 'package:portfolio_assistant/features/assistant/view/widgets/porty_avatar.dart';
 import 'package:portfolio_assistant/features/notifications/domain/price_alert.dart';
 import 'package:portfolio_assistant/features/notifications/domain/price_alert_form.dart';
 import 'package:portfolio_assistant/features/notifications/providers/price_alerts_provider.dart';
@@ -18,6 +19,8 @@ import 'package:portfolio_assistant/presentation/base/theme/app_dimens.dart';
 import 'package:portfolio_assistant/presentation/base/theme/theme_extension.dart';
 import 'package:portfolio_assistant/presentation/flows/position/ui/widgets/position_primary_button.dart';
 import 'package:portfolio_assistant/presentation/shared/formatting/app_number_format.dart';
+import 'package:portfolio_assistant/presentation/shared/widgets/porty_says.dart';
+import 'package:portfolio_assistant/presentation/shared/widgets/segmented_choice.dart';
 
 /// "Avisame si VOO sube a / baja a / se mueve X%". Se abre desde el detalle
 /// de una posición y desde la lista de alertas.
@@ -122,7 +125,6 @@ class _CreatePriceAlertSheetState extends ConsumerState<CreatePriceAlertSheet> {
 
   void _setMode(PriceAlertMode mode) {
     if (mode == _mode) return;
-    PortyHapticsService.maybeOf(context)?.selectionTap();
     setState(() => _mode = mode);
     _applySuggestion(5);
   }
@@ -160,8 +162,7 @@ class _CreatePriceAlertSheetState extends ConsumerState<CreatePriceAlertSheet> {
           () =>
               _error = 'price_alert_error_limit'.tr(
                 namedArgs: {
-                  'count':
-                      '${e.limit ?? PlanMatrix.of(tier).priceAlertLimit}',
+                  'count': '${e.limit ?? PlanMatrix.of(tier).priceAlertLimit}',
                 },
               ),
         );
@@ -185,6 +186,33 @@ class _CreatePriceAlertSheetState extends ConsumerState<CreatePriceAlertSheet> {
                 .tr();
       });
     }
+  }
+
+  /// Lo que Porty va a vigilar, dicho por él con lo que hay en el campo:
+  /// "Te aviso si MA sube a $672,00". Sin un número válido, pide uno.
+  String _portyLine() {
+    final value = parseUserNumber(_controller.text);
+    final symbol = widget.symbol;
+    if (value == null || value <= 0) {
+      return 'price_alert_porty_ask'.tr(namedArgs: {'ticker': symbol});
+    }
+    return switch (_mode) {
+      PriceAlertMode.above => 'price_alert_porty_above'.tr(
+        namedArgs: {'ticker': symbol, 'price': AppNumberFormat.money(value)},
+      ),
+      PriceAlertMode.below => 'price_alert_porty_below'.tr(
+        namedArgs: {'ticker': symbol, 'price': AppNumberFormat.money(value)},
+      ),
+      PriceAlertMode.percent => (_percentUp
+              ? 'price_alert_porty_pct_up'
+              : 'price_alert_porty_pct_down')
+          .tr(
+            namedArgs: {
+              'ticker': symbol,
+              'pct': AppNumberFormat.percent(value, decimals: 0, signed: false),
+            },
+          ),
+    };
   }
 
   @override
@@ -211,83 +239,70 @@ class _CreatePriceAlertSheetState extends ConsumerState<CreatePriceAlertSheet> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Semantics(
-                header: true,
-                child: Text(
-                  'price_alert_create_title'.tr(
-                    namedArgs: {'ticker': widget.symbol},
+              // Porty dice lo que va a vigilar mientras lo armás: la frase
+              // sigue al campo y al modo, y abajo, el precio de ahora.
+              PortySays(
+                key: const Key('price_alert_porty'),
+                messageKey: _mode,
+                mood:
+                    _loadingPrice
+                        ? PortyAvatarState.thinking
+                        : PortyAvatarState.idle,
+                message: Semantics(header: true, child: Text(_portyLine())),
+                footnote: Text(
+                  _loadingPrice
+                      ? 'price_alert_loading_price'.tr()
+                      : price == null
+                      ? 'price_alert_no_price'.tr()
+                      : 'price_alert_current_price'.tr(
+                        namedArgs: {
+                          'ticker': widget.symbol,
+                          'price': AppNumberFormat.money(price),
+                        },
+                      ),
+                  style: const TextStyle(
+                    fontFeatures: [FontFeature.tabularFigures()],
                   ),
-                  style: text.titleLarge?.copyWith(
-                    color: colors.textPrimary,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: -0.3,
-                  ),
-                ),
-              ),
-              const SizedBox(height: AppDimens.sp4),
-              Text(
-                _loadingPrice
-                    ? 'price_alert_loading_price'.tr()
-                    : price == null
-                    ? 'price_alert_no_price'.tr()
-                    : 'price_alert_current_price'.tr(
-                      namedArgs: {'price': AppNumberFormat.money(price)},
-                    ),
-                style: text.bodyMedium?.copyWith(
-                  color: colors.textSecondary,
-                  fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
               const SizedBox(height: AppDimens.sp20),
-              SizedBox(
-                width: double.infinity,
-                child: SegmentedButton<PriceAlertMode>(
-                  segments: [
-                    ButtonSegment(
-                      value: PriceAlertMode.above,
-                      label: Text('price_alert_mode_above'.tr()),
-                    ),
-                    ButtonSegment(
-                      value: PriceAlertMode.below,
-                      label: Text('price_alert_mode_below'.tr()),
-                    ),
-                    ButtonSegment(
-                      value: PriceAlertMode.percent,
-                      label: Text('price_alert_mode_percent'.tr()),
-                    ),
-                  ],
-                  selected: {_mode},
-                  showSelectedIcon: false,
-                  onSelectionChanged: (s) => _setMode(s.first),
-                ),
-              ),
-              const SizedBox(height: AppDimens.sp16),
-              if (_mode == PriceAlertMode.percent) ...[
-                SizedBox(
-                  width: double.infinity,
-                  child: SegmentedButton<bool>(
-                    segments: [
-                      ButtonSegment(
-                        value: false,
-                        label: Text('price_alert_percent_down'.tr()),
-                      ),
-                      ButtonSegment(
-                        value: true,
-                        label: Text('price_alert_percent_up'.tr()),
-                      ),
-                    ],
-                    selected: {_percentUp},
-                    showSelectedIcon: false,
-                    onSelectionChanged:
-                        (s) => setState(() {
-                          _percentUp = s.first;
-                          _error = null;
-                        }),
+              SegmentedChoice<PriceAlertMode>(
+                options: [
+                  (
+                    value: PriceAlertMode.above,
+                    label: 'price_alert_mode_above'.tr(),
                   ),
+                  (
+                    value: PriceAlertMode.below,
+                    label: 'price_alert_mode_below'.tr(),
+                  ),
+                  (
+                    value: PriceAlertMode.percent,
+                    label: 'price_alert_mode_percent'.tr(),
+                  ),
+                ],
+                selected: _mode,
+                onChanged: _setMode,
+              ),
+              const SizedBox(height: AppDimens.sp12),
+              if (_mode == PriceAlertMode.percent) ...[
+                SegmentedChoice<bool>(
+                  options: [
+                    (value: false, label: 'price_alert_percent_down'.tr()),
+                    (value: true, label: 'price_alert_percent_up'.tr()),
+                  ],
+                  selected: _percentUp,
+                  onChanged:
+                      (v) => setState(() {
+                        _percentUp = v;
+                        _error = null;
+                      }),
                 ),
                 const SizedBox(height: AppDimens.sp12),
               ],
+              const SizedBox(height: AppDimens.sp4),
               TextField(
+                key: const Key('price_alert_input'),
                 controller: _controller,
                 autofocus: false,
                 keyboardType: const TextInputType.numberWithOptions(
@@ -296,9 +311,8 @@ class _CreatePriceAlertSheetState extends ConsumerState<CreatePriceAlertSheet> {
                 inputFormatters: [
                   FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
                 ],
-                onChanged: (_) {
-                  if (_error != null) setState(() => _error = null);
-                },
+                // La frase de Porty sigue a lo que escribís.
+                onChanged: (_) => setState(() => _error = null),
                 style: text.titleMedium?.copyWith(
                   fontFeatures: const [FontFeature.tabularFigures()],
                 ),
@@ -318,35 +332,78 @@ class _CreatePriceAlertSheetState extends ConsumerState<CreatePriceAlertSheet> {
                 const SizedBox(height: AppDimens.sp12),
                 Wrap(
                   spacing: AppDimens.sp8,
+                  runSpacing: AppDimens.sp8,
                   children: [
                     for (final pct in suggestions)
-                      ActionChip(
-                        label: Text(
-                          _mode == PriceAlertMode.percent
-                              ? '${pct.toStringAsFixed(0)}%'
-                              : '${_mode == PriceAlertMode.above ? '+' : '-'}'
-                                  '${pct.toStringAsFixed(0)}%',
-                        ),
-                        onPressed: () => _applySuggestion(pct),
+                      _SuggestionPill(
+                        label:
+                            _mode == PriceAlertMode.percent
+                                ? AppNumberFormat.percent(
+                                  pct,
+                                  decimals: 0,
+                                  signed: false,
+                                )
+                                : AppNumberFormat.percent(
+                                  _mode == PriceAlertMode.above ? pct : -pct,
+                                  decimals: 0,
+                                ),
+                        onTap: () => _applySuggestion(pct),
                       ),
                   ],
                 ),
               ],
-              const SizedBox(height: AppDimens.sp8),
-              SwitchListTile.adaptive(
-                contentPadding: EdgeInsets.zero,
-                value: _repeatDaily,
-                onChanged: (v) => setState(() => _repeatDaily = v),
-                title: Text(
-                  'price_alert_repeat'.tr(),
-                  style: text.bodyLarge?.copyWith(color: colors.textPrimary),
-                ),
-                subtitle: Text(
-                  'price_alert_repeat_desc'.tr(),
-                  style: text.bodySmall?.copyWith(color: colors.textSecondary),
-                ),
+              const SizedBox(height: AppDimens.sp20),
+              Divider(height: 1, thickness: 1, color: colors.border),
+              const SizedBox(height: AppDimens.sp12),
+              Row(
+                children: [
+                  Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(
+                      color: colors.chip,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      Icons.repeat_rounded,
+                      size: 18,
+                      color: colors.onChip,
+                    ),
+                  ),
+                  const SizedBox(width: AppDimens.sp12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'price_alert_repeat'.tr(),
+                          style: text.bodyLarge?.copyWith(
+                            color: colors.textPrimary,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                        Text(
+                          'price_alert_repeat_desc'.tr(),
+                          style: text.bodySmall?.copyWith(
+                            color: colors.textSecondary,
+                            height: 1.35,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Switch.adaptive(
+                    key: const Key('price_alert_repeat'),
+                    value: _repeatDaily,
+                    onChanged: (v) => setState(() => _repeatDaily = v),
+                    activeTrackColor: colors.accentBlue,
+                    activeThumbColor: colors.surfaceCard,
+                  ),
+                ],
               ),
-              const SizedBox(height: AppDimens.sp4),
+              const SizedBox(height: AppDimens.sp12),
+              Divider(height: 1, thickness: 1, color: colors.border),
+              const SizedBox(height: AppDimens.sp12),
               Text(
                 'price_alert_delay_note'.tr(),
                 style: text.bodySmall?.copyWith(
@@ -361,6 +418,57 @@ class _CreatePriceAlertSheetState extends ConsumerState<CreatePriceAlertSheet> {
                 onPressed: _loadingPrice ? null : _save,
               ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// "+5 %", "+10 %": una píldora de contorno que completa el campo.
+class _SuggestionPill extends StatelessWidget {
+  const _SuggestionPill({required this.label, required this.onTap});
+
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.customColors;
+    return Semantics(
+      button: true,
+      child: InkWell(
+        onTap: () {
+          PortyHapticsService.maybeOf(context)?.selectionTap();
+          onTap();
+        },
+        borderRadius: BorderRadius.circular(AppDimens.radiusPill),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            minHeight: AppDimens.touchTarget,
+            minWidth: 64,
+          ),
+          child: Center(
+            widthFactor: 1,
+            child: Container(
+              height: 36,
+              padding: const EdgeInsets.symmetric(horizontal: AppDimens.sp16),
+              decoration: BoxDecoration(
+                border: Border.all(color: colors.border),
+                borderRadius: BorderRadius.circular(AppDimens.radiusPill),
+              ),
+              child: Center(
+                widthFactor: 1,
+                child: Text(
+                  label,
+                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                    color: colors.textPrimary,
+                    fontWeight: FontWeight.w600,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ),
+            ),
           ),
         ),
       ),

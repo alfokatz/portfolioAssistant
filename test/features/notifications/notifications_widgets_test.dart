@@ -17,6 +17,7 @@ import 'package:portfolio_assistant/features/notifications/view/notification_set
 import 'package:portfolio_assistant/features/notifications/view/price_alerts_screen.dart';
 import 'package:portfolio_assistant/features/notifications/view/push_permission_sheet.dart';
 import 'package:portfolio_assistant/features/product_events/data/product_events.dart';
+import 'package:portfolio_assistant/features/subscription/config/conversion_flags.dart';
 import 'package:portfolio_assistant/features/notifications/view/push_open_listener.dart';
 import 'package:portfolio_assistant/features/subscription/providers/subscription_provider.dart';
 import 'package:portfolio_assistant/features/weekly_report/nav/weekly_report_router.dart';
@@ -153,6 +154,43 @@ void main() {
       expect(find.text('notifications_denied'), findsOneWidget);
       expect(find.text('notifications_denied_desc'), findsOneWidget);
     });
+
+    // Avisos de Porty (F4a): sin el flag `porty_followups` la pantalla es la
+    // de antes (sin el interruptor); con el flag aparece, y apagarlo se guarda.
+    for (final flag in [false, true]) {
+      testWidgets('avisos de Porty ${flag ? 'con' : 'sin'} el flag', (
+        tester,
+      ) async {
+        // Pantalla alta: la fila de Porty queda a la vista sin scrollear.
+        await tester.binding.setSurfaceSize(const Size(800, 2400));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+        final messaging = FakeMessaging()..current = PushPermission.granted;
+        final repo = FakeRepo();
+        await _pump(
+          tester,
+          const NotificationSettingsScreen(),
+          messaging: messaging,
+          repo: repo,
+          extra: [
+            portyFollowupsEnabledProvider.overrideWith((r) async => flag),
+          ],
+        );
+        final row = find.widgetWithText(
+          SettingsToggleRow,
+          'notifications_porty',
+        );
+        if (!flag) {
+          expect(row, findsNothing);
+          return;
+        }
+        await tester.ensureVisible(row);
+        await tester.tap(
+          find.descendant(of: row, matching: find.byType(Switch)),
+        );
+        await tester.pumpAndSettle();
+        expect(repo.stored.porty, isFalse);
+      });
+    }
   });
 
   group('PushPermissionSheet (diagnosis)', () {

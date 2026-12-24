@@ -23,6 +23,7 @@ class ConfirmSheet extends StatelessWidget {
     this.destructive = true,
     this.leading,
     this.notice,
+    this.cancelLabel,
   });
 
   final String title;
@@ -36,6 +37,10 @@ class ConfirmSheet extends StatelessWidget {
   /// Aviso entre el cuerpo y el botón (texto de peso normal, siempre visible).
   final Widget? notice;
 
+  /// Texto del botón de abajo. Default: "Cancelar". Cuando la salida no es
+  /// una cancelación sino la otra opción ("Conservarlos"), se dice acá.
+  final String? cancelLabel;
+
   static Future<bool> show(
     BuildContext context, {
     required String title,
@@ -44,6 +49,7 @@ class ConfirmSheet extends StatelessWidget {
     bool destructive = true,
     Widget? leading,
     Widget? notice,
+    String? cancelLabel,
   }) async {
     final confirmed = await showModalBottomSheet<bool>(
       context: context,
@@ -57,6 +63,7 @@ class ConfirmSheet extends StatelessWidget {
             destructive: destructive,
             leading: leading,
             notice: notice,
+            cancelLabel: cancelLabel,
           ),
     );
     return confirmed ?? false;
@@ -159,7 +166,7 @@ class ConfirmSheet extends StatelessWidget {
                   ),
                 ),
                 child: Text(
-                  'cancel'.tr(),
+                  cancelLabel ?? 'cancel'.tr(),
                   style: tt.titleSmall?.copyWith(
                     color: colors.textSecondary,
                     fontWeight: FontWeight.w500,

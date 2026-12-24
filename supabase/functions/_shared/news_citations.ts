@@ -6,7 +6,9 @@ import type { ResponsesOutput } from "./openai_responses.ts";
 
 export const citationConfig = {
   /// Modelo por default de las búsquedas web (override: NEWS_CONTEXT_MODEL).
-  defaultModel: "gpt-5-mini",
+  /// 2026-12-15: gpt-5-mini empezó a devolver 404 (todas las búsquedas de
+  /// noticias fallaban); el mismo que `web-search`.
+  defaultModel: "gpt-6-luna",
   maxCitations: 8,
   /// US$ por búsqueda (developers.openai.com/api/docs/pricing, 2026-10).
   searchCallUsd: 0.01,
