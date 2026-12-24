@@ -9,6 +9,11 @@ abstract final class ConversionFlags {
   /// tienda devuelve los productos anuales.
   static final paywallAnnual = PortyRolloutFlag('paywall_annual');
 
+  /// El selector abre en Anual en vez de Mensual (sale apagado: la fila de
+  /// `app_config` va en 0 %). El precio anual completo sigue siendo el que
+  /// se ve y el mensual está a un toque.
+  static final paywallAnnualFirst = PortyRolloutFlag('paywall_annual_first');
+
   /// Salida "traela con una captura" en las pantallas bloqueadas de
   /// Binance y SnapTrade.
   static final brokerScreenshotExit = PortyRolloutFlag(
@@ -18,6 +23,9 @@ abstract final class ConversionFlags {
   /// Las filas "que se actualice sola" y "¿te aviso el sábado?" al final
   /// del diagnóstico.
   static final diagnosisBridge = PortyRolloutFlag('diagnosis_bridge');
+
+  /// Mostrar los planes una vez, al cerrar el primer diagnóstico.
+  static final plansAfterDiagnosis = PortyRolloutFlag('plans_after_diagnosis');
 
   /// La línea de cuota baja del chat (la lee el asistente).
   static final quotaNudge = PortyRolloutFlag('quota_nudge');
@@ -50,6 +58,12 @@ Future<bool> _flagEnabled(Ref ref, PortyRolloutFlag flag) async {
   }
 }
 
+/// Si el selector del paywall abre en Anual. false sin sesión, sin red o sin
+/// la fila (falla cerrado).
+final paywallAnnualFirstProvider = FutureProvider<bool>(
+  (ref) => _flagEnabled(ref, ConversionFlags.paywallAnnualFirst),
+);
+
 /// false sin sesión, sin red o sin la fila (falla cerrado).
 final brokerScreenshotExitEnabledProvider = FutureProvider<bool>(
   (ref) => _flagEnabled(ref, ConversionFlags.brokerScreenshotExit),
@@ -57,6 +71,11 @@ final brokerScreenshotExitEnabledProvider = FutureProvider<bool>(
 
 final diagnosisBridgeEnabledProvider = FutureProvider<bool>(
   (ref) => _flagEnabled(ref, ConversionFlags.diagnosisBridge),
+);
+
+/// false sin sesión, sin red o sin la fila (falla cerrado).
+final plansAfterDiagnosisEnabledProvider = FutureProvider<bool>(
+  (ref) => _flagEnabled(ref, ConversionFlags.plansAfterDiagnosis),
 );
 
 /// Lo lee el asistente para decidir la línea de cuota.

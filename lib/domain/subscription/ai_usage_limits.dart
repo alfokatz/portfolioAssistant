@@ -6,6 +6,11 @@ abstract final class AiUsageLimits {
   static int get premiumMonthly =>
       PlanMatrix.of(SubscriptionTier.premium).monthlyQueries;
   static int get goldMonthly => PlanMatrix.of(SubscriptionTier.gold).monthlyQueries;
+
+  /// Consultas durante la prueba gratis, sea cual sea el plan. Espejo de
+  /// `_trial_monthly_quota` en Supabase, que es el que manda.
+  static const trialQueries = 100;
+
   /// Era 3 cuando las noticias salían de la búsqueda web de OpenAI (la
   /// fuente más cara por lejos). Desde que salen de Google News RSS (gratis)
   /// un turno de noticias cuesta lo mismo que cualquier turno con datos.

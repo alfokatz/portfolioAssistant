@@ -50,7 +50,10 @@ enum PaywallReason {
   watchlistLimit,
 
   /// Noticias de lo que tiene en cartera (`PlanFeature.heldNews`).
-  heldNews;
+  heldNews,
+
+  /// Los planes, una vez, al cerrar el primer diagnóstico.
+  afterDiagnosis;
 
   /// Qué plan se ofrece primero: `premium`, `gold` o `null` (sin
   /// preferencia: el paywall muestra Gold y Premium). [currentTier] solo
@@ -67,9 +70,9 @@ enum PaywallReason {
     PaywallReason.priceAlerts ||
     PaywallReason.benchmark ||
     PaywallReason.watchlistLimit ||
-    PaywallReason.heldNews => SubscriptionTier.premium,
-    PaywallReason.quotaExceeded ||
-    PaywallReason.quotaLow =>
+    PaywallReason.heldNews ||
+    PaywallReason.afterDiagnosis => SubscriptionTier.premium,
+    PaywallReason.quotaExceeded || PaywallReason.quotaLow =>
       currentTier == SubscriptionTier.free ? SubscriptionTier.premium : null,
     PaywallReason.goldRequired => SubscriptionTier.gold,
     PaywallReason.plans => null,
@@ -84,6 +87,9 @@ class SubscriptionState {
   final SubscriptionTier? purchasingTier;
   final bool isRestoring;
 
+  /// En la prueba gratis: [queriesLimit] es el de la prueba, no el del plan.
+  final bool isTrial;
+
   const SubscriptionState({
     required this.tier,
     required this.queriesUsed,
@@ -91,6 +97,7 @@ class SubscriptionState {
     this.isLoading = false,
     this.purchasingTier,
     this.isRestoring = false,
+    this.isTrial = false,
   });
 
   bool get isPurchasing => purchasingTier != null || isRestoring;
@@ -115,6 +122,7 @@ class SubscriptionState {
       purchasingTier:
           clearPurchasingTier ? null : (purchasingTier ?? this.purchasingTier),
       isRestoring: isRestoring ?? this.isRestoring,
+      isTrial: isTrial,
     );
   }
 
@@ -166,6 +174,7 @@ class SubscriptionNotifier extends StateNotifier<SubscriptionState> {
         isLoading: false,
         purchasingTier: state.purchasingTier,
         isRestoring: state.isRestoring,
+        isTrial: status.isTrial,
       );
     } catch (_) {
       state = state.copyWith(isLoading: false);
@@ -225,6 +234,11 @@ class SubscriptionNotifier extends StateNotifier<SubscriptionState> {
     }
   }
 }
+
+/// Terminó de cargar su primer diagnóstico y todavía no vio los planes: se los
+/// muestra una sola vez, al volver a la Home (`PlansAfterDiagnosisWatcher`).
+/// Se apaga si antes abrió cualquier paywall.
+final plansAfterDiagnosisProvider = StateProvider<bool>((_) => false);
 
 final aiUsageTrackerProvider = Provider<AiUsageTracker>(
   (ref) =>

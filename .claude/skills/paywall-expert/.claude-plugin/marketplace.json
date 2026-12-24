@@ -1,0 +1,14 @@
+{
+  "name": "paywall-expert",
+  "description": "Paywall and pricing decisions for subscription apps: ship, hold or roll back, with the money behind it.",
+  "owner": {
+    "name": "ABurakk"
+  },
+  "plugins": [
+    {
+      "name": "paywall-expert",
+      "source": "./",
+      "description": "Paywall and pricing decisions for subscription apps: ship, hold or roll back, with the money behind it."
+    }
+  ]
+}

@@ -29,11 +29,13 @@ class FakeSubscriptionRepo implements SubscriptionRepository {
     this.tier = SubscriptionTier.free,
     this.used = 7,
     this.limit = 20,
+    this.isTrial = false,
   });
 
   final SubscriptionTier tier;
   final int used;
   final int limit;
+  final bool isTrial;
 
   @override
   Future<SubscriptionStatus> fetchStatus() async => SubscriptionStatus(
@@ -41,6 +43,7 @@ class FakeSubscriptionRepo implements SubscriptionRepository {
     queriesUsed: used,
     queriesLimit: limit,
     month: '2026-11',
+    isTrial: isTrial,
   );
 
   @override
@@ -75,7 +78,7 @@ class FakeRevenueCat extends RevenueCatService {
     this.slowOffer,
   });
 
-  final PaywallOffer offer;
+  PaywallOffer offer;
   RevenueCatPurchaseResult purchaseResult;
   RevenueCatPurchaseResult restoreResult;
 
@@ -119,10 +122,11 @@ class FakeProductEvents extends ProductEvents {
   ];
 }
 
-TierPrice usd(double price) => TierPrice(
+TierPrice usd(double price, {int? trialDays}) => TierPrice(
   priceString: 'US\$${price.toStringAsFixed(2)}',
   price: price,
   currencyCode: 'USD',
+  trialDays: trialDays,
 );
 
 /// Mensuales y anuales de los dos planes (anual ≈ 10 × mensual).
@@ -137,6 +141,18 @@ final fullOffer = PaywallOffer({
   },
 });
 
+/// Los precios de referencia, todos con 7 días de prueba.
+final trialOffer = PaywallOffer({
+  SubscriptionTier.premium: {
+    BillingPeriod.monthly: usd(9.99, trialDays: 7),
+    BillingPeriod.annual: usd(89.99, trialDays: 7),
+  },
+  SubscriptionTier.gold: {
+    BillingPeriod.monthly: usd(14.99, trialDays: 7),
+    BillingPeriod.annual: usd(119.99, trialDays: 7),
+  },
+});
+
 /// Solo mensuales (lo que hay hoy en las tiendas).
 final monthlyOffer = PaywallOffer({
   SubscriptionTier.premium: {BillingPeriod.monthly: usd(4.99)},
@@ -148,8 +164,10 @@ class PaywallHarness {
     this.tier = SubscriptionTier.free,
     this.used = 7,
     this.limit = 20,
+    this.isTrial = false,
     PaywallOffer? offer,
     this.annualEnabled = false,
+    this.annualFirst = false,
     Completer<PaywallOffer>? slowOffer,
     this.clock,
   }) : revenueCat = FakeRevenueCat(
@@ -160,7 +178,11 @@ class PaywallHarness {
   final SubscriptionTier tier;
   final int used;
   final int limit;
+  final bool isTrial;
   final bool annualEnabled;
+
+  /// `paywall_annual_first`: el selector abre en Anual.
+  final bool annualFirst;
 
   /// Reloj del paywall (para la fecha en que vuelven las consultas).
   final DateTime Function()? clock;
@@ -170,7 +192,12 @@ class PaywallHarness {
 
   List<Override> get overrides {
     final tracker = AiUsageTracker(
-      repository: FakeSubscriptionRepo(tier: tier, used: used, limit: limit),
+      repository: FakeSubscriptionRepo(
+        tier: tier,
+        used: used,
+        limit: limit,
+        isTrial: isTrial,
+      ),
     );
     return [
       portyHapticsServiceProvider.overrideWithValue(
@@ -190,6 +217,7 @@ class PaywallHarness {
       ),
       productEventsProvider.overrideWithValue(events),
       paywallAnnualEnabledProvider.overrideWith((ref) async => annualEnabled),
+      paywallAnnualFirstProvider.overrideWith((ref) async => annualFirst),
       if (clock != null) paywallClockProvider.overrideWithValue(clock!),
     ];
   }

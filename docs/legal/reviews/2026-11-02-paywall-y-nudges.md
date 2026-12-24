@@ -169,6 +169,12 @@ Revisión humana: **sí**. Un contador o abogado tiene que confirmar que los rep
 >
 > Nothing in this section limits any rights you have under the consumer protection laws of your country.
 
+**Agregado del 2026-12-24, con la prueba gratis de 7 días.** Reemplaza la última oración del párrafo de reembolsos ("Si en algún momento ofrecemos…" / "If we ever offer…"). Publicar antes de activar la prueba. Va a la revisión del abogado con el resto.
+
+> **Prueba gratis.** Si la tienda te ofrece una prueba gratis, ves su duración, el precio posterior y la fecha del primer cobro antes de confirmar. Al terminar la prueba, la suscripción empieza y se cobra automáticamente en tu cuenta de App Store o Google Play, salvo que la canceles al menos 24 horas antes. La prueba es una sola por persona, según las reglas de cada tienda, e incluye hasta 100 consultas a Porty. Si cambiás de plan durante la prueba, la prueba puede terminar y el plan nuevo cobrarse en ese momento.
+
+> **Free trial.** If the store offers you a free trial, you see its length, the price that follows, and the first charge date before you confirm. When the trial ends, your subscription starts and is charged automatically to your App Store or Google Play account unless you cancel at least 24 hours before. The trial is limited to one per person, under each store's rules, and includes up to 100 queries to Porty. If you change plans during the trial, the trial may end and the new plan may be charged right away.
+
 Los Términos también tienen que decir (verificar cuando se puedan abrir) que Porty da información y no asesoramiento financiero, no ejecuta órdenes y que las conexiones con brókers son de solo lectura, además de nombrar a Porty y no a PortfolioAI.
 
 ### 4.2 Párrafo para Privacidad: datos de compra
