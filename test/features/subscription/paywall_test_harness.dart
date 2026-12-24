@@ -75,7 +75,7 @@ class FakeRevenueCat extends RevenueCatService {
     this.slowOffer,
   });
 
-  final PaywallOffer offer;
+  PaywallOffer offer;
   RevenueCatPurchaseResult purchaseResult;
   RevenueCatPurchaseResult restoreResult;
 
@@ -150,6 +150,7 @@ class PaywallHarness {
     this.limit = 20,
     PaywallOffer? offer,
     this.annualEnabled = false,
+    this.annualFirst = false,
     Completer<PaywallOffer>? slowOffer,
     this.clock,
   }) : revenueCat = FakeRevenueCat(
@@ -161,6 +162,9 @@ class PaywallHarness {
   final int used;
   final int limit;
   final bool annualEnabled;
+
+  /// `paywall_annual_first`: el selector abre en Anual.
+  final bool annualFirst;
 
   /// Reloj del paywall (para la fecha en que vuelven las consultas).
   final DateTime Function()? clock;
@@ -190,6 +194,7 @@ class PaywallHarness {
       ),
       productEventsProvider.overrideWithValue(events),
       paywallAnnualEnabledProvider.overrideWith((ref) async => annualEnabled),
+      paywallAnnualFirstProvider.overrideWith((ref) async => annualFirst),
       if (clock != null) paywallClockProvider.overrideWithValue(clock!),
     ];
   }

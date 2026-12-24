@@ -25,7 +25,7 @@ Bundle iOS y package Android de producción: `com.portyassistant.app`.
 
 ## 0. Decidir antes
 
-- [ ] Precios mensual y anual de Premium y Gold (propuesta: anual = 10× el mensual, sin ofertas de entrada).
+- [ ] Precios mensual y anual de Premium y Gold (anual: 10× el mensual o US$69,99 / US$119,99, ver `docs/business/monetization/2026-12-24-auditoria-paywall-expert.md` §3; sin ofertas de entrada).
 - [ ] Países donde se vende (ideal: todos los de la ficha).
 
 ## 1. App Store Connect
@@ -81,7 +81,7 @@ Compilar siempre con el archivo de entorno: `scripts/build_prod.sh` / `scripts/b
 - [ ] iPhone: Ajustes → App Store → Cuenta de sandbox → entrar con el usuario sandbox. Instalar desde Xcode o TestFlight.
 - [ ] Android: instalar desde el link de prueba interna con el mail de tester.
 - [ ] Con una cuenta Free de prueba (no la tuya):
-  - [ ] El paywall muestra precio y período reales de la tienda (no "Precio al confirmar la compra").
+  - [ ] El paywall muestra precio y período reales de la tienda (si dice "No pudimos cargar el precio", la tienda no devolvió los productos y el botón queda apagado).
   - [ ] Comprar Premium mensual: se cierra el paywall y la app pasa a Premium.
   - [ ] En Supabase, `user_subscriptions` de ese usuario: `tier = premium`, `status = active`, `provider` de RevenueCat.
   - [ ] Pasar de Premium a Gold: queda `gold`.

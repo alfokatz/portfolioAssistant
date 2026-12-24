@@ -9,6 +9,11 @@ abstract final class ConversionFlags {
   /// tienda devuelve los productos anuales.
   static final paywallAnnual = PortyRolloutFlag('paywall_annual');
 
+  /// El selector abre en Anual en vez de Mensual (sale apagado: la fila de
+  /// `app_config` va en 0 %). El precio anual completo sigue siendo el que
+  /// se ve y el mensual está a un toque.
+  static final paywallAnnualFirst = PortyRolloutFlag('paywall_annual_first');
+
   /// Salida "traela con una captura" en las pantallas bloqueadas de
   /// Binance y SnapTrade.
   static final brokerScreenshotExit = PortyRolloutFlag(
@@ -49,6 +54,12 @@ Future<bool> _flagEnabled(Ref ref, PortyRolloutFlag flag) async {
     return false;
   }
 }
+
+/// Si el selector del paywall abre en Anual. false sin sesión, sin red o sin
+/// la fila (falla cerrado).
+final paywallAnnualFirstProvider = FutureProvider<bool>(
+  (ref) => _flagEnabled(ref, ConversionFlags.paywallAnnualFirst),
+);
 
 /// false sin sesión, sin red o sin la fila (falla cerrado).
 final brokerScreenshotExitEnabledProvider = FutureProvider<bool>(

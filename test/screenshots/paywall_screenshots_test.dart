@@ -86,6 +86,17 @@ final _scenarios = <String, _Scenario>{
     source: 'add_position_limit',
     annual: true,
   ),
+  'market_data_annual_first': (
+    harness:
+        () => PaywallHarness(
+          offer: fullOffer,
+          annualEnabled: true,
+          annualFirst: true,
+        ),
+    reason: PaywallReason.marketDataLocked,
+    source: 'chat_market_teaser',
+    annual: false,
+  ),
   'quota_no_prices': (
     harness: () => PaywallHarness(used: 20, limit: 20),
     reason: PaywallReason.quotaExceeded,

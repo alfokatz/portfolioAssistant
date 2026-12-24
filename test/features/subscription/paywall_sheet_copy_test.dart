@@ -124,6 +124,21 @@ void main() {
       );
     });
 
+    for (final (tier, line) in [
+      (SubscriptionTier.free, 'Con Premium tenés 500 por mes.'),
+      (SubscriptionTier.premium, 'Con Gold tenés 1000 por mes.'),
+    ]) {
+      testWidgets('quota exhausted from ${tier.name} names the next plan', (
+        tester,
+      ) async {
+        final h = PaywallHarness(tier: tier, used: 20, limit: 20);
+        await h.pump(tester, reason: PaywallReason.quotaExceeded);
+        await h.open(tester);
+        expect(find.text('Seguí con Porty este mes'), findsOneWidget);
+        expect(find.textContaining(line), findsOneWidget);
+      });
+    }
+
     test('2026-11-05 plan copy: es and en have the same keys, none of the '
         'removed ones', () {
       final es = _json('es-ES');

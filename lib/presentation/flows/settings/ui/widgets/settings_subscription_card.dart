@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:portfolio_assistant/domain/entities/subscription_tier.dart';
 import 'package:portfolio_assistant/domain/subscription/plan_matrix.dart';
+import 'package:portfolio_assistant/features/account_deletion/domain/account_deletion.dart';
+import 'package:portfolio_assistant/features/account_deletion/providers/account_deletion_provider.dart';
 import 'package:portfolio_assistant/features/subscription/config/paywall_source.dart';
 import 'package:portfolio_assistant/features/subscription/providers/subscription_provider.dart';
 import 'package:portfolio_assistant/features/subscription/services/revenue_cat_service.dart';
@@ -151,6 +153,16 @@ class SettingsSubscriptionCard extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: AppDimens.sp8),
+        // Cancelar tiene que estar a un toque desde Ajustes (política de
+        // suscripciones de Google Play), no solo al borrar la cuenta.
+        if (tier != SubscriptionTier.free)
+          Center(
+            child: TextButton(
+              onPressed: () => _manageSubscription(context, ref),
+              style: TextButton.styleFrom(foregroundColor: colors.accentBlue),
+              child: Text('settings_manage_subscription'.tr()),
+            ),
+          ),
         Center(
           child: TextButton(
             onPressed: subscription.isPurchasing
@@ -184,6 +196,27 @@ class SettingsSubscriptionCard extends ConsumerWidget {
         ),
       ],
     );
+  }
+
+  /// Abre las suscripciones de la tienda donde se compró; si no se sabe cuál
+  /// fue, las de este teléfono.
+  Future<void> _manageSubscription(BuildContext context, WidgetRef ref) async {
+    final launch = ref.read(storeLinkLauncherProvider);
+    final alerts = ref.read(alertProvider.notifier);
+    final here = switch (Theme.of(context).platform) {
+      TargetPlatform.iOS || TargetPlatform.macOS => DeletionStoreNotice.appStore,
+      _ => DeletionStoreNotice.googlePlay,
+    };
+    final bought = await ref.read(subscriptionStoreProbeProvider).notice();
+    var opened = false;
+    try {
+      opened = await launch(bought.manageUrl ?? here.manageUrl!);
+    } catch (_) {
+      // Sin tienda ni navegador: el aviso de abajo dice dónde buscarla.
+    }
+    if (!opened) {
+      alerts.showError(message: 'settings_manage_subscription_error'.tr());
+    }
   }
 
   /// "500 consultas/mes · Cualquier ticker… · …", desde la matriz de planes

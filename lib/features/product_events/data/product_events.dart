@@ -33,7 +33,7 @@ enum ProductEvent {
   paywallViewed('paywall_viewed'),
 
   /// Tocó el botón de un plan, antes de comprar. Props: `tier`, `period`,
-  /// `source`.
+  /// `source` y, si se vio el selector, `default_period` (con cuál abrió).
   paywallPlanTapped('paywall_plan_tapped'),
 
   /// Volvió de comprar o de restaurar. Props: `action` (`purchase` |
@@ -43,7 +43,8 @@ enum ProductEvent {
   purchaseResult('purchase_result'),
 
   /// La hoja se cerró sin compra ni restauración exitosa. Props: `source`,
-  /// `seconds_open`, `tapped_plan`.
+  /// `seconds_open`, `tapped_plan` y, si se vio el selector,
+  /// `default_period`.
   paywallDismissed('paywall_dismissed'),
 
   /// Tocó la salida alternativa de una pantalla bloqueada. Props: `surface`

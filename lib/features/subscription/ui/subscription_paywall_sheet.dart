@@ -87,6 +87,7 @@ class SubscriptionPaywallSheet extends ConsumerStatefulWidget {
 
     ref.invalidate(paywallOfferProvider);
     ref.invalidate(paywallAnnualEnabledProvider);
+    ref.invalidate(paywallAnnualFirstProvider);
     // Toque leve al abrir; el de "tocaste algo bloqueado" ya lo dio el
     // widget en el mismo frame del toque.
     PortyHapticsService.maybeOf(context)?.paywallOpened();
@@ -184,7 +185,13 @@ class _SubscriptionPaywallSheetState
     extends ConsumerState<SubscriptionPaywallSheet> {
   late final ProductEvents _events;
   late final DateTime _openedAt;
-  BillingPeriod _period = BillingPeriod.monthly;
+
+  /// El período que eligió el usuario; `null` = todavía no tocó el selector.
+  BillingPeriod? _period;
+
+  /// Con qué período abrió el selector (`paywall_annual_first`). Se fija la
+  /// primera vez que aparece y ya no cambia; `null` = no se vio.
+  BillingPeriod? _defaultPeriod;
   bool _tappedPlan = false;
 
   /// Compró o restauró con éxito: cerrar no es "se fue sin comprar".
@@ -230,6 +237,7 @@ class _SubscriptionPaywallSheetState
         'source': _source,
         'seconds_open': DateTime.now().difference(_openedAt).inSeconds,
         'tapped_plan': _tappedPlan,
+        if (_defaultPeriod != null) 'default_period': _defaultPeriod!.name,
       });
     }
     super.dispose();
@@ -253,6 +261,7 @@ class _SubscriptionPaywallSheetState
       'tier': tier.name,
       'period': period.name,
       'source': _source,
+      if (_defaultPeriod != null) 'default_period': _defaultPeriod!.name,
     });
     _inFlight = true;
     final RevenueCatPurchaseResult result;
@@ -343,12 +352,19 @@ class _SubscriptionPaywallSheetState
 
   String _subtitle() {
     final key = SubscriptionPaywallSheet.subtitleKeyFor(widget.reason);
-    if (widget.reason == PaywallReason.quotaLow) {
+    if (widget.reason == PaywallReason.quotaLow ||
+        widget.reason == PaywallReason.quotaExceeded) {
       final next =
           PlanMatrix.nextTier(ref.read(subscriptionProvider).tier) ??
           SubscriptionTier.premium;
       return key.tr(
-        namedArgs: {'count': '${PlanMatrix.of(next).monthlyQueries}'},
+        namedArgs: {
+          // El plan se nombra solo en la cuota agotada: ahí también llega
+          // quien ya es Premium, y lo que sigue es Gold.
+          if (widget.reason == PaywallReason.quotaExceeded)
+            'plan': _PaywallPlanCard.titleKeyFor(next).tr(),
+          'count': '${PlanMatrix.of(next).monthlyQueries}',
+        },
       );
     }
     if (widget.reason == PaywallReason.watchlistLimit) {
@@ -372,16 +388,39 @@ class _SubscriptionPaywallSheetState
     final subscription = ref.watch(subscriptionProvider);
     final offerAsync = ref.watch(paywallOfferProvider);
     final offer = offerAsync.value ?? PaywallOffer.empty;
-    final isPriceLoading = offerAsync.isLoading;
-    final annualEnabled =
-        ref.watch(paywallAnnualEnabledProvider).value ?? false;
+    final annualEnabled = ref.watch(paywallAnnualEnabledProvider);
+    final annualFirst = ref.watch(paywallAnnualFirstProvider);
     final isPurchasing = subscription.isPurchasing;
     final visibleTiers = SubscriptionPaywallSheet.visibleTiersFor(
       reason,
       subscription.tier,
     );
-    final showPeriods = annualEnabled && offer.hasAnnualFor(visibleTiers);
-    final period = showPeriods ? _period : BillingPeriod.monthly;
+    final hasAnnual = offer.hasAnnualFor(visibleTiers);
+    // Con anuales en la tienda, los precios esperan a los dos interruptores
+    // (van juntos y con tope de 4 s): si no, el precio cambiaría de mensual
+    // a anual con la hoja ya abierta.
+    final isPriceLoading =
+        offerAsync.isLoading ||
+        (hasAnnual &&
+            _defaultPeriod == null &&
+            (annualEnabled.isLoading || annualFirst.isLoading));
+    final showPeriods =
+        hasAnnual && !isPriceLoading && (annualEnabled.value ?? false);
+    if (showPeriods) {
+      _defaultPeriod ??=
+          (annualFirst.value ?? false)
+              ? BillingPeriod.annual
+              : BillingPeriod.monthly;
+    }
+    final period =
+        showPeriods
+            ? _period ?? _defaultPeriod ?? BillingPeriod.monthly
+            : BillingPeriod.monthly;
+    // Sin precio a la vista no se puede comprar (Apple 3.1.2 pide mostrarlo
+    // antes): el botón se apaga y se ofrece reintentar.
+    final missingPrice =
+        !isPriceLoading &&
+        visibleTiers.any((t) => offer.priceOf(t, period) == null);
     final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
 
     return PopScope(
@@ -488,12 +527,28 @@ class _SubscriptionPaywallSheetState
                       label: 'paywall_period_annual'.tr(),
                     ),
                   ],
-                  selected: _period,
+                  selected: period,
                   onChanged: (value) {
                     if (!isPurchasing) setState(() => _period = value);
                   },
                 ),
                 const SizedBox(height: AppDimens.sp16),
+              ],
+              if (missingPrice) ...[
+                Center(
+                  child: TextButton(
+                    onPressed:
+                        isPurchasing
+                            ? null
+                            : () => ref.invalidate(paywallOfferProvider),
+                    style: TextButton.styleFrom(
+                      foregroundColor: colors.accentBlue,
+                      minimumSize: const Size(AppDimens.touchTarget, 48),
+                    ),
+                    child: Text('paywall_price_retry'.tr()),
+                  ),
+                ),
+                const SizedBox(height: AppDimens.sp8),
               ],
               for (var i = 0; i < visibleTiers.length; i++) ...[
                 if (i > 0) const SizedBox(height: AppDimens.sp12),
@@ -515,7 +570,9 @@ class _SubscriptionPaywallSheetState
                   isPriceLoading: isPriceLoading,
                   loading: subscription.purchasingTier == visibleTiers[i],
                   onSelect:
-                      isPurchasing
+                      isPurchasing ||
+                              isPriceLoading ||
+                              offer.priceOf(visibleTiers[i], period) == null
                           ? null
                           : () => _purchase(visibleTiers[i], period),
                 ),
@@ -698,11 +755,13 @@ class _PaywallPlanCard extends StatelessWidget {
   final bool isPriceLoading;
   final bool loading;
 
-  String get _titleKey => switch (tier) {
+  static String titleKeyFor(SubscriptionTier tier) => switch (tier) {
     SubscriptionTier.premium => 'paywall_premium_title',
     SubscriptionTier.gold => 'paywall_gold_title',
     SubscriptionTier.free => '',
   };
+
+  String get _titleKey => titleKeyFor(tier);
 
   String get _promiseKey => switch (tier) {
     SubscriptionTier.premium => 'paywall_premium_promise',
