@@ -16,7 +16,7 @@ abstract final class LegalLinks {
 
 /// Fichas de Porty en las tiendas (para "Calificar Porty").
 abstract final class StoreLinks {
-  static const androidPackage = 'com.portfolioassistant.app';
+  static const androidPackage = 'com.portyassistant.app';
 
   /// Apple ID numérico de la app en App Store Connect (App Information →
   /// Apple ID). Vacío hasta crear la app: mientras tanto "Calificar" no se
