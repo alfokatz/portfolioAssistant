@@ -2,7 +2,7 @@
 
 Respuestas para completar **App Store Connect → App Privacy** y **Play Console → Data safety**. Tienen que coincidir con `ios/Runner/PrivacyInfo.xcprivacy` y con la política `portyassistant.com/app/privacidad` (repo porty-web, `src/pages/app/privacidad.astro`). Si cambia algo de lo que la app guarda o manda, se actualizan los tres juntos.
 
-Actualizado: 2026-11-06 (incluye el widget de la pantalla de inicio).
+Actualizado: 2026-12-25 (suma el agente de Porty: resúmenes de charlas, repaso semanal y respuestas que el usuario manda; revisión `docs/legal/reviews/2026-12-09-porty-agente.md` §4.5).
 
 ## Lo que NO se declara
 
@@ -21,8 +21,8 @@ Actualizado: 2026-11-06 (incluye el widget de la pantalla de inicio).
 | Contact Info | Name | App Functionality |
 | Identifiers | User ID | App Functionality |
 | Identifiers | Device ID | App Functionality (token de notificaciones push) |
-| Financial Info | Other Financial Info | App Functionality (cartera, posiciones, operaciones, conexiones con brókers) |
-| User Content | Other User Content | App Functionality (mensajes del chat con Porty) |
+| Financial Info | Other Financial Info | App Functionality, Analytics (cartera, posiciones, operaciones, conexiones con brókers, la foto de la cartera de cada resumen; las respuestas que el usuario manda pueden incluir cifras) |
+| User Content | Other User Content | App Functionality, Analytics, Product Personalization (chat con Porty, resúmenes de charlas, lo que Porty recuerda, estilo de respuesta, respuestas que el usuario manda, capturas o PDF para importar) |
 | Purchases | Purchase History | App Functionality, Analytics |
 | Usage Data | Product Interaction | Analytics (eventos de uso, incluidos los del widget) |
 
@@ -41,9 +41,9 @@ Para cada tipo: **Collected: Yes** · **Shared: No** (Supabase, OpenAI, RevenueC
 | Personal info | Email address | Requerido | App functionality, Account management |
 | Personal info | Name | Opcional | App functionality, Account management |
 | Personal info | User IDs | Requerido | App functionality, Account management |
-| Financial info | Other financial info | Requerido | App functionality |
+| Financial info | Other financial info | Requerido | App functionality, Analytics |
 | Financial info | Purchase history | Opcional | App functionality, Analytics |
-| Messages | Other in-app messages | Opcional | App functionality (chat con Porty, se envía a OpenAI para responder) |
+| Messages | Other in-app messages | Opcional | App functionality, Analytics, Personalization (chat con Porty, se envía a OpenAI para responder; resúmenes de charlas y respuestas que el usuario manda) |
 | App activity | App interactions | Requerido | Analytics |
 | Device or other IDs | Device or other IDs | Opcional | App functionality (token de notificaciones) |
 
