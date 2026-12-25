@@ -69,8 +69,8 @@ Cada skip decidido por el servidor (guardas, `no_notice`, `daily_cap`, `too_shor
 
 - Guardas en `porty_agent_config` (clave `guard`; solo service_role, no se lee desde la app): todo el fondo `{"enabled": false}`, solo episodios `{"episodes": false}`, sin modelo `{"model_calls": false}`. El cortacircuito es por plan (`tier_caps`: free corta primero; el gasto de free no apaga Premium ni Gold).
 - Rollout: `app_config.porty_episodes` = `{"percent": N, "users": [...]}`.
-- Desde el 2026-12-25 la migración `20261225100000_all_flags_on.sql` prende todos los interruptores al 100 % (decisión del usuario), y `20261225110000` vuelve a apagar `porty_lean_prompt`. En producción rige recién cuando `develop` pasa a `main`.
-- **No llevar `porty_episodes` a producción** hasta que estén publicadas la Política de Privacidad y las etiquetas de las tiendas, y aceptado el DPA con OpenAI (revisión §6).
+- Desde el 2026-12-25 la migración `20261225100000_all_flags_on.sql` prende todos los interruptores al 100 % (decisión del usuario), `20261225110000` vuelve a apagar `porty_lean_prompt` y `20261225220000` apaga lo que guarda o reutiliza charlas (`porty_episodes`, `porty_dreaming`, `porty_answer_feedback`), salvo para quien esté en `users`. En producción rige recién cuando `develop` pasa a `main`.
+- **No prender `porty_episodes`, `porty_dreaming` ni `porty_answer_feedback` en producción** hasta que estén publicadas la Política de Privacidad y las etiquetas de las tiendas, y aceptado el DPA con OpenAI (revisión §6).
 
 ## Deploy (lo corre el usuario, con su OK)
 
