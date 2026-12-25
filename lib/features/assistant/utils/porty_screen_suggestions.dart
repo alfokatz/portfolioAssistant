@@ -154,6 +154,25 @@ abstract final class PortyScreenSuggestions {
             icon: Icons.trending_up_rounded,
           ),
         ],
+        // Sobre el número y el método, nunca "¿le gané al S&P?": ninguna
+        // depende de la tasa anual (que es de pago) ni juzga el resultado.
+        PortyScreen.pricePerformance => [
+          (
+            key: 'porty_ask_perf_biggest',
+            args: const {},
+            icon: Icons.bar_chart_rounded,
+          ),
+          (
+            key: 'porty_ask_perf_how',
+            args: const {},
+            icon: Icons.calculate_outlined,
+          ),
+          (
+            key: 'porty_ask_perf_excludes',
+            args: const {},
+            icon: Icons.info_outline_rounded,
+          ),
+        ],
         // Una pantalla de algo puntual sin ese algo (no debería pasar):
         // las de la cartera, que sirven en cualquier lado.
         _ => [

@@ -14,6 +14,7 @@ import 'package:portfolio_assistant/presentation/base/theme/theme_extension.dart
 import 'package:portfolio_assistant/presentation/flows/auth/nav/auth_router.dart';
 import 'package:portfolio_assistant/presentation/shared/loading/porty_loader.dart';
 import 'package:portfolio_assistant/presentation/shared/widgets/confirm_sheet.dart';
+import 'package:portfolio_assistant/features/assistant/services/episode_recorder.dart';
 
 /// "Eliminar cuenta" de Ajustes: aviso de suscripción → confirmación →
 /// progreso → login con un toast. Usa el contenedor de Riverpod y no un
@@ -133,6 +134,8 @@ abstract final class DeleteAccountFlow {
       for (final key in prefs.getKeys().toList()) {
         if (key.contains(uid)) prefs.remove(key);
       }
+      // El resumen de charla pendiente no lleva el id en la clave.
+      EpisodePendingStore.clearIn(prefs);
     } catch (_) {
       // Sin SharedPreferences no hay nada que limpiar.
     }

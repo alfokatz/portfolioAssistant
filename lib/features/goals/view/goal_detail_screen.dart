@@ -15,6 +15,8 @@ import 'package:portfolio_assistant/features/goals/domain/user_goal.dart';
 import 'package:portfolio_assistant/features/goals/providers/goals_provider.dart';
 import 'package:portfolio_assistant/features/goals/view/goal_actions.dart';
 import 'package:portfolio_assistant/features/goals/view/goal_analysis.dart';
+import 'package:portfolio_assistant/features/goals/view/goal_contributions_section.dart';
+import 'package:portfolio_assistant/features/subscription/config/conversion_flags.dart';
 import 'package:portfolio_assistant/features/goals/view/goals_screen.dart';
 import 'package:portfolio_assistant/presentation/base/alert/alert_provider.dart';
 import 'package:portfolio_assistant/presentation/base/theme/app_dimens.dart';
@@ -23,6 +25,7 @@ import 'package:portfolio_assistant/presentation/flows/position/nav/position_nav
 import 'package:portfolio_assistant/presentation/flows/position/ui/widgets/position_primary_button.dart';
 import 'package:portfolio_assistant/features/assistant/models/porty_screen_context.dart';
 import 'package:portfolio_assistant/features/assistant/view/porty_chat_sheet.dart';
+import 'package:portfolio_assistant/presentation/shared/widgets/porty_chat_link.dart';
 
 /// Una meta: cuánto lleva y si va en camino (el análisis de Porty), el plan
 /// que armó Porty (ahorro mensual, cartera y compra mensual) y qué cuenta
@@ -189,6 +192,11 @@ class GoalDetailScreen extends ConsumerWidget {
               ),
             ),
           ),
+          if (ref.watch(portyGoalContributionsEnabledProvider).value ??
+              false) ...[
+            const SizedBox(height: AppDimens.sectionGap),
+            GoalContributionsSection(goal: goal),
+          ],
           const SizedBox(height: AppDimens.sectionGap),
           _AskPortyButton(goal: goal),
           const SizedBox(height: AppDimens.sp24),
@@ -331,10 +339,12 @@ class _ProgressCard extends StatelessWidget {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  ExcludeSemantics(
-                    child: PortyAvatar(
-                      size: 40,
-                      state: goalMood(progress.status),
+                  PortyChatLink(
+                    child: ExcludeSemantics(
+                      child: PortyAvatar(
+                        size: 40,
+                        state: goalMood(progress.status),
+                      ),
                     ),
                   ),
                   const SizedBox(width: AppDimens.sp12),

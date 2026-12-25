@@ -126,8 +126,9 @@ final portyTopicPricesProvider = FutureProvider<List<TopicPrice>>((ref) async {
   ];
 });
 
-/// Lo que Porty marca hoy en la Home, ya ordenado y sin lo oculto.
-final portyInsightsProvider = Provider<List<PortyInsight>>((ref) {
+/// Todo lo que Porty marca, ya ordenado y sin lo oculto (sin tope: la Home
+/// y la pestaña Insights se reparten esta lista y cada una pone el suyo).
+final portyAllInsightsProvider = Provider<List<PortyInsight>>((ref) {
   final summary = ref.watch(homeProvider.select((s) => s.summary));
   ref.watch(portyInboxHiddenProvider);
   return PortyInsightsBuilder.build(
@@ -139,5 +140,33 @@ final portyInsightsProvider = Provider<List<PortyInsight>>((ref) {
     alerts: ref.watch(priceAlertsProvider.select((s) => s.alerts)),
     topicPrices: ref.watch(portyTopicPricesProvider).valueOrNull ?? const [],
     hidden: ref.read(portyInboxHiddenProvider.notifier).activeIds,
+    limit: null,
   );
 });
+
+/// Lo que más importa de lo marcado (como mucho PortyInsightsBuilder.max):
+/// lo usa el widget de inicio.
+final portyInsightsProvider = Provider<List<PortyInsight>>(
+  (ref) =>
+      ref
+          .watch(portyAllInsightsProvider)
+          .take(PortyInsightsBuilder.max)
+          .toList(),
+);
+
+/// Lo de hoy, para la Home: metas, alertas y temas de charla.
+final portyTodayInsightsProvider = Provider<List<PortyInsight>>(
+  (ref) => [
+    for (final i in ref.watch(portyAllInsightsProvider))
+      if (!i.standing) i,
+  ],
+);
+
+/// Lo que sigue igual día tras día (concentración, desvío del plan, pérdida
+/// grande), para la pestaña Insights.
+final portyStandingInsightsProvider = Provider<List<PortyInsight>>(
+  (ref) => [
+    for (final i in ref.watch(portyAllInsightsProvider))
+      if (i.standing) i,
+  ],
+);

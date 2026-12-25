@@ -16,6 +16,7 @@ sealed class PushRoute {
     return switch (arg('route')) {
       'home' => const PushRouteHome(),
       'weekly_report' => const PushRouteWeeklyReport(),
+      'daily_brief' => PushRouteDailyBrief(day: PushRouteDailyBrief.validDay(arg('day'))),
       'etoro' => const PushRouteEtoro(),
       'notification_settings' => const PushRouteNotificationSettings(),
       'alerts' => const PushRoutePriceAlerts(),
@@ -25,6 +26,9 @@ sealed class PushRoute {
         alertId: arg('alert_id'),
       ),
       'assistant' => PushRouteAssistant(arg('question')),
+      'porty_message' when arg('message_id') != null => PushRoutePortyMessage(
+        arg('message_id')!,
+      ),
       _ => null,
     };
   }
@@ -36,6 +40,19 @@ class PushRouteHome extends PushRoute {
 
 class PushRouteWeeklyReport extends PushRoute {
   const PushRouteWeeklyReport();
+}
+
+/// El brief del día (`route: daily_brief`, `routeArgs: {day}`).
+class PushRouteDailyBrief extends PushRoute {
+  const PushRouteDailyBrief({this.day});
+
+  /// `YYYY-MM-DD`; sin valor (o con uno mal formado), el de hoy.
+  final String? day;
+
+  static final _day = RegExp(r'^\d{4}-\d{2}-\d{2}$');
+
+  static String? validDay(String? raw) =>
+      raw != null && _day.hasMatch(raw) ? raw : null;
 }
 
 class PushRouteEtoro extends PushRoute {
@@ -68,6 +85,14 @@ class PushRouteAssistant extends PushRoute {
   const PushRouteAssistant(this.question);
 
   final String? question;
+}
+
+/// Un mensaje de Porty de la bandeja (`route: porty_message`,
+/// `routeArgs: {message_id}`): un pedido agendado que llegó o un aviso.
+class PushRoutePortyMessage extends PushRoute {
+  const PushRoutePortyMessage(this.messageId);
+
+  final String messageId;
 }
 
 /// Un mensaje recibido: lo que hace falta para mostrarlo dentro de la app y

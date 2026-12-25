@@ -40,6 +40,9 @@ class MarketTasteGrant {
 
   static const marketTools = {'get_quote', 'get_etf_holdings', 'get_dividends'};
 
+  /// `simulate_holding_change` (tanda 3a): su precio cuenta como una consulta.
+  static const simulateTool = 'simulate_holding_change';
+
   /// El servidor admite de 1 a 6 tickers.
   static const maxTickers = 6;
 
@@ -47,7 +50,11 @@ class MarketTasteGrant {
 
   Future<void> beforeRound(List<PendingToolCall> calls) async {
     if (_decided || !available || ctx.marketDataAllowed) return;
-    final others = foreignTickers(calls, ctx.heldTickers);
+    final others = foreignTickers(
+      calls,
+      ctx.heldTickers,
+      simulateAllowed: ctx.userNamed,
+    );
     if (others.isEmpty) return;
     final id = turnId();
     if (id == null) return;
@@ -67,12 +74,42 @@ class MarketTasteGrant {
 
   /// Tickers de [calls] que piden las tools de mercado y no están en
   /// [held], en orden y sin repetir.
+  ///
+  /// Un `simulate_holding_change` solo cuenta si la tool de verdad va a pedir
+  /// precio: ticker que el usuario nombró ([simulateAllowed], O3.1), lado
+  /// `add` y un monto. Si no, la tool contesta `needs_input`/`invalid` y no
+  /// tiene sentido gastar la consulta gratis del mes (ni abrir datos de
+  /// mercado para un ticker que eligió el modelo).
   static List<String> foreignTickers(
     List<PendingToolCall> calls,
-    Set<String> held,
-  ) {
+    Set<String> held, {
+    bool Function(String ticker)? simulateAllowed,
+  }) {
     final out = <String>[];
     for (final call in calls) {
+      // B3: simular con un ticker ajeno pide su precio, como `get_quote`.
+      if (call.name == simulateTool) {
+        final t =
+            ToolArgs.tickers(
+              {
+                't': [call.args['ticker']],
+              },
+              key: 't',
+              max: 1,
+            ).firstOrNull;
+        final args = call.args;
+        final hasAmount =
+            ToolArgs.number(args, 'amount_usd') != null ||
+            ToolArgs.number(args, 'quantity') != null ||
+            ToolArgs.number(args, 'fraction') != null;
+        final counts =
+            t != null &&
+            args['side'] == 'add' &&
+            hasAmount &&
+            (simulateAllowed?.call(t) ?? false);
+        if (counts && !held.contains(t) && !out.contains(t)) out.add(t);
+        continue;
+      }
       if (!marketTools.contains(call.name)) continue;
       for (final t in ToolArgs.tickers(call.args, max: maxTickers)) {
         if (!held.contains(t) && !out.contains(t)) out.add(t);

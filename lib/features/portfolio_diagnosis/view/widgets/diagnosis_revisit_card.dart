@@ -16,11 +16,18 @@ import 'package:portfolio_assistant/presentation/flows/home/providers/home_provi
 /// [DiagnosisEntryCard], arriba en la Home). El diagnóstico se arma de nuevo
 /// cada vez que se abre, así que siempre muestra los números de hoy.
 ///
-/// Va arriba en la Home, debajo del total, en el lugar de
-/// [DiagnosisEntryCard] (nunca están las dos). Trae su propio espacio
-/// inferior; si no corresponde, no ocupa lugar.
+/// Va en la pestaña Insights de la Home (el análisis, no lo de hoy); la
+/// entrada de la primera vez sigue arriba en la Home. Nunca están las dos.
+/// Trae su propio espacio inferior ([bottomSpacing]); si no corresponde, no
+/// ocupa lugar.
 class DiagnosisRevisitCard extends ConsumerWidget {
-  const DiagnosisRevisitCard({super.key});
+  const DiagnosisRevisitCard({
+    super.key,
+    this.bottomSpacing = AppDimens.sectionGap,
+  });
+
+  /// Espacio debajo de la tarjeta.
+  final double bottomSpacing;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -35,11 +42,11 @@ class DiagnosisRevisitCard extends ConsumerWidget {
     final colors = context.customColors;
     final tt = Theme.of(context).textTheme;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(
+      padding: EdgeInsets.fromLTRB(
         AppDimens.pageHorizontal,
         0,
         AppDimens.pageHorizontal,
-        AppDimens.sectionGap,
+        bottomSpacing,
       ),
       child: Semantics(
         button: true,

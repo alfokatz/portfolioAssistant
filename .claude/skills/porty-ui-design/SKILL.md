@@ -51,3 +51,4 @@ Si la pantalla necesita un patrón que `DESIGN.md` no cubre, proponerlo siguiend
 - [references/genui-kit.md](references/genui-kit.md): kit de las cards del chat (`QaText`, `QaColors`, `QaSpace`, primitivas).
 - [references/copy-voice.md](references/copy-voice.md): voz, tono y reglas de texto.
 - [references/review-checklist.md](references/review-checklist.md): checklist de revisión visual y errores históricos.
+- [references/ui-review.md](references/ui-review.md): cómo hacer una revisión visual con capturas (claro/oscuro, SE y Pro) antes de dar una UI por terminada.

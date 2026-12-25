@@ -18,6 +18,14 @@
       "sourceType": "github",
       "skillPath": "skills/media-use/SKILL.md",
       "computedHash": "4c2b052301a3a9404db1e9ed0adbca89a5c5d60bf69758c245cd1fd249160247"
+    },
+    "paywall-expert": {
+      "commit": "65ffc71bdc958cd815d63b89e6e101c14f0a89f9",
+      "computedHash": "cc675ab26ca5384be390428ef7a10f7991539c7d116540818a0a2accce66a33a",
+      "installMode": "copy",
+      "skillPath": "SKILL.md",
+      "source": "adaptyteam/paywall-expert",
+      "sourceType": "github"
     }
   }
 }

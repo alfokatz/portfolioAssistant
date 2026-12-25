@@ -2,11 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:portfolio_assistant/features/assistant/view/widgets/porty_avatar.dart';
 import 'package:portfolio_assistant/presentation/base/theme/app_dimens.dart';
 import 'package:portfolio_assistant/presentation/base/theme/theme_extension.dart';
+import 'package:portfolio_assistant/presentation/shared/widgets/porty_chat_link.dart';
 
 /// Porty hablando fuera del chat, con la forma de su respuesta allá: el
 /// avatar con la expresión del momento y su frase suelta al lado (sin
 /// burbuja ni caja). Es la cabecera de las pantallas donde Porty acompaña
 /// una tarea (agregar una posición, el balance de tus ventas).
+///
+/// Tocar a Porty abre el chat ([PortyChatLink]), salvo en una hoja o con
+/// [opensChat] en `false` (pantallas a mitad de una tarea).
 ///
 /// Cuando cambia lo que dice ([messageKey]), la frase nueva entra con un
 /// fundido corto; con reduced motion, de una.
@@ -17,6 +21,7 @@ class PortySays extends StatelessWidget {
     required this.messageKey,
     this.mood = PortyAvatarState.idle,
     this.footnote,
+    this.opensChat = true,
   });
 
   /// La frase de Porty (un `Text` o `Text.rich` con [style] como base).
@@ -28,6 +33,9 @@ class PortySays extends StatelessWidget {
 
   /// Una línea chica debajo de la frase (un dato que la completa).
   final Widget? footnote;
+
+  /// Si tocar a Porty abre el chat.
+  final bool opensChat;
 
   static const avatarSize = 44.0;
 
@@ -49,8 +57,11 @@ class PortySays extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        ExcludeSemantics(
-          child: PortyAvatar(size: avatarSize, state: mood, animated: true),
+        PortyChatLink(
+          enabled: opensChat,
+          child: ExcludeSemantics(
+            child: PortyAvatar(size: avatarSize, state: mood, animated: true),
+          ),
         ),
         const SizedBox(width: AppDimens.sp12),
         Expanded(

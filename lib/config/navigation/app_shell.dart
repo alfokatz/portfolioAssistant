@@ -6,13 +6,17 @@ import 'package:portfolio_assistant/features/snaptrade/view/widgets/snaptrade_au
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:portfolio_assistant/domain/subscription/subscription_policy.dart';
+import 'package:portfolio_assistant/features/daily_brief/providers/daily_brief_provider.dart';
 import 'package:portfolio_assistant/features/etoro/view/widgets/etoro_auto_sync.dart';
+import 'package:portfolio_assistant/features/news_feed/providers/news_seen_provider.dart';
 import 'package:portfolio_assistant/features/home_widget/providers/home_widget_sync_provider.dart';
 import 'package:portfolio_assistant/features/home_widget/providers/widget_prompt_provider.dart';
 import 'package:portfolio_assistant/features/home_widget/view/widget_launch_listener.dart';
 import 'package:portfolio_assistant/features/home_widget/view/widget_prompt_watcher.dart';
 import 'package:portfolio_assistant/features/notifications/view/push_open_listener.dart';
 import 'package:portfolio_assistant/features/portfolio_diagnosis/view/first_portfolio_watcher.dart';
+import 'package:portfolio_assistant/features/porty_agent/providers/porty_agent_settings_provider.dart';
+import 'package:portfolio_assistant/features/portfolio_diagnosis/view/plans_after_diagnosis_watcher.dart';
 import 'package:portfolio_assistant/features/product_events/view/app_open_tracker.dart';
 import 'package:portfolio_assistant/features/subscription/config/paywall_source.dart';
 import 'package:portfolio_assistant/features/subscription/providers/subscription_provider.dart';
@@ -22,7 +26,7 @@ import 'package:portfolio_assistant/presentation/base/theme/theme_extension.dart
 import 'package:portfolio_assistant/presentation/flows/home/providers/home_provider.dart';
 import 'package:portfolio_assistant/presentation/shared/widgets/app_bottom_nav_bar.dart';
 
-/// Shell around the three tabbed sections (Home, Assistant, Settings).
+/// Shell around the tabbed sections (Home, News, Assistant, Goals, Settings).
 ///
 /// Each branch keeps its own [Navigator] alive inside the swipeable
 /// [ShellBranchPager] that app_router.dart gives the `StatefulShellRoute` —
@@ -69,6 +73,19 @@ class AppShell extends ConsumerWidget with BaseScreen {
     final colors = context.customColors;
     final current = AppNavDestination.values[navigationShell.currentIndex];
     final isHome = current == AppNavDestination.home;
+    // Noticias: detrás de `daily_brief` + `feed`. Apagado, la barra queda con
+    // las cuatro de siempre.
+    final showNews = ref.watch(newsFeedAvailableProvider);
+    final newsBadge = ref.watch(newsBadgeProvider);
+    if (showNews && current == AppNavDestination.news) {
+      // Estar en Noticias es verlas: el punto se apaga.
+      final marker = ref.read(newsLatestMarkerProvider);
+      if (marker != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          ref.read(newsSeenProvider.notifier).markSeen(marker);
+        });
+      }
+    }
 
     return Scaffold(
       extendBody: true,
@@ -92,6 +109,8 @@ class AppShell extends ConsumerWidget with BaseScreen {
       floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
       bottomNavigationBar: AppBottomNavBar(
         current: current,
+        showNews: showNews,
+        newsBadge: newsBadge && current != AppNavDestination.news,
         onSelect: (destination) {
           final index = AppNavDestination.values.indexOf(destination);
           navigationShell.goBranch(
@@ -106,23 +125,31 @@ class AppShell extends ConsumerWidget with BaseScreen {
       // notificación abre su pantalla
       // (también desde cerrada).
       // La primera vez que la cartera tiene posiciones, Porty muestra lo
-      // que vio en ella (el diagnóstico). Tocar el widget abre el chat (con
+      // que vio en ella (el diagnóstico) y, al cerrarlo, los planes una sola
+      // vez. Tocar el widget abre el chat (con
       // la pregunta enviada) y `AppOpenTracker` anota cómo se abrió la app.
       // Al entrar a la Home, Porty ofrece las notificaciones (o, si se
       // rechazaron, cada tanto recuerda cómo prenderlas).
       body: AppOpenTracker(
-        onOpen: () => ref.read(widgetPromptProvider.notifier).registerOpen(),
+        onOpen: () {
+          ref.read(widgetPromptProvider.notifier).registerOpen();
+          // El agente agenda en la hora local del usuario.
+          ref.read(portyAgentSettingsProvider.notifier).syncTimezone();
+        },
         child: WidgetLaunchListener(
           child: PushOpenListener(
             child: FirstPortfolioWatcher(
               isHome: isHome,
-              child: PushReminderWatcher(
+              child: PlansAfterDiagnosisWatcher(
                 isHome: isHome,
-                child: WidgetPromptWatcher(
+                child: PushReminderWatcher(
                   isHome: isHome,
-                  child: EtoroAutoSync(
-                    child: BinanceAutoSync(
-                      child: SnaptradeAutoSync(child: navigationShell),
+                  child: WidgetPromptWatcher(
+                    isHome: isHome,
+                    child: EtoroAutoSync(
+                      child: BinanceAutoSync(
+                        child: SnaptradeAutoSync(child: navigationShell),
+                      ),
                     ),
                   ),
                 ),

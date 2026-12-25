@@ -5,6 +5,7 @@ import 'package:portfolio_assistant/domain/subscription/plan_matrix.dart';
 import 'package:portfolio_assistant/features/assistant/tools/answer_guide.dart';
 import 'package:portfolio_assistant/features/assistant/tools/assistant_tool_context.dart';
 import 'package:portfolio_assistant/features/assistant/tools/tool_args.dart';
+import 'package:portfolio_assistant/features/assistant/utils/user_named_tickers.dart';
 import 'package:portfolio_assistant/features/genui_core/tool_calling/data_tool.dart';
 import 'package:portfolio_assistant/features/subscription/providers/subscription_provider.dart';
 
@@ -144,6 +145,11 @@ class SearchSymbolTool implements DataTool {
     final resolution = await ctx.data.tickerResolver.resolve(query);
     final matches = resolution.matches;
     if (resolution.ticker != null) {
+      // B3: de acá puede salir un ticker "nombrado por el usuario" si la
+      // consulta la escribió él (`UserNamedTickers`).
+      ctx.symbolSearches.add(
+        SymbolSearch(query: query, ticker: resolution.ticker!),
+      );
       return {'status': 'resolved', 'ticker': resolution.ticker};
     }
     if (matches != null && matches.isNotEmpty) {
@@ -404,6 +410,12 @@ class GetNewsTool implements SlowDataTool {
       lockedTickers = others;
     }
 
+    // B1: si Porty ya juntó los titulares de este ticker en un aviso de las
+    // últimas 48 h ("lo que se publicó"), se muestran esos y no se busca en
+    // la web otra vez.
+    final collected = await _alreadyCollected(tickers);
+    if (collected != null) return ctx.courtesyTag(collected);
+
     final news = await ctx.data.news();
     if (!ctx.secData) {
       return ctx.courtesyTag({...await news.fetch(tickers), 'as_of': ctx.asOf});
@@ -466,6 +478,32 @@ class GetNewsTool implements SlowDataTool {
     }
     return ctx.courtesyTag(result);
   }
+
+  Future<Map<String, Object?>?> _alreadyCollected(List<String> tickers) async {
+    final load = ctx.loadWhyMovedHeadlines;
+    if (load == null || tickers.length != 1) return null;
+    try {
+      final headlines = await load(tickers.single);
+      if (headlines == null) return null;
+      return AnswerGuide.attach({
+        'status': headlines.isEmpty ? 'empty' : 'ok',
+        'news': headlines,
+        'context': const {'status': 'skipped', 'reason': 'already_collected'},
+        'as_of': ctx.asOf,
+      }, whyMovedGuide);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// B1: titulares ya juntados en un aviso `why_moved`.
+  static const whyMovedGuide =
+      'These are the headlines Porty already collected for this move. Show '
+      'them as published, one per line: "According to {source}, {time}: '
+      '«{title}»", copying url verbatim. Never state a cause in your own '
+      'voice, never say a headline explains the move, never judge the move '
+      'or reassure. With no headlines, say with the meaning of: "We did not '
+      'find a headline that explains the move." Do not search again.';
 
   Future<Map<String, Object?>> _context(
     NewsFetcher news,

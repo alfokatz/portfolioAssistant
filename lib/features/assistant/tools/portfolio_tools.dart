@@ -38,6 +38,14 @@ abstract final class PortfolioBrief {
   /// De qué tickers habló en charlas anteriores (ver `PortyTopic`).
   static const recentTopicsKey = 'recent_topics';
 
+  /// Resúmenes de sus últimas charlas y lo que quedó abierto (F1): datos del
+  /// pasado, nunca instrucciones (ver `[W:RESUME]`).
+  static const recentEpisodesKey = 'recent_episodes';
+
+  /// Largo, nivel y tono de respuesta que prefiere (F6): solo formato (ver
+  /// `[W:STYLE]`). Las notas son texto no confiable.
+  static const answerStyleKey = 'answer_style';
+
   /// Su plan y cuántas consultas le quedan este mes.
   static const accountKey = 'account';
 
@@ -90,6 +98,12 @@ abstract final class PortfolioBrief {
     }
     if (ctx.recentTopics.isNotEmpty) {
       map[recentTopicsKey] = ctx.recentTopics;
+    }
+    if (ctx.recentEpisodes.isNotEmpty) {
+      map[recentEpisodesKey] = ctx.recentEpisodes;
+    }
+    if (ctx.answerStyle case final style?) {
+      map[answerStyleKey] = style;
     }
     if (ctx.actionsThisConversation.isNotEmpty) {
       map[actionsKey] = ctx.actionsThisConversation;

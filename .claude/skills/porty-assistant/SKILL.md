@@ -74,3 +74,7 @@ Luego correr: `flutter test test/features/assistant test/features/genui_core tes
 ## Evals (cuestan plata)
 
 `test/evals/assistant_tool_evals_test.dart` llama al modelo real. **Antes de correrlas, preguntar al usuario con el costo estimado** (corrida completa ≈ US$0,15–0,30). Detalle: skill **porty-testing**, `references/evals-and-guards.md`.
+
+## Notas para desarrollar el chat
+
+[references/assistant-dev.md](references/assistant-dev.md): principios que no se rompen, allowlist y deploy de `ai-chat`, evals pagas.

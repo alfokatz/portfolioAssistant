@@ -10,6 +10,7 @@ import 'package:portfolio_assistant/features/notifications/data/notifications_re
 import 'package:portfolio_assistant/features/notifications/domain/push_route.dart';
 import 'package:portfolio_assistant/features/notifications/nav/notifications_router.dart';
 import 'package:portfolio_assistant/features/notifications/providers/push_controller.dart';
+import 'package:portfolio_assistant/features/porty_inbox/nav/porty_message_router.dart';
 import 'package:portfolio_assistant/features/product_events/providers/app_open_source_provider.dart';
 import 'package:portfolio_assistant/features/weekly_report/nav/weekly_report_router.dart';
 import 'package:portfolio_assistant/presentation/flows/home/nav/home_router.dart';
@@ -57,7 +58,10 @@ class _PushOpenListenerState extends ConsumerState<PushOpenListener> {
   }
 
   void _open(PushMessage message) {
-    ref.read(appOpenSourceProvider.notifier).state = AppOpenSource.push;
+    ref.read(appOpenSourceProvider.notifier).state =
+        message.route is PushRouteDailyBrief
+            ? AppOpenSource.pushDailyBrief
+            : AppOpenSource.push;
     final logId = message.logId;
     if (logId != null) {
       unawaited(
@@ -96,6 +100,9 @@ void openPushRoute(
       context.goNamed(HomeRouter.homeRouteName);
     case PushRouteWeeklyReport():
       context.pushNamed(WeeklyReportRouter.routeName);
+    // El brief del día vive en la tarjeta "Hoy en tu cartera" de la Home.
+    case PushRouteDailyBrief():
+      context.goNamed(HomeRouter.homeRouteName);
     case PushRouteEtoro():
       context.pushNamed(EtoroRouter.connectionRouteName);
     case PushRouteNotificationSettings():
@@ -112,5 +119,10 @@ void openPushRoute(
       }
     case PushRouteAssistant(:final question):
       GotoAssistant(initialQuestion: question).navigate(context: context);
+    case PushRoutePortyMessage(:final messageId):
+      context.pushNamed(
+        PortyMessageRouter.routeName,
+        pathParameters: PortyMessageRouter.params(messageId),
+      );
   }
 }

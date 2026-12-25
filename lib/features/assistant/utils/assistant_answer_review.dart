@@ -38,7 +38,15 @@ abstract final class AssistantAnswerReview {
   /// Widgets de texto/decoración: su texto no es "una card con números".
   static const _nonData = {'Column', 'Text', 'QaAnswerText', 'QaTipBanner'};
 
-  static AnswerCorrection? check(String raw, TurnEvidence evidence) {
+  /// [outletAttribution]: también revisa que los medios que nombra la prosa
+  /// salgan de las noticias del turno. Es de la fase 2 del brief diario:
+  /// con el interruptor apagado queda en `false` y el chat revisa lo mismo
+  /// que antes.
+  static AnswerCorrection? check(
+    String raw,
+    TurnEvidence evidence, {
+    bool outletAttribution = true,
+  }) {
     final grounding = AssistantGroundingCheck.check(raw, evidence.calls);
     if (grounding != null) return AnswerCorrection(grounding);
 
@@ -58,6 +66,15 @@ abstract final class AssistantAnswerReview {
     final problems = <String>[
       ..._planProseProblems(components, evidence),
       ..._infoListProblems(components, evidence),
+      if (outletAttribution)
+        for (final outlet in AssistantGroundingCheck.unlistedOutlets(
+          components,
+          evidence.calls,
+          pinnedContext: evidence.pinnedContext,
+        ))
+          'you attribute something to "$outlet" but no news result of this '
+              'conversation lists that outlet: name only outlets that appear '
+              'in get_news / compare_sources, or drop the attribution',
     ];
     for (final c in components) {
       if (c['component'] != 'QaCompanyAnalysis') continue;
@@ -467,14 +484,28 @@ abstract final class AssistantAnswerReview {
       }
     }
 
-    final widgetNumbers = _widgetNumbers(components, evidence);
+    // Desde una noticia, la frase con el peso en la cartera ES la respuesta
+    // ("NVDA es el 50 % de tu cartera"): no se saca por repetir la card.
+    final newsItem = _asksAboutNewsItem(evidence);
+    if (newsItem && _dropUnmentionedNews(list, components, root, evidence)) {
+      changed = true;
+      components
+        ..clear()
+        ..addAll(list.whereType<Map<String, dynamic>>());
+    }
+    final widgetNumbers = newsItem ? null : _widgetNumbers(components, evidence);
     if (widgetNumbers != null) {
+      // Con cards que listan muchos valores, citar UNO señala el que importa
+      // ("NVDA es el 50 % de tu cartera" sobre la barra de concentración): es
+      // la respuesta, no una repetición. Dos o más ya es recitar la card.
+      final allowed = _onlyListCards(components) ? 1 : 0;
       for (final c in components) {
         if (c['component'] != 'QaAnswerText' || c['text'] is! String) continue;
         final text = c['text'] as String;
         final kept = AnalysisProseCheck.keepSentences(
           text,
-          (s) => AnalysisProseCheck.repeatedNumbers(s, widgetNumbers) == 0,
+          (s) =>
+              AnalysisProseCheck.repeatedNumbers(s, widgetNumbers) <= allowed,
         );
         final next =
             kept.isNotEmpty
@@ -695,6 +726,11 @@ abstract final class AssistantAnswerReview {
   ) {
     if (root == null || root['children'] is! List) return false;
     if (components.any((c) => c['component'] == 'QaNewsSummary')) return false;
+    // "¿Cómo me afecta?" desde una noticia: la respuesta es sobre ESA nota y
+    // el modelo muestra otras solo si dice qué aportan (guía de
+    // screen_context.news). Agregarlas acá dejaba notas que el texto nunca
+    // nombra.
+    if (_asksAboutNewsItem(evidence)) return false;
     final data = [
       for (final c in components)
         if (!_nonData.contains(c['component'])) c['component'],
@@ -740,6 +776,83 @@ abstract final class AssistantAnswerReview {
     root['children'] = children;
     return true;
   }
+
+  /// Desde una noticia, una card de noticias que el texto no nombra (ningún
+  /// medio de las notas de get_news aparece en el texto) se saca: eran
+  /// notas que Porty mostraba sin decir para qué. `true` si sacó alguna.
+  static bool _dropUnmentionedNews(
+    List<dynamic> list,
+    List<Map<String, dynamic>> components,
+    Map<String, dynamic>? root,
+    TurnEvidence evidence,
+  ) {
+    final cards = [
+      for (final c in components)
+        if (c['component'] == 'QaNewsSummary' && c['id'] is String) c,
+    ];
+    if (cards.isEmpty || root == null || root['children'] is! List) {
+      return false;
+    }
+    final text = [
+      for (final c in components)
+        if (c['component'] == 'QaAnswerText' && c['text'] is String)
+          c['text'] as String,
+    ].join(' ').toLowerCase();
+    final outlets = <String>{
+      for (final call in evidence.turnCalls)
+        if (call.name == 'get_news' && call.result['news'] is List)
+          for (final n in call.result['news'] as List)
+            if (n is Map && n['source'] is String)
+              (n['source'] as String).trim().toLowerCase(),
+    }..remove('');
+    if (outlets.any(text.contains)) return false;
+    final ids = {for (final c in cards) c['id']};
+    root['children'] = [
+      for (final id in root['children'] as List)
+        if (!ids.contains(id)) id,
+    ];
+    list.removeWhere((c) => c is Map && ids.contains(c['id']));
+    return true;
+  }
+
+  /// Cards que muestran una lista de valores (pesos, posiciones, métricas):
+  /// la frase puede nombrar uno para señalar el que responde la pregunta.
+  /// Las de un dato principal (precio, cambio del período) no están: ahí el
+  /// número ya es lo primero que se ve.
+  static const _listCards = {
+    'QaConcentrationBar',
+    'QaPositionList',
+    'QaPositionsSnapshot',
+    'QaClosedPositionList',
+    'QaTopMovers',
+    'QaFundamentals',
+    'QaMetricStrip',
+    'QaPnLBreakdown',
+    'QaBudgetSplit',
+    'QaEtfHoldings',
+    'QaWatchlist',
+    'QaComparisonRow',
+    'QaEarningsCalendar',
+    'QaInfoList',
+  };
+
+  /// Todas las cards de datos de la respuesta son de [_listCards].
+  static bool _onlyListCards(List<Map<String, dynamic>> components) {
+    final data = [
+      for (final c in components)
+        if (!_nonData.contains(c['component'])) c['component'],
+    ];
+    return data.isNotEmpty && data.every(_listCards.contains);
+  }
+
+  /// La pregunta de este turno se hizo desde una noticia
+  /// (`screen_context.screen == news_item` con `turns_ago` 0).
+  static bool _asksAboutNewsItem(TurnEvidence evidence) =>
+      _newsItemNow.hasMatch(evidence.pinnedContext ?? '');
+
+  static final _newsItemNow = RegExp(
+    r'"screen_context":\{"screen":"news_item".*?"turns_ago":0[,}]',
+  );
 
   static const _priceWidgets = {
     'QaPriceChart',
@@ -1044,6 +1157,12 @@ abstract final class AssistantAnswerReview {
             'frente a lo que esperaba el mercado.',
         "This sums up $of's earnings: its next report and how it did "
             'against what the market expected.',
+      ),
+      'QaSourceComparison' => t(
+        'Esto es lo que dice cada medio: en qué coinciden, en qué difieren y '
+            'lo que cuenta uno solo.',
+        'This is what each outlet says: where they agree, where they differ '
+            'and what only one reports.',
       ),
       'QaNewsSummary' => t(
         'Estos son los titulares más recientes de $of, cada uno resumido en '

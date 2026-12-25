@@ -486,6 +486,10 @@ verify_jwt = false
 [functions.daily-jobs]
 verify_jwt = false
 
+# Calentamiento del brief diario: la llama pg_cron con `x-cron-secret`, sin JWT.
+[functions.news-warm]
+verify_jwt = false
+
 # Valida el JWT del usuario ella misma, como finnhub.
 [functions.web-search]
 verify_jwt = false
@@ -493,4 +497,12 @@ verify_jwt = false
 # Landing de validación (repo porty-web): formulario público sin usuario. La
 # función valida, aplica rate limit por IP y escribe con la service role.
 [functions.landing]
+verify_jwt = false
+
+# Episodios de Porty (F1): valida el JWT del usuario ella misma, como finnhub.
+[functions.porty-episode]
+verify_jwt = false
+
+# Runner de fondo de Porty (F4a): solo cron, se autentica con x-cron-secret.
+[functions.porty-agent]
 verify_jwt = false

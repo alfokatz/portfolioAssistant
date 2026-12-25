@@ -48,6 +48,43 @@ final displayCurrencyProvider =
       return DisplayCurrencyNotifier(prefs);
     });
 
+const settingsAmountsHiddenKey = 'settings_amounts_hidden';
+
+/// El ojito del total en la Home: oculta los montos de tu plata en toda la
+/// app (total, posiciones, ganancia en plata). Vive en el teléfono y se
+/// recuerda al volver a abrir la app. Sin preferencias (tests), en memoria.
+class AmountsHiddenNotifier extends StateNotifier<bool> {
+  AmountsHiddenNotifier(this._prefs) : super(read(_prefs));
+
+  final SharedPreferences? _prefs;
+
+  static bool read(SharedPreferences? prefs) {
+    try {
+      return prefs?.getBool(settingsAmountsHiddenKey) ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> toggle() async {
+    state = !state;
+    try {
+      await _prefs?.setBool(settingsAmountsHiddenKey, state);
+    } catch (_) {}
+  }
+}
+
+final amountsHiddenProvider =
+    StateNotifierProvider<AmountsHiddenNotifier, bool>((ref) {
+      SharedPreferences? prefs;
+      try {
+        prefs = ref.watch(sharedPreferencesProvider);
+      } catch (_) {
+        // Sin override (tests de otras pantallas): visibles, en memoria.
+      }
+      return AmountsHiddenNotifier(prefs);
+    });
+
 /// Tipo de cambio de hoy (unidades de [currency] por dólar). `null` si no
 /// se pudo traer o es el dólar.
 final fxRateProvider = FutureProvider.autoDispose
@@ -62,10 +99,12 @@ final fxRateProvider = FutureProvider.autoDispose
 /// tipo de cambio de hoy, o en dólares si eligió dólar o todavía no hay
 /// tipo de cambio (no se muestra nada a medias).
 final displayMoneyProvider = Provider.autoDispose<DisplayMoney>((ref) {
+  final hidden = ref.watch(amountsHiddenProvider);
   final currency = ref.watch(displayCurrencyProvider);
-  if (currency.isUsd) return DisplayMoney.usd;
+  if (currency.isUsd) return DisplayMoney.usd.withHidden(hidden);
   final rate = ref.watch(fxRateProvider(currency)).valueOrNull;
-  return rate == null ? DisplayMoney.usd : DisplayMoney(currency, rate);
+  return (rate == null ? DisplayMoney.usd : DisplayMoney(currency, rate))
+      .withHidden(hidden);
 });
 
 /// Arma el desglose de las compras de [lots] en [currency]. `null` si no

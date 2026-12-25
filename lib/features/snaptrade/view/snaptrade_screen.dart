@@ -23,6 +23,7 @@ import 'package:portfolio_assistant/presentation/base/theme/app_dimens.dart';
 import 'package:portfolio_assistant/presentation/base/theme/theme_extension.dart';
 import 'package:portfolio_assistant/presentation/flows/position/ui/widgets/position_primary_button.dart';
 import 'package:portfolio_assistant/presentation/shared/loading/porty_loader.dart';
+import 'package:portfolio_assistant/presentation/shared/loading/loader_phrases.dart';
 import 'package:portfolio_assistant/presentation/shared/widgets/confirm_sheet.dart';
 
 /// "Actualizar ahora" (Gold) se muestra recién cuando SnapTrade confirme
@@ -181,7 +182,7 @@ class _SnaptradeScreenState extends ConsumerState<SnaptradeScreen> {
 
     final Widget body;
     if (!state.loaded) {
-      body = Center(child: PortyLoader(message: 'loader_one_moment'.tr()));
+      body = Center(child: PortyLoader(messages: LoaderPhrases.broker.lines()));
     } else {
       final children = <Widget>[
         _Header(connection: connection),

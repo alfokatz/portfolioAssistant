@@ -184,6 +184,13 @@ class GoalsNotifier extends StateNotifier<GoalsState> {
     await _rebase({goalId});
   }
 
+  /// Un aporte se sumó o se borró: `external_savings` cambió en el servidor.
+  /// Se vuelve a leer y se rehace el plan desde lo que tiene ahora.
+  Future<void> afterContribution(String goalId) async {
+    await load();
+    await _rebase({goalId});
+  }
+
   /// Rehace desde hoy el plan de cada meta de [ids] cuyo punto de partida
   /// ya no coincide con lo que tiene (ver [GoalReplan]).
   Future<void> _rebase(Set<String> ids) async {

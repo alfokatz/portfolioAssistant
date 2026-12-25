@@ -6,7 +6,7 @@
 // El resto necesita `supabase start` y las variables de `supabase status -o env`.
 import { assert, assertEquals } from "jsr:@std/assert@1";
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
-import { eventRow, handle } from "../revenuecat-webhook/handler.ts";
+import { eventRow, handle, planFrom } from "../revenuecat-webhook/handler.ts";
 import { createUser, db, deps, fakeFetch } from "./helpers.ts";
 
 const SECRET = "whsec-test";
@@ -210,6 +210,35 @@ function fakeDeps(fake: ReturnType<typeof fakeDb>, fetchImpl: typeof fetch) {
 }
 
 const goldForever = () => revenueCat({ entitlements: { gold: { expires_date: null } } });
+
+Deno.test("[sin base] planFrom: la prueba gratis es trialing y el plan pago, active", () => {
+  const expires_date = iso(purchasedMs + 7 * day);
+  const status = (product: Record<string, unknown>, subscriptions?: Record<string, { period_type?: string }>) => {
+    const plan = planFrom({ entitlements: { gold: { expires_date, ...product } }, subscriptions }, purchasedMs);
+    assertEquals(plan.tier, "gold");
+    return plan.status;
+  };
+  const apple = { product_identifier: "portfolio_gold_annual" };
+  assertEquals(status(apple, { portfolio_gold_annual: { period_type: "trial" } }), "trialing");
+  assertEquals(status(apple, { portfolio_gold_annual: { period_type: "normal" } }), "active");
+  // La prueba de otro producto no cuenta.
+  assertEquals(status(apple, { portfolio_premium_annual: { period_type: "trial" } }), "active");
+  // Google Play: la clave puede llevar el plan base o no.
+  const play = { product_identifier: "portfolio_gold", product_plan_identifier: "monthly" };
+  assertEquals(status(play, { "portfolio_gold:monthly": { period_type: "trial" } }), "trialing");
+  assertEquals(status(play, { portfolio_gold: { period_type: "trial" } }), "trialing");
+  // Promo o respuesta sin suscripciones.
+  assertEquals(status({ product_identifier: "rc_promo_gold_weekly" }), "active");
+  assertEquals(status({}), "active");
+  // Vencida: Free, aunque la suscripción siga diciendo trial.
+  assertEquals(
+    planFrom({
+      entitlements: { gold: { ...apple, expires_date: iso(purchasedMs - day) } },
+      subscriptions: { portfolio_gold_annual: { period_type: "trial" } },
+    }, purchasedMs),
+    { tier: "free", status: "expired", periodEnd: null, product: null },
+  );
+});
 
 Deno.test("[sin base] eventRow: mapea los campos de la spec y nada más", () => {
   const userId = crypto.randomUUID();

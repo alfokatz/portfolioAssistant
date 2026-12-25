@@ -25,7 +25,9 @@ Bundle iOS y package Android de producción: `com.portyassistant.app`.
 
 ## 0. Decidir antes
 
-- [ ] Precios mensual y anual de Premium y Gold (propuesta: anual = 10× el mensual, sin ofertas de entrada).
+- [x] Anual: Premium US$89,99 y Gold US$119,99. Prueba gratis de 7 días en los 4 productos (usuario, 2026-12-24; `docs/business/monetization/2026-12-24-auditoria-paywall-expert.md` §7).
+- [ ] Confirmar los mensuales (referencia de los documentos: US$9,99 y US$14,99).
+- [ ] **No activar las pruebas gratis hasta que la versión que las muestra esté en las tiendas.** Las versiones anteriores dicen que se cobra al confirmar.
 - [ ] Países donde se vende (ideal: todos los de la ficha).
 
 ## 1. App Store Connect
@@ -33,6 +35,7 @@ Bundle iOS y package Android de producción: `com.portyassistant.app`.
 - [ ] **Business → Agreements**: firmar *Paid Apps* y completar banco e impuestos. Sin esto Apple no entrega productos, ni en sandbox.
 - [ ] **Tu app → Monetization → Subscriptions**: crear un grupo "Porty". Dentro, ordenar los niveles: Gold arriba (nivel 1), Premium abajo (nivel 2). Así pasar de Premium a Gold es una mejora inmediata.
 - [ ] Crear las 4 suscripciones con los IDs de la tabla. En cada una: duración (1 mes / 1 año), precio, nombre y descripción en es y en, y una captura del paywall para la revisión.
+- [ ] Prueba gratis, en cada una de las 4: **Subscription Prices → View all Subscription pricing → Set up Introductory Offer → Free → 1 Week**, todos los países. Apple da una sola por persona en todo el grupo "Porty".
 - [ ] **Users and Access → Integrations → In-App Purchase**: generar una clave (`.p8`), anotar Key ID e Issuer ID.
 - [ ] **Tu app → App Information → App-Specific Shared Secret**: generarlo.
 - [ ] **Users and Access → Sandbox → Test Accounts**: crear un usuario sandbox (mail nuevo, que no sea un Apple ID real).
@@ -42,6 +45,7 @@ Bundle iOS y package Android de producción: `com.portyassistant.app`.
 - [ ] **Settings → Payments profile**: crear el perfil de comerciante.
 - [ ] Subir un build (AAB de `production`) a **Testing → Internal testing**. Google no deja crear suscripciones sin un build con la librería de compras.
 - [ ] **Monetize → Products → Subscriptions**: crear `portfolio_premium` y `portfolio_gold`. En cada una, dos planes base: `monthly` (renovación mensual) y `annual` (anual), con precio y activados.
+- [ ] Prueba gratis, en cada uno de los 4 planes base: **Add offer → New customer acquisition → Never had any subscription in this app**, con una fase gratis de 7 días. Con "Never had this subscription" alguien podría probar Premium y después Gold.
 - [ ] Cuenta de servicio para RevenueCat: seguir la guía de RevenueCat "Google Play service account credentials" (Google Cloud → cuenta de servicio con JSON → invitarla en Play Console → Users and permissions con permisos financieros). Los permisos pueden tardar hasta 36 h.
 - [ ] **Settings → License testing**: agregar tu mail para comprar sin cargo.
 
@@ -63,7 +67,7 @@ Bundle iOS y package Android de producción: `com.portyassistant.app`.
 ## 4. Supabase
 
 - [ ] `npx supabase secrets list`: tienen que estar `REVENUECAT_WEBHOOK_SECRET` y `REVENUECAT_SECRET_API_KEY` (v1, `sk_`).
-- [ ] `revenuecat-webhook` desplegada (ya lo está si corriste `npx supabase functions deploy`).
+- [ ] Migración `20261224120000_trial_quota.sql` aplicada (tope de 100 consultas en la prueba) y `revenuecat-webhook` desplegada **después** de ese cambio. Las dos van antes de activar la prueba en las tiendas.
 
 ## 5. Build
 
@@ -81,10 +85,12 @@ Compilar siempre con el archivo de entorno: `scripts/build_prod.sh` / `scripts/b
 - [ ] iPhone: Ajustes → App Store → Cuenta de sandbox → entrar con el usuario sandbox. Instalar desde Xcode o TestFlight.
 - [ ] Android: instalar desde el link de prueba interna con el mail de tester.
 - [ ] Con una cuenta Free de prueba (no la tuya):
-  - [ ] El paywall muestra precio y período reales de la tienda (no "Precio al confirmar la compra").
+  - [ ] El paywall muestra precio y período reales de la tienda (si dice "No pudimos cargar el precio", la tienda no devolvió los productos y el botón queda apagado).
+  - [ ] Con la prueba activa: el paywall dice "Primeros 7 días gratis", el botón "Probar Premium 7 días gratis" y la fecha del cobro; la hoja de la tienda coincide. Con una cuenta que ya la usó, vuelve el texto normal.
+  - [ ] Durante la prueba: Ajustes dice "Estás en la prueba gratis" con 100 consultas de tope, y `user_subscriptions.status = trialing`. Cuando se cobra, pasa a `active` y al cupo del plan. **Si durante la prueba queda `active`, el tope no está funcionando:** no lanzar la prueba y avisar.
   - [ ] Comprar Premium mensual: se cierra el paywall y la app pasa a Premium.
   - [ ] En Supabase, `user_subscriptions` de ese usuario: `tier = premium`, `status = active`, `provider` de RevenueCat.
-  - [ ] Pasar de Premium a Gold: queda `gold`.
+  - [ ] Pasar de Premium a Gold: queda `gold`. **En Android, mirar en Google Play → Suscripciones que quede una sola activa:** la app pide reemplazar Premium por Gold, cobrar Gold completo y acreditar lo que quedaba de Premium. Probarlo también desde Premium anual y durante la prueba gratis.
   - [ ] Cancelar en la tienda (sandbox renueva cada pocos minutos): al vencer vuelve a `free`.
   - [ ] Reinstalar y "Restaurar compras": vuelve el plan.
 - [ ] RevenueCat → Integrations → Webhooks: los eventos figuran con respuesta 200. Si dan 401, el header no coincide con `REVENUECAT_WEBHOOK_SECRET`.

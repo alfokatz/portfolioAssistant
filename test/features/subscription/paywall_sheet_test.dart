@@ -468,6 +468,83 @@ void main() {
       );
     });
 
+    testWidgets('annual first: opens in Annual with the full yearly price, '
+        'and Monthly stays one tap away', (tester) async {
+      final h = PaywallHarness(
+        offer: fullOffer,
+        annualEnabled: true,
+        annualFirst: true,
+      );
+      await h.pump(tester, reason: PaywallReason.positionLimit);
+      await h.open(tester);
+      expect(find.text('paywall_price_per_year'), findsNWidgets(2));
+
+      await tester.tap(find.text('paywall_period_monthly'));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('paywall_price_per_month'), findsNWidgets(2));
+
+      await tester.tap(find.text('paywall_upgrade_premium'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(h.revenueCat.purchases, ['premium:monthly:add_position_limit']);
+      final tapped = h.events.of(ProductEvent.paywallPlanTapped).single;
+      expect(tapped['period'], 'monthly');
+      expect(tapped['default_period'], 'annual');
+
+      await _close(tester);
+      expect(
+        h.events.of(ProductEvent.paywallDismissed).single['default_period'],
+        'annual',
+      );
+    });
+
+    testWidgets('annual first does nothing without annual products', (
+      tester,
+    ) async {
+      final h = PaywallHarness(
+        offer: monthlyOffer,
+        annualEnabled: true,
+        annualFirst: true,
+      );
+      await h.pump(tester, reason: PaywallReason.positionLimit);
+      await h.open(tester);
+      expect(find.text('paywall_price_per_month'), findsNWidgets(2));
+      await tester.tap(find.text('paywall_upgrade_premium'));
+      await tester.pump(const Duration(seconds: 1));
+      expect(h.revenueCat.purchases, ['premium:monthly:add_position_limit']);
+      expect(
+        h.events
+            .of(ProductEvent.paywallPlanTapped)
+            .single
+            .containsKey('default_period'),
+        isFalse,
+      );
+    });
+
+    testWidgets('without a price nothing can be bought; reloading brings the '
+        'price and the button back', (tester) async {
+      final h = PaywallHarness();
+      await h.pump(tester, reason: PaywallReason.positionLimit);
+      await h.open(tester);
+      expect(find.text('paywall_price_unavailable'), findsNWidgets(2));
+
+      await tester.tap(find.text('paywall_upgrade_premium'));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(h.revenueCat.purchases, isEmpty);
+      expect(h.events.of(ProductEvent.paywallPlanTapped), isEmpty);
+
+      h.revenueCat.offer = monthlyOffer;
+      await tester.tap(find.text('paywall_price_retry'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('paywall_price_retry'), findsNothing);
+      expect(find.text('paywall_price_per_month'), findsNWidgets(2));
+
+      await tester.tap(find.text('paywall_upgrade_premium'));
+      await tester.pump(const Duration(seconds: 1));
+      expect(h.revenueCat.purchases, ['premium:monthly:add_position_limit']);
+    });
+
     for (final brightness in Brightness.values) {
       testWidgets('renders at 375 wide in ${brightness.name} with the '
           'selector and the meter', (tester) async {

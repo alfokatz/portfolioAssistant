@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 
@@ -37,7 +38,9 @@ import 'package:portfolio_assistant/features/assistant/view/widgets/assistant_qu
 import 'package:portfolio_assistant/features/assistant/view/widgets/portfolio_qa_assistant_surface.dart';
 import 'package:portfolio_assistant/features/assistant/view/widgets/porty_avatar.dart';
 import 'package:portfolio_assistant/features/assistant/view/widgets/porty_header.dart';
+import 'package:portfolio_assistant/features/assistant/view/widgets/assistant_starter_suggestions.dart';
 import 'package:portfolio_assistant/features/investor_profile/providers/investor_profile_provider.dart';
+import 'package:portfolio_assistant/features/subscription/config/conversion_flags.dart';
 import 'package:portfolio_assistant/features/subscription/providers/revenue_cat_provider.dart';
 import 'package:portfolio_assistant/features/subscription/providers/subscription_provider.dart';
 import 'package:portfolio_assistant/features/subscription/services/revenue_cat_service.dart';
@@ -115,6 +118,7 @@ void main() {
     WidgetTester tester, {
     bool reduceMotion = false,
     List<_Step> extraSteps = const [],
+    Duration responseDelay = Duration.zero,
   }) async {
     await tester.binding.setSurfaceSize(genuiTestViewportSize);
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -123,7 +127,7 @@ void main() {
       _call('get_invest_candidates', {'tickers': tickers}),
       _investAnswer(answerText, tickers),
       ...extraSteps,
-    ]);
+    ], responseDelay: responseDelay);
     addTearDown(screen.dispose);
     await tester.pumpWidget(app(screen, reduceMotion: reduceMotion));
     await tester.pump();
@@ -431,7 +435,7 @@ void main() {
       );
     }
     expect(find.text(
-        'Sugerencia informativa, no asesoramiento financiero personalizado.',
+        'Información, no asesoramiento financiero personalizado.',
       ), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
@@ -742,7 +746,14 @@ void main() {
 
     testWidgets('with reduce motion: no pulse, no echo, no movement; only '
         'the expression changes', (tester) async {
-      final screen = await pumpScreen(tester, reduceMotion: true);
+      // La respuesta tarda 1,5 s, como en el test del turno: sin demora, con
+      // la máquina cargada la respuesta llegaba antes del primer frame
+      // grabado y nunca se veía "thinking".
+      final screen = await pumpScreen(
+        tester,
+        reduceMotion: true,
+        responseDelay: const Duration(milliseconds: 1500),
+      );
       final turn = await recordTurn(tester, screen, previousQuestion);
       final states = turn.frames.map((f) => f.state).toSet();
       expect(states, contains(PortyAvatarState.thinking));
@@ -751,6 +762,152 @@ void main() {
         expect(frame, PortyFrame.still(frame.state, spark: false));
       }
     });
+  });
+
+  // Bug del video (primera vez en la pestaña Porty): mientras se preparaba
+  // la conversación el saludo salía sin el avatar de Porty, con el texto a
+  // todo el ancho y las sugerencias apagadas; al estar listo saltaba a la
+  // fila con avatar. Ahora es la misma fila desde el primer cuadro.
+  group('first open, before the conversation is ready', () {
+    Future<(_Screen, Completer<bool>)> pumpPreparing(
+      WidgetTester tester, {
+      Widget Function(_Screen)? wrap,
+    }) async {
+      // Un flag que no responde todavía: `bootstrap` queda esperando.
+      final gate = Completer<bool>();
+      final screen = _Screen([
+        _answer('Tu cartera viene estable esta semana.'),
+      ], extra: [portyXrayEnabledProvider.overrideWith((_) => gate.future)]);
+      addTearDown(screen.dispose);
+      await tester.pumpWidget(wrap?.call(screen) ?? app(screen));
+      for (var i = 0; i < 20; i++) {
+        await tester.runAsync(() async {});
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(screen.state.isServiceReady, isFalse);
+      return (screen, gate);
+    }
+
+    Future<void> release(WidgetTester tester, Completer<bool> gate) async {
+      gate.complete(false);
+      for (var i = 0; i < 20; i++) {
+        await tester.runAsync(() async {});
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+    }
+
+    final greeting = find.textContaining('Hola, soy Porty');
+    InkWell firstSuggestion(WidgetTester tester) => tester.widget<InkWell>(
+      find
+          .descendant(
+            of: find.byType(AssistantStarterSuggestions),
+            matching: find.byType(InkWell),
+          )
+          .first,
+    );
+
+    testWidgets('the greeting already has Porty next to it and does not move '
+        'when the conversation is ready', (tester) async {
+      await tester.binding.setSurfaceSize(genuiTestViewportSize);
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final (screen, gate) = await pumpPreparing(tester);
+
+      final before = tester.getTopLeft(greeting);
+      // El avatar del saludo (además del del header).
+      expect(find.byType(PortyAvatar), findsNWidgets(2));
+      // Las sugerencias no se ven apagadas mientras tanto.
+      expect(firstSuggestion(tester).onTap, isNotNull);
+
+      await release(tester, gate);
+      expect(screen.state.isServiceReady, isTrue);
+      expect(tester.getTopLeft(greeting), before);
+      expect(find.byType(PortyAvatar), findsNWidgets(2));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a suggestion tapped before it is ready is sent once it is', (
+      tester,
+    ) async {
+      await tester.binding.setSurfaceSize(genuiTestViewportSize);
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final (screen, gate) = await pumpPreparing(tester);
+
+      firstSuggestion(tester).onTap!();
+      // Se tipea en el campo y queda esperando, sin mandar nada.
+      for (var i = 0; i < 60; i++) {
+        await tester.runAsync(() async {});
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(
+        screen.state.messages.where((m) => m.role == PortfolioQaRole.user),
+        isEmpty,
+      );
+
+      await release(tester, gate);
+      await runTurn(tester, screen);
+      expect(
+        screen.state.messages.where((m) => m.role == PortfolioQaRole.user),
+        hasLength(1),
+      );
+      expect(tester.takeException(), isNull);
+    });
+
+    // Capturas antes/después de estar lista (no corre en la suite normal):
+    //   RUN_SCREENSHOTS=1 SCREENSHOTS_OUT=/tmp/shots flutter test \
+    //     test/features/assistant/view/assistant_long_answer_reveal_test.dart \
+    //     --plain-name 'screenshot: first open'
+    for (final brightness in Brightness.values) {
+      testWidgets('screenshot: first open (${brightness.name})', (
+        tester,
+      ) async {
+        await tester.runAsync(_loadScreenshotAssets);
+        tester.view.physicalSize = const Size(402, 874) * 3;
+        tester.view.devicePixelRatio = 3;
+        tester.view.padding = const FakeViewPadding(top: 47 * 3);
+        tester.view.viewPadding = const FakeViewPadding(top: 47 * 3);
+        addTearDown(tester.view.reset);
+        PortyAvatar.ambientMotion = false;
+        addTearDown(() => PortyAvatar.ambientMotion = true);
+        final themes = ProviderContainer();
+        final theme = themes.read(
+          brightness == Brightness.light
+              ? themeDataLightProvider
+              : themeDataDarkProvider,
+        );
+        themes.dispose();
+        final boundary = GlobalKey();
+        final (_, gate) = await pumpPreparing(
+          tester,
+          wrap:
+              (screen) => RepaintBoundary(
+                key: boundary,
+                child: UncontrolledProviderScope(
+                  container: screen.container,
+                  child: MaterialApp(
+                    debugShowCheckedModeBanner: false,
+                    theme: theme,
+                    localizationsDelegates:
+                        GlobalMaterialLocalizations.delegates,
+                    supportedLocales: const [Locale('es', 'ES')],
+                    locale: const Locale('es', 'ES'),
+                    home: const AssistantScreen(),
+                  ),
+                ),
+              ),
+        );
+        await _captureTo(
+          tester,
+          boundary,
+          'porty_first_open_preparing_${brightness.name}',
+        );
+        await release(tester, gate);
+        await _captureTo(
+          tester,
+          boundary,
+          'porty_first_open_ready_${brightness.name}',
+        );
+      }, skip: Platform.environment['RUN_SCREENSHOTS'] != '1');
+    }
   });
 
   // Capturas del chat como hoja sobre el detalle de una posición (no corre
@@ -1118,8 +1275,11 @@ _Step _investAnswer(String text, List<String> tickers) => (body) {
 };
 
 class _Screen {
-  _Screen(List<_Step> script, {Duration responseDelay = Duration.zero})
-    : api = ScriptedOpenAi(script, responseDelay: responseDelay),
+  _Screen(
+    List<_Step> script, {
+    Duration responseDelay = Duration.zero,
+    List<Override> extra = const [],
+  }) : api = ScriptedOpenAi(script, responseDelay: responseDelay),
       _subscriptions = _FakeSubscriptionRepository() {
     final tracker = AiUsageTracker(repository: _subscriptions);
     container = ProviderContainer(
@@ -1163,6 +1323,7 @@ class _Screen {
             createData: () => fakeDataSources(),
           ),
         ),
+        ...extra,
       ],
     );
   }

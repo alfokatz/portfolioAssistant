@@ -289,6 +289,7 @@ class _AddPositionScreenState extends BaseStatefulWidget<AddPositionScreen> {
   Widget _portyLine(AddPositionState state, String ticker) {
     if (ticker.isEmpty || (_lookedUp != ticker && !state.loadingCurrent)) {
       return PortySays(
+        opensChat: false,
         messageKey: 'intro',
         message: Text('add_position_porty_intro'.tr()),
       );
@@ -297,6 +298,7 @@ class _AddPositionScreenState extends BaseStatefulWidget<AddPositionScreen> {
     // (el mismo ticker) no la cambian: la frase no parpadea al escribir.
     if (state.loadingCurrent && _lookedUp != ticker) {
       return PortySays(
+        opensChat: false,
         messageKey: 'looking',
         mood: PortyAvatarState.thinking,
         message: Text(
@@ -307,6 +309,7 @@ class _AddPositionScreenState extends BaseStatefulWidget<AddPositionScreen> {
     final price = state.currentPrice;
     if (price == null && state.loadingCurrent) {
       return PortySays(
+        opensChat: false,
         messageKey: 'looking',
         mood: PortyAvatarState.thinking,
         message: Text(
@@ -316,6 +319,7 @@ class _AddPositionScreenState extends BaseStatefulWidget<AddPositionScreen> {
     }
     if (price == null) {
       return PortySays(
+        opensChat: false,
         messageKey: 'not_found:$ticker',
         mood: PortyAvatarState.concerned,
         message: Text(
@@ -328,6 +332,7 @@ class _AddPositionScreenState extends BaseStatefulWidget<AddPositionScreen> {
       builder: (context, brand) {
         final name = brand.name?.isNotEmpty == true ? brand.name! : ticker;
         return PortySays(
+          opensChat: false,
           messageKey: 'found:$ticker',
           mood: PortyAvatarState.answered,
           message: Text(
@@ -535,8 +540,7 @@ class _AddPositionScreenState extends BaseStatefulWidget<AddPositionScreen> {
             // La otra forma de cargar la cartera: el bróker (o un extracto)
             // la trae entera y se actualiza sola.
             TextButton.icon(
-              onPressed:
-                  () => context.pushNamed(ConnectBrokerRouter.routeName),
+              onPressed: () => context.pushNamed(ConnectBrokerRouter.routeName),
               icon: const Icon(Icons.link_rounded, size: 18),
               label: Text('add_position_connect_broker_cta'.tr()),
               style: TextButton.styleFrom(

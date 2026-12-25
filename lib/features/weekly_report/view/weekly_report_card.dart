@@ -14,17 +14,30 @@ import 'package:portfolio_assistant/presentation/base/theme/theme_extension.dart
 import 'package:portfolio_assistant/presentation/shared/widgets/motion_aware_size.dart';
 import 'package:portfolio_assistant/presentation/shared/widgets/skeleton_text.dart';
 
-/// "Tu semana" en la Home, entre el hero y las pestañas: la frase de Porty y
+/// "Tu semana", arriba de la pestaña Insights de la Home: la frase de Porty y
 /// una sola métrica (la variación de la semana, dicho así: "esta semana").
 /// Lleva a la pantalla del informe.
 ///
 /// Mientras se calcula (o Porty escribe) muestra la misma estructura con el
 /// texto en skeleton, del alto final: al llegar los datos no se mueve nada.
 class WeeklyReportCard extends ConsumerStatefulWidget {
-  const WeeklyReportCard({super.key, required this.lots});
+  const WeeklyReportCard({
+    super.key,
+    required this.lots,
+    this.bottomSpacing = AppDimens.sectionGap,
+    this.compact = false,
+  });
+
+  /// Una sola línea (la Home): Porty, "Tu semana", cómo le fue al mercado y
+  /// el % de la semana. El texto de Porty queda para la pantalla del informe.
+  final bool compact;
 
   /// Las compras de la cartera (de `PortfolioSummary.lots`).
   final List<Position> lots;
+
+  /// Espacio debajo de la tarjeta (en Insights, el mismo que el resto de
+  /// sus tarjetas).
+  final double bottomSpacing;
 
   static const switchDuration = Duration(milliseconds: 220);
 
@@ -108,11 +121,11 @@ class _WeeklyReportCardState extends ConsumerState<WeeklyReportCard> {
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(
+      padding: EdgeInsets.fromLTRB(
         AppDimens.pageHorizontal,
         0,
         AppDimens.pageHorizontal,
-        AppDimens.sectionGap,
+        widget.bottomSpacing,
       ),
       child: MotionAwareSize(
         duration: WeeklyReportCard.switchDuration,
@@ -132,6 +145,7 @@ class _WeeklyReportCardState extends ConsumerState<WeeklyReportCard> {
                     key: const ValueKey('loading'),
                     report: null,
                     generating: state.generating,
+                    compact: widget.compact,
                   )
                   : _CardBody(
                     key: ValueKey(
@@ -139,6 +153,7 @@ class _WeeklyReportCardState extends ConsumerState<WeeklyReportCard> {
                     ),
                     report: report,
                     generating: false,
+                    compact: widget.compact,
                   ),
         ),
       ),
@@ -147,10 +162,97 @@ class _WeeklyReportCardState extends ConsumerState<WeeklyReportCard> {
 }
 
 class _CardBody extends ConsumerWidget {
-  const _CardBody({super.key, required this.report, required this.generating});
+  const _CardBody({
+    super.key,
+    required this.report,
+    required this.generating,
+    this.compact = false,
+  });
 
   final WeeklyReport? report;
   final bool generating;
+  final bool compact;
+
+  Widget _avatar(WeeklyReport? r, double size) => PortyAvatar(
+    size: size,
+    state:
+        generating
+            ? PortyAvatarState.thinking
+            : r == null
+            ? PortyAvatarState.idle
+            : WeeklyReportCard.moodFor(r.changePct),
+    animated: generating,
+  );
+
+  Widget _compactBody(BuildContext context, WeeklyReport? r, String? market) {
+    final colors = context.customColors;
+    final tt = Theme.of(context).textTheme;
+    return Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppDimens.cardPadding,
+        vertical: AppDimens.sp16,
+      ),
+      child: Row(
+        children: [
+          _avatar(r, 36),
+          const SizedBox(width: AppDimens.sp12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'weekly_report_title'.tr(),
+                  style: tt.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: colors.textPrimary,
+                  ),
+                ),
+                if (r == null && generating)
+                  Text(
+                    'weekly_report_preparing'.tr(),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: tt.bodySmall?.copyWith(color: colors.textSecondary),
+                  )
+                else
+                  SkeletonText(
+                    r == null
+                        ? null
+                        : market ?? WeeklyReportFormat.range(context, r),
+                    placeholder: 'El S&P 500 subió 0,0%',
+                    style: tt.bodySmall?.copyWith(color: colors.textSecondary),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(width: AppDimens.sp8),
+          if (r?.variant == WeeklyReportVariant.numbersLocked)
+            Icon(Icons.lock_outline, size: 16, color: colors.textSecondary)
+          else
+            SkeletonText(
+              r == null ? null : WeeklyReportFormat.pct(r.changePct),
+              placeholder: '+0,0%',
+              style: tt.titleMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+                color:
+                    r == null
+                        ? colors.textPrimary
+                        : colors.pnlColor(r.changePct),
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+          if (r != null) ...[
+            const SizedBox(width: AppDimens.sp4),
+            Icon(
+              Icons.chevron_right_rounded,
+              size: AppDimens.iconMd,
+              color: colors.textSecondary,
+            ),
+          ],
+        ],
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -167,124 +269,139 @@ class _CardBody extends ConsumerWidget {
     final market =
         r == null || !benchmarkAllowed ? null : WeeklyReportFormat.market(r);
 
-    final body = Padding(
-      padding: const EdgeInsets.all(AppDimens.cardPadding),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              // Porty firma el informe: piensa (animado) mientras lo
-              // escribe y, listo, pone la cara de cómo le fue a la semana.
-              PortyAvatar(
-                size: 40,
-                state:
-                    generating
-                        ? PortyAvatarState.thinking
-                        : r == null
-                        ? PortyAvatarState.idle
-                        : WeeklyReportCard.moodFor(r.changePct),
-                animated: generating,
-              ),
-              const SizedBox(width: AppDimens.sp12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'weekly_report_title'.tr(),
-                      style: tt.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w600,
-                        color: colors.textPrimary,
+    final body =
+        compact
+            ? _compactBody(context, r, market)
+            : Padding(
+              padding: const EdgeInsets.all(AppDimens.cardPadding),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      // Porty firma el informe: piensa (animado) mientras lo
+                      // escribe y, listo, pone la cara de cómo le fue a la semana.
+                      PortyAvatar(
+                        size: 40,
+                        state:
+                            generating
+                                ? PortyAvatarState.thinking
+                                : r == null
+                                ? PortyAvatarState.idle
+                                : WeeklyReportCard.moodFor(r.changePct),
+                        animated: generating,
                       ),
-                    ),
+                      const SizedBox(width: AppDimens.sp12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'weekly_report_title'.tr(),
+                              style: tt.titleSmall?.copyWith(
+                                fontWeight: FontWeight.w600,
+                                color: colors.textPrimary,
+                              ),
+                            ),
+                            SkeletonText(
+                              r == null
+                                  ? null
+                                  : WeeklyReportFormat.range(context, r),
+                              placeholder: '00 al 00 de septiembre',
+                              style: tt.bodySmall?.copyWith(
+                                color: colors.textSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      // Solo cuando se puede abrir.
+                      if (r != null)
+                        Icon(
+                          Icons.arrow_forward_ios_rounded,
+                          size: 14,
+                          color: colors.textSecondary,
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: AppDimens.sp12),
+                  if (r == null && generating)
+                    Text(
+                      'weekly_report_preparing'.tr(),
+                      maxLines: 2,
+                      style: readingStyle?.copyWith(
+                        color: colors.textSecondary,
+                      ),
+                    )
+                  else
                     SkeletonText(
-                      r == null ? null : WeeklyReportFormat.range(context, r),
-                      placeholder: '00 al 00 de septiembre',
+                      r == null ? null : WeeklyReportFormat.reading(r),
+                      placeholder: 'Una semana tranquila para tu cartera',
+                      style: readingStyle,
+                    ),
+                  const SizedBox(height: AppDimens.sp12),
+                  // Una sola métrica, con su período dicho: debajo del total y del
+                  // gráfico de la Home (que pueden ser de otro período) no se presta
+                  // a confusión.
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.baseline,
+                    textBaseline: TextBaseline.alphabetic,
+                    children: [
+                      SkeletonText(
+                        r == null ? null : WeeklyReportFormat.pct(r.changePct),
+                        placeholder: '+0,0%',
+                        style: tt.titleLarge?.copyWith(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w700,
+                          color:
+                              r == null
+                                  ? colors.textPrimary
+                                  : colors.pnlColor(r.changePct),
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                      const SizedBox(width: AppDimens.sp8),
+                      Text(
+                        'weekly_report_this_week'.tr(),
+                        style: tt.bodyMedium?.copyWith(
+                          color: colors.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (market != null) ...[
+                    const SizedBox(height: AppDimens.sp2),
+                    Text(
+                      market,
                       style: tt.bodySmall?.copyWith(
                         color: colors.textSecondary,
                       ),
                     ),
                   ],
-                ),
-              ),
-              // Solo cuando se puede abrir.
-              if (r != null)
-                Icon(
-                  Icons.arrow_forward_ios_rounded,
-                  size: 14,
-                  color: colors.textSecondary,
-                ),
-            ],
-          ),
-          const SizedBox(height: AppDimens.sp12),
-          if (r == null && generating)
-            Text(
-              'weekly_report_preparing'.tr(),
-              maxLines: 2,
-              style: readingStyle?.copyWith(color: colors.textSecondary),
-            )
-          else
-            SkeletonText(
-              r == null ? null : WeeklyReportFormat.reading(r),
-              placeholder: 'Una semana tranquila para tu cartera',
-              style: readingStyle,
-            ),
-          const SizedBox(height: AppDimens.sp12),
-          // Una sola métrica, con su período dicho: debajo del total y del
-          // gráfico de la Home (que pueden ser de otro período) no se presta
-          // a confusión.
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
-            children: [
-              SkeletonText(
-                r == null ? null : WeeklyReportFormat.pct(r.changePct),
-                placeholder: '+0,0%',
-                style: tt.titleLarge?.copyWith(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w700,
-                  color:
-                      r == null
-                          ? colors.textPrimary
-                          : colors.pnlColor(r.changePct),
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                ),
-              ),
-              const SizedBox(width: AppDimens.sp8),
-              Text(
-                'weekly_report_this_week'.tr(),
-                style: tt.bodyMedium?.copyWith(color: colors.textSecondary),
-              ),
-            ],
-          ),
-          if (market != null) ...[
-            const SizedBox(height: AppDimens.sp2),
-            Text(
-              market,
-              style: tt.bodySmall?.copyWith(color: colors.textSecondary),
-            ),
-          ],
-          if (r?.variant == WeeklyReportVariant.numbersLocked) ...[
-            const SizedBox(height: AppDimens.sp12),
-            Row(
-              children: [
-                Icon(Icons.lock_outline, size: 14, color: colors.textSecondary),
-                const SizedBox(width: AppDimens.sp6),
-                Expanded(
-                  child: Text(
-                    'weekly_report_locked_title'.tr(),
-                    style: tt.labelMedium?.copyWith(
-                      color: colors.textSecondary,
+                  if (r?.variant == WeeklyReportVariant.numbersLocked) ...[
+                    const SizedBox(height: AppDimens.sp12),
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.lock_outline,
+                          size: 14,
+                          color: colors.textSecondary,
+                        ),
+                        const SizedBox(width: AppDimens.sp6),
+                        Expanded(
+                          child: Text(
+                            'weekly_report_locked_title'.tr(),
+                            style: tt.labelMedium?.copyWith(
+                              color: colors.textSecondary,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ],
-      ),
-    );
+                  ],
+                ],
+              ),
+            );
 
     return Semantics(
       button: r != null,

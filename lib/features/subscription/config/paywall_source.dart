@@ -43,6 +43,9 @@ abstract final class PaywallSource {
   /// Diagnóstico: la fila "que se actualice sola" (plan sin `brokerSync`).
   static const diagnosisSync = 'diagnosis_sync';
 
+  /// Los planes, una vez, al cerrar el primer diagnóstico.
+  static const afterDiagnosis = 'after_diagnosis';
+
   /// Chat: la línea "te quedan N consultas".
   static const quotaSoft = 'quota_soft';
 
@@ -95,6 +98,36 @@ abstract final class PaywallSource {
   /// Chat: noticias de un ticker que el usuario no tiene (Premium → Gold).
   static const chatNewsNotHeld = 'chat_news_not_held';
 
+  /// Brief diario: el aviso de plan (Free) de las noticias de lo tuyo.
+  static const dailyBrief = 'daily_brief';
+
+  /// Feed de noticias: las noticias de lo tuyo bloqueadas (Free).
+  static const newsFeed = 'news_feed';
+
+  /// "Qué dice cada medio" sin el plan que lo trae.
+  static const newsCompare = 'news_compare';
+
+  /// Chat: un próximo paso (chip) bloqueado por plan.
+  static const chatNextStep = 'chat_next_step';
+
+  /// Apertura del chat (usuario Free): "ver las notas publicadas sobre lo
+  /// que se movió" (B1).
+  static const whyMoved = 'why_moved';
+
+  /// Hoja "¿y si sumo/vendo X?" con un activo que no tiene y sin consultas
+  /// de mercado (B3).
+  static const simulate = 'simulate';
+
+  /// Pedidos agendados de Porty: el tope de pedidos activos del plan.
+  static const followupLimit = 'followup_limit';
+
+  /// "Lo que vigilo": el heartbeat no está en el plan (Free).
+  static const heartbeat = 'heartbeat';
+
+  /// Rendimiento por precio: el candado de la tasa anual y la comparación con
+  /// el S&P 500 (B2).
+  static const pricePerformance = 'price_performance';
+
   /// Las constantes fijas (los tests chequean que sean únicas y válidas).
   static const values = <String>[
     settings,
@@ -108,6 +141,7 @@ abstract final class PaywallSource {
     snaptradeConnect,
     snaptradeMulti,
     diagnosisSync,
+    afterDiagnosis,
     quotaSoft,
     quotaZero,
     quotaZeroHeader,
@@ -128,6 +162,15 @@ abstract final class PaywallSource {
     priceAlertReactivate,
     chatActionPositionLimit,
     chatNewsNotHeld,
+    dailyBrief,
+    newsFeed,
+    newsCompare,
+    chatNextStep,
+    followupLimit,
+    heartbeat,
+    whyMoved,
+    pricePerformance,
+    simulate,
   ];
 
   static final _format = RegExp(r'^[a-z][a-z0-9_]{2,59}$');

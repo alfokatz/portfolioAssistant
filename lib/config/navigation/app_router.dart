@@ -1,6 +1,9 @@
+import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:portfolio_assistant/config/navigation/app_shell.dart';
+import 'package:portfolio_assistant/features/daily_brief/providers/daily_brief_provider.dart';
+import 'package:portfolio_assistant/presentation/shared/widgets/app_bottom_nav_bar.dart';
 import 'package:portfolio_assistant/config/navigation/shell_branch_pager.dart';
 import 'package:portfolio_assistant/config/navigation/go_router_refresh.dart';
 import 'package:portfolio_assistant/config/supabase/supabase_auth_service.dart';
@@ -14,20 +17,54 @@ import 'package:portfolio_assistant/features/binance/nav/binance_router.dart';
 import 'package:portfolio_assistant/features/snaptrade/nav/snaptrade_router.dart';
 import 'package:portfolio_assistant/features/broker_connect/nav/connect_broker_router.dart';
 import 'package:portfolio_assistant/features/etoro/nav/etoro_router.dart';
+import 'package:portfolio_assistant/features/porty_activity/nav/porty_activity_router.dart';
+import 'package:portfolio_assistant/features/porty_agent/nav/porty_agent_router.dart';
+import 'package:portfolio_assistant/features/porty_inbox/nav/porty_message_router.dart';
 import 'package:portfolio_assistant/features/porty_memory/nav/porty_memory_router.dart';
 import 'package:portfolio_assistant/features/goals/nav/goals_router.dart';
+import 'package:portfolio_assistant/features/performance/nav/performance_router.dart';
 import 'package:portfolio_assistant/features/porty_outfit/nav/porty_outfit_router.dart';
 import 'package:portfolio_assistant/features/investor_profile/nav/investor_profile_router.dart';
 import 'package:portfolio_assistant/features/statement_import/nav/statement_import_router.dart';
 import 'package:portfolio_assistant/features/portfolio_diagnosis/nav/portfolio_diagnosis_router.dart';
 import 'package:portfolio_assistant/features/notifications/nav/notifications_router.dart';
 import 'package:portfolio_assistant/features/watchlist/nav/watchlist_router.dart';
+import 'package:portfolio_assistant/features/news_feed/nav/market_today_router.dart';
+import 'package:portfolio_assistant/features/news_feed/nav/news_feed_router.dart';
+import 'package:portfolio_assistant/features/news_feed/nav/news_topic_router.dart';
+import 'package:portfolio_assistant/features/news_preferences/nav/news_preferences_router.dart';
 import 'package:portfolio_assistant/features/weekly_report/nav/weekly_report_router.dart';
 import 'package:portfolio_assistant/presentation/flows/home/nav/home_router.dart';
 import 'package:portfolio_assistant/presentation/flows/onboarding/nav/onboarding_router.dart';
 import 'package:portfolio_assistant/presentation/flows/position/nav/position_router.dart';
 import 'package:portfolio_assistant/presentation/flows/settings/nav/settings_router.dart';
 import 'package:portfolio_assistant/infraestructure/managers/preferences_manager_impl.dart';
+
+/// El pager del shell. Con el interruptor `daily_brief` (y su pieza `feed`)
+/// apagado la rama de Noticias no existe para el usuario: ni pestaña ni
+/// deslizamiento, la app queda con las cuatro de siempre.
+class _ShellPager extends ConsumerWidget {
+  const _ShellPager({
+    required this.currentIndex,
+    required this.onPageSwiped,
+    required this.children,
+  });
+
+  final int currentIndex;
+  final ValueChanged<int> onPageSwiped;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final showNews = ref.watch(newsFeedAvailableProvider);
+    return ShellBranchPager(
+      currentIndex: currentIndex,
+      onPageSwiped: onPageSwiped,
+      hiddenBranches: {if (!showNews) AppNavDestination.news.index},
+      children: children,
+    );
+  }
+}
 
 class AppRouter {
   final Ref ref;
@@ -110,13 +147,17 @@ class AppRouter {
               ),
           // Las pestañas se pasan deslizando el dedo, como en Instagram.
           navigatorContainerBuilder:
-              (context, navigationShell, children) => ShellBranchPager(
+              (context, navigationShell, children) => _ShellPager(
                 currentIndex: navigationShell.currentIndex,
                 onPageSwiped: navigationShell.goBranch,
                 children: children,
               ),
+          // El orden es el de `AppNavDestination` y el de la barra (deslizar
+          // pasa por las pestañas en ese orden). Noticias es la segunda rama
+          // pero solo se ve con `daily_brief` + `feed` prendidos.
           branches: [
             StatefulShellBranch(routes: [HomeRouter.getRoute()]),
+            StatefulShellBranch(routes: [NewsFeedRouter.getRoute()]),
             StatefulShellBranch(routes: [AssistantRouter.getRoute()]),
             StatefulShellBranch(routes: [GoalsRouter.getRoute()]),
             StatefulShellBranch(routes: [SettingsRouter.getRoute()]),
@@ -125,7 +166,12 @@ class AppRouter {
         ...PositionRouter.getRoutes(),
         InvestorProfileRouter.getRoute(),
         PortyMemoryRouter.getRoute(),
+        PortyActivityRouter.getRoute(),
+        PortyAgentRouter.getRoute(),
+        PortyMessageRouter.getRoute(),
+        SentSamplesRouter.getRoute(),
         GoalsRouter.getDetailRoute(),
+        PerformanceRouter.getRoute(),
         PortyOutfitRouter.getRoute(),
         ...EtoroRouter.getRoutes(),
         StatementImportRouter.getRoute(),
@@ -136,6 +182,9 @@ class AppRouter {
         SnaptradeRouter.getRoute(),
         ConnectBrokerRouter.getRoute(),
         WeeklyReportRouter.getRoute(),
+        MarketTodayRouter.getRoute(),
+        NewsTopicRouter.getRoute(),
+        NewsPreferencesRouter.getRoute(),
         ...NotificationsRouter.getRoutes(),
         AssistantRouter.getLegacyRedirect(),
       ],

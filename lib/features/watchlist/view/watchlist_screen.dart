@@ -19,6 +19,7 @@ import 'package:portfolio_assistant/presentation/base/theme/theme_extension.dart
 import 'package:portfolio_assistant/presentation/flows/position/ui/widgets/position_primary_button.dart';
 import 'package:portfolio_assistant/presentation/shared/formatting/app_number_format.dart';
 import 'package:portfolio_assistant/presentation/shared/loading/porty_loader.dart';
+import 'package:portfolio_assistant/presentation/shared/loading/loader_phrases.dart';
 import 'package:portfolio_assistant/presentation/shared/widgets/porty_says.dart';
 import 'package:portfolio_assistant/presentation/shared/widgets/porty_status_message.dart';
 import 'package:portfolio_assistant/presentation/shared/widgets/ticker_search_sheet.dart';
@@ -165,7 +166,9 @@ class _WatchlistScreenState extends ConsumerState<WatchlistScreen> {
     if (limit == 0) {
       body = _Intro(locked: true, onCta: _paywall);
     } else if (!state.loaded) {
-      body = Center(child: PortyLoader(message: 'loader_one_moment'.tr()));
+      body = Center(
+        child: PortyLoader(messages: LoaderPhrases.watchlist.lines()),
+      );
     } else if (state.items.isEmpty && state.loadFailed) {
       body = PortyStatusMessage(
         title: 'watchlist_error_load_title'.tr(),
