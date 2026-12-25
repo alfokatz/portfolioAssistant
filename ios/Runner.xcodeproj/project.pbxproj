@@ -485,7 +485,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "/bin/sh \"$FLUTTER_ROOT/packages/flutter_tools/bin/xcode_backend.sh\" build";
+			shellScript = "/bin/bash \"$SRCROOT/../scripts/_xcode_flutter_build.sh\"\n";
 		};
 		D10AFC7450F9A32983E51F6E /* [CP] Copy Pods Resources */ = {
 			isa = PBXShellScriptBuildPhase;
