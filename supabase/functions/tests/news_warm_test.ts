@@ -181,7 +181,7 @@ Deno.test("news-warm: solo con el secreto del cron y apagado no hace nada", asyn
   assertEquals((await post("otro")).status, 401);
   assertEquals((await handle(new Request("http://local/", { method: "GET" }), d)).status, 405);
   // Interruptor apagado para todos: ni digests, ni titulares, ni videos.
-  const r = await post("s3cret");
+  const r = await withBrief([], () => post("s3cret"));
   assertEquals(r.status, 200);
   assertEquals(await r.json(), { skipped: "off" });
   assertEquals(f.calls.length, 0);
