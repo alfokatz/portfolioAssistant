@@ -88,7 +88,7 @@ Deno.test("news-compare: 401, cuerpo inválido y 403 disabled con el interruptor
   assertEquals((await handle(req(null, { ticker: "NVDA" }), deps(f.fetch, env))).status, 401);
   const u = await createUser("gold");
   assertEquals((await handle(req(u.jwt, { ticker: "NVDA", topic_id: "fed_rates" }), deps(f.fetch, env))).status, 400);
-  const off = await handle(req(u.jwt, { ticker: "NVDA" }), deps(f.fetch, env));
+  const off = await withBrief([], () => handle(req(u.jwt, { ticker: "NVDA" }), deps(f.fetch, env)));
   assertEquals(off.status, 403);
   assertEquals((await off.json()).error.type, "disabled");
   await withBrief([u.id], async () => {

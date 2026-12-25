@@ -14,6 +14,10 @@
 
 begin;
 
+-- Este test parte de los interruptores apagados (20261225100000 los prende).
+update public.app_config set value = jsonb_set(value, '{percent}', '0')
+ where key = 'daily_brief' or key like 'porty\_%';
+
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-0000000e9101', 'ep-a@test.local'),
   ('00000000-0000-0000-0000-0000000e9102', 'ep-b@test.local');

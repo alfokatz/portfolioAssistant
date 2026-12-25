@@ -57,3 +57,4 @@ Una línea por decisión. Formato: fecha · decisión · por qué · quién deci
 - 2026-12-24 · `paywall_annual_first` queda en 0 % hasta tener 4 semanas de ventas anuales · ya salen tres cambios juntos · decisión delegada por el usuario.
 - 2026-12-24 · Tope de 100 consultas durante la prueba gratis, en Premium y Gold, dicho en el paywall · acota el costo de quien prueba y no paga; al cobrarse el plan rige el cupo completo · usuario.
 - 2026-12-24 · Premium → Gold en Android reemplaza la suscripción: cobra Gold completo y acredita lo que quedaba de Premium · sirve entre mensual y anual, coincide con lo que dice el paywall y no regala Gold · propuesto por Claude.
+- 2026-12-25 · Todos los interruptores al 100 % para todos (agente, brief diario, notificaciones, widgets y `paywall_annual_first`); pisa el 0 % de `paywall_annual_first` y el orden por olas del agente · se aplica en develop; antes de producción quedan los pendientes de compliance del agente · usuario.

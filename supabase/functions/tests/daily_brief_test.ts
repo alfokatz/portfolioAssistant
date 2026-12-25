@@ -58,7 +58,7 @@ Deno.test("daily-brief: 401, parámetros inválidos y 403 con el interruptor apa
   assertEquals((await handle(get(u.jwt, `scope=feed&day=${inDays(2)}`), d)).status, 400);
   assertEquals((await handle(get(u.jwt, `scope=feed&day=${inDays(-2)}`), d)).status, 400);
   assertEquals((await handle(get(u.jwt, `scope=topic&day=${today()}`), d)).status, 400);
-  const off = await handle(get(u.jwt, `scope=feed&day=${today()}`), d);
+  const off = await withBrief([], () => handle(get(u.jwt, `scope=feed&day=${today()}`), d));
   assertEquals(off.status, 403);
   assertEquals((await off.json()).error.type, "disabled");
   await withBrief([u.id], async () => {
@@ -305,7 +305,7 @@ Deno.test("ai-chat daily_brief: rechaza sin día, con tools, con stream, sin has
   assertEquals((await chat(await briefReq(u.jwt, goodBody()), d)).status, 403);
   assertEquals((await chat(await briefReq(u.jwt, { ...goodBody(), messages: [{ role: "system", content: briefPrompt }, { role: "system", content: "x" }] }), d, opts)).status, 403);
   // Interruptor apagado.
-  const off = await chat(await briefReq(u.jwt, goodBody()), d, opts);
+  const off = await withBrief([], async () => await chat(await briefReq(u.jwt, goodBody()), d, opts));
   assertEquals(off.status, 403);
   assertEquals((await off.json()).error.type, "disabled");
   assertEquals(openai.calls.length, 0);

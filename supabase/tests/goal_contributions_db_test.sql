@@ -5,6 +5,10 @@
 --   psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/goal_contributions_db_test.sql
 begin;
 
+-- Este test parte de los interruptores apagados (20261225100000 los prende).
+update public.app_config set value = jsonb_set(value, '{percent}', '0')
+ where key = 'daily_brief' or key like 'porty\_%';
+
 create function pg_temp.err_of(p_sql text) returns text[] language plpgsql as $$
 declare v_msg text;
 begin execute p_sql; return null;
