@@ -126,6 +126,14 @@ List<Override> _etoro(
   subscriptionProvider.overrideWith((ref) => _Subscription(tier)),
 ];
 
+/// Un teléfono alto: la pantalla conectada entra entera, botones del pie
+/// incluidos (la lista solo arma lo que se ve).
+void _tallPhone(WidgetTester tester) {
+  tester.view.physicalSize = const Size(402, 1200);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+}
+
 void main() {
   setUp(() => PortyAvatar.ambientMotion = false);
   tearDown(() => PortyAvatar.ambientMotion = true);
@@ -307,6 +315,7 @@ void main() {
     });
 
     testWidgets('conectada: última actualización, importadas y desconectar', (tester) async {
+      _tallPhone(tester);
       await tester.pumpWidget(
         _app(
           const EtoroConnectionScreen(),
@@ -328,6 +337,7 @@ void main() {
     });
 
     testWidgets('sincronizando: skeleton en los valores, nunca un spinner', (tester) async {
+      _tallPhone(tester);
       final repo = _Repo(
         EtoroConnection(
           status: EtoroConnectionStatus.connected,

@@ -17,6 +17,11 @@ abstract final class AppDimens {
 
   // ── Layout ────────────────────────────────────────────────────────────
   static const pageHorizontal = 20.0; // padding horizontal de pantallas
+  // Ancho máximo del contenido en pantallas anchas (iPad).
+  static const contentMaxWidth = 700.0;
+  // Desde este ancho la interfaz se agranda (ver WideScreenZoom), hasta el tope.
+  static const zoomFromWidth = 820.0;
+  static const maxZoom = 1.25;
   static const sectionGap = 28.0; // espacio entre secciones del home
   static const cardPadding = 18.0; // padding interno de cards
   static const cardPaddingLg = 20.0;
