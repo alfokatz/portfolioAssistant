@@ -5,6 +5,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:portfolio_assistant/features/assistant/nav/assistant_router.dart';
 import 'package:portfolio_assistant/presentation/base/core/base_stateful_widget.dart';
 import 'package:portfolio_assistant/presentation/base/theme/app_dimens.dart';
+import 'package:portfolio_assistant/presentation/base/theme/opaque_page_transitions.dart';
 import 'package:portfolio_assistant/presentation/base/theme/theme_extension.dart';
 import 'package:portfolio_assistant/features/broker_connect/nav/connect_broker_router.dart';
 import 'package:portfolio_assistant/features/product_events/data/product_events.dart';
@@ -107,7 +108,10 @@ class _OnboardingScreenState extends BaseStatefulWidget<OnboardingScreen> {
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
 
     return Scaffold(
-      backgroundColor: colors.background,
+      // En iPad la pantalla es una columna: un fondo plano propio la
+      // recortaría contra el halo de los costados.
+      backgroundColor:
+          ContentColumn.isNarrowed(context) ? null : colors.background,
       body: SafeArea(
         child: Column(
           children: [
