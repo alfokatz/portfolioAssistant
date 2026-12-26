@@ -239,6 +239,9 @@ void main() {
         failing.onHome(null, _good());
         await failing.flush();
         expect(store.last['state'], 'ready');
+        // Y no queda vacío: sigue mostrando lo que más se movió.
+        final feed = (store.last['v2']! as Map)['feed']! as List;
+        expect([for (final i in feed) (i as Map)['kind']], contains('mover'));
       },
     );
 

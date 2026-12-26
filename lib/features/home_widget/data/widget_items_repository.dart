@@ -64,8 +64,7 @@ class WidgetItemsRequest {
 }
 
 /// Trae noticias y fechas de resultados del top 5 de la cartera, elige lo
-/// que va al widget y lo deja en la caché privada. Solo el camino v2
-/// (`headlines` + `sec`): nada de Finnhub. Ver Am.4.3 de la spec.
+/// que va al widget y lo deja en la caché privada. Solo el camino v2. Ver Am.4.3 de la spec.
 class WidgetItemsRepository {
   WidgetItemsRepository({
     required this.news,
@@ -143,7 +142,14 @@ class WidgetItemsRepository {
     }
     var dates = const <WidgetEarningsDate>[];
     if (tickers.isNotEmpty && PlanMatrix.allows(r.tier, PlanFeature.earnings)) {
-      dates = await _fetchEarnings(r.uid, tickers, r.now);
+      try {
+        dates = await _fetchEarnings(r.uid, tickers, r.now);
+      } on WidgetItemsFailure {
+        // Una fuente caída no esconde las noticias que sí llegaron: van con
+        // las últimas fechas guardadas. Sin noticias, queda la caché anterior.
+        if (fetchedNews.isEmpty) rethrow;
+        dates = _storedEarnings(r.uid, tickers);
+      }
     }
     WidgetTeaserCounts? teaserCounts;
     if (r.teasersEnabled && tickers.isNotEmpty) {
@@ -252,10 +258,15 @@ class WidgetItemsRepository {
         }),
       );
     }
+    return _storedEarnings(uid, tickers);
+  }
+
+  List<WidgetEarningsDate> _storedEarnings(String uid, List<String> tickers) {
+    final stored = _readEarningsCache(uid);
     return [
       for (final t in tickers)
-        if (stored[t.toUpperCase()]?.date != null)
-          (ticker: t, date: _day(stored[t.toUpperCase()]!.date!)),
+        if (stored[t.toUpperCase()]?.date case final date?)
+          (ticker: t, date: _day(date)),
     ];
   }
 
