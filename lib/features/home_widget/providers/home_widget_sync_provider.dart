@@ -16,6 +16,7 @@ import 'package:portfolio_assistant/features/home_widget/data/widget_background_
 import 'package:portfolio_assistant/features/home_widget/data/widget_chart_loader.dart';
 import 'package:portfolio_assistant/features/home_widget/data/widget_counts_client.dart';
 import 'package:portfolio_assistant/features/home_widget/data/widget_feed_cache.dart';
+import 'package:portfolio_assistant/features/home_widget/data/widget_feed_news_repository.dart';
 import 'package:portfolio_assistant/features/home_widget/data/widget_items_cache.dart';
 import 'package:portfolio_assistant/features/home_widget/data/widget_items_repository.dart';
 import 'package:portfolio_assistant/features/home_widget/domain/widget_insight_copy.dart';
@@ -30,6 +31,7 @@ import 'package:portfolio_assistant/features/home_widget/providers/widget_settin
 import 'package:portfolio_assistant/features/allocation/providers/allocation_provider.dart';
 import 'package:portfolio_assistant/features/goals/providers/goals_provider.dart';
 import 'package:portfolio_assistant/features/investor_profile/providers/investor_profile_provider.dart';
+import 'package:portfolio_assistant/features/news_feed/data/news_feed_repository.dart';
 import 'package:portfolio_assistant/features/porty_inbox/providers/porty_inbox_provider.dart';
 import 'package:portfolio_assistant/features/product_events/data/product_events.dart';
 import 'package:portfolio_assistant/features/subscription/config/conversion_flags.dart';
@@ -167,6 +169,11 @@ class HomeWidgetSyncController {
   /// escribe (no resucita datos de otra cuenta).
   int _epoch = 0;
   bool _disposed = false;
+
+  /// La búsqueda de novedades en curso. Va FUERA de [_queue]: puede tardar
+  /// (red, búsqueda del servidor) y no puede demorar la escritura del widget.
+  Future<void>? _refreshing;
+  bool _refreshAgain = false;
 
   // Disparadores ------------------------------------------------------------
 
@@ -390,6 +397,10 @@ class HomeWidgetSyncController {
     _timer?.cancel();
     _fireHome();
     await _queue;
+    while (_refreshing != null) {
+      await _refreshing;
+      await _queue;
+    }
   }
 
   void dispose() {
@@ -452,14 +463,7 @@ class HomeWidgetSyncController {
       if (epoch != _epoch) return;
       _known = _KnownReady(
         chart: chart,
-        holdings: [
-          for (final v in summary.valuations)
-            WidgetHolding(
-              ticker: v.position.ticker,
-              marketValue: v.marketValue,
-              isCrypto: v.position.source.isBinance,
-            ),
-        ],
+        holdings: _holdingsOf(summary),
         facts: [
           for (final v in summary.valuations)
             WidgetPositionFact(
@@ -476,11 +480,19 @@ class HomeWidgetSyncController {
       );
     } catch (e, st) {
       // Con posiciones, el widget nunca vuelve a "Cargá tu cartera": si falla
-      // el detalle (velas, gráfico, datos por ticker), queda el total y la
-      // variación del día de la Home.
+      // el detalle (velas, gráfico, datos por ticker), queda la variación del
+      // día de la Home y con qué posiciones buscar novedades.
       if (kDebugMode) debugPrint('[home_widget] capture failed: $e\n$st');
       if (epoch != _epoch) return;
       _known = _KnownReady(
+        holdings: _holdingsOf(summary),
+        facts: [
+          for (final v in summary.valuations)
+            WidgetPositionFact(
+              ticker: v.position.ticker,
+              marketValue: v.marketValue,
+            ),
+        ],
         totalValue: summary.totalValue,
         move: PortfolioDayMove.compute(history: history, now: _now()),
         dataAsOf: dataAsOf,
@@ -490,6 +502,15 @@ class HomeWidgetSyncController {
     if (uid != null) await prefs.setString(WidgetPrefsKeys.ownerUid, uid);
     await _publish();
   }
+
+  static List<WidgetHolding> _holdingsOf(PortfolioSummary summary) => [
+    for (final v in summary.valuations)
+      WidgetHolding(
+        ticker: v.position.ticker,
+        marketValue: v.marketValue,
+        isCrypto: v.position.source.isBinance,
+      ),
+  ];
 
   /// Las velas salen del caché de Yahoo que la Home ya llenó. Un ticker que
   /// falla queda afuera y el "mayor aporte" pasa a `null`.
@@ -505,7 +526,48 @@ class HomeWidgetSyncController {
     return candles;
   }
 
+  /// Escribe YA con las novedades guardadas y después busca las nuevas: si el
+  /// usuario sale de la app enseguida, el widget ya quedó al día.
   Future<void> _publish() async {
+    await _write();
+    if (_known is _KnownReady) _startItemsRefresh();
+  }
+
+  void _startItemsRefresh() {
+    if (_disposed || items == null) return;
+    if (_refreshing != null) {
+      _refreshAgain = true;
+      return;
+    }
+    _refreshing = _refreshItems().whenComplete(() {
+      _refreshing = null;
+      if (!_refreshAgain) return;
+      _refreshAgain = false;
+      if (_known is _KnownReady) _startItemsRefresh();
+    });
+  }
+
+  /// Trae las novedades y, si la caché cambió, reescribe el widget.
+  Future<void> _refreshItems() async {
+    final known = _known;
+    final repo = items;
+    if (known is! _KnownReady || repo == null) return;
+    final epoch = _epoch;
+    try {
+      final before = prefs.getString(WidgetItemsCache.key);
+      await _fetchItems(known, _now());
+      if (epoch != _epoch) {
+        // Se cerró sesión mientras tanto: lo traído era de la otra cuenta.
+        await repo.cache.clearItems();
+        return;
+      }
+      if (prefs.getString(WidgetItemsCache.key) != before) _enqueue(_write);
+    } catch (e, st) {
+      if (kDebugMode) debugPrint('[home_widget] items failed: $e\n$st');
+    }
+  }
+
+  Future<void> _write() async {
     final known = _known;
     if (known == null) return;
     final epoch = _epoch;
@@ -517,8 +579,7 @@ class HomeWidgetSyncController {
     Future<void> Function()? afterWrite;
     if (known is _KnownReady) {
       try {
-        final entry = await _itemsEntry(known, now);
-        if (epoch != _epoch) return;
+        final entry = _storedItems();
         final uid = currentUserId();
         final tier = currentTier?.call() ?? SubscriptionTier.free;
         final extras = feedExtras?.call() ?? const WidgetFeedExtras();
@@ -593,12 +654,15 @@ class HomeWidgetSyncController {
         if (epoch != _epoch) return;
         snapshot = WidgetSnapshotBuilder.ready(
           move: known.move,
+          chart: known.chart,
           positionsHidden: amountsHidden(),
           lang: lang,
           now: now,
           dataAsOf: known.dataAsOf,
           texts: texts,
           platform: _platform,
+          mover: WidgetPortfolioFacts.mover(known.facts),
+          biggest: WidgetPortfolioFacts.biggest(known.facts),
         );
         afterWrite = null;
       }
@@ -622,47 +686,40 @@ class HomeWidgetSyncController {
   WidgetPlatform get _platform =>
       store.platform == 'ios' ? WidgetPlatform.ios : WidgetPlatform.android;
 
-  /// Las novedades vigentes: trae lo nuevo si pasó el freno de 30 min (o
-  /// cambió el top 5, el plan o el aviso); si falla o el plan no cargó, se
-  /// queda con la caché anterior. `null` = sin bloque (v2 apagado, sin uid).
-  Future<WidgetItemsCacheEntry?> _itemsEntry(
-    _KnownReady known,
-    DateTime now,
-  ) async {
+  /// Las novedades guardadas de este usuario, sin red. Solo sirven si se
+  /// trajeron con este mismo plan (un Gold que pasó a Free no sigue viendo
+  /// resultados ni noticias); sin el plan cargado no se sabe qué se puede
+  /// mostrar: sin novedades hasta `onTierChanged`.
+  WidgetItemsCacheEntry? _storedItems() {
+    final uid = currentUserId();
+    final tier = currentTier?.call();
+    if (uid == null || tier == null) return null;
+    final stored = items?.cached(uid);
+    return stored != null && stored.tier == tier.name ? stored : null;
+  }
+
+  /// Trae lo nuevo a la caché si pasó el freno de 30 min (o cambió el top 5,
+  /// el plan o el aviso). Si falla, queda la caché anterior, sin error.
+  Future<void> _fetchItems(_KnownReady known, DateTime now) async {
     final repo = items;
     final uid = currentUserId();
-    if (repo == null || uid == null) return null;
-    // Sin el plan cargado no se sabe qué se puede mostrar: sin bloque (se
-    // reescribe con `onTierChanged` cuando cargue).
     final tier = currentTier?.call();
-    if (tier == null) return null;
-    // La caché solo sirve si se trajo con este mismo plan (un Gold que pasó
-    // a Free no sigue viendo resultados ni noticias).
-    WidgetItemsCacheEntry? cachedForTier() {
-      final previous = repo.cached(uid);
-      return previous != null && previous.tier == tier.name ? previous : null;
+    if (repo == null || uid == null || tier == null) return;
+    if (!(await (newsV2Enabled?.call() ?? Future.value(false)))) {
+      await repo.cache.clearItems();
+      return;
     }
-
-    try {
-      if (!(await (newsV2Enabled?.call() ?? Future.value(false)))) {
-        await repo.cache.clearItems();
-        return null;
-      }
-      final teasers = await (teasersEnabled?.call() ?? Future.value(false));
-      return await repo.refresh(
-        WidgetItemsRequest(
-          uid: uid,
-          holdings: known.holdings,
-          tier: tier,
-          teasersEnabled: teasers,
-          platform: _platform,
-          now: now,
-        ),
-      );
-    } catch (_) {
-      // Falla de red o del servidor: se queda lo anterior, sin error.
-      return cachedForTier();
-    }
+    final teasers = await (teasersEnabled?.call() ?? Future.value(false));
+    await repo.refresh(
+      WidgetItemsRequest(
+        uid: uid,
+        holdings: known.holdings,
+        tier: tier,
+        teasersEnabled: teasers,
+        platform: _platform,
+        now: now,
+      ),
+    );
   }
 
   /// El refresco de fondo solo corre si hay algún widget instalado.
@@ -699,11 +756,14 @@ final widgetCandleLoaderProvider =
       };
     });
 
-/// Noticias y resultados del widget: solo el camino v2 (`headlines` + `sec`).
+/// Noticias (el mismo feed que la pantalla de Noticias) y resultados (`sec`).
 final widgetItemsRepositoryProvider = Provider<WidgetItemsRepository>((ref) {
   final EarningsSource earnings = SecEarningsFetcher();
   return WidgetItemsRepository(
-    news: GdeltHeadlinesRepositoryImpl(),
+    news: WidgetFeedNewsRepository(
+      feed: () => ref.read(newsFeedRepositoryProvider),
+      fallback: GdeltHeadlinesRepositoryImpl(),
+    ),
     earnings: earnings,
     prefs: ref.watch(sharedPreferencesProvider),
     counts: EdgeWidgetCountsClient(),

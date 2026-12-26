@@ -415,6 +415,8 @@ Entrada: `holdings` (ticker, valor de mercado, `isCrypto`), `news: List<CompanyN
 
 #### Am.4.3 Caché privada y trae-datos
 
+> **Cambio 2026-12-26:** las noticias salen del mismo feed que la pantalla de Noticias (`daily-brief?scope=feed`, `WidgetFeedNewsRepository`), que tiene respaldos cuando GDELT falla y entiende los CEDEAR; `headlines` queda solo si el feed está apagado. El widget se escribe primero con lo guardado y se reescribe cuando llegan las novedades.
+
 `WidgetItemsRepository` (Dart, `lib/features/home_widget/data/`): con sesión, tier cargado y `news_provider == v2`, trae noticias del top 5 (`from = now-48h`, `to = mañana`, día completo para compartir caché del servidor) y, si Gold, `next_report` por ticker (caché local 12 h por ticker). Fallas: tipadas (`WidgetItemsFailure`), el provider se queda con la caché anterior (nunca error visible).
 
 Caché privada `widget_items_cache_v1` en `sharedPreferencesProvider` (no compartida): `{uid, checked_at, tier, plan_until, items:[{id, kind, ticker, headline, source, url, published_at, date, expires_at}], teaser_counts}`. Se borra en el mismo paso que `widget_owner_uid` (signOut/borrado de cuenta). El refresco de fondo (`refreshOnce`) **no trae noticias**: relee esta caché, filtra vencidos con `now` y rearma el bloque de ítems con el mismo builder; si el uid no coincide, no incluye nada.

@@ -2,6 +2,8 @@
 // falla, apaga todo con news_provider != v2, no escribe ticker en los
 // eventos y borra todo al cerrar sesión.
 // Correr: flutter test test/features/home_widget/providers
+import 'dart:async';
+
 import 'package:dartz/dartz.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:portfolio_assistant/config/networking/error/http_error.dart';
@@ -34,6 +36,9 @@ class _News implements CompanyNewsRepository {
   int calls = 0;
   bool fail = false;
 
+  /// Mientras no se complete, el pedido queda colgado (red lenta).
+  Completer<void>? gate;
+
   @override
   Future<Either<HttpError, List<CompanyNewsItem>>> getRecentNews(
     String ticker, {
@@ -42,6 +47,7 @@ class _News implements CompanyNewsRepository {
     DateTime? to,
   }) async {
     calls++;
+    await gate?.future;
     if (fail) return Left(HttpError(code: 'headlines_500'));
     return Right([
       CompanyNewsItem(
@@ -136,6 +142,39 @@ void main() {
     await c.flush();
     expect(_news(store.last).single['tag'], 'NVDA');
     expect(news.calls, 1);
+  });
+
+  test(
+    'slow news never delay the widget: it is written, then updated',
+    () async {
+      news.gate = Completer<void>();
+      c.onHome(null, _home());
+      c.onAppBackground();
+      await pumpEventQueue();
+      expect(store.writes, hasLength(1));
+      expect(_news(store.last), isEmpty);
+      // Otro cambio con el pedido colgado también se escribe.
+      c.onLanguage('en');
+      await pumpEventQueue();
+      expect(store.last['lang'], 'en');
+
+      news.gate!.complete();
+      await c.flush();
+      expect(_news(store.last), hasLength(1));
+      expect(news.calls, 1);
+    },
+  );
+
+  test('news that arrive after signing out are not kept nor shown', () async {
+    news.gate = Completer<void>();
+    c.onHome(null, _home());
+    c.onAppBackground();
+    await pumpEventQueue();
+    c.onSignedOut();
+    news.gate!.complete();
+    await c.flush();
+    expect(store.last['state'], 'signed_out');
+    expect(prefs.getString(WidgetItemsCache.key), isNull);
   });
 
   test('a second write inside 30 minutes does not ask again', () async {
@@ -343,10 +382,7 @@ void main() {
       };
       await c.reportItemsRendered();
       expect(advanced(), isEmpty);
-      expect(
-        prefs.getInt(HomeWidgetSyncController.nextTapsLoggedKey),
-        1,
-      );
+      expect(prefs.getInt(HomeWidgetSyncController.nextTapsLoggedKey), 1);
     });
 
     test('without a render log nothing is logged', () async {
