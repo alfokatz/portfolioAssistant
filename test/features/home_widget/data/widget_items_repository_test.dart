@@ -129,16 +129,22 @@ void main() {
     force: force,
   );
 
-  test('gold: news for the top tickers (no crypto) and earnings dates', () async {
-    final entry = await repo.refresh(req());
-    expect(news.requested, ['AAA', 'BBB']);
-    expect(entry.items.map((i) => i.kind).toSet(), {'news', 'earnings'});
-    // El día completo hasta mañana, para compartir caché del servidor.
-    expect(news.lastFrom, _t0.subtract(const Duration(hours: 48)));
-    expect(news.lastTo, _t0.add(const Duration(days: 1)));
-    // La URL vive solo en la caché privada.
-    expect(entry.items.firstWhere((i) => i.isNews).url, startsWith('https://'));
-  });
+  test(
+    'gold: news for the top tickers (no crypto) and earnings dates',
+    () async {
+      final entry = await repo.refresh(req());
+      expect(news.requested, ['AAA', 'BBB']);
+      expect(entry.items.map((i) => i.kind).toSet(), {'news', 'earnings'});
+      // El día completo hasta mañana, para compartir caché del servidor.
+      expect(news.lastFrom, _t0.subtract(const Duration(hours: 48)));
+      expect(news.lastTo, _t0.add(const Duration(days: 1)));
+      // La URL vive solo en la caché privada.
+      expect(
+        entry.items.firstWhere((i) => i.isNews).url,
+        startsWith('https://'),
+      );
+    },
+  );
 
   test('premium: news only, never asks for earnings', () async {
     final entry = await repo.refresh(req(tier: SubscriptionTier.premium));
@@ -196,7 +202,9 @@ void main() {
     expect(earnings.calls, 1);
     await repo.refresh(req(now: _t0.add(const Duration(hours: 1))));
     expect(earnings.calls, 1);
-    await repo.refresh(req(now: _t0.add(const Duration(hours: 12, minutes: 1))));
+    await repo.refresh(
+      req(now: _t0.add(const Duration(hours: 12, minutes: 1))),
+    );
     expect(earnings.calls, 2);
   });
 
@@ -212,8 +220,17 @@ void main() {
     expect(kept.items, hasLength(first.items.length));
   });
 
-  test('earnings failure throws too', () async {
+  test('earnings down: the news that arrived are still shown', () async {
     earnings.fail = true;
+    final entry = await repo.refresh(req());
+    expect([
+      for (final i in entry.items) i.ticker,
+    ], unorderedEquals(['AAA', 'BBB']));
+  });
+
+  test('earnings down and no news: throws, nothing is written', () async {
+    earnings.fail = true;
+    news.failWith = 'plan_required';
     await expectLater(repo.refresh(req()), throwsA(isA<WidgetItemsFailure>()));
     expect(repo.cached('u1'), isNull);
   });
@@ -239,29 +256,35 @@ void main() {
     expect(prefs.getInt(WidgetItemsCache.renderLoggedKey), isNull);
   });
 
-  test('teaser counts only when the flag is on, and the client may fail', () async {
-    await repo.refresh(req(tier: SubscriptionTier.free));
-    expect(counts.calls, 0);
-    counts.value = const WidgetTeaserCounts(news48: 2, news24: 1);
-    final entry = await repo.refresh(
-      req(tier: SubscriptionTier.free, teasers: true),
-    );
-    expect(counts.calls, 1);
-    expect(entry.teaser?.count, 2);
-  });
+  test(
+    'teaser counts only when the flag is on, and the client may fail',
+    () async {
+      await repo.refresh(req(tier: SubscriptionTier.free));
+      expect(counts.calls, 0);
+      counts.value = const WidgetTeaserCounts(news48: 2, news24: 1);
+      final entry = await repo.refresh(
+        req(tier: SubscriptionTier.free, teasers: true),
+      );
+      expect(counts.calls, 1);
+      expect(entry.teaser?.count, 2);
+    },
+  );
 
-  test('default counts client (phase 1) gives the number-less teaser', () async {
-    final phase1 = WidgetItemsRepository(
-      news: news,
-      earnings: earnings,
-      prefs: prefs,
-    );
-    final entry = await phase1.refresh(
-      req(tier: SubscriptionTier.free, teasers: true),
-    );
-    expect(entry.teaser?.kind, 'news');
-    expect(entry.teaser?.count, isNull);
-  });
+  test(
+    'default counts client (phase 1) gives the number-less teaser',
+    () async {
+      final phase1 = WidgetItemsRepository(
+        news: news,
+        earnings: earnings,
+        prefs: prefs,
+      );
+      final entry = await phase1.refresh(
+        req(tier: SubscriptionTier.free, teasers: true),
+      );
+      expect(entry.teaser?.kind, 'news');
+      expect(entry.teaser?.count, isNull);
+    },
+  );
 
   test('cache entry round trip keeps live items only on request', () async {
     final entry = await repo.refresh(req());
