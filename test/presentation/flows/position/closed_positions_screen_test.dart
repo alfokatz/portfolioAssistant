@@ -163,6 +163,15 @@ void main() {
       expect(find.text('+\$120.00'), findsOneWidget);
       expect(find.text('\$180.00'), findsWidgets); // compra promedio y pagado
       expect(find.text('\$300.00'), findsWidgets); // venta y recibido
+      // Al pie de la lista: puede quedar debajo del borde de la pantalla.
+      await tester.scrollUntilVisible(
+        find.text('closed_position_detail_porty_question'),
+        100,
+        scrollable: find.descendant(
+          of: find.byType(ClosedPositionDetailScreen),
+          matching: find.byType(Scrollable),
+        ),
+      );
       expect(find.text('closed_position_detail_porty_question'), findsOneWidget);
     });
 

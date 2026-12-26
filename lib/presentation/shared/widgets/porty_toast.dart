@@ -115,20 +115,32 @@ class _ToastHostState extends State<_ToastHost>
       top: MediaQuery.paddingOf(context).top + AppDimens.sp8,
       child: FadeTransition(
         opacity: curved,
-        child: AnimatedBuilder(
-          animation: curved,
-          builder:
-              (context, child) => Transform.translate(
-                offset: Offset(0, reduceMotion ? 0 : -12 * (1 - curved.value)),
-                child: child,
+        // En iPad, del ancho de la columna de contenido y no de lado a lado.
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              maxWidth:
+                  AppDimens.contentMaxWidth - AppDimens.pageHorizontal * 2,
+            ),
+            child: AnimatedBuilder(
+              animation: curved,
+              builder:
+                  (context, child) => Transform.translate(
+                    offset: Offset(
+                      0,
+                      reduceMotion ? 0 : -12 * (1 - curved.value),
+                    ),
+                    child: child,
+                  ),
+              child: GestureDetector(
+                onTap: _dismiss,
+                // Deslizar hacia arriba también la cierra.
+                onVerticalDragEnd: (d) {
+                  if ((d.primaryVelocity ?? 0) < 0) _dismiss();
+                },
+                child: _ToastCard(alert: widget.alert),
               ),
-          child: GestureDetector(
-            onTap: _dismiss,
-            // Deslizar hacia arriba también la cierra.
-            onVerticalDragEnd: (d) {
-              if ((d.primaryVelocity ?? 0) < 0) _dismiss();
-            },
-            child: _ToastCard(alert: widget.alert),
+            ),
           ),
         ),
       ),
@@ -170,9 +182,10 @@ class _ToastCard extends StatelessWidget {
           // oscuro, donde una sombra al 7% desaparece sobre el grafito.
           boxShadow: [
             BoxShadow(
-              color: Theme.of(context).brightness == Brightness.dark
-                  ? const Color(0x59000000)
-                  : const Color(0x12000000),
+              color:
+                  Theme.of(context).brightness == Brightness.dark
+                      ? const Color(0x59000000)
+                      : const Color(0x12000000),
               blurRadius: 18,
               offset: const Offset(0, 4),
             ),

@@ -33,6 +33,7 @@ import 'package:portfolio_assistant/presentation/base/theme/theme_mode_provider.
 import 'package:portfolio_assistant/presentation/shared/loading/app_bootstrap.dart';
 import 'package:portfolio_assistant/presentation/shared/widgets/dismiss_keyboard_on_tap.dart';
 import 'package:portfolio_assistant/presentation/shared/widgets/env_badge.dart';
+import 'package:portfolio_assistant/presentation/shared/widgets/wide_screen_zoom.dart';
 import 'package:portfolio_assistant/features/display_currency/view/display_money_scope.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show Supabase;
@@ -161,31 +162,33 @@ class MyApp extends HookConsumerWidget {
       darkTheme: darkTheme,
       themeMode: themeMode,
       builder: (context, child) {
-        // Los accesorios que eligió el usuario, para todos los Porty.
-        return PortyOutfitScope(
-          outfit: outfit,
-          // Tocar afuera de un campo baja el teclado (el numérico de iOS no
-          // tiene tecla para cerrarlo).
-          child: DismissKeyboardOnTap(
-            // La moneda elegida para los montos de tu plata, en toda la app.
-            child: DisplayMoneyHost(
-              child: Stack(
-                children: [
-                  Positioned.fill(
-                    child: ColoredBox(
-                      color: Theme.of(context).colorScheme.surface,
-                    ),
-                  ),
-                  if (child != null) child,
-                  if (update?.required ?? false)
+        return WideScreenZoom(
+          // Los accesorios que eligió el usuario, para todos los Porty.
+          child: PortyOutfitScope(
+            outfit: outfit,
+            // Tocar afuera de un campo baja el teclado (el numérico de iOS no
+            // tiene tecla para cerrarlo).
+            child: DismissKeyboardOnTap(
+              // La moneda elegida para los montos de tu plata, en toda la app.
+              child: DisplayMoneyHost(
+                child: Stack(
+                  children: [
                     Positioned.fill(
-                      child: AppUpdateRequiredScreen(
-                        storeUrl: update!.storeUrl,
+                      child: ColoredBox(
+                        color: Theme.of(context).colorScheme.surface,
                       ),
                     ),
-                  // Builds de develop (TestFlight): pastilla DEV; en prod, nada.
-                  const EnvBadge(),
-                ],
+                    if (child != null) child,
+                    if (update?.required ?? false)
+                      Positioned.fill(
+                        child: AppUpdateRequiredScreen(
+                          storeUrl: update!.storeUrl,
+                        ),
+                      ),
+                    // Builds de develop (TestFlight): pastilla DEV; en prod, nada.
+                    const EnvBadge(),
+                  ],
+                ),
               ),
             ),
           ),

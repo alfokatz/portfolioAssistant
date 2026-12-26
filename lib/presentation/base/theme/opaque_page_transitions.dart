@@ -1,4 +1,7 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:portfolio_assistant/presentation/base/theme/app_dimens.dart';
 import 'package:portfolio_assistant/presentation/shared/widgets/app_background_gradient.dart';
 
 /// Envuelve un [PageTransitionsBuilder] de plataforma para que cada ruta
@@ -51,6 +54,9 @@ class OpaquePageTransitionsBuilder extends PageTransitionsBuilder {
 /// en el color de canvas, así que cubre todo) debajo de [child]. Una sola
 /// capa por ruta, en su propio [RepaintBoundary]: mientras la ruta se
 /// desliza el fondo se reusa rasterizado, no se repinta por frame.
+///
+/// El fondo va de borde a borde; el contenido, en una columna centrada (ver
+/// [ContentColumn]).
 class RouteBackground extends StatelessWidget {
   const RouteBackground({super.key, required this.child});
 
@@ -64,8 +70,48 @@ class RouteBackground extends StatelessWidget {
         const Positioned.fill(
           child: RepaintBoundary(child: AppBackgroundGradient()),
         ),
-        child,
+        ContentColumn(child: child),
       ],
+    );
+  }
+}
+
+/// En pantallas anchas (iPad), el contenido en una columna centrada de
+/// [AppDimens.contentMaxWidth] en vez de estirado de lado a lado. En un
+/// teléfono no cambia nada.
+///
+/// El árbol es siempre el mismo: girar el iPad o achicar la ventana (Split
+/// View) no remonta la pantalla. `MediaQuery.size` también informa el ancho
+/// de la columna, para lo que se mide contra el ancho de pantalla (ej. la
+/// burbuja del chat). Anidada (las pestañas adentro del shell) no achica de
+/// nuevo.
+class ContentColumn extends StatelessWidget {
+  const ContentColumn({super.key, required this.child});
+
+  final Widget child;
+
+  /// ¿La pantalla de [context] ocupa menos que el ancho de la ventana?
+  static bool isNarrowed(BuildContext context) =>
+      View.of(context).physicalSize.width / View.of(context).devicePixelRatio >
+      AppDimens.contentMaxWidth;
+
+  @override
+  Widget build(BuildContext context) {
+    final media = MediaQuery.of(context);
+    return Center(
+      child: SizedBox(
+        width: AppDimens.contentMaxWidth,
+        height: double.infinity,
+        child: MediaQuery(
+          data: media.copyWith(
+            size: Size(
+              math.min(media.size.width, AppDimens.contentMaxWidth),
+              media.size.height,
+            ),
+          ),
+          child: child,
+        ),
+      ),
     );
   }
 }
