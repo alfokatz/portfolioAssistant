@@ -50,17 +50,31 @@ async function seen(page, t, timeout = STEP_TIMEOUT) {
   );
 }
 
+// Corre en la página antes que la app: anota qué campo de texto está
+// conectado a Flutter. Al tocar un campo el navegador lo enfoca enseguida, pero
+// Flutter lo conecta un frame después y ahí le pisa el contenido con el suyo:
+// lo tipeado en el medio se pierde ("ubilarme"). La conexión se ve porque
+// Flutter empieza a escuchar el evento `input` de ese elemento.
+function watchFieldConnection() {
+  const connected = new WeakSet();
+  const isField = (t) => t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement;
+  const { addEventListener, removeEventListener } = EventTarget.prototype;
+  EventTarget.prototype.addEventListener = function (type, ...rest) {
+    if (type === 'input' && isField(this)) connected.add(this);
+    return addEventListener.call(this, type, ...rest);
+  };
+  EventTarget.prototype.removeEventListener = function (type, ...rest) {
+    if (type === 'input' && isField(this)) connected.delete(this);
+    return removeEventListener.call(this, type, ...rest);
+  };
+  window.__fieldConnected = () => connected.has(document.activeElement);
+}
+
 // Escribe en un campo como una persona: lo toca, espera a que Flutter lo
-// enfoque y tipea. Con `fill()` directo, el primer campo de un formulario a
-// veces pierde el valor (Flutter web todavía no había conectado el input al
-// teclado): por eso se tipea y después se comprueba lo que quedó.
+// conecte (ver watchFieldConnection), tipea y comprueba lo que quedó.
 async function typeInto(page, locator, value) {
   await locator.click();
-  await page.waitForFunction(
-    () => document.activeElement && ['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName),
-    null,
-    { timeout: 5_000 },
-  );
+  await page.waitForFunction(() => window.__fieldConnected(), null, { timeout: 5_000 });
   await page.keyboard.press('Control+A');
   await page.keyboard.type(value, { delay: 15 });
   const got = await locator.inputValue();
@@ -240,6 +254,7 @@ const results = [];
 for (const flow of FLOWS) {
   if (ONLY.length && !ONLY.includes(flow.name)) continue;
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'es-ES' });
+  await context.addInitScript(watchFieldConnection);
   const page = await context.newPage();
   page.setDefaultTimeout(STEP_TIMEOUT);
   const consoleErrors = [];
