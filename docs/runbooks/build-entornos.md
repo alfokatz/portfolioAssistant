@@ -7,6 +7,8 @@ Un mismo Release de Xcode y el mismo bundle id (`com.portyassistant.app`) genera
 | TestFlight (pruebas) | `env/develop.json` | branch **develop** | pastilla **DEV** arriba a la derecha |
 | App Store (producción) | `env/prod.json` | branch **main** | sin pastilla |
 
+**Desde la branch `main`, iOS siempre sale contra producción**, sin la pastilla DEV, aunque uses `build_testflight.sh` o el Archive de Xcode: la fase *Run Script* (`scripts/_xcode_flutter_build.sh`) pone `env/prod.json` y corta si falta. Solo los builds Debug (`flutter run`) respetan el archivo que les pasás.
+
 La app lee la config **solo** desde `AppEnv` (`lib/config/env/app_env.dart`). Si al build le falta `SUPABASE_URL` o `SUPABASE_ANON_KEY`, la app corta en el arranque con un error que lo dice. Ya no hay `.env` en `assets/` ni `flutter_dotenv`.
 
 ## 1. Armar los archivos de entorno (una vez)
@@ -55,7 +57,7 @@ scripts/build_testflight.sh --build-number=42
 
 El `.ipa` queda en `build/ios/ipa/`.
 
-> ⚠️ **Nunca hagas Product → Archive en Xcode "en frío".** Xcode reutiliza los `DART_DEFINES` que dejó la última corrida de Flutter en `ios/Flutter/Generated.xcconfig`. Si lo último que corriste fue `flutter run` contra develop, un Archive sube a la tienda un build apuntando a develop, o sin config, y entonces la app no arranca. La forma recomendada es con los scripts; si preferís Xcode, seguí la sección siguiente al pie de la letra.
+> ⚠️ **Fuera de `main`, nunca hagas Product → Archive en Xcode "en frío".** Xcode reutiliza los `DART_DEFINES` que dejó la última corrida de Flutter en `ios/Flutter/Generated.xcconfig`. Si lo último que corriste fue `flutter run` contra develop, un Archive sube a la tienda un build apuntando a develop, o sin config, y entonces la app no arranca. La forma recomendada es con los scripts; si preferís Xcode, seguí la sección siguiente al pie de la letra.
 
 ### Alternativa: Archive desde Xcode
 

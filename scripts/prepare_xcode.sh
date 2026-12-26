@@ -11,6 +11,10 @@ case "$ENV" in
   develop|prod) ;;
   *) echo "Uso: scripts/prepare_xcode.sh develop|prod" >&2; exit 1 ;;
 esac
+if [ "$ENV" = develop ] && scripts/_on_main.sh; then
+  echo "✗ Desde main solo se compila contra prod. Para develop, cambiá a la branch develop." >&2
+  exit 1
+fi
 ENV_FILE="env/$ENV.json"
 
 scripts/_check_env.sh "$ENV_FILE" "$ENV"
