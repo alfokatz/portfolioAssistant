@@ -9,6 +9,7 @@ import 'package:portfolio_assistant/domain/entities/portfolio_history_point.dart
 import 'package:portfolio_assistant/domain/entities/position.dart';
 import 'package:portfolio_assistant/domain/entities/subscription_tier.dart';
 import 'package:portfolio_assistant/domain/utils/portfolio_calculator.dart';
+import 'package:portfolio_assistant/features/ai_consent/providers/ai_consent_provider.dart';
 import 'package:portfolio_assistant/features/daily_brief/data/daily_brief_generator.dart';
 import 'package:portfolio_assistant/features/daily_brief/data/daily_brief_numbers_loader.dart';
 import 'package:portfolio_assistant/features/daily_brief/data/daily_brief_repository.dart';
@@ -74,6 +75,7 @@ class DailyBriefController extends StateNotifier<DailyBriefState> {
     required DailyBriefNumbersLoader numbers,
     required DailyBriefWriter writer,
     required String? Function() userId,
+    required bool Function() aiAllowed,
     SharedPreferences? preferences,
     DateTime Function()? clock,
     String Function()? language,
@@ -83,6 +85,7 @@ class DailyBriefController extends StateNotifier<DailyBriefState> {
        _numbers = numbers,
        _writer = writer,
        _userId = userId,
+       _aiAllowed = aiAllowed,
        _prefs = preferences,
        _clock = clock ?? DateTime.now,
        _language = language ?? (() => AppLanguage.code),
@@ -95,6 +98,10 @@ class DailyBriefController extends StateNotifier<DailyBriefState> {
   final DailyBriefNumbersLoader _numbers;
   final DailyBriefWriter _writer;
   final String? Function() _userId;
+
+  /// Si el usuario dio permiso para mandarle su cartera a OpenAI. Sin él no
+  /// se reclama el brief: queda con los números, que no pasan por el modelo.
+  final bool Function() _aiAllowed;
   final SharedPreferences? _prefs;
   final DateTime Function() _clock;
   final String Function() _language;
@@ -161,6 +168,18 @@ class DailyBriefController extends StateNotifier<DailyBriefState> {
     _unreachableUntil = null;
     _inProgressRetries = 0;
     return ensureFor(_history, _lots);
+  }
+
+  /// Dio (o sacó) el permiso de OpenAI: el brief de hoy puede pasar de los
+  /// números al que escribe Porty.
+  Future<void> aiConsentChanged() async {
+    if (!_aiAllowed() || _loadedFor == null) return;
+    // Una carga que arrancó sin permiso termina en números: se espera.
+    final epoch = _epoch;
+    await _inFlight;
+    if (_stale(epoch)) return;
+    _settledDay = null;
+    await ensureFor(_history, _lots);
   }
 
   void _hydrate() {
@@ -247,6 +266,19 @@ class DailyBriefController extends StateNotifier<DailyBriefState> {
     }
     if (!hadBrief) {
       state = DailyBriefState(phase: DailyBriefPhase.loading, status: status);
+    }
+    if (!_aiAllowed()) {
+      _settledDay = day;
+      if (hadBrief) {
+        state = DailyBriefState(
+          phase: state.phase,
+          brief: state.brief,
+          status: status,
+        );
+      } else {
+        await _numbersOnly(day, epoch, status: status, save: false);
+      }
+      return;
     }
     final claim = await _store.claim(day);
     if (_stale(epoch)) return;
@@ -635,15 +667,18 @@ final dailyBriefNumbersLoaderProvider = Provider<DailyBriefNumbersLoader>(
 final dailyBriefControllerProvider =
     StateNotifierProvider<DailyBriefController, DailyBriefState>((ref) {
       ref.watch(authSessionProvider.select((s) => s.valueOrNull?.user.id));
-      return DailyBriefController(
+      final controller = DailyBriefController(
         store: ref.watch(dailyBriefRepositoryProvider),
         numbers: ref.watch(dailyBriefNumbersLoaderProvider),
         writer: ref.watch(dailyBriefWriterProvider),
         userId: () => ref.read(supabaseAuthServiceProvider).currentUser?.id,
+        aiAllowed: () => ref.read(aiConsentProvider).isGranted,
         preferences: ref.watch(sharedPreferencesProvider),
         logEvent:
             (event, props) => ref.read(productEventsProvider).log(event, props),
       );
+      ref.listen(aiConsentProvider, (_, __) => controller.aiConsentChanged());
+      return controller;
     });
 
 /// La entrada al feed de noticias: solo con el interruptor general y la pieza

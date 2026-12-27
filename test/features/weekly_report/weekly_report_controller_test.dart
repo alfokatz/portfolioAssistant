@@ -206,6 +206,7 @@ _setup(
   String? failLanguage,
   Future<void>? gate,
   Duration retryDelay = const Duration(milliseconds: 10),
+  bool Function()? aiAllowed,
 }) async {
   SharedPreferences.setMockInitialValues({});
   final store = _Store(claims);
@@ -221,6 +222,7 @@ _setup(
     generator: gen,
     tier: () => tier,
     userId: () => _currentUser,
+    aiAllowed: aiAllowed ?? () => true,
     preferences: await SharedPreferences.getInstance(),
     clock: _saturday,
     retryDelay: retryDelay,
@@ -230,6 +232,21 @@ _setup(
 
 void main() {
   setUp(() => _currentUser = 'user-a');
+
+  test('without the OpenAI permission: no card and nothing is claimed or '
+      'written; granting it writes the report', () async {
+    var allowed = false;
+    final s = await _setup([
+      const ClaimGranted(courtesy: false, attempt: 1),
+    ], aiAllowed: () => allowed);
+    await s.c.ensureFor(_lots);
+    expect(s.c.state.status, WeeklyReportStatus.hidden);
+    expect(s.store.claimCalls, 0);
+
+    allowed = true;
+    await s.c.aiConsentChanged();
+    expect(s.c.state.report!.variant, WeeklyReportVariant.full);
+  });
 
   test(
     'claimed: builds the full input, Porty writes, the report is saved',
@@ -544,6 +561,7 @@ void main() {
       generator: _Generator(),
       tier: tier ?? () => SubscriptionTier.gold,
       userId: () => _currentUser,
+      aiAllowed: () => true,
       preferences: await SharedPreferences.getInstance(),
       clock: _saturday,
     );
@@ -624,6 +642,7 @@ void main() {
       generator: _Generator(),
       tier: () => loaded.future,
       userId: () => _currentUser,
+      aiAllowed: () => true,
       preferences: await SharedPreferences.getInstance(),
       clock: _saturday,
     );
@@ -687,6 +706,7 @@ void main() {
         generator: s.gen,
         tier: () => SubscriptionTier.gold,
         userId: () => null,
+        aiAllowed: () => true,
         clock: _saturday,
       );
       await c.ensureFor(_lots);
