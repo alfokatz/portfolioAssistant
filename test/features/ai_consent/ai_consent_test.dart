@@ -33,6 +33,42 @@ void main() {
       expect(of('a').state, AiConsent.declined);
     });
 
+    test('the server gets the answer; offline, it goes on the next open; '
+        'quick changes end in the last one', () async {
+      final sent = <bool>[];
+      var online = false;
+      AiConsentNotifier open() => AiConsentNotifier(
+        userId: 'a',
+        preferences: prefs,
+        sync: (v) async {
+          if (!online) throw StateError('offline');
+          sent.add(v);
+        },
+      );
+      open();
+      await pumpEventQueue();
+      expect(sent, isEmpty, reason: 'nothing decided yet');
+
+      await open().grant();
+      await pumpEventQueue();
+      expect(sent, isEmpty);
+
+      online = true;
+      final n = open();
+      await pumpEventQueue();
+      expect(sent, [true]);
+      open();
+      await pumpEventQueue();
+      expect(sent, [true], reason: 'already confirmed');
+
+      final off = n.decline();
+      final on = n.grant();
+      final last = n.decline();
+      await Future.wait([off, on, last]);
+      await pumpEventQueue();
+      expect(sent.last, isFalse);
+    });
+
     test('without a session there is no permission to give', () async {
       final n = of(null);
       await n.grant();

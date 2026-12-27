@@ -146,10 +146,14 @@ void main() {
       await repo.setRememberConversations(false);
       await repo.setHeartbeatEnabled(true);
       await repo.setProactivePush(true);
+      await repo.setAiConsent(true);
+      await repo.setLanguage('en');
       final bodies = [for (final r in http.requests) r.json as Map];
       expect(bodies[0]['remember_conversations'], false);
       expect(bodies[1]['heartbeat_enabled'], true);
       expect(bodies[2]['proactive_push'], true);
+      expect(bodies[3]['ai_consent'], true);
+      expect(bodies[4]['language'], 'en');
       for (final b in bodies) {
         expect(b.keys.length, 3, reason: 'user_id + columna + updated_at');
       }
