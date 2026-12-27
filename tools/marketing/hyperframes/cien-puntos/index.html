@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="es" data-resolution="portrait">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=1080, height=1920" />
+<!-- "Cien puntos" (17,3 s, 60 fps). Una sola escena continua: los mismos 100 puntos son la cartera, la grilla, la barra y Porty. -->
+<script src="assets/vendor/gsap.min.js"></script>
+<style>
+@font-face{font-family:PJS;font-weight:500;src:url(assets/fonts/PlusJakartaSans-Medium.ttf)}
+@font-face{font-family:PJS;font-weight:600;src:url(assets/fonts/PlusJakartaSans-SemiBold.ttf)}
+@font-face{font-family:PJS;font-weight:700;src:url(assets/fonts/PlusJakartaSans-Bold.ttf)}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:1080px;height:1920px;overflow:hidden;background:#FBFBFA}
+#root{position:relative;width:1080px;height:1920px;font-family:PJS;color:#2F3437;font-feature-settings:"tnum"}
+</style>
+</head>
+<body>
+<div id="root" data-composition-id="main" data-start="0" data-duration="17.3" data-width="1080" data-height="1920" data-fps="60">
+  <div id="stage" data-composition-id="stage" data-composition-src="compositions/stage.html" data-start="0" data-duration="17.3" data-track-index="1" data-track-kind="graphics" data-width="1080" data-height="1920"></div>
+  <!-- Efectos: Pixabay (assets/sfx/CREDITS.md). El pico cae un cuadro después de su imagen. -->
+  <audio id="sfx-0" class="clip" src="assets/sfx/pop.mp3" data-start="0.098" data-track-index="20" data-volume="0.50"></audio>
+  <audio id="sfx-1" class="clip" src="assets/sfx/whoosh.mp3" data-start="2.205" data-track-index="21" data-volume="0.50"></audio>
+  <audio id="sfx-2" class="clip" src="assets/sfx/click-soft.mp3" data-start="2.895" data-track-index="22" data-volume="0.50"></audio>
+  <audio id="sfx-3" class="clip" src="assets/sfx/click-soft.mp3" data-start="3.545" data-track-index="23" data-volume="0.50"></audio>
+  <audio id="sfx-4" class="clip" src="assets/sfx/whoosh.mp3" data-start="4.055" data-track-index="24" data-volume="0.75"></audio>
+  <audio id="sfx-5" class="clip" src="assets/sfx/whoosh.mp3" data-start="4.805" data-track-index="25" data-volume="0.40"></audio>
+  <audio id="sfx-6" class="clip" src="assets/sfx/pop.mp3" data-start="5.748" data-track-index="26" data-volume="0.45"></audio>
+  <audio id="sfx-7" class="clip" src="assets/sfx/click-soft.mp3" data-start="7.225" data-track-index="27" data-volume="0.35"></audio>
+  <audio id="sfx-8" class="clip" src="assets/sfx/click-soft.mp3" data-start="7.395" data-track-index="28" data-volume="0.38"></audio>
+  <audio id="sfx-9" class="clip" src="assets/sfx/click-soft.mp3" data-start="7.565" data-track-index="29" data-volume="0.41"></audio>
+  <audio id="sfx-10" class="clip" src="assets/sfx/click-soft.mp3" data-start="7.735" data-track-index="30" data-volume="0.44"></audio>
+  <audio id="sfx-11" class="clip" src="assets/sfx/click-soft.mp3" data-start="7.905" data-track-index="31" data-volume="0.47"></audio>
+  <audio id="sfx-12" class="clip" src="assets/sfx/impact-bass-1.mp3" data-start="7.994" data-track-index="32" data-volume="0.50"></audio>
+  <audio id="sfx-13" class="clip" src="assets/sfx/whoosh.mp3" data-start="9.455" data-track-index="33" data-volume="0.55"></audio>
+  <audio id="sfx-14" class="clip" src="assets/sfx/click-soft.mp3" data-start="10.095" data-track-index="34" data-volume="0.50"></audio>
+  <audio id="sfx-15" class="clip" src="assets/sfx/pop.mp3" data-start="10.498" data-track-index="35" data-volume="0.40"></audio>
+  <audio id="sfx-16" class="clip" src="assets/sfx/whoosh.mp3" data-start="12.955" data-track-index="36" data-volume="0.60"></audio>
+  <audio id="sfx-17" class="clip" src="assets/sfx/pop.mp3" data-start="13.698" data-track-index="37" data-volume="0.80"></audio>
+  <audio id="sfx-18" class="clip" src="assets/sfx/sparkle.mp3" data-start="14.842" data-track-index="38" data-volume="0.35"></audio>
+</div>
+<script>
+const tl = gsap.timeline({ paused: true });
+tl.to({}, {duration:.01}, 17.29);
+window.__timelines["main"] = tl;
+</script>
+</body>
+</html>

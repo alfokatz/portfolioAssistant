@@ -1,0 +1,20 @@
+# Revisión: serie de funciones (8 videos)
+
+## Decisiones
+- Cada video arranca con una metáfora animada distinta y termina en la app: noticias que se filtran, una escalera de ahorro, un precio que se sigue con los ojos, un reloj, barras que se corren, un calendario, un amanecer y seis maneras que se vuelven índice.
+- Mismo cierre en todos, con un objeto de Porty por función.
+- Las grabaciones son las pantallas reales de la app, manejadas por código con datos inventados (`test/screenshots/marketing_recordings_test.dart`). No son filmaciones de un celular.
+- `cargar` es más largo (26,8 s) porque muestra seis maneras. Para pauta conviene probar un corte de 15 s con tres.
+
+## Qué se midió
+`check` sin errores; duración, cuadros por segundo, cuadros únicos, tramos quietos, volumen y pico en cada mp4 final. Hojas a 360 px miradas en los ocho.
+
+## Qué no se verificó
+- El sonido se midió pero nadie lo escuchó. No hay música: se agrega en la red.
+- No se probó en un celular ni dentro de Instagram o TikTok.
+- Los textos no pasaron por `porty-compliance`.
+
+## Puntos débiles
+- La letra chica de las pantallas grabadas no se lee a 360 px; el mensaje lo llevan los títulos.
+- `cargar`: el resultado de eToro es una pantalla casi vacía, y el paso de iniciar sesión en eToro no se ve.
+- `alertas`, `proactivo` y `brief` muestran avisos: no publicar hasta que las notificaciones funcionen en producción.
