@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 // Kit de la serie: tipografía, Porty, notificación, títulos y cierre comunes.
 export const css = `
 @font-face{font-family:PJS;font-weight:500;src:url(assets/fonts/PlusJakartaSans-Medium.ttf)}
@@ -38,9 +39,15 @@ html,body{width:1080px;height:1920px;overflow:hidden}
 export const P = (extra = '') => `<svg viewBox="-3 -6 70 70"><path d="M33 7C47 7 57 17 57 32C57 47 47 57 31 57C16 57 7 48 7 34C7 18 18 7 33 7Z" fill="#D98E5D"/><g class="eyes"><ellipse class="e" cx="28" cy="30" rx="3.6" ry="3.6" fill="#2F3437"/><ellipse class="e" cx="40" cy="30" rx="3.6" ry="3.6" fill="#2F3437"/></g><path class="m" d="M29.6 40Q33.6 43 38.6 38.6" fill="none" stroke="#2F3437" stroke-width="3.2" stroke-linecap="round"/>${extra}</svg>`;
 export const porty = (id, style, extra) => `<div id="${id}" class="porty" style="${style}">${P(extra)}</div>`;
 // Grabación real de la app dentro del teléfono (ver grabar.sh). `m`: color del fondo, tapa el teléfono detrás del título.
-export const phone = (rec, m, hour = '9:41') => `<div id="phw"><div id="ph"><div id="phs"><video id="rec" class="clip" src="assets/rec/${rec.clip}.mp4" muted playsinline data-start="${rec.at}" data-duration="${rec.dur}" data-track-index="2"></video>
+export const phone = (rec, m, hour = '9:41') => `<div id="phw"><div id="ph"><div id="phs"><video id="rec" class="clip" src="assets/rec/${rec.clip}.mp4" muted playsinline data-start="${rec.at}" data-duration="${rec.dur}" data-media-start="${rec.m ?? 0}" data-track-index="2"></video>
 <div id="phb" data-layout-ignore><span>${hour}</span><i></i><svg viewBox="0 0 120 32"><g fill="#2F3437"><rect x="0" y="19" width="6" height="11" rx="2"/><rect x="9" y="13" width="6" height="17" rx="2"/><rect x="18" y="7" width="6" height="23" rx="2"/><rect x="27" y="1" width="6" height="29" rx="2"/><rect x="66" y="7" width="38" height="19" rx="5"/><rect x="107" y="12" width="4" height="9" rx="2"/></g><rect x="62.500" y="3.500" width="45" height="26" rx="8" fill="none" stroke="#2F3437" stroke-width="2.400" opacity=".5"/></svg></div></div></div></div>
 <div id="phm" style="background:${m}"><i style="background:linear-gradient(${m},${m}00)"></i></div>`;
+// En qué segundo de la toma pasa cada cosa (lo anota la grabadora).
+export const marks = (toma) => JSON.parse(readFileSync(`grabaciones/${toma}.json`));
+// Toma con chat que sube en `at` (desde el segundo `m`): dura hasta que se termina de leer la respuesta; `t(marca)` = segundo del video.
+export const chatTake = (clip, at, m = 0) => { const M = marks(clip), t = (k, d = 0) => +(at + M[k] - m + d).toFixed(3); return { M, t, out: t('answered', .95), rec: { clip, at, m, dur: +(M.end - m).toFixed(2) } }; };
+// Sonidos de preguntar: toque, hoja que sube, pregunta y respuesta.
+export const chatSfx = ({ M, t }) => [...(M.ask != null ? [['click-soft', t('ask', .18), .6], ['whoosh', t('ask', .4), .4]] : []), ...(M.question != null ? [['click-soft', t('question', .18), .55]] : []), ['pop', t('answer', .05), .45]];
 export const words = (t) => t.split(' ').map(w => `<span class="w">${w}</span>`).join(' ');
 // Título: línea 1 + línea de acento.
 export const H = (id, a, b, cls = '') => `<h2 id="${id}" class="h ${cls}">${words(a)}${b ? ` <em>${words(b)}</em>` : ''}</h2>`;
@@ -74,8 +81,11 @@ const drop = (id, t) => tl.fromTo(id, {y:-190, opacity:0, scale:.94}, {y:0, opac
 function phoneIn(at) { tl.set('#phm', {opacity:0}, 0).set('#phm', {opacity:1}, at)
   .fromTo('#phw', {y:1500}, {y:0, duration:.9, ease:'expo.out'}, at)
   .fromTo('#ph', {rotationX:9, rotationY:-9}, {rotationX:1.5, rotationY:3, duration:1.3, ease:'power3.out'}, at)
+  .fromTo('#ph', {scale:1}, {scale:1.035, duration:OUT.at + .8 - at, ease:'none'}, at).set('#phw', {transformOrigin:'50% 0%'}, 0)
   .to('#ph', {rotationY:-3, rotationX:0, duration:Math.max(1, OUT.at + .8 - at - 1.3), ease:'sine.inOut'}, at + 1.3); }
 const cam = (y, t, d = .8) => tl.to('#phw', {y, duration:d, ease:'power3.inOut'}, t);
+// Acerca la cámara al chat para que se lea.
+const zoom = (y, t, s = 1.1, d = .8) => tl.to('#phw', {y, x:s > 1 ? -18 : 0, scale:s, duration:d, ease:'power3.inOut'}, t);
 function outro(tl) { const t = OUT.at;
   tl.to('#disc', {opacity:0, duration:.2}, t + .1)
     .fromTo('#flood', {scale:0}, {scale:1, duration:.72, ease:'power2.inOut'}, t)

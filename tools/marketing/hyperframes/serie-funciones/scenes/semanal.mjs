@@ -1,8 +1,8 @@
-import { H, porty, phone } from '../kit.mjs';
-const BG = '#E9B592', rec = { clip: 'semanal', at: 3.95, dur: 7.1 }, D = ['LUN', 'MAR', 'MIÉ', 'JUE', 'VIE', 'SÁB'];
+import { H, porty, phone, chatTake, chatSfx } from '../kit.mjs';
+const BG = '#E9B592', C = chatTake('semanal', 3.95, .4), rec = C.rec, D = ['LUN', 'MAR', 'MIÉ', 'JUE', 'VIE', 'SÁB'];
 const pts = [[0, 210], [80, 150], [160, 190], [240, 110], [330, 70]];
 export default {
-  title: 'Informe semanal', dur: 14.5, bg: BG, rec,
+  title: 'Informe semanal', dur: 14.5, bg: BG, rec, data: { ASK: C.t('ask'), DONE: C.t('answered') },
   css: `
 #disc{color:#3A2A1F !important} #k2 em,#k1 em{color:#211711}
 #cal{left:240px;top:560px;width:600px;height:680px;perspective:1800px;z-index:4}
@@ -10,12 +10,12 @@ export default {
 .pg i{position:absolute;left:0;right:0;top:0;height:150px;background:#2F3437} .pg b{position:absolute;left:0;right:0;top:32px;text-align:center;color:#FBFBFA;font-size:66px;letter-spacing:2px;line-height:86px} .pg u{position:absolute;left:0;right:0;top:190px;text-align:center;text-decoration:none;font-size:300px;font-weight:700;letter-spacing:-16px;line-height:1.1}
 .rg{position:absolute;top:-34px;width:26px;height:84px;border-radius:13px;background:#8A5230;z-index:20}
 `,
-  html: `${H('k1', '¿Cómo te fue', 'esta semana?', 'ink')}${H('k2', 'Los sábados, Porty', 'te la resume.', 'ink')}
+  html: `${H('k1', '¿Cómo te fue', 'esta semana?', 'ink')}${H('k2', 'Los sábados, Porty', 'te la resume.', 'ink')}${H('k3', 'Y si preferís,', 'te la cuenta en el chat.', 'ink')}
 <div id="cal" class="a" data-layout-ignore><div id="bk" class="a"></div>${D.map((d, i) => `<div id="g${i}" class="pg" style="z-index:${10 - i}"><i></i><b>${d}</b><u>${14 + i}</u></div>`).join('')}<div class="rg" style="left:140px"></div><div class="rg" style="left:434px"></div></div>
 ${porty('peek', 'left:300px;top:1330px;width:480px;height:480px;z-index:9')}
 ${phone(rec, BG)}`,
   js: (tl) => {
-    T('k1', 0, 2.0); T('k2', 2.3, 11.05);
+    T('k1', 0, 2.0); T('k2', 2.3, ASK - .1); T('k3', ASK + .1, OUT.at);
     tl.fromTo('#cal', { y: 46, rotation: -3 }, { y: 0, rotation: 0, duration: .5, ease: 'back.out(2)' }, 0).fromTo('#peek', { y: 80 }, { y: 0, duration: .6, ease: 'back.out(1.6)' }, 0);
     // Las hojas pasan cada vez más rápido y frenan en sábado.
     [.35, .85, 1.25, 1.6, 1.95].forEach((t, i) => { const d = .46 - i * .03;
@@ -24,8 +24,8 @@ ${phone(rec, BG)}`,
     tl.to('#cal', { scale: 1.06, duration: .16, ease: 'power2.out', yoyo: true, repeat: 1 }, 2.36).to('#cal', { rotation: 2.5, duration: .35, ease: 'sine.inOut' }, 2.7).to('#cal', { rotation: -1.5, duration: .45, ease: 'sine.inOut' }, 3.05);
     look('#peek', 0, -7, 2.36, .15); squash('#peek', 2.36, 1.3); blink('#peek', .9, 3.0); breathe('#peek', .6, 2.3); breathe('#peek', 2.9, 3.6);
     tl.to('#cal', { y: 1500, rotation: 6, duration: .55, ease: 'power3.in' }, 3.5).to('#peek', { y: 700, duration: .45, ease: 'power3.in' }, 3.5);
-    phoneIn(3.95); cam(-150, 5.2, .8); cam(-60, 6.1, .8);
+    phoneIn(3.95); cam(-150, 4.9, .7); cam(0, ASK - .5, .6); zoom(-590, ASK + .75); zoom(-840, DONE - .1);
   },
-  sfx: [...[.7, 1.2, 1.58, 1.9, 2.2].map((t, i) => ['click-soft', t, +(.35 + i * .05).toFixed(2)]), ['pop', 2.42, .6], ['whoosh', 4.05, .55], ['whoosh', 6.4, .35], ['whoosh', 8.3, .35]],
-  outro: { at: 11.05, a: 'Tu semana,', b: 'en un informe.', prop: 'taza', legal: 'El informe completo es de Gold. Rendimientos pasados no garantizan resultados futuros. No es asesoramiento financiero.' },
+  sfx: [...[.7, 1.2, 1.58, 1.9, 2.2].map((t, i) => ['click-soft', t, +(.35 + i * .05).toFixed(2)]), ['pop', 2.42, .6], ['whoosh', 4.05, .55], ['whoosh', 5.9, .35], ...chatSfx(C), ['pop', C.t('answered', .15), .4]],
+  outro: { at: +(C.out + .55).toFixed(2), a: 'Tu semana,', b: 'en un informe.', prop: 'taza', legal: 'El informe completo es de Gold. Rendimientos pasados no garantizan resultados futuros. No es asesoramiento financiero.' },
 };

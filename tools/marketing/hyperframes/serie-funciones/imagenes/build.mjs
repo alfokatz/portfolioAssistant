@@ -16,14 +16,17 @@ const S = {
   'diversificacion-puntos': { bg: '#171614', dark: 1, puntos: 1, a: 'Tecnología parecía 30%.', b: 'Era 52%.', legal: `Contando lo que hay adentro de los fondos. ${SOON} ${NO}` },
   'diversificacion-pregunta': { bg: '#E9B592', texto: 1, a: '¿Seis inversiones distintas', b: 'o seis veces lo mismo?', legal: `Porty mira qué hay adentro de tus fondos. ${SOON} ${NO}` },
   diagnostico: { bg: '#171614', dark: 1, capa: 'arriba', at: 5.2, a: 'Te marca lo que no', b: 'se ve a simple vista.', prop: LUPA, legal: `${SOON} ${NO}` },
-  noticias: { bg: '#F1EFEC', capa: 'arriba', at: 3.6, a: 'No todas las noticias.', b: 'Las de lo tuyo.', prop: PROPS.diario, legal: `Las noticias de tu cartera son de Premium. ${SOON} ${NO}` },
-  metas: { bg: '#DFE8DF', capa: 'arriba', at: 5.5, a: 'Tu viaje,', b: 'mes a mes.', prop: PROPS.bandera, legal: `Las metas son de Premium. Ejemplo ilustrativo, no es una garantía. ${NO}` },
-  alertas: { bg: '#171614', dark: 1, capa: 'abajo', at: 3.3, a: 'Elegí un precio.', b: 'Porty te avisa.', prop: PROPS.campana, legal: `Algunas funciones son de planes pagos. ${SOON} ${NO}` },
-  proactivo: { bg: '#F3E6DB', capa: 'abajo', at: 5.2, a: 'No mires la app todo el día.', b: 'Porty te marca lo tuyo.', prop: PROPS.anteojos, legal: `Algunos avisos son de planes pagos. Rendimientos pasados no garantizan resultados futuros. ${NO}` },
-  plan: { bg: '#EDE7DE', capa: 'abajo', at: 6.2, a: 'Tu próximo aporte,', b: 'más cerca de tu plan.', prop: PROPS.barras, legal: `El plan de cartera es de Premium. No es una sugerencia de compra ni asesoramiento financiero.` },
+  noticias: { bg: '#F1EFEC', capa: 'arriba', at: 5.95, a: 'No todas las noticias.', b: 'Las de lo tuyo.', prop: PROPS.diario, legal: `Las noticias de tu cartera son de Premium. ${SOON} ${NO}` },
+  'noticias-chat': { bg: '#F1EFEC', capa: 'arriba', k: .94, toma: 'noticias_chat', at: 6, a: '¿Cómo te afecta esa noticia?', b: 'Preguntale a Porty.', prop: PROPS.diario, legal: `Las noticias de tu cartera son de Premium. ${SOON} ${NO}` },
+  metas: { bg: '#DFE8DF', capa: 'arriba', at: 2.3, a: 'Tu viaje,', b: 'mes a mes.', prop: PROPS.bandera, legal: `Las metas son de Premium. Ejemplo ilustrativo, no es una garantía. ${NO}` },
+  'metas-chat': { bg: '#DFE8DF', capa: 'abajo', kb: [.9, .98], toma: 'metas', at: 9.2, a: '¿Llegás a tiempo?', b: 'Preguntale a Porty.', prop: PROPS.bandera, legal: `Las metas son de Premium. Ejemplo ilustrativo, no es una garantía. ${NO}` },
+  alertas: { bg: '#171614', dark: 1, capa: 'arriba', k: .8, at: 8, a: 'Pedile una alerta', b: 'en el chat. Y listo.', prop: PROPS.campana, legal: `Algunas funciones son de planes pagos. ${SOON} ${NO}` },
+  proactivo: { bg: '#F3E6DB', capa: 'abajo', at: 2.9, a: 'No mires la app todo el día.', b: 'Porty te marca lo tuyo.', prop: PROPS.anteojos, legal: `Algunos avisos son de planes pagos. Rendimientos pasados no garantizan resultados futuros. ${NO}` },
+  plan: { bg: '#EDE7DE', capa: 'abajo', kb: [.9, .98], at: 8.8, a: '¿Te corriste de tu plan?', b: 'Preguntale cómo volver.', prop: PROPS.barras, legal: `El plan de cartera es de Premium. No es una sugerencia de compra ni asesoramiento financiero.` },
   semanal: { bg: '#E9B592', ink: 1, capa: 'arriba', at: .4, a: '¿Cómo te fue esta semana?', b: 'Los sábados te la resume.', prop: PROPS.taza, legal: `El informe completo es de Gold. Rendimientos pasados no garantizan resultados futuros. ${NO}` },
-  cargar: { bg: '#EFE6DC', capa: 'arriba', at: .3, toma: 'captura', a: 'Traé tu cartera', b: 'como te quede cómodo.', prop: PROPS.barras, legal: `Algunas funciones son de planes pagos. ${SOON} ${NO}` },
-  brief: { bg: '#F6DDC6', capa: 'abajo', at: 5.3, a: 'Qué se movió y por qué.', b: 'Cada mañana.', prop: PROPS.taza, legal: `Algunas funciones son de planes pagos. Rendimientos pasados no garantizan resultados futuros. ${NO}` },
+  'semanal-chat': { bg: '#E9B592', ink: 1, capa: 'abajo', kb: [.75, .88], toma: 'semanal', at: 11.2, a: 'Tu semana en dos líneas.', b: 'Pedísela a Porty.', prop: PROPS.taza, legal: `El informe completo es de Gold. Rendimientos pasados no garantizan resultados futuros. ${NO}` },
+  cargar: { bg: '#EFE6DC', capa: 'arriba', at: .3, toma: 'captura', a: 'Traer tu cartera es simple.', b: 'Elegí cómo.', prop: PROPS.barras, legal: `Algunas funciones son de planes pagos. ${SOON} ${NO}` },
+  brief: { bg: '#F6DDC6', capa: 'abajo', at: 2.9, a: 'Qué se movió y por qué.', b: 'Cada mañana.', prop: PROPS.taza, legal: `Algunas funciones son de planes pagos. Rendimientos pasados no garantizan resultados futuros. ${NO}` },
 };
 const css = `
 ${[['Medium', 500], ['SemiBold', 600], ['Bold', 700]].map(([n, w]) => `@font-face{font-family:PJS;font-weight:${w};src:url(file://${A}/fonts/PlusJakartaSans-${n}.ttf)}`).join('')}
@@ -44,8 +47,8 @@ for (const [n, s] of Object.entries(S)) { if (only.length && !only.includes(n)) 
     const phone = (st) => `<div id="ph" style="${st}"><img src="file://${B}/${n}.png"><div id="sb"><span>9:41</span><i></i>${bars}</div></div>`;
     const px = (id, x, y, w) => porty(id, `left:${x}px;top:${y}px;width:${w}px;height:${w}px`, s.prop ?? '');
     let body, hy = T + 50, ly;
-    if (s.capa === 'arriba') { ly = hy + 176; body = phone(`top:${ly + 116}px`) + px('p', tall ? 790 : 830, H - (tall ? 330 : n === 'semanal' ? 560 : 250), tall ? 270 : 210); }
-    else if (s.capa === 'abajo') { const k = tall ? .82 : .7, bot = tall ? 930 : 800; hy = bot + 44; ly = hy + 178; body = phone(`top:${bot - 1824}px;transform:scale(${k});transform-origin:50% 100%`) + px('p', tall ? 340 : 760, tall ? 1450 : 1090, tall ? 400 : 250); }
+    if (s.capa === 'arriba') { ly = hy + 176; body = phone(`top:${ly + 116}px${s.k ? `;transform:scale(${tall ? (s.k + 1) / 2 : s.k});transform-origin:50% 0` : ''}`) + px('p', tall ? 790 : 830, H - (tall ? 330 : n === 'semanal' ? 560 : 250), tall ? 270 : 210); }
+    else if (s.capa === 'abajo') { const k = (s.kb ?? [.7, .82])[+tall], bot = tall ? 930 : 800; hy = bot + 44; ly = hy + 178; body = phone(`top:${bot - 1824}px;transform:scale(${k});transform-origin:50% 100%`) + px('p', tall ? 340 : 760, tall ? 1450 : 1090, tall ? 400 : 250); }
     else if (s.puntos) { ly = hy + 176; const g = tall ? 82 : 76, x0 = 540 - 4.5 * g, y0 = ly + (tall ? 170 : 130);
       body = Array.from({ length: 100 }, (_, i) => { const r = Math.floor(i / 10), c = i % 10, on = (9 - r) * 10 + c < 52, z = on ? 62 : 30; return `<div class="dot" style="left:${x0 + c * g - z / 2}px;top:${y0 + r * g - z / 2}px;width:${z}px;height:${z}px;background:${on ? '#D98E5D' : '#4A4743'}"></div>`; }).join('') + porty('p', `left:${tall ? 340 : 830}px;top:${tall ? 1480 : 1130}px;width:${tall ? 400 : 200}px;height:${tall ? 400 : 200}px`, LUPA); }
     else { ly = hy + (tall ? 620 : 600); body = px('p', 330, tall ? 1240 : 900, tall ? 560 : 430).replace('</svg>', `${LUPA}</svg>`); }

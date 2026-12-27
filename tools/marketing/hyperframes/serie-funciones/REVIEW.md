@@ -3,7 +3,8 @@
 ## Decisiones
 - Cada video arranca con una metáfora animada distinta y termina en la app: noticias que se filtran, una escalera de ahorro, un precio que se sigue con los ojos, un reloj, barras que se corren, un calendario, un amanecer y seis maneras que se vuelven índice.
 - Mismo cierre en todos, con un objeto de Porty por función.
-- Las grabaciones son las pantallas reales de la app, manejadas por código con datos inventados (`test/screenshots/marketing_recordings_test.dart`). No son filmaciones de un celular.
+- Las grabaciones son las pantallas reales de la app, manejadas por código con precios y noticias inventados sobre activos reales (`test/screenshots/marketing_recordings_test.dart`). No son filmaciones de un celular.
+- Segunda vuelta, por pedido del usuario: todos muestran a alguien preguntándole a Porty desde esa pantalla, `noticias` recorre la sección entera y `cargar` insiste en que es simple y rápido (cada manera termina con una tilde).
 - `cargar` es más largo (26,8 s) porque muestra seis maneras. Para pauta conviene probar un corte de 15 s con tres.
 
 ## Qué se midió
@@ -15,6 +16,8 @@
 - Los textos no pasaron por `porty-compliance`.
 
 ## Puntos débiles
+- `noticias` dura casi 29 s: para pauta conviene un corte más corto.
+- Las respuestas del chat son texto escrito a mano, no una respuesta real del modelo.
 - La letra chica de las pantallas grabadas no se lee a 360 px; el mensaje lo llevan los títulos.
 - `cargar`: el resultado de eToro es una pantalla casi vacía, y el paso de iniciar sesión en eToro no se ve.
 - `alertas`, `proactivo` y `brief` muestran avisos: no publicar hasta que las notificaciones funcionen en producción.

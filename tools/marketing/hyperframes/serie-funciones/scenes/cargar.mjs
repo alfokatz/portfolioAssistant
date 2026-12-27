@@ -17,10 +17,11 @@ export default {
 .wy .c{position:absolute;inset:0;background:#fff;border-radius:44px;border:2px solid #E8E1D9;box-shadow:0 18px 44px rgba(70,50,35,.12)}
 .wy .o{position:absolute;left:0;top:0;width:200px;height:200px;border-radius:56px;background:#D98E5D;opacity:0}
 .wy svg{position:absolute;left:52px;top:52px;width:96px;height:96px} .wy .w{color:#fff;opacity:0}
+.wy .ok{position:absolute;left:128px;top:-34px;width:104px;height:104px;border-radius:50%;background:#6F8F74;opacity:0} .wy .ok svg{left:18px;top:18px;width:68px;height:68px}
 .wy b{position:absolute;left:164px;top:0;line-height:196px;font-size:38px;letter-spacing:-1.2px;white-space:nowrap}
 `,
-  html: `${H('k1', '¿Cargar todo a mano?', 'Solo si querés.')}${R.map((r, i) => H('s' + i, r.a, r.b)).join('')}
-${NAME.map((n, i) => `<div id="w${i}" class="wy"><div class="c"></div><div class="o"></div><svg viewBox="0 0 64 64"><g ${s}>${IC[i]}</g></svg><svg class="w" viewBox="0 0 64 64"><g ${s}>${IC[i]}</g></svg><b>${n}</b></div>`).join('')}
+  html: `${H('k1', 'Traer tu cartera', 'es simple y rápido.')}${R.map((r, i) => H('s' + i, r.a, r.b)).join('')}
+${NAME.map((n, i) => `<div id="w${i}" class="wy"><div class="c"></div><div class="o"></div><svg viewBox="0 0 64 64"><g ${s}>${IC[i]}</g></svg><svg class="w" viewBox="0 0 64 64"><g ${s}>${IC[i]}</g></svg><b>${n}</b><div class="ok"><svg viewBox="0 0 64 64"><path d="M15 34L27 46L49 20" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg></div></div>`).join('')}
 ${porty('peek', 'left:300px;top:1330px;width:480px;height:480px;z-index:9')}
 ${phone(R[0], BG).replace(/<video[\s\S]*?<\/video>/, R.map((r, i) => `<div class="sc" id="v${i}"><video id="rec${i}" class="clip" src="assets/rec/${r.clip}.mp4" muted playsinline data-start="${i ? (r.at - .05).toFixed(2) : r.at}" data-duration="${(r.dur + (i ? .05 : 0) + (i < 5 ? G + .05 : 1)).toFixed(2)}" data-media-start="${r.m}" data-track-index="${2 + i % 2}"></video></div>`).join(''))}`,
   js: (tl) => {
@@ -41,13 +42,15 @@ ${phone(R[0], BG).replace(/<video[\s\S]*?<\/video>/, R.map((r, i) => `<div class
     R.forEach((r, i) => { const a = i ? r.at : A + .2;
       if (i) tl.fromTo('#v' + i, { x: 820 }, { x: 0, duration: G, ease: 'power3.inOut' }, r.at).to('#v' + (i - 1), { x: -820, duration: G, ease: 'power3.inOut' }, r.at);
       tl.to(['#w' + i + ' .o', '#w' + i + ' .w'], { opacity: 1, duration: .15 }, a).to('#w' + i, { scale: .47, x: row(i) - 6, y: 442, duration: .3, ease: 'back.out(3)' }, a);
+      // Tilde verde: cada manera termina rápido y queda hecha.
+      tl.fromTo('#w' + i + ' .ok', { scale: 0, opacity: 0 }, { scale: 1, opacity: 1, duration: .35, ease: 'back.out(2.6)' }, r.at + r.dur - .5);
       if (i < 5) tl.to(['#w' + i + ' .w', '#w' + i + ' .o'], { opacity: .38, duration: .2 }, r.at + r.dur).to('#w' + i, { scale: .41, x: row(i), y: 448, duration: .25 }, r.at + r.dur); });
     const at = (i, s) => R[i].at - R[i].m + s; // segundo `s` de la toma i
     cam(-350, at(3, 1.75), .55); cam(0, at(3, 2.95), .55);
     cam(-440, R[4].at + .1, .6); cam(0, at(4, 3.95), .6); cam(-400, at(5, 1.55), .7);
   },
-  sfx: [['pop', .25, .4], ['whoosh', 2.45, .45], ['whoosh', 2.95, .5], ...R.slice(1).flatMap((r, i) => [['whoosh', r.at + .15, .4], ['click-soft', r.at + .32, .45]]),
+  sfx: [['pop', .25, .4], ['whoosh', 2.45, .45], ['whoosh', 2.95, .5], ...R.map((r) => ['pop', r.at + r.dur - .4, .35]), ...R.slice(1).flatMap((r, i) => [['whoosh', r.at + .15, .4], ['click-soft', r.at + .32, .45]]),
     ['click-soft', R[0].at + .4, .5], ['click-soft', R[0].at + 1.55, .5], ['pop', R[0].at + 2.55, .5], ['pop', R[2].at + 1.35, .4], ['pop', R[3].at + 2.7, .5], ['pop', R[4].at + 3.75, .4], ['pop', R[5].at + 2.1, .35]].map(([n, t, v]) => [n, +t.toFixed(3), v]),
   data: { R },
-  outro: { at: END, a: 'Tu cartera,', b: 'en un solo lugar.', prop: 'barras', legal: 'Algunas funciones son de planes pagos. Las marcas son de sus titulares. No es asesoramiento financiero.' },
+  outro: { at: END, a: 'Elegí la que', b: 'te quede más cómoda.', prop: 'barras', legal: 'Algunas funciones son de planes pagos. Las marcas son de sus titulares. No es asesoramiento financiero.' },
 };

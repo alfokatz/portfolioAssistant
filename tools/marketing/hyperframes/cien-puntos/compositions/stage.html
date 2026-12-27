@@ -37,7 +37,7 @@
   #rec{position:absolute;left:0;top:0;width:820px;height:1784px}
   #sb{position:absolute;left:0;right:0;top:0;height:96px;font-size:32px;font-weight:600;line-height:100px}
   #sb span{position:absolute;left:74px} #sb i{position:absolute;left:290px;top:24px;width:240px;height:58px;border-radius:29px;background:#0E0D0C} #sb svg{position:absolute;right:62px;top:34px;width:120px;height:32px}
-  #hi{position:absolute;left:18px;top:624px;width:784px;height:212px;border-radius:34px;border:6px solid #D98E5D}
+  #hi{position:absolute;left:18px;top:424px;width:784px;height:212px;border-radius:34px;border:6px solid #D98E5D}
 
   #flood{position:absolute;left:-1000px;top:-560px;width:3080px;height:3080px;border-radius:50%;background:#F3EDE6;z-index:3}
   #floor{position:absolute;left:0;right:0;top:1160px;height:760px;background:#E9DBCD;z-index:4}
@@ -102,9 +102,9 @@
   // 100 puntos = la cartera. Cada tarjeta tiene tantos puntos como su peso en %; "tech" son los que son tecnología.
   // Acciones: 18 + 12 = 30 (directo). ETFs: 10 de 30 + 12 de 12 = 22 (adentro). Total 52.
   const T = [
-    {n:"MUNDO · fondo", c:30, t:10, col:"#5E7F8C", etf:1}, {n:"TECNO · fondo", c:12, t:12, col:"#8B6F86", etf:1},
-    {n:"SOFT · software", c:18, t:18, col:"#2F3437"}, {n:"CHIPS · chips", c:12, t:12, col:"#B08A3E"},
-    {n:"BONOS · bonos", c:15, t:0, col:"#6F8F74"}, {n:"CAFE · consumo", c:13, t:0, col:"#A9A29B"}];
+    {n:"VOO · S&P 500", c:30, t:10, col:"#5E7F8C", etf:1}, {n:"XLK · tecnología", c:12, t:12, col:"#8B6F86", etf:1},
+    {n:"Microsoft", c:18, t:18, col:"#2F3437"}, {n:"NVIDIA", c:12, t:12, col:"#B08A3E"},
+    {n:"BND · bonos", c:15, t:0, col:"#6F8F74"}, {n:"Coca-Cola", c:13, t:0, col:"#A9A29B"}];
   const $ = (id) => document.getElementById(id), D = [];
   T.forEach((t, k) => {
     const x = 60 + (k % 2) * 492, y = 500 + Math.floor(k / 2) * 256;
@@ -185,7 +185,7 @@
     .to("#peek", {y:640, duration:.45, ease:"power3.in"}, 9.05)
     .to("#phone", {y:0, duration:.95, ease:"expo.out"}, 9.3)
     .fromTo("#k3 .w", {opacity:0, filter:"blur(6px)"}, {opacity:1, filter:"blur(0px)", duration:.13, stagger:.055, ease:"power2.out"}, 9.6);
-  const ix = 210, iy = 1138; // ícono de "Tecnología es el 52%" en la grabación, en coordenadas del cuadro
+  const ix = 210, iy = 938; // ícono de "Tecnología es el 52%" en la grabación, en coordenadas del cuadro
   D.forEach(d => { const tech = d.i < 52, at = 9.3 + rnd(d.i) * .3, a = d.i * 2.39996, r = 5 * Math.sqrt(d.i);
     tl.to(d.e, {x: ix + r * Math.cos(a), y: iy + r * Math.sin(a), scaleX:.6, scaleY:.6, duration:.75, ease:"power3.inOut"}, at);
     if (!tech) tl.to(d.e, {opacity:0, duration:.25}, at + .2); });

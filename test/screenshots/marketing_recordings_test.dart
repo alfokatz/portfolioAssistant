@@ -2,13 +2,14 @@
 // (tools/marketing/hyperframes): monta las pantallas de verdad, las maneja con
 // toques y scroll, y guarda cada cuadro a 60 fps en un .mp4 (con ffmpeg).
 // Pantallas, textos y animaciones son los de la app; lo único de ejemplo son
-// los datos (cartera, precios y noticias inventados, con nombres que no son de
-// ninguna empresa). No corre en la suite normal:
+// los datos (cartera, precios y noticias son inventados, aunque las empresas y
+// los fondos sean reales). No corre en la suite normal:
 //
 //   RUN_RECORDINGS=1 RECORDINGS_OUT=build/recordings \
 //     flutter test test/screenshots/marketing_recordings_test.dart
 //   (una toma: --name 'rec_metas'; todas en paralelo:
 //    tools/marketing/hyperframes/serie-funciones/grabar.sh)
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
@@ -65,8 +66,6 @@ import 'package:portfolio_assistant/features/news_feed/view/news_feed_screen.dar
 import 'package:portfolio_assistant/features/news_preferences/data/news_preferences_repository.dart';
 import 'package:portfolio_assistant/features/notifications/data/price_alerts_repository.dart';
 import 'package:portfolio_assistant/features/notifications/domain/price_alert.dart';
-import 'package:portfolio_assistant/features/notifications/view/create_price_alert_sheet.dart';
-import 'package:portfolio_assistant/features/notifications/view/price_alerts_screen.dart';
 import 'package:portfolio_assistant/features/portfolio_diagnosis/domain/portfolio_diagnosis.dart';
 import 'package:portfolio_assistant/features/portfolio_diagnosis/providers/portfolio_diagnosis_provider.dart';
 import 'package:portfolio_assistant/features/portfolio_diagnosis/view/portfolio_diagnosis_screen.dart';
@@ -81,6 +80,12 @@ import 'package:portfolio_assistant/domain/use_cases/close_position_use_case.dar
 import 'package:portfolio_assistant/domain/use_cases/get_current_price_use_case.dart';
 import 'package:portfolio_assistant/domain/repositories/closed_position_repository.dart';
 import 'package:portfolio_assistant/features/assistant/services/chat_dictation.dart';
+import 'package:portfolio_assistant/features/assistant/models/portfolio_qa_message.dart';
+import 'package:portfolio_assistant/features/assistant/nav/assistant_router.dart';
+import 'package:portfolio_assistant/features/assistant/providers/assistant_provider.dart';
+import 'package:portfolio_assistant/features/assistant/states/assistant_state.dart';
+import 'package:portfolio_assistant/features/assistant/view/assistant_screen.dart';
+import 'package:portfolio_assistant/features/assistant/view/porty_chat_sheet.dart';
 import 'package:portfolio_assistant/features/assistant/view/widgets/assistant_composer_field.dart';
 import 'package:portfolio_assistant/features/binance/data/binance_repository.dart';
 import 'package:portfolio_assistant/features/binance/domain/binance_connection.dart';
@@ -117,6 +122,7 @@ import '../features/goals/goal_contributions_fakes.dart';
 import '../features/news_preferences/fakes/news_preferences_fakes.dart';
 import '../features/subscription/paywall_test_harness.dart';
 import '../features/weekly_report/weekly_report_ui_test.dart' as weekly;
+import 'marketing_chat_fakes.dart';
 
 final _out = Platform.environment['RECORDINGS_OUT'] ?? 'build/recordings';
 final _enabled = Platform.environment['RUN_RECORDINGS'] == '1';
@@ -139,6 +145,12 @@ class _Recorder {
   Process? _ffmpeg;
   final _errors = StringBuffer();
   int _frames = 0;
+
+  /// En qué segundo pasa cada cosa (va a "toma.json"): los videos sincronizan
+  /// títulos, cámara y sonido con esto.
+  final _marks = <String, double>{};
+  void mark(String name) =>
+      _marks[name] = double.parse((_frames / _fps).toStringAsFixed(3));
 
   Widget wrap(Widget app) => RepaintBoundary(
     key: _boundary,
@@ -169,7 +181,9 @@ class _Recorder {
         ...['-s', '${w}x$h', '-r', '$_fps', '-i', '-'],
         // Tamaño par para yuv420p. Cuadros clave seguidos: el render del
         // video busca cuadro por cuadro.
-        ...'-vf crop=1004:2184:0:0 -c:v libx264 -crf 12 -preset fast'.split(' '),
+        ...'-vf crop=1004:2184:0:0 -c:v libx264 -crf 12 -preset fast'.split(
+          ' ',
+        ),
         ...'-pix_fmt yuv420p -g 12 -movflags +faststart'.split(' '),
         '$_out/$name.mp4',
       ]);
@@ -238,13 +252,41 @@ class _Recorder {
       _touch.value = (from + Offset(0, y), 1);
       await frame();
     }
-    await g.up(
-      timeStamp: Duration(microseconds: (n + 1) * 1000000 ~/ _fps),
-    );
+    await g.up(timeStamp: Duration(microseconds: (n + 1) * 1000000 ~/ _fps));
     for (var i = 6; i >= 0; i--) {
       _touch.value = i == 0 ? null : (from + Offset(0, y), i / 7);
       await frame();
     }
+  }
+
+  /// Abre "Preguntale", toca una pregunta sugerida y espera la respuesta.
+  Future<void> ask(String question) async {
+    mark('ask');
+    await tap(find.byType(PortyAskButton));
+    await hold(.75);
+    mark('question');
+    await tap(find.text(question));
+    await answered();
+  }
+
+  /// Hasta que Porty termina de escribir.
+  Future<void> answered({double after = 2}) async {
+    AssistantState state() => ProviderScope.containerOf(
+      tester.element(find.byType(AssistantScreen)),
+    ).read(assistantProvider(AssistantArgs.session));
+    var typing = false;
+    for (var i = 0; i < 60 * 20; i++) {
+      final last = state().messages.lastOrNull;
+      final isAnswer = last?.role == PortfolioQaRole.assistant;
+      if (!typing && isAnswer && !last!.isStreaming) {
+        typing = true;
+        mark('answer');
+      }
+      if (typing && last!.hasRevealed) break;
+      await frame();
+    }
+    mark('answered');
+    await hold(after);
   }
 
   /// Escribe tecla por tecla.
@@ -263,6 +305,8 @@ class _Recorder {
       return p.exitCode;
     });
     expect(code, 0, reason: '$_errors');
+    mark('end');
+    File('$_out/$name.json').writeAsStringSync(jsonEncode(_marks));
     debugPrint('$_out/$name.mp4: ${(_frames / _fps).toStringAsFixed(2)} s');
   }
 }
@@ -276,7 +320,11 @@ class _TouchPainter extends CustomPainter {
     if (touch case (final at, final k)?) {
       final r = 20 + 10 * (1 - k);
       canvas
-        ..drawCircle(at, r, Paint()..color = Color.fromRGBO(47, 52, 55, .22 * k))
+        ..drawCircle(
+          at,
+          r,
+          Paint()..color = Color.fromRGBO(47, 52, 55, .22 * k),
+        )
         ..drawCircle(
           at,
           r,
@@ -320,17 +368,6 @@ Future<void> _loadAssets() async {
   final es =
       jsonDecode(File('assets/translations/es-ES.json').readAsStringSync())
           as Map<String, dynamic>;
-  // Dos textos de "Traé tu cartera" traen un ejemplo con activos reales; en
-  // un anuncio va el mismo ejemplo con los inventados.
-  for (final key in const [
-    'statement_import_way_write_body',
-    'statement_import_note_hint',
-  ]) {
-    es[key] = (es[key] as String)
-        .replaceAll('VOO', 'MUNDO')
-        .replaceAll('QQQ', 'TECNO')
-        .replaceAll('NVDA', 'CHIPS');
-  }
   Localization.load(const Locale('es', 'ES'), translations: Translations(es));
   await initializeDateFormatting('es_ES');
   await initializeDateFormatting('es_419');
@@ -348,7 +385,7 @@ Widget _app(
   return ProviderScope(
     overrides: [
       companyBrandLoaderProvider.overrideWithValue(
-        CompanyBrandLoader(_NoBrands()),
+        CompanyBrandLoader(_Brands()),
       ),
       ...PaywallHarness(tier: SubscriptionTier.gold).overrides,
       ...overrides,
@@ -389,13 +426,53 @@ PositionValuation _pos(String ticker, double value, double gain, double qty) =>
 /// La cartera de ejemplo de todos los videos: \$10.000, los pesos en % son los
 /// de "cien puntos" (30 % directo en tecnología, 52 % contando los fondos).
 final _positions = [
-  _pos('MUNDO', 3000, 1.09, 30),
-  _pos('SOFT', 1800, 1.12, 12),
-  _pos('BONOS', 1500, 1.02, 15),
-  _pos('CAFE', 1300, .97, 26),
-  _pos('CHIPS', 1200, 1.11, 10),
-  _pos('TECNO', 1200, 1.06, 8),
+  _pos('VOO', 3000, 1.09, 4.5),
+  _pos('MSFT', 1800, 1.12, 4),
+  _pos('BND', 1500, 1.02, 20),
+  _pos('KO', 1300, .97, 18),
+  _pos('NVDA', 1200, 1.11, 6.4),
+  _pos('XLK', 1200, 1.06, 8),
 ];
+
+final _summary = () {
+  final value = _positions.fold(0.0, (s, v) => s + v.marketValue);
+  final cost = _positions.fold(
+    0.0,
+    (s, v) => s + v.position.purchasePrice * v.position.quantity,
+  );
+  return PortfolioSummary(
+    totalValue: value,
+    totalCostBasis: cost,
+    totalPnlAbsolute: value - cost,
+    totalPnlPercent: (value - cost) / cost * 100,
+    valuations: _positions,
+  );
+}();
+
+List<Override> _chat(List<ChatTurn> turns) =>
+    chatOverrides(summary: _summary, turns: turns);
+
+/// La pestaña de Porty: a donde va "¿Cómo me afecta?".
+final _chatTab = GoRoute(
+  path: AssistantRouter.path,
+  name: AssistantRouter.routeName,
+  builder:
+      (_, state) => _tab(
+        AppNavDestination.assistant,
+        AssistantScreen(question: state.extra as AssistantQuestionRequest?),
+      ),
+);
+
+Widget _tab(AppNavDestination current, Widget body) => Scaffold(
+  backgroundColor: Colors.transparent,
+  extendBody: true,
+  bottomNavigationBar: AppBottomNavBar(
+    current: current,
+    showNews: true,
+    onSelect: (_) {},
+  ),
+  body: body,
+);
 
 /// Un mes de historia tranquila que termina en [value].
 List<PortfolioHistoryPoint> _month(double value) => [
@@ -477,12 +554,12 @@ class _Home extends StatelessWidget {
 final _briefLots = [for (final v in _positions) v.position];
 final _briefCandles = {
   for (final (ticker, day) in const [
-    ('MUNDO', .2),
-    ('SOFT', .9),
-    ('BONOS', .1),
-    ('CAFE', -.8),
-    ('CHIPS', 2.1),
-    ('TECNO', .6),
+    ('VOO', .2),
+    ('MSFT', .9),
+    ('BND', .1),
+    ('KO', -.8),
+    ('NVDA', 2.1),
+    ('XLK', .6),
   ])
     ticker: [
       PriceCandle(date: DateTime(2026, 11, 24), close: _close(ticker, day)),
@@ -526,42 +603,135 @@ final _bundle = <String, Object?>{
   'mine': [
     _article(
       'h1',
-      'CHIPS',
-      'Una empresa de chips presentó un producto nuevo',
+      'NVDA',
+      'NVIDIA presentó un chip nuevo para inteligencia artificial',
     ),
     _article(
       'h2',
-      'SOFT',
-      'La empresa de software publicó sus resultados del trimestre',
+      'MSFT',
+      'Microsoft suma más funciones de IA a sus programas',
     ),
-    _article('h3', 'MUNDO', 'Qué cambió en el índice que sigue el fondo'),
+    _article('h3', 'VOO', 'Qué cambió en el S&P 500, el índice que sigue VOO'),
   ],
   'topics': <Object?>[],
   'videos': <Object?>[],
   'sources': <String, Object?>{},
 };
 
+/// El feed completo: lo tuyo, un video de lo tuyo, el mercado, un tema y su
+/// video. Los números son inventados.
+final _feed = <String, Object?>{
+  ..._bundle,
+  'holding_videos': [
+    {
+      'video_id': 'ejemploAAA1',
+      'title': 'Qué tiene adentro un fondo como XLK',
+      'channel': 'Canal de ejemplo',
+      'ticker': 'XLK',
+      'published_at': '${_today}T01:00:00Z',
+      'url': 'https://www.youtube.com/watch?v=ejemploAAA1',
+      'thumbnail': 'https://example.com/v1.jpg',
+    },
+  ],
+  'topics': [
+    {
+      'topic_id': 'fed_rates',
+      'label': 'Tasas de interés',
+      'status': 'ok',
+      'summary': [
+        {
+          'text': 'El banco central mantuvo la tasa sin cambios.',
+          'source_ids': ['c1'],
+        },
+        {
+          'text': 'Los bonos casi no se movieron después del anuncio.',
+          'source_ids': ['c1'],
+        },
+      ],
+      'as_of': '${_today}T06:35:00Z',
+    },
+  ],
+  'market': {
+    'instruments': [
+      for (final (label, kind, pct) in const [
+        ('Acciones de EE. UU.', 'index', .4),
+        ('Acciones tecnológicas', 'index', .6),
+        ('Petróleo', 'commodity', -.8),
+      ])
+        {
+          'symbol': label,
+          'label': label,
+          'kind': kind,
+          'pct': pct,
+          'as_of': '${_today}T07:00:00Z',
+        },
+    ],
+    'pulse': [
+      {
+        'text': 'El mercado subió un poco, con las tecnológicas adelante.',
+        'source_ids': ['c1'],
+        'topic_id': null,
+      },
+    ],
+  },
+  'videos': [
+    {
+      'video_id': 'ejemploAAA2',
+      'title': 'Qué son las tasas y por qué importan',
+      'channel': 'Canal de ejemplo',
+      'topic_id': 'fed_rates',
+      'published_at': '${_today}T01:00:00Z',
+      'url': 'https://www.youtube.com/watch?v=ejemploAAA2',
+      'thumbnail': 'https://example.com/v2.jpg',
+    },
+  ],
+  'sources': {
+    'c1': {
+      'title': 'Nota de ejemplo',
+      'source': 'Diario de ejemplo',
+      'domain': 'example.com',
+      'url': 'https://example.com/c1',
+    },
+  },
+};
+
 class _Store extends FakeDailyBriefStore {
-  _Store()
+  _Store([Map<String, Object?>? bundle])
     : super(
         claims: const [BriefClaimGranted(courtesy: false, attempt: 1)],
-        bundleBody: _bundle,
+        bundleBody: bundle ?? _bundle,
       );
 }
 
+/// Los resúmenes de Porty. Con [_Explain.manual], cada uno llega cuando la
+/// toma lo pide, para que se vea "leyendo la nota" y después el resumen.
 class _Explain extends NewsExplainClient {
+  static bool manual = false;
+  static final _waiting = <String, Completer<void>>{};
+  static Completer<void> _gate(String id) =>
+      _waiting.putIfAbsent(id, Completer<void>.new);
+  static void arrive(String id) => _gate(id).complete();
+
+  static const _texts = {
+    'h1':
+        'La nota cuenta para qué sirve el chip nuevo: lo usan los centros '
+        'de datos donde funcionan los programas de inteligencia '
+        'artificial.',
+    'h2':
+        'La nota repasa las funciones de inteligencia artificial que '
+        'Microsoft fue sumando a los programas que ya vende, y qué '
+        'espera ganar con eso.',
+    'h3':
+        'La nota cuenta que entraron y salieron empresas del índice que '
+        'sigue VOO. El fondo se ajusta solo cuando eso pasa.',
+  };
+
   @override
-  Future<NewsExplanation?> explain(NewsExplainRequest request) async =>
-      NewsExplanation(
-        summary:
-            request.title.contains('índice')
-                ? 'La nota cuenta que entraron y salieron empresas del '
-                    'índice que sigue el fondo. El fondo se ajusta solo: no '
-                    'tenés que hacer nada para que lo refleje.'
-                : 'La nota cuenta que la empresa publicó cuánto vendió y ganó '
-                    'en el trimestre. Esos días el precio puede moverse, '
-                    'porque cambia lo que el mercado espera.',
-      );
+  Future<NewsExplanation?> explain(NewsExplainRequest request) async {
+    final id = request.url.split('/').last;
+    if (manual) await _gate(id).future;
+    return NewsExplanation(summary: _texts[id]!);
+  }
 }
 
 /// Fotos de ejemplo: un degradé con un ícono (nunca fotos de notas reales).
@@ -571,6 +741,8 @@ Future<Uint8List> _photo(int seed) async {
         (const [Color(0xFF3F6472), Color(0xFF8FB0B8)], Icons.memory_rounded),
         (const [Color(0xFF6B4E71), Color(0xFFC9A6B8)], Icons.code_rounded),
         (const [Color(0xFF3F5E47), Color(0xFFA9C2A6)], Icons.public_rounded),
+        (const [Color(0xFF8A5A33), Color(0xFFD9B08C)], Icons.category_rounded),
+        (const [Color(0xFF4A5A78), Color(0xFFA9B7CF)], Icons.percent_rounded),
       ][seed];
   final recorder = ui.PictureRecorder();
   final canvas = Canvas(recorder);
@@ -659,19 +831,19 @@ class _Alerts extends PriceAlertsRepository {
     repeatDaily: d.repeatDaily,
     status: PriceAlertStatus.active,
     createdAt: DateTime(2026, 12, 2),
-    lastPrice: 112.4,
+    lastPrice: 187.5,
   );
 
   @override
   Future<List<PriceAlert>> list() async => [
     PriceAlert(
       id: 'a',
-      symbol: 'CAFE',
+      symbol: 'KO',
       condition: PriceAlertCondition.below,
-      target: 47,
+      target: 68,
       status: PriceAlertStatus.active,
       createdAt: DateTime(2026, 11, 20),
-      lastPrice: 50,
+      lastPrice: 72.2,
     ),
   ];
 
@@ -685,32 +857,57 @@ class _Plan implements AllocationRepository {
 
   @override
   Future<AllocationPlan?> load() async => const AllocationPlan(
-    targets: {'ACCIONES': 40, 'BONOS': 30, 'MUNDO': 20, 'EFECTIVO': 10},
+    targets: {'VOO': 40, 'BND': 30, 'AAPL': 20, 'EFECTIVO': 10},
   );
 }
 
-class _NoBrands implements CompanyBrandRepository {
+/// Los logos que usa la app (Finnhub), bajados por grabar.sh a
+/// grabaciones/logos. Los fondos no tienen: va el monograma, como en la app.
+class _Brands implements CompanyBrandRepository {
+  static final _files = {
+    for (final t in const ['NVDA', 'MSFT', 'KO', 'AAPL'])
+      if (File('$_out/logos/$t.png').existsSync())
+        t: File('$_out/logos/$t.png').readAsBytesSync(),
+  };
+
+  static String _url(String ticker) => 'https://logos.test/$ticker';
+
+  /// Deja los logos en la caché de imágenes antes de grabar.
+  static Future<void> load() async {
+    for (final MapEntry(key: ticker, value: bytes) in _files.entries) {
+      final image = await decodeImageFromList(bytes);
+      PaintingBinding.instance.imageCache.putIfAbsent(
+        NetworkImage(_url(ticker)),
+        () =>
+            OneFrameImageStreamCompleter(Future.value(ImageInfo(image: image))),
+      );
+    }
+  }
+
   @override
-  Future<CompanyBrand?> getBrand(String ticker) async => null;
+  Future<CompanyBrand?> getBrand(String ticker) async => CompanyBrand(
+    ticker: ticker,
+    logoUrl: _files.containsKey(ticker) ? _url(ticker) : null,
+  );
 }
 
 class _Quotes extends FakeQuotes {
   _Quotes() : super(_briefCandles);
   @override
   Future<Either<HttpError, double>> getCurrentPrice(String ticker) async =>
-      const Right(112.4);
+      Right(const {'VOO': 666.67, 'QQQ': 625.0}[ticker] ?? 187.5);
 }
 
 WeeklyReport _report() {
   final raw =
       ((jsonDecode(
-                File(
-                  'test/screenshots/weekly_report_samples.json',
-                ).readAsStringSync(),
-              )
-              as Map)['good_week']
-          as Map)
-        .cast<String, dynamic>();
+                    File(
+                      'test/screenshots/weekly_report_samples.json',
+                    ).readAsStringSync(),
+                  )
+                  as Map)['good_week']
+              as Map)
+          .cast<String, dynamic>();
   Map<String, Object?> source(String ticker, String title) => {
     'ticker': ticker,
     'title': title,
@@ -739,16 +936,16 @@ WeeklyReport _report() {
     ],
     'movers': [
       {
-        'ticker': 'CHIPS',
+        'ticker': 'NVDA',
         'move_pct': 5.0,
         'contribution_pp': .6,
         'bought_this_week': false,
         'role': 'addedMost',
-        'why': 'Subió en la semana en que presentó un producto nuevo.',
-        'source': source('CHIPS', 'Presentó un producto nuevo'),
+        'why': 'Subió en la semana en que presentó un chip nuevo.',
+        'source': source('NVDA', 'Presentó un chip nuevo'),
       },
       {
-        'ticker': 'CAFE',
+        'ticker': 'KO',
         'move_pct': -1.8,
         'contribution_pp': -.2,
         'bought_this_week': false,
@@ -759,24 +956,17 @@ WeeklyReport _report() {
     ],
     'news': [
       {
-        'ticker': 'SOFT',
-        'title': 'La empresa de software publicó sus resultados',
+        'ticker': 'MSFT',
+        'title': 'Microsoft suma más funciones de IA a sus programas',
         'source': 'Diario de ejemplo',
         'url': 'https://example.com/n',
         'date': '2026-12-16',
       },
     ],
     'investors': <Object?>[],
-    'upcoming_earnings': [
-      {
-        'ticker': 'SOFT',
-        'date': '2026-12-22',
-        'timing': 'Después del cierre',
-        'eps': 1.1,
-      },
-    ],
+    'upcoming_earnings': <Object?>[],
     'reading':
-        'Tu cartera subió parecido al mercado. Lo que más sumó fue CHIPS.',
+        'Tu cartera subió parecido al mercado. Lo que más sumó fue NVDA.',
     'learn': {
       'concept': 'Qué es un reporte de resultados',
       'text':
@@ -790,24 +980,24 @@ PortfolioDiagnosis _diagnosis() => PortfolioDiagnosisBuilder.build(
   DiagnosisInputs(
     valuations: _positions,
     sectorByTicker: const {
-      'SOFT': 'Tecnología',
-      'CHIPS': 'Tecnología',
-      'CAFE': 'Consumo defensivo',
+      'MSFT': 'Tecnología',
+      'NVDA': 'Tecnología',
+      'KO': 'Consumo defensivo',
     },
     funds: const {
-      'MUNDO': FundLook(
-        holdings: {'CHIPS': 10},
+      'VOO': FundLook(
+        holdings: {'NVDA': 7.5},
         sectors: {'Tecnología': 33.33, 'Finanzas': 18, 'Salud': 14},
         expenseRatioPct: .07,
         stockPct: 100,
       ),
-      'TECNO': FundLook(
-        holdings: {'CHIPS': 25},
+      'XLK': FundLook(
+        holdings: {'NVDA': 11},
         sectors: {'Tecnología': 100},
         expenseRatioPct: .2,
         stockPct: 100,
       ),
-      'BONOS': FundLook(expenseRatioPct: .03, stockPct: 0),
+      'BND': FundLook(expenseRatioPct: .03, stockPct: 0),
     },
     now: DateTime(2026, 12, 2),
   ),
@@ -820,8 +1010,8 @@ const _marks = [
     subject: 'plan',
     tone: PortyInsightTone.attention,
     score: 84,
-    ticker: 'ACCIONES',
-    numbers: {'current': 52, 'target': 40},
+    ticker: 'VOO',
+    numbers: {'current': 30, 'target': 25},
   ),
   PortyInsight(
     kind: PortyInsightKind.goalAlmost,
@@ -836,14 +1026,14 @@ const _marks = [
     subject: 'a1',
     tone: PortyInsightTone.neutral,
     score: 60,
-    ticker: 'CHIPS',
-    numbers: {'price': 118.9, 'target': 120, 'distance': .9},
+    ticker: 'NVDA',
+    numbers: {'price': 198.2, 'target': 200, 'distance': .9},
   ),
 ];
 
 // ------------------------------------------------------------- traer la cartera
 
-const _note = '10 MUNDO, 2000 dólares en TECNO y 5 de CHIPS';
+const _note = '10 VOO, 2000 dólares en QQQ y 5 de NVDA';
 
 /// Lee cualquier archivo, captura o texto en un segundo.
 class _ImportClient implements StatementImportClient {
@@ -861,9 +1051,9 @@ class _ImportClient implements StatementImportClient {
     return StatementReadResult.fromJson({
       'source': 'ai',
       'rows': [
-        {'ticker': 'MUNDO', 'quantity': 10},
-        {'ticker': 'TECNO', 'quantity': 0, 'amount': 2000},
-        {'ticker': 'CHIPS', 'quantity': 5},
+        {'ticker': 'VOO', 'quantity': 10},
+        {'ticker': 'QQQ', 'quantity': 0, 'amount': 2000},
+        {'ticker': 'NVDA', 'quantity': 5},
       ],
     });
   }
@@ -877,11 +1067,11 @@ class _ImportClient implements StatementImportClient {
     return StatementReadResult.fromJson({
       'source': filename.endsWith('.csv') ? 'csv' : 'ai',
       'rows': [
-        _row('MUNDO', 'Fondo mundial', 30, 91.74),
-        _row('SOFT', 'Empresa de software', 12, 133.93),
-        _row('BONOS', 'Fondo de bonos', 15, 98.04),
-        _row('CAFE', 'Empresa de café', 26, 51.55),
-        _row('CHIPS', 'Empresa de chips', 10, 108.11),
+        _row('VOO', 'Vanguard S&P 500 ETF', 4.5, 611.62),
+        _row('MSFT', 'Microsoft', 4, 401.79),
+        _row('BND', 'Vanguard Total Bond Market ETF', 20, 73.53),
+        _row('KO', 'Coca-Cola', 18, 74.45),
+        _row('NVDA', 'NVIDIA', 6.4, 168.92),
       ],
     });
   }
@@ -1057,10 +1247,13 @@ typedef _Take =
 void main() {
   setUpAll(() => GoogleFonts.config.allowRuntimeFetching = false);
 
-  Future<List<Override>> briefOverrides(WidgetTester tester) async {
+  Future<List<Override>> briefOverrides(
+    WidgetTester tester, {
+    Map<String, Object?>? bundle,
+  }) async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
-    final store = _Store();
+    final store = _Store(bundle);
     final controller = DailyBriefController(
       store: store,
       numbers: DailyBriefNumbersLoader(quotes: _Quotes()),
@@ -1069,13 +1262,13 @@ void main() {
           prose: DailyBriefProse(
             why: [
               BriefLine(
-                ticker: 'CHIPS',
-                text: 'Subió el día que presentó un producto nuevo.',
+                ticker: 'NVDA',
+                text: 'Subió el día que presentó un chip nuevo.',
                 newsId: 'h1',
               ),
               BriefLine(
-                ticker: 'SOFT',
-                text: 'Publicó sus resultados del trimestre.',
+                ticker: 'MSFT',
+                text: 'Sumó funciones de IA a sus programas.',
                 newsId: 'h2',
               ),
             ],
@@ -1097,11 +1290,33 @@ void main() {
       newsHoldingWeightsProvider.overrideWithValue({
         for (final v in _positions) v.position.ticker: v.marketValue / 100,
       }),
-      newsHoldingDayMovesProvider.overrideWithValue(const {'CHIPS': 2.1}),
-      newsPreferencesStoreProvider.overrideWithValue(FakeNewsPreferencesStore()),
+      newsHoldingDayMovesProvider.overrideWithValue(const {'NVDA': 2.1}),
+      newsPreferencesStoreProvider.overrideWithValue(
+        FakeNewsPreferencesStore(),
+      ),
       portyUnreadMessagesProvider.overrideWithValue(const []),
       portyTodayInsightsProvider.overrideWithValue(_marks),
     ];
+  }
+
+  Future<Widget> news(WidgetTester t, {List<ChatTurn>? chat}) async {
+    final photos = [
+      for (var i = 0; i < 5; i++) (await t.runAsync(() => _photo(i)))!,
+    ];
+    const order = ['h1', 'h2', 'h3', 'v1', 'v2'];
+    NewsPhoto.debugProvider =
+        (url) => MemoryImage(
+          photos[math.max(0, order.indexWhere((id) => url.contains(id)))],
+        );
+    addTearDown(() => NewsPhoto.debugProvider = null);
+    return _app(
+      _tab(AppNavDestination.news, const NewsFeedScreen()),
+      overrides: [
+        ...await briefOverrides(t, bundle: _feed),
+        if (chat != null) ..._chat(chat),
+      ],
+      routes: [_chatTab],
+    );
   }
 
   final takes = <String, _Take>{
@@ -1122,39 +1337,63 @@ void main() {
     ),
     'noticias': (
       app: (t) async {
-        final photos = [
-          for (var i = 0; i < 3; i++) (await t.runAsync(() => _photo(i)))!,
-        ];
-        NewsPhoto.debugProvider =
-            (url) => MemoryImage(
-              photos[url.contains('h2')
-                  ? 1
-                  : url.contains('h3')
-                  ? 2
-                  : 0],
-            );
-        addTearDown(() => NewsPhoto.debugProvider = null);
-        return _app(
-          Scaffold(
-            backgroundColor: Colors.transparent,
-            extendBody: true,
-            bottomNavigationBar: AppBottomNavBar(
-              current: AppNavDestination.news,
-              showNews: true,
-              onSelect: (_) {},
-            ),
-            body: const NewsFeedScreen(),
-          ),
-          overrides: await briefOverrides(t),
-        );
+        _Explain.manual = true;
+        return news(t);
       },
       script: (r) async {
         const from = Offset(300, 640);
-        await r.hold(1.2);
-        await r.swipe(from, -330, .28);
-        await r.hold(2.3);
-        await r.swipe(from, -330, .28);
-        await r.hold(2.4);
+        Future<void> next(String name, double hold) async {
+          await r.swipe(from, -330, .2);
+          await r.hold(.12);
+          r.mark(name);
+          await r.hold(hold);
+        }
+
+        await r.hold(.7);
+        for (final (id, wait, read) in const [
+          ('h3', .35, 1.2),
+          ('h2', .25, .85),
+          ('h1', .25, .85),
+        ]) {
+          await next(id, wait);
+          _Explain.arrive(id);
+          r.mark('${id}_resumen');
+          await r.hold(read);
+        }
+        await next('video', .5);
+        await next('mercado', .95);
+        await next('tema', .95);
+        await next('video2', .4);
+        await next('fin', 1.4);
+      },
+    ),
+    'noticias_chat': (
+      app: (t) async {
+        _Explain.manual = false;
+        return news(
+          t,
+          chat: const [
+            ChatTurn(
+              'NVDA pesa poco en tu cartera, así que mueve poco el total. '
+              'Pero ojo: también está adentro de VOO y de XLK, tus fondos. Y '
+              'una novedad no dice qué va a hacer el precio.',
+            ),
+          ],
+        );
+      },
+      script: (r) async {
+        for (var i = 0; i < 3; i++) {
+          await r.tester.drag(
+            find.byKey(const Key('news-feed-pager')),
+            const Offset(0, -500),
+          );
+          await r.tester.pump(const Duration(seconds: 1));
+          await r.tester.pump(const Duration(seconds: 1));
+        }
+        await r.hold(.6);
+        r.mark('ask');
+        await r.tap(find.text('¿Cómo me afecta?').hitTestable());
+        await r.answered();
       },
     ),
     'metas': (
@@ -1163,7 +1402,14 @@ void main() {
         final goals = _Goals([
           _goal('v', 'Viaje', 3000, months: 12, ago: 6, saved: 1500),
           _goal('n', 'Notebook', 1200, months: 10, ago: 9, saved: 1116),
-          _goal('e', 'Fondo de emergencia', 5000, months: 24, ago: 5, saved: 1150),
+          _goal(
+            'e',
+            'Fondo de emergencia',
+            5000,
+            months: 24,
+            ago: 5,
+            saved: 1150,
+          ),
         ]);
         return _app(
           Scaffold(
@@ -1187,46 +1433,66 @@ void main() {
               ),
             ),
             goalHoldingsProvider.overrideWithValue(const {}),
+            ..._chat(const [
+              ChatTurn(
+                'Venís en camino: a este ritmo llegarías en la fecha que '
+                'elegiste. Si un mes no podés ahorrar, contame y rehacemos '
+                'la cuenta.',
+              ),
+            ]),
           ],
           routes: [GoalsRouter.getDetailRoute()],
         );
       },
       script: (r) async {
-        await r.hold(1.7);
+        await r.hold(1.2);
         await r.tap(find.text('Viaje'));
         // Sin scroll: más abajo el plan nombra ETFs reales, y en un anuncio
         // no se muestran como sugerencia.
-        await r.hold(3.6);
+        await r.hold(1.2);
+        await r.ask('¿Llego a tiempo con Viaje?');
       },
     ),
     'alertas': (
       app:
           (_) async => _app(
-            const PriceAlertsScreen(),
+            _tab(AppNavDestination.assistant, const AssistantScreen()),
             overrides: [
               priceAlertsRepositoryProvider.overrideWithValue(_Alerts()),
+              ..._chat(const [
+                ChatTurn(
+                  'Dale. Confirmá y te aviso cuando llegue, así no tenés que '
+                  'estar mirando.',
+                  cards: [
+                    {
+                      'component': 'QaActionProposal',
+                      'proposalId': '{{proposal_id}}',
+                    },
+                  ],
+                  calls: [
+                    (
+                      'propose_price_alert',
+                      {'ticker': 'NVDA', 'condition': 'above', 'target': 200},
+                    ),
+                  ],
+                ),
+              ]),
             ],
           ),
       script: (r) async {
-        final screen = find.byType(PriceAlertsScreen);
-        await r.hold(.4);
-        // La app llega acá desde el buscador o desde la posición.
-        final sheet = CreatePriceAlertSheet.show(
-          r.tester.element(screen),
-          (r.tester.state(screen) as ConsumerState).ref,
-          symbol: 'CHIPS',
-          currentPrice: 112.4,
+        await r.hold(.5);
+        r.mark('question');
+        await r.type(
+          find.byType(TextField),
+          'Avisame si NVDA llega a 200',
+          each: .05,
         );
-        await r.hold(1);
-        final input = find.byKey(const Key('price_alert_input'));
-        await r.tap(input);
-        await r.tester.enterText(input, '');
-        await r.hold(.25);
-        await r.type(input, '120');
-        await r.hold(.7);
-        await r.tap(find.text('Crear alerta'));
-        await sheet;
-        await r.hold(2.4);
+        await r.hold(.2);
+        await r.tap(find.byType(AssistantSendButton));
+        await r.answered(after: .8);
+        r.mark('confirm');
+        await r.tap(find.text('Crear alerta').last);
+        await r.hold(2);
       },
     ),
     'plan': (
@@ -1236,19 +1502,23 @@ void main() {
             overrides: [
               allocationRepositoryProvider.overrideWithValue(_Plan()),
               goalHoldingsProvider.overrideWithValue(const {
-                'ACCIONES': 520.0,
-                'BONOS': 250.0,
-                'MUNDO': 150.0,
+                'VOO': 520.0,
+                'BND': 250.0,
+                'AAPL': 150.0,
                 'EFECTIVO': 80.0,
               }),
+              ..._chat(const [
+                ChatTurn(
+                  'VOO subió más que el resto, y por eso hoy pesa más de lo '
+                  'que elegiste. Con tu próximo aporte te '
+                  'podés ir acercando, sin vender nada.',
+                ),
+              ]),
             ],
           ),
       script: (r) async {
         await r.hold(2);
-        await r.tap(find.text('Calcular dónde ponerla'));
-        await r.hold(.6);
-        await r.type(find.byType(TextField), '300');
-        await r.hold(3);
+        await r.ask('¿Qué tan lejos estoy de mi plan?');
       },
     ),
     'semanal': (
@@ -1259,44 +1529,83 @@ void main() {
             localizationsDelegates: GlobalMaterialLocalizations.delegates,
             supportedLocales: const [Locale('es', 'ES')],
             locale: const Locale('es', 'ES'),
-            holdings: const {'CHIPS': 1200, 'CAFE': 1300, 'SOFT': 1800},
+            holdings: const {'NVDA': 1200, 'KO': 1300, 'MSFT': 1800},
             extraOverrides: [
+              // Sin la vibración, que ya la pone `reportApp`.
+              ...PaywallHarness(tier: SubscriptionTier.gold).overrides.skip(1),
+              ..._chat(const [
+                ChatTurn(
+                  'Fue una semana tranquila, y lo que más sumó fue NVDA. Lo '
+                  'más flojo fue KO, sin una noticia que lo explique.',
+                  cards: [
+                    {
+                      'component': 'QaTopMovers',
+                      'periodLabel': 'esta semana',
+                      'best': {'ticker': 'NVDA', 'changePct': 5.0},
+                      'worst': {'ticker': 'KO', 'changePct': -1.8},
+                    },
+                  ],
+                ),
+              ]),
               companyBrandLoaderProvider.overrideWithValue(
-                CompanyBrandLoader(_NoBrands()),
+                CompanyBrandLoader(_Brands()),
               ),
             ],
           ),
       script: (r) async {
         const from = Offset(300, 660);
-        await r.hold(2);
-        await r.swipe(from, -290, .7);
+        await r.hold(1.9);
+        await r.swipe(from, -290, .6);
         await r.hold(1.1);
-        await r.swipe(from, -290, .7);
-        await r.hold(2.2);
+        await r.ask('Resumime la semana en dos líneas');
       },
     ),
     'brief': (
       app:
           (t) async => _app(
             _Home(now: DateTime(2026, 12, 2, 8, 5)),
-            overrides: await briefOverrides(t),
+            overrides: [
+              ...await briefOverrides(t),
+              ..._chat(const [
+                ChatTurn(
+                  'En tu cartera pesa poco, así que movió poco el total. Y '
+                  'una suba de un día no dice qué va a pasar mañana.',
+                ),
+              ]),
+            ],
+            routes: [_chatTab],
           ),
       script: (r) async {
-        await r.hold(1.3);
+        await r.hold(1);
         await r.tap(find.byType(DailyBriefTodayCard));
-        await r.hold(3.8);
+        await r.hold(2);
+        r.mark('ask');
+        await r.tap(find.textContaining('¿Cómo me afecta?').first);
+        await r.answered();
       },
     ),
     'proactivo': (
       app:
           (t) async => _app(
             _Home(now: DateTime(2026, 12, 2, 18, 30), marks: _marks.length),
-            overrides: await briefOverrides(t),
+            overrides: [
+              ...await briefOverrides(t),
+              ..._chat(const [
+                ChatTurn(
+                  'Con tu próximo aporte, sin vender nada. VOO subió y hoy '
+                  'pesa más de lo que elegiste. Si querés, '
+                  'hacemos la cuenta juntos.',
+                ),
+              ]),
+            ],
           ),
       script: (r) async {
-        await r.hold(1.2);
+        await r.hold(1);
         await r.tap(find.byType(DailyBriefTodayCard));
-        await r.hold(3.8);
+        await r.hold(1.8);
+        r.mark('ask');
+        await r.tap(find.textContaining('se alejó de tu plan').first);
+        await r.answered();
       },
     ),
     // Traer la cartera: las seis maneras.
@@ -1357,7 +1666,7 @@ void main() {
       script: (r) async {
         final fields = find.byType(TextFormField);
         await r.hold(.35);
-        await r.type(fields.at(0), 'CHIPS', each: .09);
+        await r.type(fields.at(0), 'NVDA', each: .09);
         await r.tester.testTextInput.receiveAction(TextInputAction.next);
         await r.hold(.75);
         await r.type(fields.at(2), '10', each: .15);
@@ -1367,35 +1676,42 @@ void main() {
   };
 
   for (final MapEntry(key: name, value: take) in takes.entries) {
-    testWidgets('rec_$name', (tester) async {
-      await tester.runAsync(_loadAssets);
-      tester.view.physicalSize = _size * _dpr;
-      tester.view.devicePixelRatio = _dpr;
-      const padding = FakeViewPadding(top: 47 * _dpr, bottom: 34 * _dpr);
-      tester.view.padding = padding;
-      tester.view.viewPadding = padding;
-      tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
-      addTearDown(tester.view.reset);
-      addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+    testWidgets(
+      'rec_$name',
+      (tester) async {
+        await tester.runAsync(_loadAssets);
+        await tester.runAsync(_Brands.load);
+        tester.view.physicalSize = _size * _dpr;
+        tester.view.devicePixelRatio = _dpr;
+        const padding = FakeViewPadding(top: 47 * _dpr, bottom: 34 * _dpr);
+        tester.view.padding = padding;
+        tester.view.viewPadding = padding;
+        tester.platformDispatcher.platformBrightnessTestValue =
+            Brightness.light;
+        addTearDown(tester.view.reset);
+        addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
 
-      final r = _Recorder(tester, name);
-      await tester.pumpWidget(r.wrap(await take.app(tester)));
-      // Fuentes y datos: la pantalla ya cargada (el semanal no espera, para
-      // que se vea su entrada).
-      for (var i = 0; i < 4; i++) {
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 150)),
-        );
-        await tester.pump(
-          Duration(milliseconds: name == 'semanal' ? 1 : 1000),
-        );
-      }
-      await r.start();
-      await take.script(r);
-      await r.stop();
-      // Deja vencer los timers de la app antes de desmontar.
-      await tester.pumpWidget(const SizedBox());
-      await tester.pump(const Duration(seconds: 5));
-    }, skip: !_enabled, timeout: const Timeout(Duration(minutes: 10)));
+        final r = _Recorder(tester, name);
+        await tester.pumpWidget(r.wrap(await take.app(tester)));
+        // Fuentes y datos: la pantalla ya cargada (el semanal no espera, para
+        // que se vea su entrada).
+        for (var i = 0; i < 4; i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 150)),
+          );
+          await tester.pump(
+            Duration(milliseconds: name == 'semanal' ? 1 : 1000),
+          );
+        }
+        await r.start();
+        await take.script(r);
+        await r.stop();
+        // Deja vencer los timers de la app antes de desmontar.
+        await tester.pumpWidget(const SizedBox());
+        await tester.pump(const Duration(seconds: 5));
+      },
+      skip: !_enabled,
+      timeout: const Timeout(Duration(minutes: 10)),
+    );
   }
 }

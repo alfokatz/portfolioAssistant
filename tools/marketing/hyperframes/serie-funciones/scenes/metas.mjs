@@ -1,23 +1,24 @@
-import { H, porty, phone } from '../kit.mjs';
+import { H, porty, phone, chatTake, chatSfx } from '../kit.mjs';
+const C = chatTake('metas', 7.35, .3);
 const N = 12, X = 36, W = 84, top = (i) => 1330 - i * 52;
 const steps = Array.from({ length: N }, (_, i) => `<div id="s${i}" class="st" style="left:${X + i * W}px;top:${top(i)}px;height:${1960 - top(i)}px"><i id="f${i}"></i></div>`).join('');
 export default {
-  title: 'Metas', dur: 15.5, bg: '#DFE8DF', rec: { clip: 'metas', at: 7.35, dur: 5.65 },
+  title: 'Metas', dur: 15.5, bg: '#DFE8DF', rec: C.rec, data: { ASK: C.t('ask') },
   css: `
 #scene .h em{color:#A95F33}
 .st{position:absolute;width:76px;border-radius:18px 18px 0 0;background:#F6F9F5;overflow:hidden} .st i{position:absolute;inset:0;background:#D98E5D;transform-origin:50% 100%}
 #flag{left:972px;top:470px;width:120px;height:300px;transform-origin:10% 100%} 
 #cnt{left:60px;top:520px;z-index:5} #cnt b{display:block;font-size:118px;letter-spacing:-6px;line-height:1.05} #cnt span{font-size:38px;font-weight:600;color:#4F5B51}
 `,
-  html: `${H('k1', 'Quiero irme de viaje.', '¿Cuánto ahorro?')}${H('k2', '$3,000 en 12 meses son', '$250 por mes.')}${H('k3', 'Y Porty te muestra', 'cómo venís.')}
+  html: `${H('k1', 'Quiero irme de viaje.', '¿Cuánto ahorro?')}${H('k2', '$3,000 en 12 meses son', '$250 por mes.')}${H('k3', 'Y Porty te muestra', 'cómo venís.')}${H('k4', '¿Llegás a tiempo?', 'Preguntale.')}
 <div id="all" class="a" style="inset:0"><div id="cnt" class="a"><b>$<span id="n" style="font:inherit;color:inherit">250</span></b><span>mes <span id="mo">1</span> de 12</span></div>
 ${steps}<div id="flag" class="a"><svg viewBox="0 0 120 300" style="overflow:visible"><path d="M12 298V8" stroke="#2F3437" stroke-width="9" stroke-linecap="round"/><path id="fl" d="M14 12L80 35L14 58Z" fill="#6F8F74"/></svg></div>
 ${porty('hop', `left:${X - 40}px;top:${top(0) - 146}px;width:156px;height:156px;z-index:6`)}
-</div>${phone({ clip: 'metas', at: 7.35, dur: 5.65 }, '#DFE8DF')}`,
+</div>${phone(C.rec, '#DFE8DF')}`,
   js: (tl) => {
     const N = 12, W = 84, S = 52;
     gsap.set('#cnt', { opacity: 0 }); for (let i = 0; i < N; i++) gsap.set('#f' + i, { scaleY: 0 });
-    T('k1', 0, 1.95); T('k2', 2.2, 7.2); T('k3', 7.5, 12.2);
+    T('k1', 0, 1.95); T('k2', 2.2, 7.2); T('k3', 7.5, ASK - .1); T('k4', ASK + .1, OUT.at);
     // La escalera respira en ola mientras Porty mira la bandera, lejos.
     for (let i = 0; i < N; i++) tl.fromTo('#s' + i, { y: 90 + i * 14 }, { y: 0, duration: .8, ease: 'back.out(1.5)' }, i * .035)
       .to('#s' + i, { y: -26, duration: .2, ease: 'power2.out', yoyo: true, repeat: 1 }, 2.35 + i * .045);
@@ -37,8 +38,8 @@ ${porty('hop', `left:${X - 40}px;top:${top(0) - 146}px;width:156px;height:156px;
     tl.to('#hop', { y: -11 * S - 130, rotation: -14, duration: .24, ease: 'power2.out' }, e).to('#hop', { y: -11 * S, rotation: 0, duration: .22, ease: 'power2.in' }, e + .24); squash('#hop', e + .46, 1.2);
     for (let i = 0; i < N; i++) tl.to('#s' + i, { y: -22, duration: .16, ease: 'power2.out', yoyo: true, repeat: 1 }, e + .46 + (N - 1 - i) * .03);
     tl.to('#all', { y: 1500, duration: .6, ease: 'power3.in' }, 7.05);
-    phoneIn(7.35); tl.fromTo('#phw', { scale: 1 }, { scale: 1.03, duration: OUT.at + .7 - 7.35, ease: 'none', transformOrigin: '50% 20%' }, 7.35); cam(24, 9.2, .8);
+    phoneIn(7.35); zoom(-590, ASK + .75);
   },
-  sfx: [['pop', .3, .4], ['pop', .7, .4], ['whoosh', 2.4, .4], ...Array.from({ length: 11 }, (_, i) => ['click-soft', 3.2 + (i + 1) * .27 + .2, +(.3 + i * .03).toFixed(2)]), ['sparkle', 6.5, .4], ['pop', 6.95, .5], ['whoosh', 7.55, .55], ['click-soft', 9.25, .6], ['whoosh', 9.5, .35]],
-  outro: { at: 12.2, a: '¿Qué querés', b: 'lograr vos?', prop: 'bandera', legal: 'Las metas son de Premium. Ejemplo ilustrativo, no es una garantía. No es asesoramiento financiero.' },
+  sfx: [['pop', .3, .4], ['pop', .7, .4], ['whoosh', 2.4, .4], ...Array.from({ length: 11 }, (_, i) => ['click-soft', 3.2 + (i + 1) * .27 + .2, +(.3 + i * .03).toFixed(2)]), ['sparkle', 6.5, .4], ['pop', 6.95, .5], ['whoosh', 7.55, .55], ['click-soft', 8.4, .6], ...chatSfx(C)],
+  outro: { at: C.out, a: '¿Qué querés', b: 'lograr vos?', prop: 'bandera', legal: 'Las metas son de Premium. Ejemplo ilustrativo, no es una garantía. No es asesoramiento financiero.' },
 };

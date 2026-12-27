@@ -1,7 +1,7 @@
-import { H, porty, notif, phone } from '../kit.mjs';
-const BG = '#F6DDC6', rec = { clip: 'brief', at: 5.35, dur: 5.45 };
+import { H, porty, notif, phone, chatTake, chatSfx } from '../kit.mjs';
+const BG = '#F6DDC6', C = chatTake('brief', 5.35), rec = C.rec;
 export default {
-  title: 'Brief diario', dur: 13.9, bg: BG, rec,
+  title: 'Brief diario', dur: 13.9, bg: BG, rec, data: { ASK: C.t('ask') },
   css: `
 #k1 em{font-size:80px;letter-spacing:-3px} #k1 em,#k2 em,#k3 em{color:#A95F33}
 #rays{left:540px;top:1010px;width:0;height:0;z-index:2} #rays i{position:absolute;left:-23px;top:-520px;width:46px;height:170px;border-radius:23px;background:#EDB98F;transform-origin:23px 520px}
@@ -9,14 +9,14 @@ export default {
 .wv{position:absolute;height:14px;border-radius:7px;background:#F6DDC6;opacity:.8}
 #nb .ic{background:#F6E4D7}
 `,
-  html: `${H('k1', 'Buen día.', '¿Qué pasó con lo tuyo?')}${H('k2', 'Cada mañana,', 'tu brief está listo.')}${H('k3', 'Qué se movió', 'y por qué.')}
+  html: `${H('k1', 'Buen día.', '¿Qué pasó con lo tuyo?')}${H('k2', 'Cada mañana,', 'tu brief está listo.')}${H('k3', 'Qué se movió', 'y por qué.')}${H('k4', '¿Y a vos te cambia algo?', 'Preguntale.')}
 <div id="rays" class="a">${Array.from({ length: 16 }, (_, i) => `<i id="y${i}"></i>`).join('')}</div>
 ${porty('sol', '')}
 <div id="sea" class="a"><i></i>${[[180, 60, 300], [560, 60, 200], [330, 130, 420], [90, 210, 260], [640, 200, 300], [360, 290, 300], [120, 370, 380], [650, 360, 240], [300, 450, 420]].map(([x, y, w], i) => `<div id="w${i}" class="wv" style="left:${x}px;top:${y}px;width:${w}px"></div>`).join('')}</div>
 ${notif('nb', 1130, 'Tu brief de hoy está listo', 'Hay 3 noticias de lo tuyo.')}
 ${phone(rec, BG, '8:05')}`,
   js: (tl) => {
-    T('k1', 0, 2.55); T('k2', 2.85, 5.2); T('k3', 5.55, 10.6);
+    T('k1', 0, 2.55); T('k2', 2.85, 5.2); T('k3', 5.55, ASK + .1); T('k4', ASK + .35, OUT.at);
     // Porty sale como el sol.
     tl.fromTo('#sol', { y: 330 }, { y: 0, duration: 2.2, ease: 'power2.out' }, 0).fromTo('#rays', { y: 330, scale: .7, rotation: -8 }, { y: 0, scale: 1, duration: 2.2, ease: 'power2.out' }, 0).to('#rays', { rotation: 34, duration: 5.4, ease: 'none' }, 0);
     for (let i = 0; i < 16; i++) { gsap.set('#y' + i, { rotation: i * 22.5 }); tl.fromTo('#y' + i, { scaleY: .7 }, { scaleY: i % 2 ? 1.12 : .9, duration: .5, ease: 'sine.inOut', yoyo: true, repeat: 9 }, i % 2 * .25); }
@@ -25,8 +25,8 @@ ${phone(rec, BG, '8:05')}`,
     tl.fromTo('#nb', { y: 700, opacity: 0, scale: .94 }, { y: 0, opacity: 1, scale: 1, duration: .65, ease: 'back.out(1.25)' }, 3.0).to('#nb', { y: -10, duration: .4, ease: 'sine.inOut', yoyo: true, repeat: 1 }, 3.75).to('#nb', { scale: .96, duration: .1, yoyo: true, repeat: 1 }, 4.75);
     look('#sol', 0, 1, 3.05, .25); squash('#sol', 3.2, 1); look('#sol', 0, 0, 4.2);
     tl.to(['#sol', '#rays', '#sea', '#nb'], { y: 1500, duration: .55, ease: 'power3.in' }, 5.0);
-    phoneIn(5.35); tl.fromTo('#phw', { scale: 1 }, { scale: 1.03, duration: OUT.at + .7 - 5.35, ease: 'none', transformOrigin: '50% 20%' }, 5.35); cam(-340, 5.8, .7); cam(-740, 6.85, .9);
+    phoneIn(5.35); cam(-340, 5.7, .6); cam(-740, 6.55, .8); zoom(-190, ASK + .3, 1.1, .6);
   },
-  sfx: [['whoosh', .4, .35], ['sparkle', .85, .3], ['notification', 3.25, .7], ['click-soft', 4.8, .6], ['whoosh', 5.45, .5], ['click-soft', 6.8, .6], ['whoosh', 7.0, .4]],
-  outro: { at: 10.6, a: 'Lo tuyo,', b: 'cada mañana.', prop: 'taza', legal: 'Algunas funciones son de planes pagos. Rendimientos pasados no garantizan resultados futuros. No es asesoramiento financiero.' },
+  sfx: [['whoosh', .4, .35], ['sparkle', .85, .3], ['notification', 3.25, .7], ['click-soft', 4.8, .6], ['whoosh', 5.45, .5], ['click-soft', 6.5, .6], ['whoosh', 6.7, .4], ...chatSfx(C)],
+  outro: { at: C.out, a: 'Lo tuyo,', b: 'cada mañana.', prop: 'taza', legal: 'Algunas funciones son de planes pagos. Rendimientos pasados no garantizan resultados futuros. No es asesoramiento financiero.' },
 };

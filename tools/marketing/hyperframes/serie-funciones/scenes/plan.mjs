@@ -1,8 +1,8 @@
-import { H, porty, phone } from '../kit.mjs';
-const BG = '#EDE7DE', rec = { clip: 'plan', at: 5.75, dur: 6.35 }, B = 1330, U = 1.3, W = 190, G = 42, X = 60;
-const T = [['Acciones', 40, 52, '#D98E5D'], ['Bonos', 30, 25, '#2F3437'], ['Fondo mundial', 20, 15, '#6F8F74'], ['Efectivo', 10, 8, '#B8A27E']];
+import { H, porty, phone, chatTake, chatSfx } from '../kit.mjs';
+const BG = '#EDE7DE', C = chatTake('plan', 5.75), rec = C.rec, B = 1330, U = 1.3, W = 190, G = 42, X = 60;
+const T = [['VOO', 40, 52, '#D98E5D'], ['BND', 30, 25, '#2F3437'], ['Apple', 20, 15, '#6F8F74'], ['Efectivo', 10, 8, '#B8A27E']];
 export default {
-  title: 'Plan de cartera', dur: 15.5, bg: BG, rec,
+  title: 'Plan de cartera', dur: 15.5, bg: BG, rec, data: { ASK: C.t('ask') },
   css: `
 #scene .h em{color:#A95F33}
 .cl{position:absolute;width:${W}px;border-radius:30px 30px 10px 10px;transform-origin:50% 100%;z-index:4}
@@ -11,14 +11,14 @@ export default {
 .nm{position:absolute;width:${W + 42}px;text-align:center;top:${B + 92}px;font-size:29px;font-weight:600;letter-spacing:-.8px;color:#5F5E5B;line-height:1.15}
 #gd{left:40px;right:40px;top:${B}px;height:6px;border-radius:3px;background:#D5CABC;z-index:5}
 `,
-  html: `${H('k1', 'Este era tu plan.', '¿Sigue igual?')}${H('k2', 'Lo que sube', 'pasa a pesar más.')}${H('k3', 'Y Porty te muestra', 'cómo volver a tu plan.')}
+  html: `${H('k1', 'Este era tu plan.', '¿Sigue igual?')}${H('k2', 'Lo que sube', 'pasa a pesar más.')}${H('k3', 'Y Porty te muestra', 'dónde te corriste.')}${H('k4', '¿Y ahora qué?', 'Preguntale.')}
 <div id="all" class="a" style="inset:0">${T.map(([n, a, b, c], i) => { const h = a * 10 * U, x = X + i * (W + G);
     return `<div id="c${i}" class="cl" style="left:${x}px;top:${B - h}px;height:${h}px;background:${c}"></div><div id="t${i}" class="tg" style="left:${x - 12}px;top:${B - h - 4}px"></div><div id="p${i}" class="pc" style="left:${x - 20}px;top:${B + 14}px"><span id="n${i}">${a}</span>%</div><div class="nm" style="left:${x - 21}px">${n}</div>`; }).join('')}<div id="gd" class="a"></div></div>
 ${porty('peek', 'left:720px;top:1470px;width:340px;height:340px;z-index:9')}
 ${phone(rec, BG)}`,
   js: (tl) => {
     const A = [40, 30, 20, 10], Bb = [52, 25, 15, 8], U = 13;
-    T('k1', 0, 2.45); T('k2', 2.75, 5.55); T('k3', 5.95, 11.95);
+    T('k1', 0, 2.45); T('k2', 2.75, 5.55); T('k3', 5.95, ASK - .1); T('k4', ASK + .1, OUT.at);
     A.forEach((a, i) => { const d = (Bb[i] - a) * U;
       tl.fromTo('#c' + i, { scaleY: .72 }, { scaleY: 1, duration: .75, ease: 'back.out(1.9)' }, i * .07).fromTo('#p' + i, { y: 14 }, { y: 0, duration: .6, ease: 'back.out(2)' }, i * .07)
         .fromTo('#t' + i, { scaleX: 0, opacity: 0 }, { scaleX: 1, opacity: .75, duration: .4, ease: 'expo.out' }, .95 + i * .1);
@@ -31,8 +31,8 @@ ${phone(rec, BG)}`,
     tl.fromTo('#c0', { filter: 'brightness(1)', scaleX: 1 }, { filter: 'brightness(1.08)', scaleX: 1.05, immediateRender: false, duration: .22, ease: 'power2.out', yoyo: true, repeat: 5 }, 4.1).to('#p0', { scale: 1.14, color: '#A95F33', duration: .3, ease: 'back.out(2.5)' }, 4.05);
     tl.fromTo('#peek', { y: 420 }, { y: 0, duration: .7, ease: 'back.out(1.5)' }, .35); look('#peek', -6, -4, .9); look('#peek', 0, -5, 1.9); look('#peek', -7, -5, 3.3); blink('#peek', 1.6, 3.0, 4.6); squash('#peek', 4.05, 1); breathe('#peek', 1.1, 5.4);
     tl.to('#all', { y: 1500, duration: .55, ease: 'power3.in' }, 5.4).to('#peek', { y: 600, duration: .45, ease: 'power3.in' }, 5.4);
-    phoneIn(5.75); cam(-330, 7.0, .8); cam(-540, 8.1, .8);
+    phoneIn(5.75); cam(-170, 6.7, .6); cam(0, ASK - .35, .5); zoom(-590, ASK + .75);
   },
-  sfx: [['pop', .25, .45], ['pop', .4, .35], ['click-soft', 1.0, .4], ['whoosh', 1.75, .3], ['whoosh', 2.6, .3], ['whoosh', 3.2, .45], ['impact-bass-1', 3.6, .35], ['whoosh', 5.85, .5], ['click-soft', 7.95, .6], ['whoosh', 8.2, .35], ['click-soft', 8.8, .35], ['click-soft', 8.93, .35], ['click-soft', 9.06, .35], ['pop', 9.35, .45]],
-  outro: { at: 11.95, a: 'Es tu plan.', b: 'Porty hace la cuenta.', prop: 'barras', legal: 'El plan de cartera es de Premium. No es una sugerencia de compra ni asesoramiento financiero.' },
+  sfx: [['pop', .25, .45], ['pop', .4, .35], ['click-soft', 1.0, .4], ['whoosh', 1.75, .3], ['whoosh', 2.6, .3], ['whoosh', 3.2, .45], ['impact-bass-1', 3.6, .35], ['whoosh', 5.85, .5], ...chatSfx(C)],
+  outro: { at: C.out, a: 'Es tu plan.', b: 'Porty hace la cuenta.', prop: 'barras', legal: 'El plan de cartera es de Premium. No es una sugerencia de compra ni asesoramiento financiero.' },
 };
