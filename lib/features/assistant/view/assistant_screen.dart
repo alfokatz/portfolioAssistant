@@ -40,6 +40,7 @@ import 'package:portfolio_assistant/features/assistant/catalog/widgets/reveal_st
 import 'package:portfolio_assistant/features/assistant/models/portfolio_qa_message.dart';
 import 'package:portfolio_assistant/features/assistant/providers/assistant_provider.dart';
 import 'package:portfolio_assistant/features/assistant/providers/goal_contribution_ask_provider.dart';
+import 'package:portfolio_assistant/features/ai_consent/view/ai_consent_sheet.dart';
 import 'package:portfolio_assistant/features/assistant/services/assistant_openai_service.dart';
 import 'package:portfolio_assistant/features/assistant/services/chat_dictation.dart';
 import 'package:portfolio_assistant/features/assistant/states/assistant_state.dart';
@@ -313,6 +314,8 @@ class _AssistantScreenState extends BaseStatefulWidget<AssistantScreen>
       () => ref.read(assistantProvider(_args).notifier).bootstrap(),
     );
     runAfterPostFrameCallback(_logChatOpened);
+    // La pregunta pudo salir justo antes de abrir (`PortyChatSheet`).
+    runAfterPostFrameCallback(_askAiConsent);
     if (widget.isSheet) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _openAtLatest());
     }
@@ -718,6 +721,28 @@ class _AssistantScreenState extends BaseStatefulWidget<AssistantScreen>
     return mounted && notifier.service != null;
   }
 
+  bool _askingAiConsent = false;
+
+  /// Pide el permiso de OpenAI para la pregunta que quedó esperando. Con el
+  /// chat abierto como hoja lo muestra la hoja, no la pestaña de abajo.
+  Future<void> _askAiConsent() async {
+    if (!mounted ||
+        _askingAiConsent ||
+        ref.read(assistantProvider(_args)).awaitingAiConsent == null ||
+        widget.isSheet != ref.read(portyChatSheetOpenProvider)) {
+      return;
+    }
+    final notifier = ref.read(assistantProvider(_args).notifier);
+    _askingAiConsent = true;
+    await AiConsentSheet.ensure(context, ref);
+    _askingAiConsent = false;
+    if (!notifier.mounted) return;
+    final typed = notifier.resolveAiConsent();
+    if (mounted && typed != null && _textController.text.isEmpty) {
+      _textController.text = typed;
+    }
+  }
+
   Future<void> _submitMessage(
     AssistantProvider notifier,
     String text, {
@@ -1079,6 +1104,11 @@ class _AssistantScreenState extends BaseStatefulWidget<AssistantScreen>
             nextLast.isGenUiSurface &&
             !nextLast.hasRevealed;
         if (!revealing) _finishFollowing();
+      }
+
+      if (next.awaitingAiConsent != null &&
+          previous?.awaitingAiConsent == null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => _askAiConsent());
       }
 
       final reason = next.paywallReason;

@@ -9,6 +9,7 @@ import 'package:portfolio_assistant/domain/entities/closed_position.dart';
 import 'package:portfolio_assistant/domain/entities/position.dart';
 import 'package:portfolio_assistant/domain/entities/subscription_tier.dart';
 import 'package:portfolio_assistant/domain/subscription/subscription_policy.dart';
+import 'package:portfolio_assistant/features/ai_consent/providers/ai_consent_provider.dart';
 import 'package:portfolio_assistant/features/subscription/providers/subscription_provider.dart';
 import 'package:portfolio_assistant/features/weekly_report/data/weekly_report_generator.dart';
 import 'package:portfolio_assistant/features/weekly_report/data/weekly_report_input_builder.dart';
@@ -73,6 +74,7 @@ class WeeklyReportController extends StateNotifier<WeeklyReportState> {
     required WeeklyReportGenerator generator,
     required FutureOr<SubscriptionTier> Function() tier,
     required String? Function() userId,
+    required bool Function() aiAllowed,
     SharedPreferences? preferences,
     DateTime Function()? clock,
     this.retryDelay = const Duration(seconds: 20),
@@ -81,6 +83,7 @@ class WeeklyReportController extends StateNotifier<WeeklyReportState> {
        _generator = generator,
        _tier = tier,
        _userId = userId,
+       _aiAllowed = aiAllowed,
        _prefs = preferences,
        _clock = clock ?? DateTime.now,
        super(const WeeklyReportState()) {
@@ -95,6 +98,11 @@ class WeeklyReportController extends StateNotifier<WeeklyReportState> {
   /// carga la suscripción: con ese, un Gold veía el teaser de Gold).
   final FutureOr<SubscriptionTier> Function() _tier;
   final String? Function() _userId;
+
+  /// Si el usuario dio permiso para mandarle su cartera a OpenAI. Sin él no
+  /// se pide el informe (lo escribe el modelo): no hay tarjeta, salvo que ya
+  /// hubiera uno guardado.
+  final bool Function() _aiAllowed;
   final SharedPreferences? _prefs;
   final DateTime Function() _clock;
   final Duration retryDelay;
@@ -165,6 +173,7 @@ class WeeklyReportController extends StateNotifier<WeeklyReportState> {
         report.variant != WeeklyReportVariant.full ||
         report.language == null ||
         report.forLanguage(language).language == language ||
+        !_aiAllowed() ||
         _translating != null ||
         _translationTried.contains('${report.week.key}:$language') ||
         _lots.isEmpty ||
@@ -259,6 +268,15 @@ class WeeklyReportController extends StateNotifier<WeeklyReportState> {
     ).whenComplete(() => _inFlight = null);
   }
 
+  /// Dio el permiso de OpenAI: se pide el informe de la semana.
+  Future<void> aiConsentChanged() async {
+    if (!_aiAllowed() || _loadedFor == null) return;
+    final epoch = _epoch;
+    await _inFlight;
+    if (_stale(epoch)) return;
+    await ensureFor(_lots, closed: _closed);
+  }
+
   void _resetFor(String? uid) {
     _epoch++;
     _loadedFor = uid;
@@ -300,6 +318,10 @@ class WeeklyReportController extends StateNotifier<WeeklyReportState> {
         state.report?.week == week &&
         state.report?.variant == WeeklyReportVariant.full) {
       _settledWeek = week;
+      return;
+    }
+    if (!_aiAllowed()) {
+      if (state.report?.week != week) state = const WeeklyReportState();
       return;
     }
     if (state.report?.week != week) {
@@ -548,8 +570,10 @@ final weeklyReportControllerProvider =
         generator: WeeklyReportGenerator(),
         tier: () => _loadedTier(ref),
         userId: () => ref.read(supabaseAuthServiceProvider).currentUser?.id,
+        aiAllowed: () => ref.read(aiConsentProvider).isGranted,
         preferences: ref.watch(sharedPreferencesProvider),
       );
+      ref.listen(aiConsentProvider, (_, __) => controller.aiConsentChanged());
       SubscriptionTier? lastTier;
       ref.listen<SubscriptionState>(subscriptionProvider, (_, s) {
         if (s.isLoading) return;

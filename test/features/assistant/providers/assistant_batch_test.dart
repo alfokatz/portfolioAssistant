@@ -56,6 +56,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../goals/goal_contributions_fakes.dart';
 import '../../subscription/paywall_test_harness.dart' show FakeProductEvents;
 import '../fakes/assistant_fakes.dart';
+import '../../../helpers/ai_consent_override.dart';
 
 class _Unused {
   @override
@@ -299,6 +300,7 @@ class _Harness {
     final tracker = AiUsageTracker(repository: subs);
     container = ProviderContainer(
       overrides: [
+        aiConsentOverride(),
         homeProvider.overrideWith(
           (ref) => home = _Home(ref, held == 2 ? heldSummary : _summaryWith(held)),
         ),

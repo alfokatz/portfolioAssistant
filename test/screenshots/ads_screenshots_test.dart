@@ -81,6 +81,7 @@ import 'package:portfolio_assistant/presentation/shared/widgets/app_background_g
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../features/assistant/fakes/assistant_fakes.dart';
+import '../helpers/ai_consent_override.dart';
 
 final _out = Platform.environment['SCREENSHOTS_OUT'] ?? 'build/screenshots';
 final _enabled = Platform.environment['RUN_SCREENSHOTS'] == '1';
@@ -646,6 +647,7 @@ ProviderContainer _chatContainer(ScriptedOpenAi api) {
   return ProviderContainer(
     overrides: [
       homeProvider.overrideWith((ref) => _LoadedHome(ref)),
+        aiConsentOverride(),
       getClosedPositionsUseCaseProvider.overrideWithValue(_NoClosedPositions()),
       aiUsageTrackerProvider.overrideWithValue(tracker),
       revenueCatServiceProvider.overrideWithValue(_UnusedRevenueCat()),
