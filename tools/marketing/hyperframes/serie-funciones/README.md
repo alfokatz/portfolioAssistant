@@ -21,7 +21,15 @@ El de diagnóstico ("6 inversiones distintas. ¿Estás diversificado?") está en
 3. En `.build/<nombre>/`: `npx --yes hyperframes@0.9.33 check` y `render -q delivery --video-frame-format png`.
 4. `node imagenes/build.mjs <carpeta>` hace las imágenes (4:5 y 9:16) con cuadros de las mismas grabaciones.
 
-Salida: `docs/marketing/ads/piezas/2026-12-27/`. Efectos de sonido: Pixabay (`assets/sfx/`).
+Salida: `docs/marketing/ads/piezas/2026-12-27/`. Licencias de música y efectos: `assets/CREDITOS.md`.
+
+## Sonido
+
+`sonido.mjs` arma una sola mezcla por video: un tema de fondo distinto para cada uno (tabla `MUSICA`) y los efectos de cada escena (`sfx: [nombre, segundo, dB, grado]`, nombres en la tabla `FX`). Los efectos rotan de archivo para no repetirse y las `nota` suenan en la tonalidad del tema.
+
+- Cambiar solo el sonido, sin volver a renderizar: `node sonido.mjs [nombre…]`. Reemplaza el audio de los mp4.
+- Cambiar un tema: poné el completo en una carpeta (guiones bajos en el nombre), editá `MUSICA` y corré `node sonido.mjs --eventos <video> > ev.json && python3 alinear.py <carpeta> ev.json`. Elige el tramo para que un golpe de la música caiga cuando aterriza Porty.
+- `cien-puntos` también se mezcla acá: después de renderizarlo, `node sonido.mjs diagnostico`.
 
 ## Qué está simulado en las grabaciones
 - Precios, noticias, cartera y respuestas del servidor son de ejemplo. En `cargar`, el paso del navegador (iniciar sesión en eToro, elegir el archivo o la foto) no se ve, y la lectura del archivo y el dictado responden más rápido que en la vida real.
@@ -34,4 +42,3 @@ Salida: `docs/marketing/ads/piezas/2026-12-27/`. Efectos de sonido: Pixabay (`as
 - `porty-compliance` tiene que revisar todos los textos: son nuevos.
 - `alertas`, `proactivo` y `brief` dicen "te avisa" o muestran una notificación: no publicar hasta que el push funcione en producción (B4).
 - Cambiar el cierre con `--lanzada` cuando la app esté en las tiendas.
-- Sumar música desde la biblioteca comercial de la red.

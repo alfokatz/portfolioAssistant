@@ -1,4 +1,4 @@
-import { H, porty, notif, phone, marks, chatSfx } from '../kit.mjs';
+import { H, porty, notif, phone, marks, chatSfx, teclas } from '../kit.mjs';
 const A = 2.35, M = marks('alertas'), t = (k, d = 0) => +(A + M[k] + d).toFixed(3), rec = { clip: 'alertas', at: A, dur: M.end };
 const D = +(A + M.end - .75 - 6.95).toFixed(3), d = (x) => +(x + D).toFixed(3); // D: cuánto dura de más el teléfono; lo que sigue se corre eso
 export default {
@@ -55,6 +55,8 @@ ${phone(rec, '#171614')}`,
     drop('#nt', hit + .42); squash('#peek', hit + .1, 1.3); look('#peek', 0, -7, hit + .15, .15); tl.to('#peek .e', { attr: { rx: 4.4, ry: 4.8 }, duration: .2, ease: 'back.out(2)' }, hit + .12).to('#peek .e', { attr: { rx: 3.6, ry: 3.6 }, duration: .3 }, 10.9 + D);
     blink('#peek', 11.5 + D);
   },
-  sfx: [['click-soft', .35, .3], ['click-soft', .8, .3], ['click-soft', 1.25, .3], ['click-soft', 1.7, .3], ['whoosh', 2.5, .5], ...Array.from({ length: 9 }, (_, i) => ['click-soft', t('question', .1 + i * .16), .28]), ...chatSfx({ M: { ...M, question: null }, t }), ['click-soft', t('answer', -.75), .55], ['click-soft', t('confirm', .18), .6], ['pop', t('confirm', .5), .5], ['whoosh', d(7.2), .45], ['pop', d(7.65), .4], ['impact-bass-1', d(9.42), .35], ['notification', d(9.95), .75]],
+  sfx: [['pop', .12], ...[.35, .8, 1.25, 1.7].map((x, i) => ['nota', x, -5, [0, 2, 1, 3][i]]), ['desliza', 2.1], ['hoja', 2.5, 3], ['aire', 2.55, -2],
+    ...teclas(t('question', .1), 9, .16), ['toque', t('answer', -.75)], ['enviar', t('answer', -.68)], ...chatSfx({ M: { ...M, ask: null, question: null }, t }), ['tarjeta', t('answered', -.2)], ['toque', t('confirm', .18), 1], ['nota', t('confirm', .5), 1, 2], ['nota', t('confirm', .6), 1, 5],
+    ['aire', d(7.1)], ['desliza', d(7.35)], ['pop', d(7.65)], ...[8.15, 8.5, 8.8, 9.05, 9.25].map((x, i) => ['nota', d(x), -5 + i, i]), ['golpe', d(9.42)], ['aviso', d(9.95)], ['tarjeta', d(10.05), -2]],
   outro: { at: d(12.3), a: 'Elegí un precio.', b: 'Porty te avisa.', prop: 'campana', legal: 'Algunas funciones son de planes pagos. No es asesoramiento financiero.' },
 };

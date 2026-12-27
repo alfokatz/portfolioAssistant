@@ -40,6 +40,7 @@ ${porty('hop', `left:${X - 40}px;top:${top(0) - 146}px;width:156px;height:156px;
     tl.to('#all', { y: 1500, duration: .6, ease: 'power3.in' }, 7.05);
     phoneIn(7.35); zoom(-590, ASK + .75);
   },
-  sfx: [['pop', .3, .4], ['pop', .7, .4], ['whoosh', 2.4, .4], ...Array.from({ length: 11 }, (_, i) => ['click-soft', 3.2 + (i + 1) * .27 + .2, +(.3 + i * .03).toFixed(2)]), ['sparkle', 6.5, .4], ['pop', 6.95, .5], ['whoosh', 7.55, .55], ['click-soft', 8.4, .6], ...chatSfx(C, true)],
+  sfx: [['desliza', .08], ['tela', .45], ['pop', .7], ['aire', 2.4, -2], ...Array.from({ length: 11 }, (_, i) => ['nota', 3.2 + (i + 1) * .27 + .17, -3 + i * .3, i]), ...Array.from({ length: 11 }, (_, i) => ['pop', 3.2 + (i + 1) * .27, -8]),
+    ['enviar', 6.5], ['golpe', 6.95, -3], ['brillo', 6.72, 1], ['nota', 6.95, 2, 10], ['nota', 7.03, 1, 12], ['aire', 7.15], ['hoja', 7.5, 3], ['toque', 8.4], ['desliza', 8.6], ...chatSfx(C, true), ['tarjeta', C.t('answered', -.2)]],
   outro: { at: C.out, a: '¿Qué querés', b: 'lograr vos?', prop: 'bandera', legal: 'Las metas son de Premium. Ejemplo ilustrativo, no es una garantía. No es asesoramiento financiero.' },
 };

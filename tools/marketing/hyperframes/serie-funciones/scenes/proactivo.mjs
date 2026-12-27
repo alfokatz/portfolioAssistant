@@ -1,4 +1,4 @@
-import { H, porty, notif, phone, chatTake, chatSfx } from '../kit.mjs';
+import { H, porty, notif, phone, chatTake, chatSfx, sube } from '../kit.mjs';
 const BG = '#F3E6DB', C = chatTake('proactivo', 7.7), rec = C.rec;
 const ic = (d) => `<svg viewBox="0 0 48 48"><path d="${d}" fill="none" stroke="#2F3437" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 const ev = (i, h, t, d) => `<div id="e${i}" class="card ev"><i>${ic(d)}</i><b>${t}</b><span>${h}</span></div>`;
@@ -34,6 +34,7 @@ ${phone(rec, BG, '18:30')}`,
       .to('#n2', { scale: .96, duration: .1, yoyo: true, repeat: 1 }, 7.25).to('#peek', { y: 700, duration: .45, ease: 'power3.in' }, 7.45);
     phoneIn(7.7); cam(-300, 8.05, .6); cam(-560, 8.85, .7); cam(-820, 9.7, .8); zoom(-590, ASK + .35);
   },
-  sfx: [['whoosh', .15, .35], ['whoosh', 1.4, .35], ['whoosh', 2.5, .35], ['notification', 4.2, .7], ['notification', 4.75, .5], ['click-soft', 7.3, .6], ['whoosh', 7.85, .5], ['click-soft', 8.85, .6], ['whoosh', 9.05, .4], ...chatSfx(C)],
+  sfx: [...Array.from({ length: 13 }, (_, i) => ['tick', .1 + i * .26, i % 2 ? -4 : -1]), ['aire', .15, -4], ['desliza', .95, 1], ['aire', 1.3, -2], ['desliza', 2.05, 1], ['aire', 2.6, -2], ['desliza', 3.35, 1], ['aviso', 4.2], ['aviso', 4.75, -4], ['pop', 4.05, -3], ['pop', 4.6, -3],
+    ['toque', 7.3], ['aire', 7.55, -1], ['hoja', 7.85, 3], ['desliza', 8.3], ['toque', 8.85], ['hoja', 9.05], ['desliza', 9.4], ...[9.9, 10.05, 10.2].map((x, i) => ['nota', x, -4, [0, 2, 4][i]]), ...chatSfx(C), ['tarjeta', C.t('answered', -.15)], ...sube(C.t('card', .7), 4)],
   outro: { at: C.out, a: 'Vos seguí', b: 'con tu día.', prop: 'anteojos', legal: 'Algunos avisos son de planes pagos. Rendimientos pasados no garantizan resultados futuros. No es asesoramiento financiero.' },
 };

@@ -1,4 +1,4 @@
-import { H, porty, notif, phone, chatTake, chatSfx } from '../kit.mjs';
+import { H, porty, notif, phone, chatTake, chatSfx, sube } from '../kit.mjs';
 const BG = '#F6DDC6', C = chatTake('brief', 5.35), rec = C.rec;
 export default {
   title: 'Brief diario', dur: 13.9, bg: BG, rec, data: { ASK: C.t('ask') },
@@ -27,6 +27,7 @@ ${phone(rec, BG, '8:05')}`,
     tl.to(['#sol', '#rays', '#sea', '#nb'], { y: 1500, duration: .55, ease: 'power3.in' }, 5.0);
     phoneIn(5.35); cam(-340, 5.7, .6); cam(-740, 6.55, .8); zoom(-190, ASK + .3, 1.1, .6);
   },
-  sfx: [['whoosh', .4, .35], ['sparkle', .85, .3], ['notification', 3.25, .7], ['click-soft', 4.8, .6], ['whoosh', 5.45, .5], ['click-soft', 6.5, .6], ['whoosh', 6.7, .4], ...chatSfx(C)],
+  sfx: [['aire', .2, -3], ['nota', .1, -3, 0], ['nota', .4, -3, 2], ['nota', .7, -2, 4], ['brillo', .9], ['pop', 1.5, -5], ['aviso', 3.25], ['tarjeta', 3.35, -3], ['toque', 4.8], ['aire', 5.05, -2], ['hoja', 5.5, 3],
+    ['desliza', 5.95], ['toque', 6.5], ['hoja', 6.7], ['desliza', 6.95], ['tick', 7.3], ['tick', 7.45], ['tick', 7.6], ...chatSfx(C), ['tarjeta', C.t('answered', -.15)], ...sube(C.t('answered', .15), 5)],
   outro: { at: C.out, a: 'Lo tuyo,', b: 'cada mañana.', prop: 'taza', legal: 'Algunas funciones son de planes pagos. Rendimientos pasados no garantizan resultados futuros. No es asesoramiento financiero.' },
 };

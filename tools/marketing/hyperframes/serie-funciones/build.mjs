@@ -2,18 +2,18 @@
 // Uso: node build.mjs [nombre…] [--lanzada]   (--lanzada: cierre "Descargala gratis" en vez de "Próximamente")
 import { mkdirSync, writeFileSync, cpSync, readdirSync, rmSync } from 'node:fs';
 import { css, runtime, outroHtml } from './kit.mjs';
+import { mezclar } from './sonido.mjs';
 const args = process.argv.slice(2), live = args.includes('--lanzada');
 const names = args.filter(a => !a.startsWith('--'));
 const all = readdirSync('scenes').filter(f => f.endsWith('.mjs')).map(f => f.slice(0, -4));
-const PEAK = { pop: .119, whoosh: .162, 'click-soft': .072, 'impact-bass-1': .073, sparkle: .025, notification: .229 };
 const CTA = live ? 'Descargala gratis en App Store y Google Play.' : 'Próximamente en App Store y Google Play. Vas a poder descargarla gratis.';
 for (const name of names.length ? names : all) {
   const s = (await import(`./scenes/${name}.mjs`)).default, dir = `.build/${name}`;
   s.dur = +(s.outro.at + 5).toFixed(2); // el cierre queda en pantalla lo que tarda en leerse el texto legal
   rmSync(dir, { recursive: true, force: true }); mkdirSync(dir, { recursive: true }); cpSync('assets', `${dir}/assets`, { recursive: true });
   if (s.rec) { mkdirSync(`${dir}/assets/rec`, { recursive: true }); for (const r of [s.rec].flat()) cpSync(`grabaciones/${r.clip}.mp4`, `${dir}/assets/rec/${r.clip}.mp4`); }
-  const fx = [...s.sfx, ['whoosh', s.outro.at + .15, .55], ['pop', s.outro.at + .72, .7]];
-  const audio = fx.map(([n, t, v], i) => `<audio id="sfx-${i}" class="clip" src="assets/sfx/${n}.mp3" data-start="${Math.max(0, t + .017 - PEAK[n]).toFixed(3)}" data-track-index="${20 + i}" data-volume="${v}"></audio>`).join('\n');
+  await mezclar(name, `${dir}/assets/mezcla.wav`);
+  const audio = `<audio id="mezcla" class="clip" src="assets/mezcla.wav" data-start="0" data-duration="${s.dur}" data-track-index="20" data-volume="1"></audio>`;
   writeFileSync(`${dir}/hyperframes.json`, '{"paths":{"assets":"assets"}}');
   writeFileSync(`${dir}/meta.json`, JSON.stringify({ id: `porty-${name}`, name: s.title }));
   writeFileSync(`${dir}/index.html`, `<!doctype html>

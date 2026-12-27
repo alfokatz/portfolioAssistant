@@ -1,4 +1,4 @@
-import { H, porty, phone, chatTake, chatSfx } from '../kit.mjs';
+import { H, porty, phone, chatTake, chatSfx, sube } from '../kit.mjs';
 const BG = '#E9B592', C = chatTake('semanal', 3.95, .4), rec = C.rec, D = ['LUN', 'MAR', 'MIÉ', 'JUE', 'VIE', 'SÁB'];
 const pts = [[0, 210], [80, 150], [160, 190], [240, 110], [330, 70]];
 export default {
@@ -26,6 +26,7 @@ ${phone(rec, BG)}`,
     tl.to('#cal', { y: 1500, rotation: 6, duration: .55, ease: 'power3.in' }, 3.5).to('#peek', { y: 700, duration: .45, ease: 'power3.in' }, 3.5);
     phoneIn(3.95); cam(-150, 4.9, .7); cam(0, ASK - .5, .6); zoom(-590, ASK + .75); zoom(-660, DONE - .1);
   },
-  sfx: [...[.7, 1.2, 1.58, 1.9, 2.2].map((t, i) => ['click-soft', t, +(.35 + i * .05).toFixed(2)]), ['pop', 2.42, .6], ['whoosh', 4.05, .55], ['whoosh', 5.9, .35], ...chatSfx(C), ['pop', C.t('answered', .15), .4]],
+  sfx: [['libro', .1], ...[.72, 1.2, 1.56, 1.88, 2.2].map((x, i) => ['papel', x, i * .5]), ...[.72, 1.2, 1.56, 1.88, 2.2].map((x, i) => ['nota', x + .08, -5, i]), ['golpe', 2.42, -2], ['nota', 2.42, 1, 5], ['nota', 2.5, 0, 7], ['aire', 3.65, -1], ['hoja', 4.1, 3], ...sube(4.4, 5), ['desliza', 5.2], ['desliza', 5.95], ['pop', 6.2, -3], ['desliza', C.t('ask', -.4)],
+    ...chatSfx(C), ['tarjeta', C.t('answered', -.15)], ['nota', C.t('answered', .15), 0, 4], ['nota', C.t('answered', .3), -1, 1]],
   outro: { at: +(C.out + .55).toFixed(2), a: 'Tu semana,', b: 'en un informe.', prop: 'taza', legal: 'El informe completo es de Gold. Rendimientos pasados no garantizan resultados futuros. No es asesoramiento financiero.' },
 };

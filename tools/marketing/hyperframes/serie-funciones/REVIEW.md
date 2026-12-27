@@ -12,7 +12,7 @@
 `check` sin errores; duración, cuadros por segundo, cuadros únicos, tramos quietos, volumen y pico en cada mp4 final. Hojas a 360 px miradas en los ocho.
 
 ## Qué no se verificó
-- El sonido se midió pero nadie lo escuchó. No hay música: se agrega en la red.
+- El sonido se midió (−16,5 LUFS, picos por debajo de −1,3 dB) pero nadie lo escuchó antes de entregarlo: la música se eligió con un modelo que compara audio con texto, más tempo, volumen y tonalidad.
 - No se probó en un celular ni dentro de Instagram o TikTok.
 - Los textos no pasaron por `porty-compliance`.
 

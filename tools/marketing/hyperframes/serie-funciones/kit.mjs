@@ -46,9 +46,13 @@ export const phone = (rec, m, hour = '9:41') => `<div id="phw"><div id="ph"><div
 export const marks = (toma) => JSON.parse(readFileSync(`grabaciones/${toma}.json`));
 // Toma con chat que sube en `at` (desde el segundo `m`): dura hasta que se ve la tarjeta de la respuesta; `t(marca)` = segundo del video.
 export const chatTake = (clip, at, m = 0) => { const M = marks(clip), t = (k, d = 0) => +(at + M[k] - m + d).toFixed(3); return { M, t, out: t('end', -.85), rec: { clip, at, m, dur: +(M.end - m).toFixed(2) } }; };
-// Sonidos de preguntar: toque, hoja que sube, pregunta (tocada o `typed`), respuesta, tarjeta que sube y control que se desliza.
-export const chatSfx = ({ M, t }, typed = false) => [...(M.ask != null ? [['click-soft', t('ask', .18), .6], ['whoosh', t('ask', .4), .4]] : []), ...(M.question != null ? [['click-soft', t('question', .18), .55]] : []), ['pop', t('answer', .05), .45],
-  ...(typed ? Array.from({ length: 9 }, (_, i) => ['click-soft', t('question', .5 + i * .13), .28]) : []), ...(M.card != null ? [['whoosh', t('card', .15), .3]] : []), ...(M.slide != null ? [['click-soft', t('slide', .15), .45], ['click-soft', t('slide', .75), .4]] : [])];
+// Efectos: [nombre (ver sonido.mjs), segundo, dB de más o de menos, grado de la escala si es 'nota'].
+export const teclas = (at, n, cada = .13, tipo = 'tecla', db = 0) => Array.from({ length: n }, (_, i) => [tipo, +(at + (i + Math.sin(i * 5.3) * .22) * cada).toFixed(3), db]);
+export const sube = (at, n) => Array.from({ length: n }, (_, i) => ['nota', +(at + i * .12).toFixed(3), -3, i]); // una curva o una barra que crece
+// Preguntar: toque, hoja que sube, pregunta (tocada o `typed`), Porty contesta letra por letra, tarjeta que sube y control que se desliza.
+export const chatSfx = ({ M, t }, typed = false) => [...(M.ask != null ? [['toque', t('ask', .18)], ['hoja', t('ask', .4), 2]] : []), ...(M.question != null ? [['toque', t('question', .18), -1]] : []),
+  ...(typed ? [...teclas(t('question', .5), 9), ['toque', t('answer', -.6)]] : []), ...(M.question != null ? [['enviar', t('answer', typed ? -.5 : -.1)]] : []), ['responde', t('answer', .05)], ...teclas(t('answer', .2), Math.round((M.answered - M.answer - .7) / .21), .21, 'letra'),
+  ...(M.card != null ? [['desliza', t('card', .2), 2]] : []), ...(M.slide != null ? [['toque', t('slide', .05)], ...Array.from({ length: 7 }, (_, i) => ['tick', t('slide', .15 + i * .1), i * .5]), ['nota', t('slide', .95), 0, 2], ['nota', t('slide', 1.05), 0, 4]] : [])];
 export const words = (t) => t.split(' ').map(w => `<span class="w">${w}</span>`).join(' ');
 // Título: línea 1 + línea de acento.
 export const H = (id, a, b, cls = '') => `<h2 id="${id}" class="h ${cls}">${words(a)}${b ? ` <em>${words(b)}</em>` : ''}</h2>`;

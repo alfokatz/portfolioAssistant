@@ -12,5 +12,6 @@ Video 9:16 de 17,3 s a 60 fps. Cien puntos son la cartera; los de tecnología se
 
 - La grabación sale de `../serie-funciones/grabar.sh diagnostico`; copiala a `assets/rec/diagnostico.mp4` (no se versiona).
 - `npx --yes hyperframes@0.9.33 check` y `render -q delivery --video-frame-format png`.
+- El sonido no va en el render: después corré `node sonido.mjs diagnostico` en `../serie-funciones/`.
 - Salida: `docs/marketing/ads/piezas/2026-12-27/porty_diagnostico.mp4`.
-- Pendiente: revisión de `porty-compliance`, música de la red y el cierre cuando la app esté publicada.
+- Pendiente: revisión de `porty-compliance` y el cierre cuando la app esté publicada.

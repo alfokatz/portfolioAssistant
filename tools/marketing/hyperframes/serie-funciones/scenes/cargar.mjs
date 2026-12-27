@@ -1,4 +1,4 @@
-import { H, porty, phone } from '../kit.mjs';
+import { H, porty, phone, teclas } from '../kit.mjs';
 const BG = '#EFE6DC', A = 2.75; // A: cuándo sube el teléfono
 // Seis tomas reales seguidas: [toma, desde qué segundo, cuánto se ve, título, línea de acento]
 const W = [['etoro', .3, 3.2, 'Conectá', 'tu eToro.'], ['otrobroker', .4, 2.1, 'O conectá', 'otro bróker.'], ['captura', .4, 2.8, 'Subí', 'una captura.'], ['archivo', .35, 3.35, 'O un archivo:', 'CSV, Excel o PDF.'], ['voz', .75, 4.75, 'Decíselo', 'con tu voz.'], ['manual', .3, 2.8, 'O cargala', 'a mano.']];
@@ -49,8 +49,11 @@ ${phone(R[0], BG).replace(/<video[\s\S]*?<\/video>/, R.map((r, i) => `<div class
     cam(-350, at(3, 1.75), .55); cam(0, at(3, 2.95), .55);
     cam(-440, R[4].at + .1, .6); cam(0, at(4, 3.95), .6); cam(-400, at(5, 1.55), .7);
   },
-  sfx: [['pop', .25, .4], ['whoosh', 2.45, .45], ['whoosh', 2.95, .5], ...R.map((r) => ['pop', r.at + r.dur - .4, .35]), ...R.slice(1).flatMap((r, i) => [['whoosh', r.at + .15, .4], ['click-soft', r.at + .32, .45]]),
-    ['click-soft', R[0].at + .4, .5], ['click-soft', R[0].at + 1.55, .5], ['pop', R[0].at + 2.55, .5], ['pop', R[2].at + 1.35, .4], ['pop', R[3].at + 2.7, .5], ['pop', R[4].at + 3.75, .4], ['pop', R[5].at + 2.1, .35]].map(([n, t, v]) => [n, +t.toFixed(3), v]),
+  sfx: [['abanico', .3, -2], ...R.map((_, i) => ['nota', .6 + i * .24, -2, i]), ['desliza', 2.35, 2], ['aire', 2.45], ['hoja', 2.95, 3],
+    // Cada manera: pasa de costado, su sonido propio y una nota más arriba en cada tilde.
+    ...R.slice(1).flatMap((r) => [['aire', r.at + .18, -2], ['cambio', r.at + .32, -1]]), ...R.flatMap((r, i) => [['nota', r.at + r.dur - .42, 1, i], ['pop', r.at + r.dur - .4, -4]]),
+    ['toque', R[0].at + .4], ['toque', R[0].at + 1.55], ['tarjeta', R[0].at + 2.55, -2], ['toque', R[1].at + .8], ['foto', R[2].at + .7], ['tarjeta', R[2].at + 1.35], ['papel', R[3].at + .75], ['libro', R[3].at + 1.2], ['tarjeta', R[3].at + 2.7, -2],
+    ['responde', R[4].at + .6], ...teclas(R[4].at + 1.2, 10, .19, 'letra', 4), ['tarjeta', R[4].at + 3.75], ...teclas(R[5].at + .8, 6, .15), ['tarjeta', R[5].at + 2.1, -2]].map(([n, x, ...r]) => [n, +x.toFixed(3), ...r]),
   data: { R },
   outro: { at: END, a: 'Elegí la que', b: 'te quede más cómoda.', prop: 'barras', legal: 'Algunas funciones son de planes pagos. Las marcas son de sus titulares. No es asesoramiento financiero.' },
 };
