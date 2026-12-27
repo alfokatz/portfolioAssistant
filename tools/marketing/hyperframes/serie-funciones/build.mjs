@@ -9,7 +9,7 @@ const all = readdirSync('scenes').filter(f => f.endsWith('.mjs')).map(f => f.sli
 const CTA = live ? 'Descargala gratis en App Store y Google Play.' : 'Próximamente en App Store y Google Play. Vas a poder descargarla gratis.';
 for (const name of names.length ? names : all) {
   const s = (await import(`./scenes/${name}.mjs`)).default, dir = `.build/${name}`;
-  s.dur = +(s.outro.at + 5).toFixed(2); // el cierre queda en pantalla lo que tarda en leerse el texto legal
+  s.dur = +(s.outro.at + (s.outro.queda ?? 5)).toFixed(2); // el cierre queda en pantalla lo que tarda en leerse el texto legal
   rmSync(dir, { recursive: true, force: true }); mkdirSync(dir, { recursive: true }); cpSync('assets', `${dir}/assets`, { recursive: true });
   if (s.rec) { mkdirSync(`${dir}/assets/rec`, { recursive: true }); for (const r of [s.rec].flat()) cpSync(`grabaciones/${r.clip}.mp4`, `${dir}/assets/rec/${r.clip}.mp4`); }
   await mezclar(name, `${dir}/assets/mezcla.wav`);

@@ -1,9 +1,10 @@
 # Serie "Las funciones de Porty" (HyperFrames)
 
-Ocho videos 9:16 a 60 fps, uno por función, más las imágenes fijas. Cada video abre con una animación propia, sigue con la **app real grabada** y cierra con Porty.
+Nueve videos 9:16 a 60 fps: una presentación de Porty para quien no lo conoce y ocho por función, más las imágenes fijas. Cada video abre con una animación propia, sigue con la **app real grabada** y cierra con Porty.
 
 | Video | Dura | Gancho | Qué se ve de la app | Plan |
 |---|---|---|---|---|
+| `presentacion` | 49,1 s | "¿Tenés inversiones y no las entendés?" | Qué es Porty, cómo se usa en tres pasos (traés, preguntás, entendés), siete funciones en 17 s y qué ganás | Mixto (aclarado en el cierre) |
 | `noticias` | 29,7 s | "Demasiadas noticias. ¿Cuáles te importan?" | Las 9 secciones de Noticias, los resúmenes apareciendo y "¿Cómo me afecta?" en el chat, con el anillo de la cartera | Premium |
 | `metas` | 26,6 s | "Quiero irme de viaje. ¿Cuánto ahorro?" | Metas, "Viaje" y "¿Y si ahorro $300 por mes?": curva de ahorro y control que recalcula | Premium |
 | `alertas` | 20,8 s | "¿Otra vez mirando el precio?" | La alerta pedida y confirmada en el chat | Free (1 alerta) |
@@ -40,5 +41,5 @@ Salida: `docs/marketing/ads/piezas/2026-12-27/`. Licencias de música y efectos:
 - Hay activos reales con nombre, logo, variaciones y noticias inventadas. El manual de anuncios (`docs/marketing/ads/prompt-claude-code-videos.md`) pide no nombrar tickers; el usuario pidió mostrarlos. `porty-compliance` tiene que decidir si alcanza con "datos de ejemplo" o si hay que usar datos y titulares verdaderos.
 - `cargar` muestra las marcas eToro, Binance, Interactive Brokers, Schwab y Webull tal como están en la app: `porty-compliance` tiene que confirmar que se pueden usar en un anuncio.
 - `porty-compliance` tiene que revisar todos los textos: son nuevos.
-- `alertas`, `proactivo` y `brief` dicen "te avisa" o muestran una notificación: no publicar hasta que el push funcione en producción (B4).
+- `presentacion`, `alertas`, `proactivo` y `brief` dicen "te avisa" o muestran una notificación: no publicar hasta que el push funcione en producción (B4).
 - Cambiar el cierre con `--lanzada` cuando la app esté en las tiendas.

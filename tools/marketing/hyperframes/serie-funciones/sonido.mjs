@@ -9,6 +9,7 @@ const SR = 48000;
 export const MUSICA = {
   noticias: { tema: 'City Sunshine', tono: 0 }, metas: { tema: 'Advertime', tono: 0 }, plan: { tema: 'Adding the Sun', tono: 0 },
   semanal: { tema: 'Hippety Hop', tono: 9 }, brief: { tema: 'Inspiration', tono: 0 }, proactivo: { tema: 'Chill Air', tono: 9 },
+  presentacion: { tema: 'Funshine', tono: 9 },
   alertas: { tema: 'Electro Chill C', tono: 2 }, cargar: { tema: 'Limit 70', tono: 6 }, diagnostico: { tema: 'Chill Soft', tono: 9 },
 };
 // Efecto → archivos (se turnan para que no se repita el mismo), volumen sobre la música (dB), y variación de tono.
@@ -45,7 +46,7 @@ const PROP = { diario: [['papel', 0]], bandera: [['tela', 0], ['tela', .3, -4]],
 const cierre = (at, prop) => [['crece', at + .1], ['aire', at + .15, 2], ['golpe', at + .72], ['pop', at + .74], ...[0, 2, 4].map((g, i) => ['nota', at + .74 + i * .09, 1, g]), ...PROP[prop].map(([n, d, v, g]) => [n, at + 1.05 + d, v ?? 0, g]), ['brillo', at + 1.95, -3]];
 export const escena = async (n) => {
   if (n === 'diagnostico') { const s = (await import('../cien-puntos/sonido.mjs')).default; return { dur: s.dur, sfx: [...s.sfx, ...cierre(s.cierre, 'lupa')], cierre: s.cierre + .72 }; }
-  const s = (await import(`./scenes/${n}.mjs`)).default; return { dur: +(s.outro.at + 5).toFixed(2), sfx: [...s.sfx, ...cierre(s.outro.at, s.outro.prop)], cierre: s.outro.at + .72 };
+  const s = (await import(`./scenes/${n}.mjs`)).default; return { dur: +(s.outro.at + (s.outro.queda ?? 5)).toFixed(2), sfx: [...s.sfx, ...cierre(s.outro.at, s.outro.prop)], cierre: s.outro.at + .72 };
 };
 const cache = {};
 const pcm = (args) => { const b = execFileSync('ffmpeg', ['-v', 'error', ...args, '-ac', '2', '-ar', SR, '-f', 'f32le', '-'], { maxBuffer: 1e9 }); return new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)); };
