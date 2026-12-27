@@ -23,6 +23,7 @@ class _FakeAuthService implements SupabaseAuthService {
   final calls = <String>[];
 
   SignUpResult signUpResult = SignUpResult.confirmationEmailSent;
+  Object? signUpError;
   Object? signInError;
   Object? googleError;
   bool googleCompletes = false;
@@ -60,6 +61,7 @@ class _FakeAuthService implements SupabaseAuthService {
     String? fullName,
   }) async {
     calls.add('signUp:$email:$fullName');
+    if (signUpError case final error?) throw error;
     return signUpResult;
   }
 
@@ -191,54 +193,120 @@ void main() {
       expect(h.auth.calls, isEmpty);
     });
 
-    for (final result in [
-      SignUpResult.confirmationEmailSent,
-      SignUpResult.emailAlreadyRegistered,
+    testWidgets('a new account shows the "check your email" screen', (
+      tester,
+    ) async {
+      _useTallPhone(tester);
+      final h = _Harness();
+      await tester.pumpWidget(h.app(const LoginScreen()));
+      await fillSignUp(tester);
+
+      await _tapPrimary(tester);
+      await tester.pump();
+
+      expect(h.auth.calls, ['signUp:ana@mail.com:Ana Pérez']);
+      expect(find.byType(AuthCheckEmailPanel), findsOneWidget);
+      expect(find.text('auth_check_email_title'), findsOneWidget);
+      expect(find.textContaining('ana@mail.com', findRichText: true),
+          findsOneWidget);
+      expect(find.byType(Form), findsNothing);
+
+      // Reenviar espera el cooldown de emails.
+      final resend = tester.widget<TextButton>(
+        find.byKey(AuthCheckEmailPanel.resendButtonKey),
+      );
+      expect(resend.onPressed, isNull);
+      expect(find.text('auth_resend_in'), findsOneWidget);
+      await tester.pump(AuthController.emailCooldown);
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('auth_resend_confirmation'), findsOneWidget);
+      await tester.tap(find.byKey(AuthCheckEmailPanel.resendButtonKey));
+      await tester.pump();
+      expect(h.auth.calls.last, 'resend:ana@mail.com');
+
+      await tester.tap(find.byKey(AuthCheckEmailPanel.backButtonKey));
+      await tester.pump();
+      expect(find.byType(Form), findsOneWidget);
+      expect(find.text('auth_forgot_password'), findsOneWidget);
+      // Las contraseñas no quedan cargadas al volver.
+      expect(
+        tester.widget<EditableText>(find.byType(EditableText).at(1))
+            .controller
+            .text,
+        isEmpty,
+      );
+      await _flushAlerts(tester);
+    });
+
+    // Con "Confirm email" prendido Supabase responde sin error; apagado, con
+    // `user_already_exists`. El usuario tiene que ver lo mismo.
+    for (final (name, setUp) in <(String, void Function(_FakeAuthService))>[
+      (
+        'empty identities',
+        (auth) => auth.signUpResult = SignUpResult.emailAlreadyRegistered,
+      ),
+      (
+        'user_already_exists',
+        (auth) => auth.signUpError = const AuthException(
+          'User already registered',
+          code: 'user_already_exists',
+        ),
+      ),
     ]) {
-      testWidgets('$result shows the same "check your email" screen '
-          '(no account enumeration)', (tester) async {
+      testWidgets('an email that already has an account says so and stays on '
+          'the form ($name)', (tester) async {
         _useTallPhone(tester);
-        final h = _Harness()..auth.signUpResult = result;
+        final h = _Harness();
+        setUp(h.auth);
         await tester.pumpWidget(h.app(const LoginScreen()));
         await fillSignUp(tester);
 
         await _tapPrimary(tester);
         await tester.pump();
 
-        expect(h.auth.calls, ['signUp:ana@mail.com:Ana Pérez']);
-        expect(find.byType(AuthCheckEmailPanel), findsOneWidget);
-        expect(find.text('auth_check_email_title'), findsOneWidget);
-        expect(find.textContaining('ana@mail.com', findRichText: true),
-            findsOneWidget);
-        expect(find.byType(Form), findsNothing);
-
-        // Reenviar espera el cooldown de emails.
-        final resend = tester.widget<TextButton>(
-          find.byKey(AuthCheckEmailPanel.resendButtonKey),
-        );
-        expect(resend.onPressed, isNull);
-        expect(find.text('auth_resend_in'), findsOneWidget);
-        await tester.pump(AuthController.emailCooldown);
-        await tester.pump(const Duration(seconds: 1));
-        expect(find.text('auth_resend_confirmation'), findsOneWidget);
-        await tester.tap(find.byKey(AuthCheckEmailPanel.resendButtonKey));
-        await tester.pump();
-        expect(h.auth.calls.last, 'resend:ana@mail.com');
-
-        await tester.tap(find.byKey(AuthCheckEmailPanel.backButtonKey));
-        await tester.pump();
-        expect(find.byType(Form), findsOneWidget);
-        expect(find.text('auth_forgot_password'), findsOneWidget);
-        // Las contraseñas no quedan cargadas al volver.
+        expect(find.byType(AuthCheckEmailPanel), findsNothing);
         expect(
-          tester.widget<EditableText>(find.byType(EditableText).at(1))
-              .controller
-              .text,
-          isEmpty,
+          find.text('auth_error_email_already_registered'),
+          findsOneWidget,
         );
-        await _flushAlerts(tester);
+        expect(_formError(tester), isNull);
+
+        // "Iniciar sesión" conserva el email y saca el aviso.
+        await tester.tap(find.text('auth_sign_in'));
+        await tester.pumpAndSettle();
+        expect(find.text('auth_error_email_already_registered'), findsNothing);
+        expect(
+          tester
+              .widget<EditableText>(find.byType(EditableText).at(0))
+              .controller
+              .text
+              .trim(),
+          'Ana@Mail.com',
+        );
       });
     }
+
+    testWidgets('on a small phone it scrolls to the email field so the notice is visible', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(400, 480);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final h = _Harness()
+        ..auth.signUpResult = SignUpResult.emailAlreadyRegistered;
+      await tester.pumpWidget(h.app(const LoginScreen()));
+      await tester.ensureVisible(find.text('auth_sign_up_tab'));
+      await fillSignUp(tester);
+      await tester.ensureVisible(_button);
+      await tester.pumpAndSettle();
+
+      await _tapPrimary(tester);
+      await tester.pumpAndSettle();
+
+      final notice = find.text('auth_error_email_already_registered');
+      expect(tester.getRect(notice).top, greaterThanOrEqualTo(0));
+      expect(tester.getRect(notice).bottom, lessThanOrEqualTo(480));
+    });
   });
 
   group('sign in', () {

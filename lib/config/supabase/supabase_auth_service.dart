@@ -101,10 +101,11 @@ class SupabaseAuthService {
     );
   }
 
-  /// Con la confirmación de email activa, Supabase responde igual (sin
-  /// sesión) exista o no la cuenta, para no revelar qué emails están
-  /// registrados; solo cambia que, si ya existía, `identities` viene vacío.
-  /// La pantalla trata los dos casos igual.
+  /// Con la confirmación de email activa, Supabase responde sin sesión exista
+  /// o no la cuenta. Si ya existía y estaba confirmada no manda ningún email:
+  /// según su configuración, responde con `identities` vacío o con el error
+  /// `user_already_exists`. Si existía sin confirmar, reenvía el email y cuenta
+  /// como un registro nuevo.
   Future<SignUpResult> signUpWithEmail({
     required String email,
     required String password,

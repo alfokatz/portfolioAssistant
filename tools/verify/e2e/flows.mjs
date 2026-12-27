@@ -160,6 +160,28 @@ const FLOWS = [
     ],
   },
   {
+    name: 'registro-email-con-cuenta',
+    steps: [
+      ['abre la app', openLogin],
+      ['toca Registrarse', async (page) => {
+        await text(page, 'Registrarse').click();
+        await page.waitForFunction(() => document.querySelectorAll('input[type="password"]').length === 2);
+      }],
+      ['completa los datos con un email que ya tiene cuenta', async (page) => {
+        const plain = page.locator('input[type="text"], input[type="email"]');
+        await typeInto(page, plain.nth(0), 'Ana Pérez');
+        await typeInto(page, plain.nth(1), EMAIL);
+        await typeInto(page, page.locator('input[type="password"]').nth(0), PASSWORD);
+        await typeInto(page, page.locator('input[type="password"]').nth(1), PASSWORD);
+      }],
+      ['toca Crear cuenta', async (page) => (await scrollTo(page, /^Crear cuenta$/)).click()],
+      ['ve que ya hay una cuenta con ese email', async (page) => seen(page, 'Ya hay una cuenta con este email')],
+      ['no lo manda a "Revisá tu email"', async (page) => {
+        if (await text(page, 'Revisá tu email').count()) throw new Error('mostró "Revisá tu email"');
+      }],
+    ],
+  },
+  {
     name: 'login-onboarding-home',
     steps: [
       ['inicia sesión con el usuario de prueba', signIn],

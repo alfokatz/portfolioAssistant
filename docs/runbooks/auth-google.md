@@ -31,8 +31,11 @@ las dos plataformas: esos links los procesa supabase_flutter, no GoRouter.
 - **Política de contraseñas** (registro y reset): 8+ caracteres, mayúscula,
   minúscula y número, máximo 72 bytes (límite de bcrypt). Igual en la app
   (`AuthValidators`) y en Supabase.
-- **Sin enumeración de cuentas**: el registro muestra "Revisá tu email" exista
-  o no la cuenta; el reset responde siempre lo mismo.
+- **Registro con un email que ya tiene cuenta**: la app avisa que ya existe, en
+  vez de mandar a "Revisá tu email" (Supabase no envía ningún mail en ese
+  caso). Permite saber si un email está registrado, pero la API pública de
+  Supabase ya lo deja ver (`identities` vacío o `user_already_exists`). El reset sí responde siempre lo
+  mismo.
 - **Errores traducidos**: nunca se muestra el mensaje crudo del servidor
   (`AuthFailure`).
 - **Freno a la fuerza bruta**: tras 5 contraseñas incorrectas el login se
