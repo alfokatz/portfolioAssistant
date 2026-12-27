@@ -1366,6 +1366,17 @@ void main() {
     );
   }
 
+  /// Escribe [text] en el chat, manda y espera la respuesta con su tarjeta.
+  Future<void> question(_Recorder r, String text, {double card = 0}) async {
+    await r.hold(.5);
+    r.mark('question');
+    await r.type(find.byType(TextField), text, each: .05);
+    await r.hold(.2);
+    await r.tap(find.byType(AssistantSendButton));
+    await r.answered(after: card > 0 ? 1.6 : 3.2);
+    if (card > 0) await r.showCard(card);
+  }
+
   final takes = <String, _Take>{
     'diagnostico': (
       app:
@@ -1568,6 +1579,152 @@ void main() {
         await r.tap(find.text('Crear alerta').last);
         await r.hold(2);
       },
+    ),
+    // Preguntarle cualquier cosa directamente (video de presentación).
+    'preg_cartera': (
+      app:
+          (_) async => _app(
+            _tab(AppNavDestination.assistant, const AssistantScreen()),
+            overrides: _chat(const [
+              ChatTurn(
+                'Viene en positivo desde que compraste. VOO es la que más pesa y KO, '
+                'la única que está abajo.',
+                cards: [
+                  {'component': 'QaPositionsSnapshot'},
+                ],
+                calls: [],
+              ),
+            ]),
+          ),
+      script: (r) => question(r, '¿Cómo viene mi cartera?'),
+    ),
+    'preg_noticia': (
+      app:
+          (_) async => _app(
+            _tab(AppNavDestination.assistant, const AssistantScreen()),
+            overrides: _chat(const [
+              ChatTurn(
+                'Presentó un chip nuevo para inteligencia artificial. Es el 12% de tu '
+                'cartera, así que te toca de cerca.',
+                cards: [
+                  {'component': 'QaNewsSummary', 'ticker': 'NVDA'},
+                ],
+                calls: [
+                  (
+                    'get_news',
+                    {
+                      'tickers': ['NVDA'],
+                    },
+                  ),
+                ],
+              ),
+            ]),
+          ),
+      script: (r) => question(r, '¿Qué pasó con NVIDIA?'),
+    ),
+    'preg_empresa': (
+      app:
+          (_) async => _app(
+            _tab(AppNavDestination.assistant, const AssistantScreen()),
+            overrides: _chat(const [
+              ChatTurn(
+                'Te armé un resumen de Microsoft con lo más importante.',
+                cards: [
+                  {
+                    'component': 'QaCompanyAnalysis',
+                    'ticker': 'MSFT',
+                    'summary':
+                        'Vende programas y servicios en la nube a empresas de todo el mundo, y gana bien con lo que factura.',
+                    'keyPoints': [
+                      {
+                        'tone': 'strength',
+                        'text': 'Le quedan 36 de cada 100 dólares que vende.',
+                      },
+                      {
+                        'tone': 'neutral',
+                        'text': 'Paga un dividendo chico: 0,7% por año.',
+                      },
+                      {
+                        'tone': 'watch',
+                        'text':
+                            'Está gastando mucho en inteligencia artificial.',
+                      },
+                    ],
+                    'metrics': [
+                      {
+                        'key': 'pe_ttm',
+                        'explanation': 'Pagás 32 veces lo que gana por año.',
+                      },
+                      {
+                        'key': 'net_margin_ttm',
+                        'explanation':
+                            'De cada 100 dólares que vende, le quedan 36.',
+                      },
+                      {
+                        'key': 'roe_ttm',
+                        'explanation':
+                            'Gana 33 dólares por cada 100 de sus accionistas.',
+                      },
+                    ],
+                  },
+                ],
+                calls: [
+                  (
+                    'get_quote',
+                    {
+                      'tickers': ['MSFT'],
+                    },
+                  ),
+                  (
+                    'get_fundamentals',
+                    {
+                      'tickers': ['MSFT'],
+                    },
+                  ),
+                  (
+                    'get_earnings',
+                    {
+                      'tickers': ['MSFT'],
+                    },
+                  ),
+                  (
+                    'get_news',
+                    {
+                      'tickers': ['MSFT'],
+                    },
+                  ),
+                ],
+              ),
+            ]),
+          ),
+      script: (r) => question(r, 'Analizame Microsoft', card: 330),
+    ),
+    'preg_comparar': (
+      app:
+          (_) async => _app(
+            _tab(AppNavDestination.assistant, const AssistantScreen()),
+            overrides: _chat(const [
+              ChatTurn(
+                'En el último año subieron las dos, y Microsoft un poco más que Apple.',
+                cards: [
+                  {
+                    'component': 'QaCompareChart',
+                    'tickers': ['AAPL', 'MSFT'],
+                    'initialRange': '1Y',
+                  },
+                ],
+                calls: [
+                  (
+                    'get_quote',
+                    {
+                      'tickers': ['AAPL', 'MSFT'],
+                    },
+                  ),
+                ],
+              ),
+            ]),
+          ),
+      script: (r) => question(r, 'Comparame Apple y Microsoft'),
     ),
     'plan': (
       app:

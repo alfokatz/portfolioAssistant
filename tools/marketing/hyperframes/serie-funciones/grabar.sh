@@ -4,7 +4,7 @@
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; cd "$here/../../../.."
 export RUN_RECORDINGS=1 RECORDINGS_OUT="$here/grabaciones"
-takes=("$@"); [ $# -gt 0 ] || takes=(diagnostico noticias noticias_chat metas alertas plan semanal brief proactivo etoro otrobroker captura archivo voz manual)
+takes=("$@"); [ $# -gt 0 ] || takes=(diagnostico noticias noticias_chat metas alertas plan semanal brief proactivo preg_cartera preg_noticia preg_empresa preg_comparar etoro otrobroker captura archivo voz manual)
 mkdir -p "$RECORDINGS_OUT/logos"
 for t in NVDA MSFT KO AAPL; do # los logos que muestra la app; no se versionan
   [ -s "$RECORDINGS_OUT/logos/$t.png" ] || curl -fsS -o "$RECORDINGS_OUT/logos/$t.png" "https://static2.finnhub.io/file/publicdatany/finnhubimage/stock_logo/$t.png"

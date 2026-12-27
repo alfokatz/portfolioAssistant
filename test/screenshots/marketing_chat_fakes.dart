@@ -9,6 +9,10 @@ import 'package:dartz/dartz.dart' show Either, Right;
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:portfolio_assistant/config/networking/error/http_error.dart';
 import 'package:portfolio_assistant/domain/entities/closed_position.dart';
+import 'package:portfolio_assistant/domain/entities/company_fundamentals.dart';
+import 'package:portfolio_assistant/domain/entities/company_news_item.dart';
+import 'package:portfolio_assistant/domain/entities/earnings_calendar_entry.dart';
+import 'package:portfolio_assistant/domain/entities/earnings_report_result.dart';
 import 'package:portfolio_assistant/domain/entities/investor_profile.dart';
 import 'package:portfolio_assistant/domain/entities/portfolio_summary.dart';
 import 'package:portfolio_assistant/domain/entities/price_candle.dart';
@@ -50,8 +54,12 @@ List<Override> chatOverrides({
 }) {
   final api = ScriptedOpenAi([
     for (final t in turns) ...[
-      for (final (i, (name, args)) in t.calls.indexed)
-        (_) => toolCallsReply([('call_$i', name, args)]),
+      // Todas en una sola ronda, como las pide la app.
+      if (t.calls.isNotEmpty)
+        (_) => toolCallsReply([
+          for (final (i, (name, args)) in t.calls.indexed)
+            ('call_$i', name, args),
+        ]),
       _answer(t),
     ],
   ], responseDelay: const Duration(milliseconds: 450));
@@ -77,7 +85,25 @@ List<Override> chatOverrides({
               model: 'gpt-4.1-mini',
               httpClient: api.client,
             ),
-        createData: () => fakeDataSources(quotes: _Prices(summary)),
+        createData:
+            () => fakeDataSources(
+              quotes: _Prices(summary),
+              news: _News(),
+              fundamentals: FakeCompanyFundamentalsRepository(data: _msft),
+              earnings: FakeEarningsCalendarRepository(
+                next: EarningsCalendarEntry(
+                  ticker: 'MSFT',
+                  reportDate: DateTime(2027, 1, 27),
+                  epsEstimate: 3.9,
+                ),
+                latest: EarningsReportResult(
+                  ticker: 'MSFT',
+                  reportDate: DateTime(2026, 10, 28),
+                  epsActual: 3.8,
+                  epsEstimate: 3.7,
+                ),
+              ),
+            ),
       ),
     ),
   ];
@@ -134,6 +160,59 @@ Map<String, Object?> Function(Map<String, dynamic>) _answer(ChatTurn turn) => (
   );
 };
 
+/// Titulares de ejemplo, los mismos de la sección Noticias.
+class _News extends FakeCompanyNewsRepository {
+  @override
+  Future<Either<HttpError, List<CompanyNewsItem>>> getRecentNews(
+    String ticker, {
+    int limit = 3,
+    DateTime? from,
+    DateTime? to,
+  }) async => Right([
+    for (final (i, (title, summary)) in (_byTicker[ticker] ?? const []).indexed)
+      CompanyNewsItem(
+        ticker: ticker,
+        headline: title,
+        summary: summary,
+        url: 'https://example.com/$ticker-$i',
+        source: 'Diario de ejemplo',
+        publishedAt: DateTime.now().subtract(Duration(days: i + 1)),
+      ),
+  ]);
+
+  static const _byTicker = {
+    'NVDA': [
+      (
+        'NVIDIA (NVDA) presentó un chip nuevo para inteligencia artificial',
+        'Lo usan los centros de datos donde funcionan los programas de IA.',
+      ),
+      (
+        'Más fábricas de autos eligen las computadoras de NVIDIA (NVDA)',
+        'Las van a usar en modelos que salen el año que viene.',
+      ),
+    ],
+    'MSFT': [
+      (
+        'Microsoft (MSFT) suma más funciones de IA a sus programas',
+        'Llegan primero a las empresas que ya son clientes.',
+      ),
+    ],
+  };
+}
+
+/// Números de ejemplo para el análisis de Microsoft.
+const _msft = CompanyFundamentals(
+  ticker: 'MSFT',
+  companyName: 'Microsoft Corp',
+  industry: 'Tecnología',
+  peTTM: 32,
+  netMarginTTM: 36,
+  roeTTM: 33,
+  dividendYieldIndicatedAnnual: .7,
+  week52High: 480,
+  week52Low: 392,
+);
+
 class _Prices implements QuoteRepository {
   _Prices(this.summary);
   final PortfolioSummary summary;
@@ -141,7 +220,7 @@ class _Prices implements QuoteRepository {
   double _of(String ticker) => summary.valuations
       .where((v) => v.position.ticker == ticker)
       .map((v) => v.currentPrice)
-      .firstWhere((_) => true, orElse: () => 100);
+      .firstWhere((_) => true, orElse: () => ticker == 'AAPL' ? 230 : 100);
 
   @override
   Future<Either<HttpError, double>> getCurrentPrice(String ticker) async =>
@@ -162,12 +241,16 @@ class _Prices implements QuoteRepository {
       return start + (yesterday - start) * k + .004 * math.sin(k * math.pi * 2);
     }
     final left = 392 - i;
+    // Apple sube menos y con otro dibujo, para compararla.
+    final (rise, shift) = ticker == 'AAPL' ? (.06, 40) : (.10, 0);
     return start *
         (1 -
-            .10 * left / 392 -
+            rise * left / 392 -
             .02 * math.min(1, left / 24) +
-            .006 * math.sin(left * .9) +
-            .007 * math.sin(left * .37));
+            (ticker == 'AAPL' || ticker == 'MSFT' ? .002 : .006) *
+                math.sin((left + shift) * .9) +
+            .007 * math.sin((left + shift) * .37) +
+            (shift == 0 ? 0 : .012 * math.sin(left * .045)));
   }
 
   @override

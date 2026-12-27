@@ -4,7 +4,7 @@ Nueve videos 9:16 a 60 fps: una presentación de Porty para quien no lo conoce y
 
 | Video | Dura | Gancho | Qué se ve de la app | Plan |
 |---|---|---|---|---|
-| `presentacion` | 49,1 s | "¿Tenés inversiones y no las entendés?" | Qué es Porty, cómo se usa en tres pasos (traés, preguntás, entendés), siete funciones en 17 s y qué ganás | Mixto (aclarado en el cierre) |
+| `presentacion` | 104,7 s | "¿Tenés inversiones y no las entendés?" | Qué es Porty, cómo se usa en tres pasos (traés, preguntás, entendés), cuatro preguntas directas en el chat (cartera, noticias, análisis de Microsoft, Apple contra Microsoft), siete funciones y qué ganás | Mixto (aclarado en el cierre) |
 | `noticias` | 29,7 s | "Demasiadas noticias. ¿Cuáles te importan?" | Las 9 secciones de Noticias, los resúmenes apareciendo y "¿Cómo me afecta?" en el chat, con el anillo de la cartera | Premium |
 | `metas` | 26,6 s | "Quiero irme de viaje. ¿Cuánto ahorro?" | Metas, "Viaje" y "¿Y si ahorro $300 por mes?": curva de ahorro y control que recalcula | Premium |
 | `alertas` | 20,8 s | "¿Otra vez mirando el precio?" | La alerta pedida y confirmada en el chat | Free (1 alerta) |

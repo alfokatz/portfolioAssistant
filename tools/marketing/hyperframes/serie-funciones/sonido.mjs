@@ -72,7 +72,8 @@ export async function mezclar(n, salida) {
       out[q] += g * (1 - pan) * (m.x[2 * a] * (1 - b) + m.x[2 * a + 2] * b); out[q + 1] += g * (1 + pan) * (m.x[2 * a + 1] * (1 - b) + m.x[2 * a + 3] * b); } }
   // Volumen para redes: −16 LUFS, picos por debajo de −1,5 dB.
   const cruda = `${tmp}c.wav`; guardar(cruda, out);
-  execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', cruda, '-af', `volume=${(-16 - lufs(cruda)).toFixed(2)}dB,aresample=192000,alimiter=limit=.8:attack=2:release=60:level=false,aresample=${SR}`, '-t', dur, '-c:a', 'pcm_s16le', salida]);
+  const salir = (db, tope = .72) => execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', cruda, '-af', `volume=${db.toFixed(2)}dB,aresample=192000,alimiter=limit=${tope}:attack=2:release=60:level=false,aresample=${SR}`, '-t', dur, '-c:a', 'pcm_s16le', salida]);
+  const db = -16 - lufs(cruda); salir(db); const real = lufs(salida); if (real < -17) salir(db - 16.5 - real); // muchos efectos: el limitador se come volumen, se compensa
 }
 if (process.argv[1]?.endsWith('sonido.mjs')) {
   const a = process.argv.slice(2), ns = a.filter(x => !x.startsWith('--')), names = ns.length ? ns : Object.keys(MUSICA);
