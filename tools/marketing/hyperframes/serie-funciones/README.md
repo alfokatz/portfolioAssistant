@@ -4,7 +4,7 @@ Ocho videos 9:16 a 60 fps, uno por función, más las imágenes fijas. Cada vide
 
 | Video | Dura | Gancho | Qué se ve de la app | Plan |
 |---|---|---|---|---|
-| `noticias` | 29,7 s | "Demasiadas noticias. ¿Cuáles son tuyas?" | Las 9 secciones de Noticias, los resúmenes apareciendo y "¿Cómo me afecta?" en el chat, con el anillo de la cartera | Premium |
+| `noticias` | 29,7 s | "Demasiadas noticias. ¿Cuáles te importan?" | Las 9 secciones de Noticias, los resúmenes apareciendo y "¿Cómo me afecta?" en el chat, con el anillo de la cartera | Premium |
 | `metas` | 26,6 s | "Quiero irme de viaje. ¿Cuánto ahorro?" | Metas, "Viaje" y "¿Y si ahorro $300 por mes?": curva de ahorro y control que recalcula | Premium |
 | `alertas` | 20,8 s | "¿Otra vez mirando el precio?" | La alerta pedida y confirmada en el chat | Free (1 alerta) |
 | `proactivo` | 22,1 s | "No hace falta que mires la app todo el día." | Inicio, "También te marco 3 cosas" y "¿Cuánto me falta para Notebook?" con el avance de la meta | Mixto |

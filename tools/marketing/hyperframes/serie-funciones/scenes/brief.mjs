@@ -13,7 +13,7 @@ export default {
 <div id="rays" class="a">${Array.from({ length: 16 }, (_, i) => `<i id="y${i}"></i>`).join('')}</div>
 ${porty('sol', '')}
 <div id="sea" class="a"><i></i>${[[180, 60, 300], [560, 60, 200], [330, 130, 420], [90, 210, 260], [640, 200, 300], [360, 290, 300], [120, 370, 380], [650, 360, 240], [300, 450, 420]].map(([x, y, w], i) => `<div id="w${i}" class="wv" style="left:${x}px;top:${y}px;width:${w}px"></div>`).join('')}</div>
-${notif('nb', 1130, 'Tu brief de hoy está listo', 'Hay 3 noticias de lo tuyo.')}
+${notif('nb', 1130, 'Tu brief de hoy está listo', 'Hay 3 noticias de tu cartera.')}
 ${phone(rec, BG, '8:05')}`,
   js: (tl) => {
     T('k1', 0, 2.55); T('k2', 2.85, 5.2); T('k3', 5.55, ASK + .1); T('k4', ASK + .35, OUT.at);

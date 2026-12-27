@@ -567,7 +567,7 @@ class _Home extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              HomeAppBar(firstName: 'Sofi', now: now),
+              HomeAppBar(firstName: 'Martín', now: now),
               PortfolioHeroSection(
                 summary: PortfolioSummary(
                   totalValue: value,

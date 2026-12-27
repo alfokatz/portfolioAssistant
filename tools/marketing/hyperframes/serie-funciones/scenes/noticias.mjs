@@ -12,7 +12,7 @@ const chip = `<svg viewBox="0 0 64 64"><g ${s}><rect x="16" y="16" width="32" he
 const code = `<svg viewBox="0 0 64 64"><g ${s}><path d="M22 18L8 32L22 46M42 18L56 32L42 46"/></g></svg>`;
 const globe = `<svg viewBox="0 0 64 64"><g ${s}><circle cx="32" cy="32" r="22"/><path d="M10 32H54M32 10C20 22 20 42 32 54C44 42 44 22 32 10"/></g></svg>`;
 export default {
-  title: 'Noticias de lo tuyo', dur: 15.2, bg: '#F1EFEC', rec: V, data: { A, B, MK: Object.fromEntries(Object.keys(F).map(k => [k, f(k)])), ASK: g('ask') },
+  title: 'Noticias que te interesan', dur: 15.2, bg: '#F1EFEC', rec: V, data: { A, B, MK: Object.fromEntries(Object.keys(F).map(k => [k, f(k)])), ASK: g('ask') },
   css: `
 .sc{position:absolute;inset:0;overflow:hidden}
 #wall{left:-60px;top:480px;width:1200px;height:1500px;overflow:hidden}
@@ -24,7 +24,7 @@ export default {
 .pk b{position:absolute;left:228px;top:28px;width:630px;font-size:39px;line-height:1.18;letter-spacing:-1.1px} .pk span{position:absolute;left:228px;bottom:26px;font-size:30px;font-weight:600;color:#A95F33;background:#FBEFE6;border-radius:16px;padding:7px 18px}
 #p0{top:510px}#p1{top:768px}#p2{top:1026px}
 `,
-  html: `${H('k1', 'Demasiadas noticias.', '¿Cuáles son tuyas?')}${H('k2', 'Porty te trae', 'las de lo tuyo.')}${H('k3', 'Lee cada nota', 'y te la resume.')}${H('k4', 'El mercado, tus temas', 'y videos.')}${H('k5', '¿Cómo te afecta?', 'Preguntale.')}
+  html: `${H('k1', 'Demasiadas noticias.', '¿Cuáles te importan?')}${H('k2', 'Porty trae las noticias', 'que te interesan.')}${H('k3', 'Lee cada nota', 'y te la resume.')}${H('k4', 'El mercado, tus temas', 'y videos.')}${H('k5', '¿Cómo te afecta?', 'Preguntale.')}
 <div id="wall" class="a" data-layout-ignore><div id="wi" class="a">${col(0)}${col(1)}${col(2)}</div></div>
 ${pick(0, '#6F8F74', globe, 'Qué cambió en el S&P 500, el índice que sigue VOO', 'Es el 30% de tu cartera')}
 ${pick(1, '#8B6F86', code, 'Microsoft suma más funciones de IA a sus programas', 'Es el 18% de tu cartera')}

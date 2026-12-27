@@ -16,7 +16,7 @@ const S = {
   'diversificacion-puntos': { bg: '#171614', dark: 1, puntos: 1, a: 'Tecnología parecía 30%.', b: 'Era 52%.', legal: `Contando lo que hay adentro de los fondos. ${SOON} ${NO}` },
   'diversificacion-pregunta': { bg: '#E9B592', texto: 1, a: '¿Seis inversiones distintas', b: 'o seis veces lo mismo?', legal: `Porty mira qué hay adentro de tus fondos. ${SOON} ${NO}` },
   diagnostico: { bg: '#171614', dark: 1, capa: 'arriba', at: 5.2, a: 'Te marca lo que no', b: 'se ve a simple vista.', prop: LUPA, legal: `${SOON} ${NO}` },
-  noticias: { bg: '#F1EFEC', capa: 'arriba', at: 5.95, a: 'No todas las noticias.', b: 'Las de lo tuyo.', prop: PROPS.diario, legal: `Las noticias de tu cartera son de Premium. ${SOON} ${NO}` },
+  noticias: { bg: '#F1EFEC', capa: 'arriba', at: 5.95, a: 'No todas las noticias.', b: 'Las que te interesan.', prop: PROPS.diario, legal: `Las noticias de tu cartera son de Premium. ${SOON} ${NO}` },
   'noticias-chat': { bg: '#F1EFEC', capa: ['abajo', 'arriba'], k: .94, kb: [.7], toma: 'noticias_chat', at: 7.3, a: '¿Cómo te afecta esa noticia?', b: 'Preguntale a Porty.', prop: PROPS.diario, legal: `Las noticias de tu cartera son de Premium. ${SOON} ${NO}` },
   metas: { bg: '#DFE8DF', capa: 'arriba', at: 2.3, a: 'Tu viaje,', b: 'mes a mes.', prop: PROPS.bandera, legal: `Las metas son de Premium. Ejemplo ilustrativo, no es una garantía. ${NO}` },
   'metas-chat': { bg: '#DFE8DF', capa: 'abajo', kb: [.78, .92], toma: 'metas', at: 15, a: '¿Y si ahorrás más?', b: 'Preguntale a Porty.', prop: PROPS.bandera, legal: `Las metas son de Premium. Ejemplo ilustrativo, no es una garantía. ${NO}` },
