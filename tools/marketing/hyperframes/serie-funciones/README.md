@@ -4,13 +4,13 @@ Ocho videos 9:16 a 60 fps, uno por función, más las imágenes fijas. Cada vide
 
 | Video | Dura | Gancho | Qué se ve de la app | Plan |
 |---|---|---|---|---|
-| `noticias` | 31,3 s | "Demasiadas noticias. ¿Cuáles son tuyas?" | Las 9 secciones de Noticias, los resúmenes apareciendo y "¿Cómo me afecta?" en el chat, con el anillo de la cartera | Premium |
-| `metas` | 26 s | "Quiero irme de viaje. ¿Cuánto ahorro?" | Metas, "Viaje" y "¿Y si ahorro $300 por mes?": curva de ahorro y control que recalcula | Premium |
+| `noticias` | 29,7 s | "Demasiadas noticias. ¿Cuáles son tuyas?" | Las 9 secciones de Noticias, los resúmenes apareciendo y "¿Cómo me afecta?" en el chat, con el anillo de la cartera | Premium |
+| `metas` | 26,6 s | "Quiero irme de viaje. ¿Cuánto ahorro?" | Metas, "Viaje" y "¿Y si ahorro $300 por mes?": curva de ahorro y control que recalcula | Premium |
 | `alertas` | 20,8 s | "¿Otra vez mirando el precio?" | La alerta pedida y confirmada en el chat | Free (1 alerta) |
-| `proactivo` | 21,5 s | "No hace falta que mires la app todo el día." | Inicio, "También te marco 3 cosas" y "¿Cuánto me falta para Notebook?" con el avance de la meta | Mixto |
-| `plan` | 21,8 s | "Este era tu plan. ¿Sigue igual?" | Mi plan de cartera y "¿Cómo reparto $500 de aporte?" con el reparto | Premium |
-| `semanal` | 19,3 s | "¿Cómo te fue esta semana?" | Tu semana y "Resumime la semana en dos líneas" con la mejor y la peor | Gold |
-| `brief` | 19,1 s | "Buen día. ¿Qué pasó con lo tuyo?" | Inicio, "Hoy en tu cartera" y "¿Cómo me afecta?" con el gráfico de NVIDIA | Free |
+| `proactivo` | 22,1 s | "No hace falta que mires la app todo el día." | Inicio, "También te marco 3 cosas" y "¿Cuánto me falta para Notebook?" con el avance de la meta | Mixto |
+| `plan` | 22,4 s | "Este era tu plan. ¿Sigue igual?" | Mi plan de cartera y "¿Cómo reparto $500 de aporte?" con el reparto | Premium |
+| `semanal` | 20,5 s | "¿Cómo te fue esta semana?" | Tu semana y "Resumime la semana en dos líneas" con la mejor y la peor | Gold |
+| `brief` | 19,7 s | "Buen día. ¿Qué pasó con lo tuyo?" | Inicio, "Hoy en tu cartera" y "¿Cómo me afecta?" con el gráfico de NVIDIA | Free |
 | `cargar` | 26,8 s | "Traer tu cartera es simple y rápido." | Seis maneras de traer la cartera: eToro, otro bróker, captura, archivo, voz y a mano | Mixto: la conexión con brókers es Premium (eToro trae una importación gratis en Free) |
 
 El de diagnóstico ("6 inversiones distintas. ¿Estás diversificado?") está en `../cien-puntos/`.

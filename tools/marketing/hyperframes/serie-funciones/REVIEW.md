@@ -18,7 +18,7 @@
 
 ## Puntos débiles
 - En la tarjeta "Tu cartera" la etiqueta "Concentración moderada" sale cortada: es así en la app.
-- `noticias` dura 31 s: para pauta conviene un corte más corto.
+- `noticias` dura casi 30 s: para pauta conviene un corte más corto.
 - Las respuestas del chat son texto escrito a mano, no una respuesta real del modelo.
 - La letra chica de las pantallas grabadas no se lee a 360 px; el mensaje lo llevan los títulos.
 - `cargar`: el resultado de eToro es una pantalla casi vacía, y el paso de iniciar sesión en eToro no se ve.
