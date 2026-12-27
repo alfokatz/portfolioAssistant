@@ -24,7 +24,7 @@ ${phone(rec, BG)}`,
     tl.to('#cal', { scale: 1.06, duration: .16, ease: 'power2.out', yoyo: true, repeat: 1 }, 2.36).to('#cal', { rotation: 2.5, duration: .35, ease: 'sine.inOut' }, 2.7).to('#cal', { rotation: -1.5, duration: .45, ease: 'sine.inOut' }, 3.05);
     look('#peek', 0, -7, 2.36, .15); squash('#peek', 2.36, 1.3); blink('#peek', .9, 3.0); breathe('#peek', .6, 2.3); breathe('#peek', 2.9, 3.6);
     tl.to('#cal', { y: 1500, rotation: 6, duration: .55, ease: 'power3.in' }, 3.5).to('#peek', { y: 700, duration: .45, ease: 'power3.in' }, 3.5);
-    phoneIn(3.95); cam(-150, 4.9, .7); cam(0, ASK - .5, .6); zoom(-590, ASK + .75); zoom(-840, DONE - .1);
+    phoneIn(3.95); cam(-150, 4.9, .7); cam(0, ASK - .5, .6); zoom(-590, ASK + .75); zoom(-660, DONE - .1);
   },
   sfx: [...[.7, 1.2, 1.58, 1.9, 2.2].map((t, i) => ['click-soft', t, +(.35 + i * .05).toFixed(2)]), ['pop', 2.42, .6], ['whoosh', 4.05, .55], ['whoosh', 5.9, .35], ...chatSfx(C), ['pop', C.t('answered', .15), .4]],
   outro: { at: +(C.out + .55).toFixed(2), a: 'Tu semana,', b: 'en un informe.', prop: 'taza', legal: 'El informe completo es de Gold. Rendimientos pasados no garantizan resultados futuros. No es asesoramiento financiero.' },

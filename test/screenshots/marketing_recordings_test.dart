@@ -259,18 +259,63 @@ class _Recorder {
     }
   }
 
-  /// Abre "Preguntale", toca una pregunta sugerida y espera la respuesta.
-  Future<void> ask(String question) async {
+  /// Arrastra el control de [slider] [dx] píxeles en [seconds].
+  Future<void> slide(Finder slider, double dx, double seconds) async {
+    final w = tester.widget<Slider>(slider);
+    final box = tester.getRect(slider);
+    // La pista deja lugar para el círculo a cada lado.
+    final at = Offset(
+      box.left + 24 + (box.width - 48) * (w.value - w.min) / (w.max - w.min),
+      box.center.dy,
+    );
+    mark('slide');
+    final n = (seconds * _fps).round();
+    final g = await tester.startGesture(at);
+    var x = 0.0;
+    for (var i = 1; i <= n; i++) {
+      final next = dx * Curves.easeInOutCubic.transform(i / n);
+      await g.moveBy(Offset(next - x, 0));
+      x = next;
+      _touch.value = (at + Offset(x, 0), math.min(1, i / 7));
+      await frame();
+    }
+    await g.up();
+    for (var i = 6; i >= 0; i--) {
+      _touch.value = i == 0 ? null : (at + Offset(x, 0), i / 7);
+      await frame();
+    }
+  }
+
+  /// Abre "Preguntale" y pregunta: toca la sugerencia, o la escribe si
+  /// [typed].
+  Future<void> ask(
+    String question, {
+    bool typed = false,
+    double after = 2.6,
+  }) async {
     mark('ask');
     await tap(find.byType(PortyAskButton));
     await hold(.75);
     mark('question');
-    await tap(find.text(question));
-    await answered();
+    if (typed) {
+      await type(find.byType(TextField).last, question, each: .04);
+      await hold(.15);
+      await tap(find.byType(AssistantSendButton).last);
+    } else {
+      await tap(find.text(question));
+    }
+    await answered(after: after);
+  }
+
+  /// Sube el chat para ver la tarjeta entera.
+  Future<void> showCard(double dy, {double after = 2.6}) async {
+    mark('card');
+    await swipe(const Offset(200, 620), -dy, .55);
+    await hold(after);
   }
 
   /// Hasta que Porty termina de escribir.
-  Future<void> answered({double after = 2}) async {
+  Future<void> answered({double after = 2.6}) async {
     AssistantState state() => ProviderScope.containerOf(
       tester.element(find.byType(AssistantScreen)),
     ).read(assistantProvider(AssistantArgs.session));
@@ -434,9 +479,11 @@ final _positions = [
   _pos('XLK', 1200, 1.06, 8),
 ];
 
-final _summary = () {
-  final value = _positions.fold(0.0, (s, v) => s + v.marketValue);
-  final cost = _positions.fold(
+final _summary = _summaryOf(_positions);
+
+PortfolioSummary _summaryOf(List<PositionValuation> positions) {
+  final value = positions.fold(0.0, (s, v) => s + v.marketValue);
+  final cost = positions.fold(
     0.0,
     (s, v) => s + v.position.purchasePrice * v.position.quantity,
   );
@@ -445,9 +492,9 @@ final _summary = () {
     totalCostBasis: cost,
     totalPnlAbsolute: value - cost,
     totalPnlPercent: (value - cost) / cost * 100,
-    valuations: _positions,
+    valuations: positions,
   );
-}();
+}
 
 List<Override> _chat(List<ChatTurn> turns) =>
     chatOverrides(summary: _summary, turns: turns);
@@ -950,7 +997,7 @@ WeeklyReport _report() {
         'contribution_pp': -.2,
         'bought_this_week': false,
         'role': 'subtractedMost',
-        'why': 'No encontramos una noticia que lo explique.',
+        'why': 'Aflojó en una semana en la que subió más la tecnología.',
         'source': null,
       },
     ],
@@ -1374,9 +1421,21 @@ void main() {
           t,
           chat: const [
             ChatTurn(
-              'NVDA pesa poco en tu cartera, así que mueve poco el total. '
-              'Pero ojo: también está adentro de VOO y de XLK, tus fondos. Y '
-              'una novedad no dice qué va a hacer el precio.',
+              'NVDA es el 12% de tu cartera, y además está adentro de VOO y '
+              'de XLK. Por eso, si se mueve por esta noticia, lo vas a notar.',
+              cards: [
+                {
+                  'component': 'QaConcentrationBar',
+                  'title': 'Tu cartera',
+                  'items': [
+                    {'ticker': 'VOO', 'weightPct': 30},
+                    {'ticker': 'MSFT', 'weightPct': 18},
+                    {'ticker': 'BND', 'weightPct': 15},
+                    {'ticker': 'KO', 'weightPct': 13},
+                    {'ticker': 'NVDA', 'weightPct': 12, 'isHighlighted': true},
+                  ],
+                },
+              ],
             ),
           ],
         );
@@ -1435,9 +1494,21 @@ void main() {
             goalHoldingsProvider.overrideWithValue(const {}),
             ..._chat(const [
               ChatTurn(
-                'Venís en camino: a este ritmo llegarías en la fecha que '
-                'elegiste. Si un mes no podés ahorrar, contame y rehacemos '
-                'la cuenta.',
+                'Llegás un mes antes. Te armé la cuenta para que veas cómo '
+                'crece, y la podés ajustar acá mismo.',
+                cards: [
+                  {
+                    'component': 'QaSavingsPlan',
+                    'planId': '{{plan_id}}',
+                    'focus': 'growth',
+                  },
+                ],
+                calls: [
+                  (
+                    'get_goal_projection',
+                    {'goal_id': 'g1', 'monthly_contribution': 300},
+                  ),
+                ],
               ),
             ]),
           ],
@@ -1450,7 +1521,10 @@ void main() {
         // Sin scroll: más abajo el plan nombra ETFs reales, y en un anuncio
         // no se muestran como sugerencia.
         await r.hold(1.2);
-        await r.ask('¿Llego a tiempo con Viaje?');
+        await r.ask('¿Y si ahorro \$300 por mes?', typed: true, after: .5);
+        await r.showCard(235, after: 1.5);
+        await r.slide(find.byType(Slider).hitTestable().first, 50, .8);
+        await r.hold(2);
       },
     ),
     'alertas': (
@@ -1507,18 +1581,32 @@ void main() {
                 'AAPL': 150.0,
                 'EFECTIVO': 80.0,
               }),
-              ..._chat(const [
-                ChatTurn(
-                  'VOO subió más que el resto, y por eso hoy pesa más de lo '
-                  'que elegiste. Con tu próximo aporte te '
-                  'podés ir acercando, sin vender nada.',
-                ),
-              ]),
+              ...chatOverrides(
+                summary: _summaryOf([
+                  _pos('VOO', 5200, 1.09, 7.8),
+                  _pos('BND', 2500, 1.02, 33.3),
+                  _pos('AAPL', 1500, 1.06, 6),
+                  _pos('EFECTIVO', 800, 1, 800),
+                ]),
+                turns: const [
+                  ChatTurn(
+                    'Para acercarte a tu plan, sin vender nada: va a lo que '
+                    'hoy está por debajo de lo que elegiste.',
+                    cards: [
+                      {'component': 'QaAllocationPlan'},
+                    ],
+                    calls: [
+                      ('get_allocation_plan', {'contribution_usd': 500}),
+                    ],
+                  ),
+                ],
+              ),
             ],
           ),
       script: (r) async {
         await r.hold(2);
-        await r.ask('¿Qué tan lejos estoy de mi plan?');
+        await r.ask('¿Cómo reparto \$500 de aporte?', typed: true, after: .7);
+        await r.showCard(312);
       },
     ),
     'semanal': (
@@ -1535,8 +1623,8 @@ void main() {
               ...PaywallHarness(tier: SubscriptionTier.gold).overrides.skip(1),
               ..._chat(const [
                 ChatTurn(
-                  'Fue una semana tranquila, y lo que más sumó fue NVDA. Lo '
-                  'más flojo fue KO, sin una noticia que lo explique.',
+                  'Tu cartera subió 1.2%, un poco más que el S&P 500. NVDA fue '
+                  'la que más sumó, y KO la más floja.',
                   cards: [
                     {
                       'component': 'QaTopMovers',
@@ -1568,8 +1656,25 @@ void main() {
               ...await briefOverrides(t),
               ..._chat(const [
                 ChatTurn(
-                  'En tu cartera pesa poco, así que movió poco el total. Y '
-                  'una suba de un día no dice qué va a pasar mañana.',
+                  'Te sumó: NVDA es el 12% de tu cartera y fue lo que más la '
+                  'movió hoy. Mirá cómo viene.',
+                  cards: [
+                    {
+                      'component': 'QaPriceChart',
+                      'ticker': 'NVDA',
+                      'initialRange': '1M',
+                      'currentPrice': 187.5,
+                      'weightPct': 12,
+                    },
+                  ],
+                  calls: [
+                    (
+                      'get_quote',
+                      {
+                        'tickers': ['NVDA'],
+                      },
+                    ),
+                  ],
                 ),
               ]),
             ],
@@ -1590,11 +1695,20 @@ void main() {
             _Home(now: DateTime(2026, 12, 2, 18, 30), marks: _marks.length),
             overrides: [
               ...await briefOverrides(t),
+              ...contribOverrides(
+                goals: _Goals([
+                  _goal('n', 'Notebook', 1200, months: 10, ago: 9, saved: 1116),
+                ]),
+                repo: FakeContributionsRepo(items: const []),
+              ),
+              goalHoldingsProvider.overrideWithValue(const {}),
               ..._chat(const [
                 ChatTurn(
-                  'Con tu próximo aporte, sin vender nada. VOO subió y hoy '
-                  'pesa más de lo que elegiste. Si querés, '
-                  'hacemos la cuenta juntos.',
+                  '¡Muy poco! Ya juntaste el 93% y vas a tiempo: con tu '
+                  'próximo aporte llegás.',
+                  cards: [
+                    {'component': 'QaGoalStatus', 'goal': 'Notebook'},
+                  ],
                 ),
               ]),
             ],
@@ -1604,8 +1718,9 @@ void main() {
         await r.tap(find.byType(DailyBriefTodayCard));
         await r.hold(1.8);
         r.mark('ask');
-        await r.tap(find.textContaining('se alejó de tu plan').first);
-        await r.answered();
+        await r.tap(find.textContaining('Te falta poco para').first);
+        await r.answered(after: .4);
+        await r.showCard(110);
       },
     ),
     // Traer la cartera: las seis maneras.

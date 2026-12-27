@@ -5,6 +5,7 @@
 - Mismo cierre en todos, con un objeto de Porty por función.
 - Las grabaciones son las pantallas reales de la app, manejadas por código con precios y noticias inventados sobre activos reales (`test/screenshots/marketing_recordings_test.dart`). No son filmaciones de un celular.
 - Segunda vuelta, por pedido del usuario: todos muestran a alguien preguntándole a Porty desde esa pantalla, `noticias` recorre la sección entera y `cargar` insiste en que es simple y rápido (cada manera termina con una tilde).
+- Tercera vuelta: cada respuesta del chat trae una tarjeta de la app distinta (anillo de cartera, curva de ahorro, reparto, mejor y peor, gráfico de precio, avance de una meta, alerta). Ninguna respuesta dice que falta un dato, y se corrigió que NVIDIA "pesa poco": es el 12% de la cartera.
 - `cargar` es más largo (26,8 s) porque muestra seis maneras. Para pauta conviene probar un corte de 15 s con tres.
 
 ## Qué se midió
@@ -16,7 +17,8 @@
 - Los textos no pasaron por `porty-compliance`.
 
 ## Puntos débiles
-- `noticias` dura casi 29 s: para pauta conviene un corte más corto.
+- En la tarjeta "Tu cartera" la etiqueta "Concentración moderada" sale cortada: es así en la app.
+- `noticias` dura 31 s: para pauta conviene un corte más corto.
 - Las respuestas del chat son texto escrito a mano, no una respuesta real del modelo.
 - La letra chica de las pantallas grabadas no se lee a 360 px; el mensaje lo llevan los títulos.
 - `cargar`: el resultado de eToro es una pantalla casi vacía, y el paso de iniciar sesión en eToro no se ve.

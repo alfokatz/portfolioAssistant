@@ -53,5 +53,5 @@ ${phone(V[0], '#F1EFEC').replace(/<video[\s\S]*?<\/video>/, V.map((r, i) => `<di
     tl.fromTo('#v1', { x: 820 }, { x: 0, duration: .45, ease: 'power3.inOut' }, B).to('#v0', { x: -820, duration: .45, ease: 'power3.inOut' }, B); cam(-420, B, .45); zoom(-220, ASK + .3, 1.1, .6);
   },
   sfx: [['whoosh', .5, .35], ['whoosh', 1.4, .45], ['pop', 1.75, .5], ['click-soft', 3.0, .5], ['click-soft', 3.14, .5], ['click-soft', 3.28, .5], ['whoosh', 3.7, .5], ['pop', 3.82, .35], ['pop', 3.95, .35], ['pop', 4.08, .35], ['whoosh', A + .15, .55], ...['h3', 'h2', 'h1', 'video', 'mercado', 'tema', 'video2', 'fin'].map(k => ['whoosh', f(k, -.35), .28]), ...['h3', 'h2', 'h1'].map(k => ['pop', f(k + '_resumen', .1), .4]), ['whoosh', +(B + .15).toFixed(3), .4], ['click-soft', g('ask', .18), .6], ['pop', g('answer', .05), .45]],
-  outro: { at: g('answered', .95), a: 'Listo.', b: 'Ya estás al día.', prop: 'diario', legal: 'Las noticias de tu cartera son de Premium. No es asesoramiento financiero.' },
+  outro: { at: g('end', -.85), a: 'Listo.', b: 'Ya estás al día.', prop: 'diario', legal: 'Las noticias de tu cartera son de Premium. No es asesoramiento financiero.' },
 };

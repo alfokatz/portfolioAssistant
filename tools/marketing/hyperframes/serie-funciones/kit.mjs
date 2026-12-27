@@ -44,10 +44,11 @@ export const phone = (rec, m, hour = '9:41') => `<div id="phw"><div id="ph"><div
 <div id="phm" style="background:${m}"><i style="background:linear-gradient(${m},${m}00)"></i></div>`;
 // En qué segundo de la toma pasa cada cosa (lo anota la grabadora).
 export const marks = (toma) => JSON.parse(readFileSync(`grabaciones/${toma}.json`));
-// Toma con chat que sube en `at` (desde el segundo `m`): dura hasta que se termina de leer la respuesta; `t(marca)` = segundo del video.
-export const chatTake = (clip, at, m = 0) => { const M = marks(clip), t = (k, d = 0) => +(at + M[k] - m + d).toFixed(3); return { M, t, out: t('answered', .95), rec: { clip, at, m, dur: +(M.end - m).toFixed(2) } }; };
-// Sonidos de preguntar: toque, hoja que sube, pregunta y respuesta.
-export const chatSfx = ({ M, t }) => [...(M.ask != null ? [['click-soft', t('ask', .18), .6], ['whoosh', t('ask', .4), .4]] : []), ...(M.question != null ? [['click-soft', t('question', .18), .55]] : []), ['pop', t('answer', .05), .45]];
+// Toma con chat que sube en `at` (desde el segundo `m`): dura hasta que se ve la tarjeta de la respuesta; `t(marca)` = segundo del video.
+export const chatTake = (clip, at, m = 0) => { const M = marks(clip), t = (k, d = 0) => +(at + M[k] - m + d).toFixed(3); return { M, t, out: t('end', -.85), rec: { clip, at, m, dur: +(M.end - m).toFixed(2) } }; };
+// Sonidos de preguntar: toque, hoja que sube, pregunta (tocada o `typed`), respuesta, tarjeta que sube y control que se desliza.
+export const chatSfx = ({ M, t }, typed = false) => [...(M.ask != null ? [['click-soft', t('ask', .18), .6], ['whoosh', t('ask', .4), .4]] : []), ...(M.question != null ? [['click-soft', t('question', .18), .55]] : []), ['pop', t('answer', .05), .45],
+  ...(typed ? Array.from({ length: 9 }, (_, i) => ['click-soft', t('question', .5 + i * .13), .28]) : []), ...(M.card != null ? [['whoosh', t('card', .15), .3]] : []), ...(M.slide != null ? [['click-soft', t('slide', .15), .45], ['click-soft', t('slide', .75), .4]] : [])];
 export const words = (t) => t.split(' ').map(w => `<span class="w">${w}</span>`).join(' ');
 // Título: línea 1 + línea de acento.
 export const H = (id, a, b, cls = '') => `<h2 id="${id}" class="h ${cls}">${words(a)}${b ? ` <em>${words(b)}</em>` : ''}</h2>`;
