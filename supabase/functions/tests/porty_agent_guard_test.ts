@@ -43,6 +43,7 @@ const guardRaw = (over: Record<string, unknown> = {}) => ({
 });
 const budgetRaw = (over: Record<string, unknown> = {}) => ({
   spent_month_usd: 0.01,
+  ai_consent: true,
   cap_usd: 0.03,
   ok: true,
   tier: "free",
@@ -438,4 +439,16 @@ Deno.test("callJson: el modelo viene de la guarda (agent_guard.model)", async ()
   const r = await callJson(ARGS, { fetch: f.fetch, env, price, model: "gpt-6-luna-b" });
   assertEquals((f.calls[0].body as any).model, "gpt-6-luna-b");
   assertEquals(r.model, "gpt-6-luna-b");
+});
+
+Deno.test("sin el permiso de OpenAI: sin modelo, el push determinista sigue", () => {
+  for (const feature of ["followups", "heartbeat", "dreaming"] as const) {
+    for (const over of [{ ai_consent: false }, { ai_consent: null }, { ai_consent: undefined }]) {
+      const d = decide(g(), b(over), feature);
+      assertEquals(d.allowModel, false);
+      assertEquals(d.allowPush, true);
+      assertEquals(d.reason, "no_consent");
+    }
+    assertEquals(decide(g(), b(), feature).allowModel, true);
+  }
 });

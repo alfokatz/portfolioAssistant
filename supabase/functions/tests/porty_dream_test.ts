@@ -267,7 +267,7 @@ class DreamStore {
     return Promise.resolve(this.g);
   }
   decision(_u: string, feature: string) {
-    return Promise.resolve(decide(this.g, { spentMonthUsd: 0, capUsd: 0.1, ok: this.budgetOk, tier: "free" }, feature as "dreaming"));
+    return Promise.resolve(decide(this.g, { spentMonthUsd: 0, capUsd: 0.1, ok: this.budgetOk, tier: "free", aiConsent: true }, feature as "dreaming"));
   }
   claimDream() {
     const x = this.claimed;
