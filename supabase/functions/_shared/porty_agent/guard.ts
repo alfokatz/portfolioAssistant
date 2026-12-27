@@ -11,7 +11,7 @@ import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
 export type GuardFeature = "episodes" | "followups" | "heartbeat" | "dreaming" | "evals" | "none";
 
 /// Motivos que se guardan en `porty_runs.reason` cuando algo se frena.
-export type GuardReason = "kill_switch" | "breaker_open" | "budget" | "error";
+export type GuardReason = "kill_switch" | "breaker_open" | "budget" | "no_consent" | "error";
 
 export type AgentGuard = {
   enabled: boolean;
@@ -35,6 +35,8 @@ export type BudgetStatus = {
   capUsd: number;
   ok: boolean;
   tier: string;
+  /// Dio permiso para mandar sus datos a OpenAI (`porty_agent_settings.ai_consent`).
+  aiConsent: boolean;
 };
 
 export type GuardDecision = {
@@ -123,6 +125,8 @@ export function parseBudget(raw: unknown): BudgetStatus | null {
     capUsd: money(r.cap_usd, 0),
     ok: r.ok,
     tier: typeof r.tier === "string" ? r.tier : "free",
+    // Si no viene, no hay permiso (falla cerrado).
+    aiConsent: bool(r.ai_consent, false),
   };
 }
 
@@ -153,6 +157,9 @@ export async function readBudget(db: RpcClient, userId: string): Promise<BudgetS
 /// - `enabled: false` o la fase apagada: nada (ni modelo ni push).
 /// - `model_calls: false` o cortacircuito abierto del plan del usuario: sin modelo; el push
 ///   determinista sigue si `push` está prendido.
+/// - Sin el permiso de OpenAI del usuario: sin modelo; el push sigue. Los
+///   resúmenes de charlas (`episodes`) no se miran acá: los manda la app, que
+///   ya no los manda sin permiso.
 /// - Sin presupuesto del mes del usuario: sin modelo; el push sigue.
 /// - Sin lectura de la guarda: todo cerrado, motivo `error`.
 /// - [budget] null con guarda válida (no se pudo leer el gasto): sin modelo, `error`.
@@ -179,6 +186,9 @@ export function decide(
   }
   if (needsBudget) {
     if (!budget) return { allowModel: false, allowPush, reason: "error", guard, budget };
+    if (feature !== "episodes" && !budget.aiConsent) {
+      return { allowModel: false, allowPush, reason: "no_consent", guard, budget };
+    }
     if (!budget.ok) return { allowModel: false, allowPush, reason: "budget", guard, budget };
   }
   return { allowModel: true, allowPush, reason: null, guard, budget };

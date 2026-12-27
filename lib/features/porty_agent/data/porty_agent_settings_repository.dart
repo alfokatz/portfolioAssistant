@@ -62,6 +62,9 @@ class PortyAgentSettingsRepository {
   /// local del usuario.
   Future<void> syncTimezone(String timezone) => _upsert({'timezone': timezone});
 
+  /// El idioma de la app ('es' | 'en'): en ese escribe el servidor.
+  Future<void> setLanguage(String code) => _upsert({'language': code});
+
   Future<void> setRememberConversations(bool value) =>
       _upsert({'remember_conversations': value});
 
@@ -73,6 +76,9 @@ class PortyAgentSettingsRepository {
     'remember_notice_version': version,
     'remember_notice_at': _clock().toUtc().toIso8601String(),
   });
+
+  /// El permiso de OpenAI: las tareas del servidor no llaman al modelo sin él.
+  Future<void> setAiConsent(bool value) => _upsert({'ai_consent': value});
 
   Future<void> setHeartbeatEnabled(bool value) =>
       _upsert({'heartbeat_enabled': value});
