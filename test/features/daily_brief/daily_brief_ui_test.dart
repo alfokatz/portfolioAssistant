@@ -27,6 +27,7 @@ DailyBriefController _controller(FakeDailyBriefStore store) =>
       numbers: DailyBriefNumbersLoader(quotes: FakeQuotes()),
       writer: FakeDailyBriefWriter(),
       userId: () => 'u',
+      aiAllowed: () => true,
       clock: briefNow,
       language: () => 'es',
       retryDelay: const Duration(milliseconds: 10),

@@ -27,6 +27,8 @@ import 'package:portfolio_assistant/features/statement_import/providers/statemen
 import 'package:portfolio_assistant/features/statement_import/view/import_ai_notice.dart';
 import 'package:portfolio_assistant/features/statement_import/view/statement_import_screen.dart';
 import 'package:portfolio_assistant/presentation/base/theme/theme_data.dart';
+import 'package:portfolio_assistant/features/ai_consent/providers/ai_consent_provider.dart';
+import '../../helpers/ai_consent_override.dart';
 
 class _Client implements StatementImportClient {
   @override
@@ -207,6 +209,7 @@ void main() {
     FirstImportStore? firstImport,
     Brightness brightness = Brightness.light,
     List<Override> overrides = const [],
+    AiConsent consent = AiConsent.granted,
   }) async {
     tester.view.physicalSize = Size(width, height);
     tester.view.devicePixelRatio = 1;
@@ -220,6 +223,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          aiConsentOverride(consent),
           ...overrides,
           companyBrandLoaderProvider.overrideWithValue(
             CompanyBrandLoader(_NoBrandRepo()),
@@ -523,6 +527,27 @@ void main() {
       await tester.tap(find.text('statement_import_way_write_title'));
       await tester.pumpAndSettle();
       expect(find.text('import_ai_notice'), findsNothing);
+    });
+
+    testWidgets('lo escrito no se manda sin el permiso de OpenAI', (
+      tester,
+    ) async {
+      final notifier = await pump(
+        tester,
+        height: 2400,
+        consent: AiConsent.undecided,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('statement_import_way_write_title'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), '10 VOO');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(FilledButton).last);
+      await tester.pumpAndSettle();
+      expect(find.text('ai_consent_title'), findsOneWidget);
+      await tester.tap(find.text('ai_consent_skip'));
+      await tester.pumpAndSettle();
+      expect(notifier.state.phase, ImportPhase.intro);
     });
   });
 }

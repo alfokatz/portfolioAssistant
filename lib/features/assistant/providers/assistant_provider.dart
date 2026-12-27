@@ -58,6 +58,7 @@ import 'package:portfolio_assistant/features/assistant/models/porty_screen_conte
 import 'package:portfolio_assistant/features/product_events/data/product_events.dart';
 import 'package:portfolio_assistant/features/assistant/services/assistant_deps.dart';
 import 'package:portfolio_assistant/features/assistant/areas/area_specs.dart';
+import 'package:portfolio_assistant/features/ai_consent/providers/ai_consent_provider.dart';
 import 'package:portfolio_assistant/features/assistant/services/assistant_openai_service.dart';
 import 'package:portfolio_assistant/features/assistant/states/assistant_state.dart';
 import 'package:portfolio_assistant/features/assistant/tools/action_tools.dart';
@@ -198,6 +199,10 @@ class AssistantProvider extends StateNotifier<AssistantState> {
   /// El flag, las preferencias y el aviso de primer uso (S2, S7).
   Future<EpisodePermission> _episodePermission() async {
     try {
+      // El resumen también lo escribe OpenAI.
+      if (!ref.read(aiConsentProvider).isGranted) {
+        return EpisodePermission.blocked;
+      }
       var settings = ref.read(portyAgentSettingsProvider);
       if (!settings.loaded) {
         await ref.read(portyAgentSettingsProvider.notifier).load();
@@ -932,6 +937,32 @@ class AssistantProvider extends StateNotifier<AssistantState> {
     }
   }
 
+  ({String text, AssistantQuestionOrigin? origin, bool suggested})?
+  _awaitingConsent;
+
+  /// La respuesta a la hoja del permiso de OpenAI: con permiso, sale la
+  /// pregunta que esperaba. Sin él no se manda y devuelve lo que el usuario
+  /// había escrito, para que no lo pierda (`null` si tocó una sugerencia).
+  String? resolveAiConsent() {
+    final pending = _awaitingConsent;
+    _awaitingConsent = null;
+    state = state.copyWith(clearAwaitingAiConsent: true);
+    if (pending == null) return null;
+    if (ref.read(aiConsentProvider).isGranted) {
+      unawaited(
+        submitMessage(
+          pending.text,
+          origin: pending.origin,
+          suggested: pending.suggested,
+        ),
+      );
+      return null;
+    }
+    _screenPending = false;
+    _pendingScreen = null;
+    return pending.suggested ? null : pending.text;
+  }
+
   /// [origin]: de dónde vino la pregunta (ver [AssistantQuestionOrigin]); si
   /// lo hay, el turno registra cómo terminó.
   ///
@@ -944,6 +975,13 @@ class AssistantProvider extends StateNotifier<AssistantState> {
   }) async {
     final trimmed = text.trim();
     if (trimmed.isEmpty) return;
+    // Sin el permiso de OpenAI no sale nada del teléfono: la pregunta queda
+    // esperando y la pantalla lo pide. Todas las entradas pasan por acá.
+    if (!ref.read(aiConsentProvider).isGranted) {
+      _awaitingConsent = (text: trimmed, origin: origin, suggested: suggested);
+      state = state.copyWith(awaitingAiConsent: trimmed);
+      return;
+    }
     // El lock se toma de forma sincrónica, antes de cualquier `await`, para
     // que dos envíos concurrentes nunca pasen ambos el chequeo. `isWaiting`
     // se prende en el mismo instante para que la UI refleje exactamente la

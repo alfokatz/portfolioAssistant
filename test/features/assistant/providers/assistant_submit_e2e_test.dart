@@ -60,6 +60,7 @@ import 'package:portfolio_assistant/features/porty_memory/data/porty_episodes_re
 import 'package:portfolio_assistant/features/porty_memory/domain/porty_episode.dart';
 import 'package:portfolio_assistant/features/porty_memory/domain/porty_episode_request.dart';
 import 'package:portfolio_assistant/infraestructure/data_sources/porty_edge_client.dart';
+import '../../../helpers/ai_consent_override.dart';
 
 /// Punta a punta de `submitMessage`: cuota → placeholder → turno con tools
 /// (servicio y loop reales) → gating al ejecutar cada tool → A2UI al
@@ -263,6 +264,7 @@ class _Harness {
     final tracker = AiUsageTracker(repository: subscriptionRepo);
     container = ProviderContainer(
       overrides: [
+        aiConsentOverride(),
         ...extraOverrides,
         if (nudge case final n?) ...[
           sharedPreferencesProvider.overrideWithValue(n.prefs),

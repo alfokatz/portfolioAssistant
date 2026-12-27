@@ -1,6 +1,7 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:portfolio_assistant/features/ai_consent/view/ai_consent_home_card.dart';
 import 'package:portfolio_assistant/domain/entities/position_valuation.dart';
 import 'package:portfolio_assistant/features/porty_inbox/view/porty_inbox_section.dart';
 import 'package:portfolio_assistant/features/portfolio_diagnosis/view/widgets/diagnosis_entry_card.dart';
@@ -248,6 +249,8 @@ class _HomeScreenState extends BaseStatefulWidget<HomeScreen> {
                   // Hasta que vea su primer diagnóstico: "Miré tu
                   // cartera". Trae su propio espacio inferior.
                   const DiagnosisEntryCard(),
+                  // Hasta que decida si le da permiso a Porty para usar OpenAI.
+                  const AiConsentHomeCard(),
                   // Siempre montada (carga metas, alertas y mensajes); solo
                   // ocupa lugar sin la tarjeta de hoy. Lo que se repite día
                   // tras día (concentración, desvío, pérdidas) y "Lo que vi

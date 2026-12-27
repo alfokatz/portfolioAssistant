@@ -2,6 +2,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:portfolio_assistant/features/ai_consent/view/ai_consent_sheet.dart';
 import 'package:portfolio_assistant/presentation/shared/loading/button_spinner.dart';
 import 'package:portfolio_assistant/domain/subscription/plan_matrix.dart';
 import 'package:portfolio_assistant/features/assistant/catalog/kit/qa_identity.dart';
@@ -86,6 +87,8 @@ class _StatementImportScreenState extends ConsumerState<StatementImportScreen> {
   Future<void> _write() async {
     final text = await _NoteSheet.show(context);
     if (text == null || !mounted) return;
+    // Lo que escribió también lo lee OpenAI.
+    if (!await AiConsentSheet.ensure(context, ref) || !mounted) return;
     await ref.read(statementImportProvider.notifier).readNote(text);
   }
 

@@ -39,6 +39,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../features/daily_brief/fakes/daily_brief_fakes.dart';
 import '../../../features/weekly_report/weekly_report_ui_test.dart'
     show FixedWeeklyReportController;
+import '../../../helpers/ai_consent_override.dart';
 
 PortfolioSummary sampleSummary(double price) {
   final valuation = PositionValuation(
@@ -112,6 +113,7 @@ class HomeTestHarness {
         weeklyReportControllerProvider.overrideWith(
           (ref) => FixedWeeklyReportController(const WeeklyReportState()),
         ),
+        aiConsentOverride(),
         // Brief diario apagado: la Home queda como siempre.
         dailyBriefControllerProvider.overrideWith(
           (ref) => DailyBriefController(
@@ -119,6 +121,7 @@ class HomeTestHarness {
             numbers: DailyBriefNumbersLoader(quotes: FakeQuotes()),
             writer: FakeDailyBriefWriter(),
             userId: () => null,
+            aiAllowed: () => true,
           ),
         ),
       ],

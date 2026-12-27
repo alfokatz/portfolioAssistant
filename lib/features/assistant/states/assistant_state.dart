@@ -96,6 +96,11 @@ class AssistantState {
   /// Lo que contestó el usuario en "Útil" / "No era eso", por `turn_id`.
   final Map<String, AnswerFeedbackChoice> feedback;
 
+  /// La pregunta que espera el permiso de OpenAI (ver `submitMessage`): no
+  /// se mandó nada todavía. La pantalla muestra la hoja y contesta con
+  /// `resolveAiConsent`.
+  final String? awaitingAiConsent;
+
   const AssistantState({
     this.messages = const [],
     this.error,
@@ -111,6 +116,7 @@ class AssistantState {
     this.actionProposals = const {},
     this.actionBatches = const {},
     this.feedback = const {},
+    this.awaitingAiConsent,
   }) : assert(
          paywallReason == null || paywallSource != null,
          'paywallReason sin paywallSource: pasá un PaywallSource',
@@ -153,6 +159,8 @@ class AssistantState {
     Map<String, ActionProposalProgress>? actionProposals,
     Map<String, ActionBatch>? actionBatches,
     Map<String, AnswerFeedbackChoice>? feedback,
+    String? awaitingAiConsent,
+    bool clearAwaitingAiConsent = false,
     bool clearError = false,
     bool clearPaywallReason = false,
   }) {
@@ -182,6 +190,10 @@ class AssistantState {
       actionProposals: actionProposals ?? this.actionProposals,
       actionBatches: actionBatches ?? this.actionBatches,
       feedback: feedback ?? this.feedback,
+      awaitingAiConsent:
+          clearAwaitingAiConsent
+              ? null
+              : (awaitingAiConsent ?? this.awaitingAiConsent),
     );
   }
 }
