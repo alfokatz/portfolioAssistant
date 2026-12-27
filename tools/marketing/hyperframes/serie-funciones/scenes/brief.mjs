@@ -3,7 +3,7 @@ const BG = '#F6DDC6', C = chatTake('brief', 5.35), rec = C.rec;
 export default {
   title: 'Brief diario', dur: 13.9, bg: BG, rec, data: { ASK: C.t('ask') },
   css: `
-#k1 em{font-size:80px;letter-spacing:-3px} #k1 em,#k2 em,#k3 em{color:#A95F33}
+#k1 em{font-size:80px;letter-spacing:-3px} #k1 em,#k2 em,#k3 em,#k4 em{color:#A95F33}
 #rays{left:540px;top:1010px;width:0;height:0;z-index:2} #rays i{position:absolute;left:-23px;top:-520px;width:46px;height:170px;border-radius:23px;background:#EDB98F;transform-origin:23px 520px}
 #sol{left:270px;top:740px;width:540px;height:540px;z-index:4} #sea{left:0;right:0;top:1240px;height:700px;background:#EBC3A2;z-index:6} #sea i{position:absolute;left:0;right:0;top:0;height:8px;background:#D98E5D;opacity:.5}
 .wv{position:absolute;height:14px;border-radius:7px;background:#F6DDC6;opacity:.8}

@@ -1,5 +1,5 @@
 import { H, porty, phone, marks } from '../kit.mjs';
-const A = 5.2, F = marks('noticias'), Q = marks('noticias_chat'), m0 = .35, m1 = .25;
+const A = 5.7, F = marks('noticias'), Q = marks('noticias_chat'), m0 = .35, m1 = .25;
 const f = (k, d = 0) => +(A + F[k] - m0 + d).toFixed(3), B = f('fin', 1.15), g = (k, d = 0) => +(B + Q[k] - m1 + d).toFixed(3); // f: segundo del feed; g: del chat
 const V = [{ clip: 'noticias', at: A, m: m0, dur: +(B + .45 - A).toFixed(2) }, { clip: 'noticias_chat', at: B - .05, m: m1, dur: +(Q.end - m1).toFixed(2) }];
 const heads = ['La bolsa cerró mixta', 'Qué mira el mercado hoy', 'Suben las tasas largas', 'El petróleo, otra vez', 'Semana de balances', 'Nuevo dato de inflación', 'Habló el banco central', 'Récord de ventas online', 'Autos: cambia la demanda', 'El dólar, en foco', 'Chips: la nueva carrera', 'Turismo en alza', 'Se viene un feriado', 'Qué dijo el informe', 'Energía: año clave', 'Movida en los bancos', 'Qué pasó en Asia', 'Alimentos: suben costos'];
@@ -33,11 +33,11 @@ ${porty('peek', 'left:300px;top:1400px;width:480px;height:480px;z-index:16')}
 ${phone(V[0], '#F1EFEC').replace(/<video[\s\S]*?<\/video>/, V.map((r, i) => `<div class="sc" id="v${i}"><video id="rec${i}" class="clip" src="assets/rec/${r.clip}.mp4" muted playsinline data-start="${r.at}" data-duration="${r.dur}" data-media-start="${r.m}" data-track-index="${2 + i}"></video></div>`).join(''))}`,
   js: (tl) => {
     gsap.set('#wi', { rotation: -7, scale: 1.16 }); gsap.set(['#p0', '#p1', '#p2'], { opacity: 0 });
-    T('k1', 0, 2.75); T('k2', 3.0, 5.1); T('k3', 5.4, MK.video - .5); T('k4', MK.video - .25, B - .1); T('k5', B + .1, OUT.at);
+    T('k1', 0, 2.75); T('k2', 3.0, A - .1); T('k3', A + .2, MK.video - .5); T('k4', MK.video - .25, B - .1); T('k5', B + .1, OUT.at);
     // La pared pasa cada vez más rápido y frena de golpe cuando llega Porty.
     [[0, -620, 700], [1, 200, -820], [2, -520, 760]].forEach(([k, a, b]) => tl.fromTo('#c' + k, { y: a }, { y: b, duration: 3.0, ease: 'power2.inOut' }, 0).to('#c' + k, { y: b + (b > a ? 40 : -40), duration: 3.4, ease: 'none' }, 3.0));
     tl.fromTo('#peek', { y: 560 }, { y: 0, duration: .7, ease: 'back.out(1.5)' }, 1.5); look('#peek', -5, -5, 1.9, .2); look('#peek', 5, -5, 2.2, .2); look('#peek', -4, -5, 2.5, .2); look('#peek', 0, -5, 3.0);
-    blink('#peek', 2.8, 4.5); breathe('#peek', 2.4, 4.6);
+    blink('#peek', 2.8, 4.5); breathe('#peek', 2.4, 5.2);
     tl.to('#wall', { opacity: .16, duration: .4, ease: 'power2.inOut' }, 2.9);
     // Tres notas saltan de la pared y se ordenan.
     [[0, -260, 420, -13], [1, 300, -60, 11], [2, -120, 180, -9]].forEach(([i, x, y, r]) => {
@@ -46,12 +46,12 @@ ${phone(V[0], '#F1EFEC').replace(/<video[\s\S]*?<\/video>/, V.map((r, i) => `<di
         .fromTo('#p' + i + ' span', { opacity: 0, scale: .7, transformOrigin: '0% 50%' }, { opacity: 1, scale: 1, duration: .35, ease: 'back.out(2)' }, 3.72 + i * .13); });
     look('#peek', -3, -5, 4.2);  squash('#peek', 3.5, .8);
     // Las notas y Porty bajan; sube la app de verdad.
-    tl.to(['#p2', '#p1', '#p0'], { y: 1500, rotation: 5, duration: .5, stagger: .06, ease: 'power3.in' }, 4.85)
-      .to('#peek', { y: 700, duration: .45, ease: 'power3.in' }, 5.0).to('#wall', { opacity: 0, duration: .3 }, 4.95);
-    phoneIn(A); cam(-200, MK.h3 - .7, .7); cam(-430, MK.mercado - .6, .6); cam(-300, MK.video2 - .6, .6); cam(-430, MK.fin - .5, .6);
+    tl.to(['#p2', '#p1', '#p0'], { y: 1500, rotation: 5, duration: .5, stagger: .06, ease: 'power3.in' }, A - .35)
+      .to('#peek', { y: 700, duration: .45, ease: 'power3.in' }, A - .2).to('#wall', { opacity: 0, duration: .3 }, A - .25);
+    phoneIn(A); tl.fromTo('#ph', { rotation: -.7 }, { rotation: .7, duration: 3, ease: 'none', yoyo: true, repeat: Math.ceil((OUT.at - A) / 3) }, A); cam(-200, MK.h3 - .7, .7); cam(-430, MK.mercado - .6, .6); cam(-300, MK.video2 - .6, .6); cam(-430, MK.fin - .5, .6);
     // La toma del chat entra de costado.
     tl.fromTo('#v1', { x: 820 }, { x: 0, duration: .45, ease: 'power3.inOut' }, B).to('#v0', { x: -820, duration: .45, ease: 'power3.inOut' }, B); cam(-420, B, .45); zoom(-220, ASK + .3, 1.1, .6);
   },
-  sfx: [['whoosh', .5, .35], ['whoosh', 1.4, .45], ['pop', 1.75, .5], ['click-soft', 3.0, .5], ['click-soft', 3.14, .5], ['click-soft', 3.28, .5], ['whoosh', 3.7, .5], ['pop', 3.82, .35], ['pop', 3.95, .35], ['pop', 4.08, .35], ['whoosh', 5.35, .55], ...['h3', 'h2', 'h1', 'video', 'mercado', 'tema', 'video2', 'fin'].map(k => ['whoosh', f(k, -.35), .28]), ...['h3', 'h2', 'h1'].map(k => ['pop', f(k + '_resumen', .1), .4]), ['whoosh', +(B + .15).toFixed(3), .4], ['click-soft', g('ask', .18), .6], ['pop', g('answer', .05), .45]],
+  sfx: [['whoosh', .5, .35], ['whoosh', 1.4, .45], ['pop', 1.75, .5], ['click-soft', 3.0, .5], ['click-soft', 3.14, .5], ['click-soft', 3.28, .5], ['whoosh', 3.7, .5], ['pop', 3.82, .35], ['pop', 3.95, .35], ['pop', 4.08, .35], ['whoosh', A + .15, .55], ...['h3', 'h2', 'h1', 'video', 'mercado', 'tema', 'video2', 'fin'].map(k => ['whoosh', f(k, -.35), .28]), ...['h3', 'h2', 'h1'].map(k => ['pop', f(k + '_resumen', .1), .4]), ['whoosh', +(B + .15).toFixed(3), .4], ['click-soft', g('ask', .18), .6], ['pop', g('answer', .05), .45]],
   outro: { at: g('answered', .95), a: 'Listo.', b: 'Ya estás al día.', prop: 'diario', legal: 'Las noticias de tu cartera son de Premium. No es asesoramiento financiero.' },
 };
