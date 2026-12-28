@@ -300,23 +300,156 @@ PortfolioSummary _summary(List<PositionValuation> valuations) {
   );
 }
 
-/// Un mes que sube y baja (nunca solo sube) y termina en [end], +1,3 %.
-List<PortfolioHistoryPoint> _monthHistory(double end, double cost) {
-  const wave = [
-    0.0, 0.4, -0.3, -0.9, -0.5, 0.2, 0.8, 0.5, -0.2, -0.6, //
-    -0.1, 0.6, 1.1, 0.7, 0.3, 0.9, 1.4, 1.0, 0.6, 1.2, //
-    1.7, 1.3, 0.9, 1.5, 1.9, 1.6, 1.1, 1.4, 1.7, 1.3,
-  ];
-  final start = end / 1.013;
-  return [
-    for (final (i, w) in wave.indexed)
-      PortfolioHistoryPoint(
-        date: _now.subtract(Duration(days: wave.length - 1 - i)),
-        totalValue: i == wave.length - 1 ? end : start * (1 + w / 100),
-        totalCostBasis: cost,
+/// Los días de bolsa del 26/10 al 25/11/2026 (la demo es el 26, temprano).
+final _tradingDays = [
+  for (var i = 0; i <= 30; i++)
+    if (DateTime(2026, 10, 26 + i).weekday <= DateTime.friday)
+      DateTime(2026, 10, 26 + i),
+];
+
+/// Cierres de esos días: un paseo al azar con un factor común de mercado y la
+/// volatilidad de cada una, atado al precio de hoy. Todos los gráficos de la
+/// demo (total, precio, comparación, mini gráficos) salen de acá.
+const _closes = <String, List<double>>{
+  'VOO': [
+    578.64,
+    576.05,
+    570.65,
+    566.66,
+    566.3,
+    557.22,
+    564.72,
+    564.43,
+    566.54,
+    566.54,
+    569.45,
+    568.34,
+    571.0,
+    573.64,
+    575.81,
+    574.27,
+    578.76,
+    579.36,
+    580.87,
+    582.39,
+    586.92,
+    582.6,
+    585.0,
+  ],
+  'NVDA': [
+    169.57,
+    170.65,
+    168.75,
+    164.76,
+    167.45,
+    164.97,
+    168.93,
+    166.71,
+    166.87,
+    165.45,
+    170.5,
+    167.94,
+    170.76,
+    167.0,
+    168.45,
+    170.47,
+    172.37,
+    168.86,
+    168.78,
+    170.37,
+    171.99,
+    169.2,
+    175.0,
+  ],
+  'AAPL': [
+    261.48,
+    259.63,
+    256.48,
+    251.93,
+    251.73,
+    249.06,
+    252.94,
+    250.18,
+    250.32,
+    252.82,
+    250.82,
+    250.84,
+    250.23,
+    252.5,
+    252.97,
+    254.04,
+    257.2,
+    256.63,
+    257.59,
+    257.03,
+    260.16,
+    257.5,
+    256.25,
+  ],
+  'MSFT': [
+    525.97,
+    520.16,
+    514.6,
+    517.62,
+    520.62,
+    514.54,
+    518.94,
+    513.33,
+    516.92,
+    518.47,
+    515.81,
+    515.39,
+    522.46,
+    525.77,
+    528.01,
+    529.11,
+    535.13,
+    539.3,
+    539.33,
+    541.73,
+    540.08,
+    531.5,
+    533.33,
+  ],
+  'KO': [
+    71.0,
+    70.95,
+    70.75,
+    70.41,
+    70.05,
+    70.25,
+    70.52,
+    70.06,
+    69.45,
+    69.94,
+    69.87,
+    69.13,
+    68.78,
+    69.01,
+    69.54,
+    70.15,
+    70.56,
+    70.5,
+    70.39,
+    70.64,
+    71.24,
+    71.2,
+    71.43,
+  ],
+};
+
+/// El total de la cartera en esos días: la suma de las cinco posiciones.
+List<PortfolioHistoryPoint> _monthHistory(double cost) => [
+  for (final (i, day) in _tradingDays.indexed)
+    PortfolioHistoryPoint(
+      date: day,
+      totalValue: _homePositions.fold(
+        0,
+        (s, v) => s + v.position.quantity * _closes[v.position.ticker]![i],
       ),
-  ];
-}
+      totalCostBasis: cost,
+    ),
+];
 
 // ----------------------------------------------------------- diagnóstico
 
@@ -1050,7 +1183,7 @@ void main() {
   testWidgets('clip_inicio', (tester) async {
     await prepare(tester);
     final summary = _summary(_homePositions);
-    final history = _monthHistory(summary.totalValue, summary.totalCostBasis);
+    final history = _monthHistory(summary.totalCostBasis);
     final period = HomeChartUtils.periodPnlFromHistory(history);
     final container = ProviderContainer(
       overrides: [
@@ -1419,13 +1552,7 @@ class _Seen extends StateNotifier<bool> implements DiagnosisSeenNotifier {
 }
 
 /// Ayer y hoy: NVDA +3,4 %, VOO +0,4 %, AAPL −0,5 %; el total, +1,0 %.
-const _yesterday = {
-  'VOO': 582.6,
-  'NVDA': 169.2,
-  'AAPL': 257.5,
-  'MSFT': 531.5,
-  'KO': 71.2,
-};
+final _yesterday = _closes.map((t, c) => MapEntry(t, c[c.length - 2]));
 
 final _dayCandles = {
   for (final v in _homePositions)
@@ -1477,7 +1604,7 @@ final _week = ToolCallRecord(
   result: {
     'status': 'ok',
     'report': {
-      'week': '2026-11-16',
+      'week': '2026-11-23',
       'change_pct': 2.4,
       'change_abs': 293.0,
       'sp500_pct': 1.1,
@@ -1671,29 +1798,35 @@ class _Goals extends GoalsRepository {
   ];
 }
 
-/// Un mes de precios: NVDA +3,2 %, VOO +1,1 % (los mismos de `_DemoQuotes`).
+/// Los precios de `_closes`; en 1D, el recorrido de ayer a hoy.
 class _DemoPrices implements PriceChartDataLoader {
   @override
   Future<List<PriceCandle>?> load(String ticker, PriceChartRange range) async {
-    const n = 22;
-    final (price, _) = _DemoQuotes()._of(ticker);
-    final (end, swing) = switch (ticker) {
-      'NVDA' => (3.2, 2.2),
-      'AAPL' => (-.5, 1.1),
-      _ => (1.1, .7),
-    };
+    final closes = _closes[ticker]!;
+    if (range == PriceChartRange.day) {
+      return _intraday(closes, ticker.codeUnitAt(0));
+    }
+    final from = range == PriceChartRange.week ? closes.length - 6 : 0;
+    return [
+      for (var i = from; i < closes.length; i++)
+        PriceCandle(date: _tradingDays[i], close: closes[i]),
+    ];
+  }
+
+  List<PriceCandle> _intraday(List<double> closes, int seed) {
+    final random = math.Random(seed);
+    final start = closes[closes.length - 2];
+    const n = 40;
+    final walk = [0.0];
+    for (var i = 1; i < n; i++) {
+      walk.add(walk.last + (random.nextDouble() - .5) * start * .004);
+    }
+    final gap = closes.last - start - walk.last;
     return [
       for (var i = 0; i < n; i++)
         PriceCandle(
-          date: DateTime(2026, 10, 26).add(Duration(days: i + (i ~/ 5) * 2)),
-          close:
-              price /
-              (100 + end) *
-              (100 +
-                  end * i / (n - 1) +
-                  swing *
-                      math.sin(math.pi * i / (n - 1)) *
-                      (math.sin(i * 1.3 + end) + .5 * math.sin(i * 2.9))),
+          date: DateTime(2026, 11, 25, 9, 30 + i * 10),
+          close: start + walk[i] + gap * i / (n - 1),
         ),
     ];
   }
