@@ -25,6 +25,12 @@ class _Seen extends DiagnosisSeenNotifier {
   }
 }
 
+class _Wait extends DiagnosisWaitNotifier {
+  _Wait(DateTime? since) : super(null, null) {
+    state = since;
+  }
+}
+
 class _Events extends ProductEvents {
   _Events() : super(client: () => null, prefs: () => null);
   final logged = <(ProductEvent, Map<String, Object?>)>[];
@@ -68,8 +74,10 @@ void main() {
     WidgetTester tester, {
     bool seen = false,
     bool isHome = true,
+    DateTime? waitingSince,
+    HomeState? initial,
   }) async {
-    home = _Home(_home(0));
+    home = _Home(initial ?? _home(0));
     events = _Events();
     final router = GoRouter(
       routes: [
@@ -93,6 +101,7 @@ void main() {
         overrides: [
           homeProvider.overrideWith((ref) => home),
           diagnosisSeenProvider.overrideWith((ref) => _Seen(seen)),
+          diagnosisWaitProvider.overrideWith((ref) => _Wait(waitingSince)),
           productEventsProvider.overrideWithValue(events),
         ],
         child: Builder(
@@ -132,27 +141,80 @@ void main() {
   testWidgets('en otra pestaña espera a que vuelva a la Home', (tester) async {
     await pump(tester, isHome: false);
     home.state = _home(3);
+    await tester.pump(const Duration(minutes: 3));
     await tester.pumpAndSettle();
     expect(find.text('diagnosis'), findsNothing);
   });
 
   for (final method in [null, PortfolioLoadMethod.chat]) {
-    testWidgets('de a una (${method ?? 'a mano'}): no interrumpe en la '
-        'primera ni en la segunda; se abre con la tercera', (tester) async {
+    testWidgets('de a una (${method ?? 'a mano'}): se abre recién cuando '
+        'pasan 2 minutos y medio sin cargar nada', (tester) async {
       await pump(tester);
       container.read(portfolioLoadMethodProvider.notifier).state = method;
-      for (final count in [1, 2]) {
+      for (var count = 1; count <= 5; count++) {
         home.state = _home(count);
-        await tester.pumpAndSettle();
+        await tester.pump(const Duration(minutes: 2));
         expect(find.text('diagnosis'), findsNothing, reason: '$count');
       }
-      home.state = _home(3);
+      await tester.pump(const Duration(seconds: 31));
+      await tester.pump(const Duration(seconds: 4));
       await tester.pumpAndSettle();
       expect(find.text('diagnosis'), findsOneWidget);
       // La carga se registra una vez, con la primera.
       expect(events.logged.single.$2['count'], 1);
+      expect(container.read(diagnosisWaitProvider), isNull);
     });
   }
+
+  testWidgets('lo abrió él desde la tarjeta: no se abre de nuevo', (
+    tester,
+  ) async {
+    await pump(tester);
+    home.state = _home(1);
+    await tester.pump(const Duration(seconds: 10));
+    await container.read(diagnosisSeenProvider.notifier).markSeen();
+    await tester.pump(const Duration(minutes: 5));
+    await tester.pumpAndSettle();
+    expect(find.text('diagnosis'), findsNothing);
+  });
+
+  testWidgets('cerró la app esperando: al volver se abre, con la cartera ya '
+      'cargada', (tester) async {
+    await pump(
+      tester,
+      waitingSince: DateTime.now().subtract(const Duration(hours: 1)),
+      // Así arranca la app: con la cartera guardada, todavía sin confirmar.
+      initial: _home(2, cache: true),
+    );
+    await tester.pump(const Duration(seconds: 10));
+    expect(find.text('diagnosis'), findsNothing);
+    home.state = _home(2);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pumpAndSettle();
+    expect(find.text('diagnosis'), findsOneWidget);
+  });
+
+  testWidgets('tardó en el formulario: al volver con otra posición, la cuenta '
+      'empieza de nuevo', (tester) async {
+    await pump(tester);
+    home.state = _home(1);
+    await tester.pump();
+    final nav = tester.state<NavigatorState>(find.byType(Navigator).first);
+    nav.push(MaterialPageRoute<void>(builder: (_) => const Text('form')));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(minutes: 4));
+    expect(find.text('diagnosis'), findsNothing);
+    nav.pop();
+    await tester.pump();
+    home.state = _home(2);
+    await tester.pump(const Duration(minutes: 2));
+    expect(find.text('diagnosis'), findsNothing);
+    await tester.pump(const Duration(seconds: 31));
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pumpAndSettle();
+    expect(find.text('diagnosis'), findsOneWidget);
+  });
 
   testWidgets('un bróker con una sola posición: se abre enseguida', (
     tester,
