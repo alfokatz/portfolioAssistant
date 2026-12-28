@@ -3300,6 +3300,7 @@
   "news_feed_searching_more": "Estoy buscando noticias de {tickers} y otras…",
   "news_feed_searching_generic": "Estoy buscando noticias de lo tuyo…",
   "news_feed_unavailable_mine": "Ahora no pude consultar las noticias de lo tuyo. Probá de nuevo en un momento.",
+  "news_feed_unavailable_again": "Sigo sin poder consultar las noticias de lo tuyo. Probá de nuevo en unos minutos.",
   "news_topic_unavailable": "Ahora no pude consultar las noticias de este tema. Probá de nuevo en un momento.",
   "news_topic_porty": "Seguilo y te aviso en tu brief cuando pase algo acá.",
   "news_topic_porty_following": "Te aviso en tu brief cuando pase algo acá.",

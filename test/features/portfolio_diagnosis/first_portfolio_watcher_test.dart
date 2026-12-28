@@ -131,9 +131,38 @@ void main() {
 
   testWidgets('en otra pestaña espera a que vuelva a la Home', (tester) async {
     await pump(tester, isHome: false);
-    home.state = _home(1);
+    home.state = _home(3);
     await tester.pumpAndSettle();
     expect(find.text('diagnosis'), findsNothing);
+  });
+
+  for (final method in [null, PortfolioLoadMethod.chat]) {
+    testWidgets('de a una (${method ?? 'a mano'}): no interrumpe en la '
+        'primera ni en la segunda; se abre con la tercera', (tester) async {
+      await pump(tester);
+      container.read(portfolioLoadMethodProvider.notifier).state = method;
+      for (final count in [1, 2]) {
+        home.state = _home(count);
+        await tester.pumpAndSettle();
+        expect(find.text('diagnosis'), findsNothing, reason: '$count');
+      }
+      home.state = _home(3);
+      await tester.pumpAndSettle();
+      expect(find.text('diagnosis'), findsOneWidget);
+      // La carga se registra una vez, con la primera.
+      expect(events.logged.single.$2['count'], 1);
+    });
+  }
+
+  testWidgets('un bróker con una sola posición: se abre enseguida', (
+    tester,
+  ) async {
+    await pump(tester);
+    container.read(portfolioLoadMethodProvider.notifier).state =
+        PortfolioLoadMethod.etoro;
+    home.state = _home(1);
+    await tester.pumpAndSettle();
+    expect(find.text('diagnosis'), findsOneWidget);
   });
 
   testWidgets('de la caché o cargando a con posiciones no es "primera '

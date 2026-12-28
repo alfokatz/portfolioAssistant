@@ -69,4 +69,28 @@ void main() {
     await p.fetchCurrentPrice();
     expect(p.state.priceText, '600.0');
   });
+
+  test('el decimal vale con coma o con punto, en acciones y en USD', () {
+    for (final typed in ['2,5', '2.5']) {
+      final p =
+          _provider(_Quotes())
+            ..setTickerText('VOO')
+            ..setPriceText('100,50')
+            ..setQuantityText(typed);
+      expect(p.purchasePrice(), 100.5);
+      expect(p.shares(), 2.5, reason: typed);
+      p.setMode(BuyInputMode.usd);
+      expect(p.shares(), closeTo(2.5 / 100.5, 1e-9), reason: typed);
+    }
+  });
+
+  test('vacío, cero, negativo o texto no son un número', () {
+    for (final typed in ['', ',', '0', '0,0', '-2', 'abc']) {
+      final p =
+          _provider(_Quotes())
+            ..setPriceText('100')
+            ..setQuantityText(typed);
+      expect(p.shares(), isNull, reason: typed);
+    }
+  });
 }

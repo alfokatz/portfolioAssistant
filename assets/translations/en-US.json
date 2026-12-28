@@ -3300,6 +3300,7 @@
   "news_feed_searching_more": "I'm looking for news about {tickers} and others…",
   "news_feed_searching_generic": "I'm looking for news about your holdings…",
   "news_feed_unavailable_mine": "I couldn't check the news about your holdings right now. Try again in a moment.",
+  "news_feed_unavailable_again": "I still can't check the news about your holdings. Try again in a few minutes.",
   "news_topic_unavailable": "I couldn't check the news on this topic right now. Try again in a moment.",
   "news_topic_porty": "Follow it and I'll tell you in your brief when something happens here.",
   "news_topic_porty_following": "I'll tell you in your brief when something happens here.",

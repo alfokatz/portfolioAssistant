@@ -621,6 +621,19 @@ void main() {
       expect(find.text('news_feed_unavailable_mine'), findsOneWidget);
       expect(find.text('news_story_intro_empty'), findsNothing);
       expect(find.text('retry'), findsOneWidget);
+
+      // El servidor contesta en el acto lo mismo: igual se ve que buscó, y
+      // el texto cambia (antes tocar el botón no mostraba nada).
+      final calls = store.bundleCalls.length;
+      await tester.tap(find.text('retry'));
+      await tester.pump();
+      expect(store.bundleCalls.length, calls + 1);
+      expect(find.text('news_feed_searching_generic'), findsOneWidget);
+      expect(find.text('retry'), findsNothing);
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('news_feed_unavailable_again'), findsOneWidget);
+      expect(find.text('retry'), findsOneWidget);
     });
 
     testWidgets('searching shows Porty thinking and then gives up to empty', (
