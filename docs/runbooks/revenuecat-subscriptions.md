@@ -5,7 +5,7 @@ actualiza `user_subscriptions`. Falta configurar las tiendas, RevenueCat y el
 `.env` del build. Mientras falte la clave pública de RevenueCat en el build,
 el paywall muestra "Las compras no están disponibles ahora".
 
-Cómo encaja todo: la app hace `Purchases.logIn(<uid de Supabase>)`, así que
+Cómo encaja todo: la app arranca RevenueCat con el `<uid de Supabase>` recién al iniciar sesión (nunca anónimo), así que
 en RevenueCat cada cliente es el uid del usuario. Al comprar, RevenueCat
 llama al webhook `revenuecat-webhook`, que consulta los entitlements del
 cliente (incluidos los promocionales) y escribe el plan más alto vigente
@@ -100,3 +100,11 @@ Compilar siempre con el archivo de entorno: `scripts/build_prod.sh` / `scripts/b
 - [ ] `porty-compliance` revisa el paywall con precios reales: precio, período, renovación automática y cómo cancelar visibles antes de comprar; links a Términos y Privacidad.
 - [ ] App Store Connect: adjuntar las 4 suscripciones a la versión que se envía (se revisan con la app).
 - [ ] Nota para el revisor de Apple: cuenta demo y dónde está el paywall.
+
+## Códigos de oferta (un mes gratis)
+
+Los códigos se crean en App Store Connect y se canjean en el App Store, sin ninguna pantalla en Porty. Al abrir la app con sesión iniciada, el SDK toma esa compra y la anota a la cuenta; el webhook activa el plan y la app vuelve a leerlo sola.
+
+- No se llama a `syncPurchases` al abrir: puede pasarle el plan activo de una cuenta a otra que use el mismo Apple ID. Para eso está **Restaurar compras**, que lo pide la persona.
+- RevenueCat no arranca sin sesión: el canje quedaría a nombre de un usuario anónimo, y el webhook ignora los eventos anónimos.
+- Si alguien cerró sesión y canjea con la app abierta en el login, el canje queda anónimo: al entrar puede no activarse solo. Que toque **Restaurar compras**.

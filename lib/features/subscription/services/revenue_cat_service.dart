@@ -40,7 +40,7 @@ final class RevenueCatPurchaseFailed extends RevenueCatPurchaseResult {
 
 class RevenueCatService {
   /// Los parámetros son costuras para tests (`configuredForTest` hace de
-  /// cuenta que [configure] anduvo); en la app van los de [Purchases].
+  /// cuenta que [identify] anduvo); en la app van los de [Purchases].
   RevenueCatService({
     Future<Offerings> Function()? getOfferings,
     Future<void> Function(Map<String, String> attributes)? setAttributes,
@@ -49,6 +49,10 @@ class RevenueCatService {
     Future<CustomerInfo> Function()? getCustomerInfo,
     Future<void> Function()? restorePurchases,
     Future<Set<String>> Function(List<String> productIds)? trialEligibility,
+    Future<void> Function(String userId)? configureSdk,
+    Future<void> Function(String userId)? logInSdk,
+    void Function(CustomerInfoUpdateListener listener)? addListener,
+    void Function(CustomerInfoUpdateListener listener)? removeListener,
     bool configuredForTest = false,
   }) : _getOfferings = getOfferings ?? Purchases.getOfferings,
        _setAttributes = setAttributes ?? Purchases.setAttributes,
@@ -60,6 +64,11 @@ class RevenueCatService {
        _getCustomerInfo = getCustomerInfo ?? Purchases.getCustomerInfo,
        _restorePurchases = restorePurchases ?? Purchases.restorePurchases,
        _trialEligibility = trialEligibility ?? _eligibleFromStore,
+       _configureSdk = configureSdk,
+       _logInSdk = logInSdk ?? Purchases.logIn,
+       _addListener = addListener ?? Purchases.addCustomerInfoUpdateListener,
+       _removeListener =
+           removeListener ?? Purchases.removeCustomerInfoUpdateListener,
        _configuredForTest = configuredForTest;
 
   final Future<Offerings> Function() _getOfferings;
@@ -69,6 +78,10 @@ class RevenueCatService {
   final Future<CustomerInfo> Function() _getCustomerInfo;
   final Future<void> Function() _restorePurchases;
   final Future<Set<String>> Function(List<String> productIds) _trialEligibility;
+  final Future<void> Function(String userId)? _configureSdk;
+  final Future<void> Function(String userId) _logInSdk;
+  final void Function(CustomerInfoUpdateListener listener) _addListener;
+  final void Function(CustomerInfoUpdateListener listener) _removeListener;
   final bool _configuredForTest;
 
   static Future<Set<String>> _eligibleFromStore(List<String> ids) async {
@@ -105,19 +118,55 @@ class RevenueCatService {
 
   bool get isConfigured => _configured;
 
-  Future<void> configure() async {
-    if (!isPlatformSupported) return;
-    final apiKey = _apiKey;
-    if (apiKey == null || apiKey.isEmpty) return;
+  Future<void> _lastIdentify = Future<void>.value();
 
-    await Purchases.setLogLevel(kDebugMode ? LogLevel.debug : LogLevel.warn);
-    await Purchases.configure(PurchasesConfiguration(apiKey));
+  /// Le dice a RevenueCat quién es el usuario; la primera vez, además, lo
+  /// arranca. No se arranca sin sesión: apenas arranca, el SDK toma las
+  /// compras hechas fuera de la app (un código de oferta canjeado en el App
+  /// Store) y las anota al usuario del momento. Si fuera uno anónimo, el
+  /// webhook no sabría de quién es la compra y el plan no se activaría.
+  ///
+  /// Las llamadas van en fila: dos seguidas no arrancan el SDK dos veces.
+  Future<void> identify(String userId) =>
+      _lastIdentify = _lastIdentify
+          .catchError((_) {})
+          .then((_) => _identify(userId));
+
+  Future<void> _identify(String userId) async {
+    if (_configured) {
+      await _logInSdk(userId);
+      return;
+    }
+    final configureSdk = _configureSdk;
+    if (configureSdk != null) {
+      await configureSdk(userId);
+    } else {
+      if (!isPlatformSupported) return;
+      final apiKey = _apiKey;
+      if (apiKey == null || apiKey.isEmpty) return;
+      await Purchases.setLogLevel(kDebugMode ? LogLevel.debug : LogLevel.warn);
+      await Purchases.configure(
+        PurchasesConfiguration(apiKey)..appUserID = userId,
+      );
+    }
     _configured = true;
   }
 
-  Future<void> logIn(String userId) async {
-    if (!_configured) return;
-    await Purchases.logIn(userId);
+  /// Llama a [onTier] con el plan pago que da la tienda cada vez que
+  /// RevenueCat avisa de un cambio (también con lo último que supo, al
+  /// empezar). Devuelve cómo dejar de escuchar.
+  void Function() listenStoreTier(void Function(SubscriptionTier tier) onTier) {
+    void listener(CustomerInfo info) {
+      final active = info.entitlements.active;
+      if (active.containsKey(SubscriptionCatalog.goldEntitlement)) {
+        onTier(SubscriptionTier.gold);
+      } else if (active.containsKey(SubscriptionCatalog.premiumEntitlement)) {
+        onTier(SubscriptionTier.premium);
+      }
+    }
+
+    _addListener(listener);
+    return () => _removeListener(listener);
   }
 
   Future<void> logOut() async {
