@@ -10,6 +10,7 @@
 - `presentacion` es para quien no conoce la app: problema, quién es Porty, tres pasos, qué se le puede preguntar, funciones y valor. No menciona la IA (pedido del usuario): dice "tu asistente de inversiones". Los títulos cargan el mensaje; las pantallas son las mismas grabaciones de los otros videos.
 - Cámara del chat: mientras alguien pregunta, el teléfono queda quieto con la pregunta y el teclado a la vista. Antes la pregunta quedaba detrás del título y después el teléfono saltaba (corregido en `presentacion`, `alertas`, `noticias`, `brief` y `proactivo`).
 - `presentacion_corta` (39,5 s) existe porque la larga resultaba demasiado larga: deja el problema, quién es Porty, dos preguntas, tres funciones y el cierre.
+- Gráficos: las curvas eran sumas de ondas y se notaba (la comparación de Apple y Microsoft parecía un serrucho). Ahora se mueven como una acción: subas, caídas y días quietos.
 
 ## Qué se midió
 `check` sin errores; duración, cuadros por segundo, cuadros únicos, tramos quietos, volumen y pico en cada mp4 final. Hojas a 360 px miradas en los ocho.

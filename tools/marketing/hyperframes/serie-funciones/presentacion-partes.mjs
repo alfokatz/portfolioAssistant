@@ -2,7 +2,7 @@ import { phone } from './kit.mjs';
 // Piezas compartidas por la presentación larga y la corta.
 const trazo = 'fill="none" stroke="currentColor" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"';
 const ICONOS = ['<circle cx="28" cy="28" r="15"/><path d="M39 39L52 52"/>', '<path d="M12 14H44V50H16A4 4 0 0 1 12 46ZM44 24H52V46A4 4 0 0 1 44 46M20 24H36M20 33H36M20 41H30"/>', '<path d="M18 54V11L48 20L18 30"/>', '<path d="M15 52V30M32 52V12M49 52V38"/>', '<path d="M32 11C22 11 18 18 18 27V37L13 45H51L46 37V27C46 18 42 11 32 11ZM27 52H37"/>', '<circle cx="32" cy="32" r="10"/><path d="M32 9V14M32 50V55M9 32H14M50 32H55M16 16L19 19M45 45L48 48M48 16L45 19M19 45L16 48"/>', '<path d="M12 16H52V52H12ZM12 27H52M22 10V20M42 10V20"/>'];
-const up = 'M6 74C40 70 50 40 80 46S130 60 160 28S210 20 234 8', dn = 'M6 12C40 10 56 40 84 32S130 44 160 62S210 60 234 76';
+const up = 'M6 70L22 58L34 66L50 50L64 56L80 34L92 44L106 40L122 60L136 52L150 30L164 38L180 22L194 28L212 12L234 16', dn = 'M6 14L20 22L32 12L48 30L60 24L76 44L90 34L104 40L120 26L134 46L150 58L164 50L180 66L196 58L214 74L234 70';
 // El lío del principio: pedacitos sueltos de apps, gráficos y titulares.
 const LIO = [`<svg viewBox="0 0 240 84"><path d="${dn}" stroke="#A8433E"/></svg><b style="color:#A8433E">−2.4%</b>`, '<i></i><i></i><i class="s"></i><u>Qué mira el mercado hoy</u>', '<b class="q">¿?</b>', `<svg viewBox="0 0 240 84"><path d="${up}" stroke="#4F7355"/></svg><b style="color:#4F7355">+1.1%</b>`, '<i></i><i class="s"></i><u>Habló el banco central</u>', '<u class="big">App 1</u><i></i><i class="s"></i>', '<u class="big">App 2</u><i></i><i class="s"></i>', '<u class="big">Excel</u><i></i><i></i>'];
 export const css = `
@@ -10,7 +10,7 @@ export const css = `
 .sc{position:absolute;inset:0;overflow:hidden} .sc video{position:absolute;left:0;top:0;width:820px;height:1784px}
 #phw{top:560px} #phm{height:556px}
 .lio{position:absolute;left:0;top:0;width:330px;min-height:180px;padding:26px 28px;background:#fff;border:2px solid #E8E1D9;border-radius:34px;box-shadow:0 18px 44px rgba(70,50,35,.12);z-index:5}
-.lio svg{display:block;width:100%;height:92px} .lio path{fill:none;stroke-width:7;stroke-linecap:round} .lio b{display:block;font-size:44px;letter-spacing:-1.4px;margin-top:4px} .lio .q{font-size:110px;line-height:130px;text-align:center;color:#C27443;margin:0}
+.lio svg{display:block;width:100%;height:92px} .lio path{fill:none;stroke-width:7;stroke-linecap:round;stroke-linejoin:round} .lio b{display:block;font-size:44px;letter-spacing:-1.4px;margin-top:4px} .lio .q{font-size:110px;line-height:130px;text-align:center;color:#C27443;margin:0}
 .lio i{display:block;height:14px;border-radius:7px;background:#ECE6DF;margin:12px 0} .lio .s{width:60%} .lio u{display:block;text-decoration:none;font-size:30px;font-weight:600;line-height:1.2;letter-spacing:-.6px;margin-top:12px} .lio .big{font-size:44px;font-weight:700;margin:0 0 16px}
 .dd{position:absolute;padding:24px 34px;background:#2F3437;color:#fff;font-size:42px;font-weight:600;letter-spacing:-1.1px;border-radius:40px 40px 40px 10px;white-space:nowrap;z-index:12}
 .st{position:absolute;top:446px;height:84px;border-radius:42px;background:#fff;border:2px solid #E8DACD;z-index:31;font-size:32px;font-weight:700;letter-spacing:-.7px;line-height:80px;white-space:nowrap;text-align:center;color:#5F5E5B} .st i{position:absolute;inset:-2px;border-radius:42px;background:#2F3437;opacity:0} .st span{position:relative}

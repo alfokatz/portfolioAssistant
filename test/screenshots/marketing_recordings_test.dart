@@ -123,6 +123,7 @@ import '../features/news_preferences/fakes/news_preferences_fakes.dart';
 import '../features/subscription/paywall_test_harness.dart';
 import '../features/weekly_report/weekly_report_ui_test.dart' as weekly;
 import 'marketing_chat_fakes.dart';
+import 'marketing_prices.dart';
 
 final _out = Platform.environment['RECORDINGS_OUT'] ?? 'build/recordings';
 final _enabled = Platform.environment['RUN_RECORDINGS'] == '1';
@@ -521,19 +522,23 @@ Widget _tab(AppNavDestination current, Widget body) => Scaffold(
   body: body,
 );
 
-/// Un mes de historia tranquila que termina en [value].
-List<PortfolioHistoryPoint> _month(double value) => [
-  for (var i = 0; i <= 30; i++)
-    PortfolioHistoryPoint(
-      date: DateTime(2026, 11, 24).add(Duration(days: i)),
-      totalValue:
-          value *
-          (1 -
-              .014 * (30 - i) / 30 +
-              (i == 30 ? 0 : .0035 * math.sin(i * .55) + .0015 * math.sin(i))),
-      totalCostBasis: value * .94,
-    ),
-];
+/// Un mes de historia que termina en [value]: sube 1,4 % y el último día es el
+/// 0,45 % que muestra "Hoy en tu cartera".
+List<PortfolioHistoryPoint> _month(double value) {
+  final path = marketPath(
+    seed: 14,
+    vol: .004,
+    knots: const [(0, .986), (29, 1 / 1.0045), (30, 1)],
+  );
+  return [
+    for (final (i, k) in path.indexed)
+      PortfolioHistoryPoint(
+        date: DateTime(2026, 11, 24).add(Duration(days: i)),
+        totalValue: value * k,
+        totalCostBasis: value * .94,
+      ),
+  ];
+}
 
 const _today = '2026-12-02';
 

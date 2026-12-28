@@ -26,8 +26,10 @@ ${phone(rec, '#171614')}`,
     const Y = (p) => 690 + (120 - p) * 60, HX = 760, V = 330, hit = 9.4 + D, L = 13 + D;
     const base = [[0, 112.4], [.25, 113.6], [.45, 112.6], [.75, 114.9], [.95, 113.2], [1.2, 115.2], [1.45, 113.4], [1.7, 114.6], [1.95, 112.6], [2.3, 113.5], [3.2, 112.9], [4.4, 114.2], [5.2, 112.8], [5.6, 113.9], [5.95, 113.1], [6.25, 114.6], [6.55, 113.2], [6.85, 114.3], [7.05, 113.8], [7.3, 115.6], [7.7, 114.9], [8.15, 117.2], [8.5, 116.4], [8.95, 118.6], [9.4, 120], [9.65, 120.35], [10.1, 120.2], [10.7, 120.45], [11.5, 120.3], [13.2, 120.5]].flatMap(([x, v]) => x > 5.95 ? [[x + D, v]] : [[x, v]]);
     for (let x = 6.35; x < 6.1 + D; x += .4) base.push([x, 113.5 + Math.sin(x * 5) * .8]); base.sort((a, b) => a[0] - b[0]);
-    const p = (t) => { let i = base.findIndex(b => b[0] > t); if (i < 1) i = i === 0 ? 1 : base.length - 1; const [a, x] = base[i - 1], [b, y] = base[i], k = Math.min(1, Math.max(0, (t - a) / (b - a))), s = k * k * (3 - 2 * k); return x + (y - x) * s; };
-    const pts = []; for (let t = -3; t <= L + .2; t += .03) pts.push([HX + t * V, Y(t < 0 ? 112.4 + Math.sin(t * 3.1) * 1.3 + Math.sin(t * 7.3) * .5 - t * .1 : p(t))]);
+    // Saltitos de mercado: un valor al azar (siempre el mismo) cada .09 s, para que la línea no sea una onda.
+    const azar = (n) => { const v = Math.sin(n * 127.1 + 11.7) * 43758.5453; return (v - Math.floor(v)) * 2 - 1; }, ruido = (t) => { const g = t / .09, i = Math.floor(g); return .42 * (azar(i) + (azar(i + 1) - azar(i)) * (g - i)); };
+    const p = (t) => { let i = base.findIndex(b => b[0] > t); if (i < 1) i = i === 0 ? 1 : base.length - 1; const [a, x] = base[i - 1], [b, y] = base[i], k = Math.min(1, Math.max(0, (t - a) / (b - a))), v = x + (y - x) * k + ruido(t) * Math.min(1, Math.min(k, 1 - k) * 4); return t < hit ? Math.min(v, 119.9) : Math.max(v, 120.02); };
+    const pts = []; for (let t = -3; t <= L + .2; t += .03) pts.push([HX + t * V, Y(t < 0 ? 112.4 + Math.sin(t * 3.1) * 1.3 + Math.sin(t * 7.3) * .5 - t * .1 + ruido(t) : p(t))]);
     const d = 'M' + pts.map(a => a[0].toFixed(1) + ' ' + a[1].toFixed(1)).join('L');
     q('#ln').setAttribute('d', d); q('#ar').setAttribute('d', d + 'L' + pts.at(-1)[0] + ' 1920L' + pts[0][0] + ' 1920Z');
     tl.fromTo('#sc', { x: 0 }, { x: -L * V, duration: L, ease: 'none' }, 0).fromTo('#cr', { attr: { x: HX - 1100, width: 1100 } }, { attr: { x: HX - 1100 + L * V, width: 1100 }, duration: L, ease: 'none' }, 0);

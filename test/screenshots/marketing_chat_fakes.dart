@@ -35,6 +35,8 @@ import 'package:portfolio_assistant/presentation/flows/home/states/home_state.da
 import '../features/assistant/fakes/assistant_fakes.dart';
 import '../features/subscription/paywall_test_harness.dart' show FakeSession;
 
+import 'marketing_prices.dart';
+
 /// Un turno: las tools que llama el modelo y lo que contesta. En [cards],
 /// "{{clave}}" se reemplaza por ese campo del resultado de la última tool.
 class ChatTurn {
@@ -201,7 +203,7 @@ class _News extends FakeCompanyNewsRepository {
 }
 
 /// Números de ejemplo para el análisis de Microsoft.
-const _msft = CompanyFundamentals(
+final _msft = CompanyFundamentals(
   ticker: 'MSFT',
   companyName: 'Microsoft Corp',
   industry: 'Tecnología',
@@ -209,8 +211,9 @@ const _msft = CompanyFundamentals(
   netMarginTTM: 36,
   roeTTM: 33,
   dividendYieldIndicatedAnnual: .7,
-  week52High: 480,
-  week52Low: 392,
+  // El techo y el piso salen de la misma curva que dibuja el gráfico.
+  week52High: 450 * _Prices.path('MSFT').skip(34).reduce(math.max),
+  week52Low: 450 * _Prices.path('MSFT').skip(34).reduce(math.min),
 );
 
 class _Prices implements QuoteRepository {
@@ -226,31 +229,33 @@ class _Prices implements QuoteRepository {
   Future<Either<HttpError, double>> getCurrentPrice(String ticker) async =>
       Right(_of(ticker));
 
-  /// Lo que se movió cada uno en la semana y en el último día (%): los
-  /// mismos números que muestran el informe y "Hoy en tu cartera".
-  static const _moves = {'NVDA': (5.0, 2.1), 'KO': (-1.8, -.8)};
+  /// Cómo se movió cada uno: semilla de la curva, cuánto se mueve por día, y
+  /// lo que subió en el año, el mes, la semana y el último día (%). Semana y
+  /// día son los que muestran el informe y "Hoy en tu cartera".
+  static const _moves = {
+    'NVDA': (15, .017, 32.0, 7.5, 5.0, 2.1),
+    'MSFT': (85, .0095, 13.0, 2.8, 1.0, .9),
+    'AAPL': (260, .012, 9.0, 2.0, 1.0, .2),
+    'KO': (24, .007, 5.0, 1.0, -1.8, -.8),
+  };
 
-  /// El día [i] (0 a 399) en proporción al precio de hoy: sube de a poco,
-  /// con altibajos, hasta la última semana.
-  static double _path(String ticker, int i) {
-    if (i == 399) return 1;
-    final (week, day) = _moves[ticker] ?? (1.0, .2);
-    final start = 1 / (1 + week / 100), yesterday = 1 / (1 + day / 100);
-    if (i >= 392) {
-      final k = (i - 392) / 6;
-      return start + (yesterday - start) * k + .004 * math.sin(k * math.pi * 2);
-    }
-    final left = 392 - i;
-    // Apple sube menos y con otro dibujo, para compararla.
-    final (rise, shift) = ticker == 'AAPL' ? (.06, 40) : (.10, 0);
-    return start *
-        (1 -
-            rise * left / 392 -
-            .02 * math.min(1, left / 24) +
-            (ticker == 'AAPL' || ticker == 'MSFT' ? .002 : .006) *
-                math.sin((left + shift) * .9) +
-            .007 * math.sin((left + shift) * .37) +
-            (shift == 0 ? 0 : .012 * math.sin(left * .045)));
+  /// Los últimos 400 días en proporción al precio de hoy.
+  static List<double> path(String ticker) {
+    final (seed, vol, year, month, week, day) =
+        _moves[ticker] ?? (30, .008, 12.0, 1.5, 1.0, .2);
+    double before(double percent) => 1 / (1 + percent / 100);
+    return marketPath(
+      seed: seed,
+      vol: vol,
+      knots: [
+        (0, before(year * 1.05)),
+        (34, before(year)),
+        (369, before(month)),
+        (392, before(week)),
+        (398, before(day)),
+        (399, 1),
+      ],
+    );
   }
 
   @override
@@ -258,12 +263,13 @@ class _Prices implements QuoteRepository {
     String ticker,
   ) async {
     final now = DateTime.now();
+    final path = _Prices.path(ticker);
+    DateTime day(int i) => DateTime(now.year, now.month, now.day - 399 + i);
     return Right([
+      // Sin fines de semana, como la bolsa. Hoy va siempre.
       for (var i = 0; i < 400; i++)
-        PriceCandle(
-          date: DateTime(now.year, now.month, now.day - 399 + i),
-          close: _of(ticker) * _path(ticker, i),
-        ),
+        if (i == 399 || day(i).weekday <= DateTime.friday)
+          PriceCandle(date: day(i), close: _of(ticker) * path[i]),
     ]);
   }
 

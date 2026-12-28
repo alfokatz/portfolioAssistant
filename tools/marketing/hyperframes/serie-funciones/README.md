@@ -36,6 +36,7 @@ Salida: `docs/marketing/ads/piezas/2026-12-27/`. Licencias de música y efectos:
 
 ## Qué está simulado en las grabaciones
 - Precios, noticias, cartera y respuestas del servidor son de ejemplo. En `cargar`, el paso del navegador (iniciar sesión en eToro, elegir el archivo o la foto) no se ve, y la lectura del archivo y el dictado responden más rápido que en la vida real.
+- Las curvas de precios salen de `test/screenshots/marketing_prices.dart`: pasos al azar, siempre los mismos, que terminan en los números que muestra cada pantalla.
 - Las empresas y los fondos son reales; precios, variaciones y noticias no. Los pesos de tecnología y de NVIDIA dentro de VOO y XLK son aproximados.
 - En el chat, la pantalla, las tarjetas y el chequeo de la respuesta son de la app; el texto de Porty está escrito en `test/screenshots/marketing_chat_fakes.dart` (no lo generó el modelo) y llega más rápido que en la vida real.
 
