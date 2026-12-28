@@ -1,4 +1,5 @@
 import 'package:easy_localization/easy_localization.dart';
+import 'package:portfolio_assistant/config/translate/app_language.dart';
 
 enum ChartTimeRange {
   /// Hoy: la variación del día (la misma del widget de inicio) y, si hay
@@ -11,16 +12,16 @@ enum ChartTimeRange {
   y1,
   all;
 
-  /// Etiqueta del selector, en castellano y la misma que el gráfico de
-  /// precio de una acción (S = semana, A = año).
+  /// Etiqueta del selector, en el idioma de la app y la misma que el gráfico
+  /// de precio de una acción (S/W = semana, A/Y = año).
   String get label => switch (this) {
     ChartTimeRange.d1 => '1D',
-    ChartTimeRange.w1 => '1S',
+    ChartTimeRange.w1 => AppLanguage.isEnglish ? '1W' : '1S',
     ChartTimeRange.m1 => '1M',
     ChartTimeRange.m3 => '3M',
     ChartTimeRange.m6 => '6M',
-    ChartTimeRange.y1 => '1A',
-    ChartTimeRange.all => 'Todo',
+    ChartTimeRange.y1 => AppLanguage.isEnglish ? '1Y' : '1A',
+    ChartTimeRange.all => AppLanguage.isEnglish ? 'All' : 'Todo',
   };
 
   /// "Último mes", "Desde tu primera compra"… (de qué período habla una
