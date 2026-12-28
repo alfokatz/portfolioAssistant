@@ -310,6 +310,7 @@
   "auth_error_weak_password": "That password is too easy to guess. Try another one.",
   "auth_error_same_password": "Your new password must be different from the old one.",
   "auth_error_sign_up_failed": "We couldn't create an account with that email. If you already have one, sign in or reset your password.",
+  "auth_error_email_already_registered": "There's already an account with this email. Sign in, or continue with Google or Apple if that's how you created it.",
   "auth_error_sign_up_disabled": "New accounts can't be created right now.",
   "auth_error_provider_disabled": "This sign-in method isn't available right now.",
   "auth_error_link_expired": "The link expired or was already used. If you already confirmed your email, sign in; otherwise request a new one.",

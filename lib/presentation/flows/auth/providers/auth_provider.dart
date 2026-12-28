@@ -24,8 +24,7 @@ enum AuthAction { email, google, apple, passwordReset, resend }
 
 /// Por qué se muestra "Revisá tu email".
 enum PendingConfirmationReason {
-  /// Se acaba de registrar (o el email ya tenía cuenta: se muestra lo mismo
-  /// para no revelar qué emails están registrados).
+  /// Se acaba de registrar.
   signedUp,
 
   /// Intentó entrar con una cuenta que todavía no confirmó.
@@ -42,8 +41,9 @@ class AuthUiState {
   /// botón principal, nunca en un diálogo ni en un snackbar.
   final String? formError;
 
-  /// Error del email al pedir "¿Olvidaste tu contraseña?" sin un email
-  /// válido: se muestra debajo del campo, como un error de validación.
+  /// Error propio del email, debajo del campo como uno de validación: pedir
+  /// "¿Olvidaste tu contraseña?" sin un email válido, o registrarse con uno
+  /// que ya tiene cuenta.
   final String? emailError;
 
   /// Email al que se mandó la confirmación: con valor, la pantalla muestra
@@ -218,16 +218,22 @@ class AuthController extends StateNotifier<AuthUiState> {
           password: password,
           fullName: fullName,
         ),
+        onFailure: (failure) {
+          if (failure != AuthFailure.emailAlreadyRegistered) return false;
+          _showEmailAlreadyRegistered();
+          return true;
+        },
       );
       if (result == null) return;
 
       switch (result) {
         case SignUpResult.signedIn:
           return;
-        // Mismo mensaje en los dos casos: no se revela si el email ya tenía
-        // una cuenta (el que es dueño del email se entera por el correo).
-        case SignUpResult.confirmationEmailSent:
+        // Supabase no manda ningún email en este caso: mostrar "Revisá tu
+        // email" dejaría al usuario esperando algo que no va a llegar.
         case SignUpResult.emailAlreadyRegistered:
+          _showEmailAlreadyRegistered();
+        case SignUpResult.confirmationEmailSent:
           _showPendingConfirmation(
             normalized,
             PendingConfirmationReason.signedUp,
@@ -372,6 +378,13 @@ class AuthController extends StateNotifier<AuthUiState> {
       formError: null,
       emailError: null,
       resendAvailableAt: startCooldown ? _now().add(emailCooldown) : null,
+    );
+  }
+
+  void _showEmailAlreadyRegistered() {
+    state = state.copyWith(
+      emailError: AuthFailure.emailAlreadyRegistered.messageKey.tr(),
+      formError: null,
     );
   }
 

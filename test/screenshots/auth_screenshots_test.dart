@@ -68,6 +68,7 @@ Future<void> _loadFonts() async {
 }
 
 class _FakeAuth implements SupabaseAuthService {
+  SignUpResult signUpResult = SignUpResult.confirmationEmailSent;
   Object? signInError;
   Object? googleError;
 
@@ -100,7 +101,7 @@ class _FakeAuth implements SupabaseAuthService {
     required String email,
     required String password,
     String? fullName,
-  }) async => SignUpResult.confirmationEmailSent;
+  }) async => signUpResult;
 
   @override
   Future<bool> signInWithGoogle() async {
@@ -250,6 +251,21 @@ void main() {
       await submit(tester);
       await settle(tester);
       await _capture(tester, boundary, 'auth_check_email_$b');
+    }, skip: !_enabled);
+
+    testWidgets('auth_email_already_registered_$b', (tester) async {
+      final auth = _FakeAuth()
+        ..signUpResult = SignUpResult.emailAlreadyRegistered;
+      final boundary = await open(tester, const LoginScreen(), auth);
+      await tester.tap(find.text('Registrarse'));
+      await settle(tester);
+      await tester.enterText(fields().at(0), 'Ana Pérez');
+      await tester.enterText(fields().at(1), 'ana.perez@gmail.com');
+      await tester.enterText(fields().at(2), 'Secreta123');
+      await tester.enterText(fields().at(3), 'Secreta123');
+      await submit(tester);
+      await settle(tester);
+      await _capture(tester, boundary, 'auth_email_already_registered_$b');
     }, skip: !_enabled);
 
     testWidgets('auth_locked_$b', (tester) async {

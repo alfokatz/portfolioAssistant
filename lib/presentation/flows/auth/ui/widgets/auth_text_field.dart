@@ -125,6 +125,8 @@ class AuthTextField extends StatelessWidget {
             width: 1.5,
           ),
         ),
+        // Sin esto un error largo se corta con "…" en la primera línea.
+        errorMaxLines: 3,
         errorStyle: Theme.of(context).textTheme.bodySmall?.copyWith(
               color: colors.loss,
             ),
