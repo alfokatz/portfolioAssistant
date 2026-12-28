@@ -50,7 +50,7 @@ ${phone(V[0], '#F1EFEC').replace(/<video[\s\S]*?<\/video>/, V.map((r, i) => `<di
       .to('#peek', { y: 700, duration: .45, ease: 'power3.in' }, A - .2).to('#wall', { opacity: 0, duration: .3 }, A - .25);
     phoneIn(A); tl.fromTo('#ph', { rotation: -.7 }, { rotation: .7, duration: 3, ease: 'none', yoyo: true, repeat: Math.ceil((OUT.at - A) / 3) }, A); cam(-200, MK.h3 - .7, .7); cam(-430, MK.mercado - .6, .6); cam(-300, MK.video2 - .6, .6); cam(-430, MK.fin - .5, .6);
     // La toma del chat entra de costado.
-    tl.fromTo('#v1', { x: 820 }, { x: 0, duration: .45, ease: 'power3.inOut' }, B).to('#v0', { x: -820, duration: .45, ease: 'power3.inOut' }, B); cam(-420, B, .45); zoom(-220, ASK + .3, 1.1, .6);
+    tl.fromTo('#v1', { x: 820 }, { x: 0, duration: .45, ease: 'power3.inOut' }, B).to('#v0', { x: -820, duration: .45, ease: 'power3.inOut' }, B); cam(-420, B, .45); zoom(-220, ASK - .35, 1.1, .6);
   },
   sfx: [['diarios', .35], ['diarios', 1.3, 2], ['aire', 1.6], ['pop', 1.8], ...[3.0, 3.14, 3.28].map(x => ['papel', x]), ['aire', 3.6, -2], ...[3.82, 3.98, 4.14].map((x, i) => ['nota', x, -1, [0, 2, 4][i]]), ['libro', 4.0, -4], ['desliza', A - .25, 2], ['hoja', A + .15, 3], ['aire', A + .1, -2],
     ...['h3', 'h2', 'h1', 'video', 'mercado', 'tema', 'video2', 'fin'].map(k => ['desliza', f(k, -.3)]), ...['h3', 'h2', 'h1'].flatMap(k => [['responde', f(k + '_resumen', .05), -1], ...teclas(f(k + '_resumen', .15), 6, .14, 'letra')]), ['tick', f('video')], ['pop', f('mercado', .1), -3], ['pop', f('tema', .1), -3], ['tick', f('video2')], ['nota', f('fin', .1), 0, 2], ['nota', f('fin', .2), 0, 4],

@@ -25,7 +25,7 @@ ${phone(rec, BG, '8:05')}`,
     tl.fromTo('#nb', { y: 700, opacity: 0, scale: .94 }, { y: 0, opacity: 1, scale: 1, duration: .65, ease: 'back.out(1.25)' }, 3.0).to('#nb', { y: -10, duration: .4, ease: 'sine.inOut', yoyo: true, repeat: 1 }, 3.75).to('#nb', { scale: .96, duration: .1, yoyo: true, repeat: 1 }, 4.75);
     look('#sol', 0, 1, 3.05, .25); squash('#sol', 3.2, 1); look('#sol', 0, 0, 4.2);
     tl.to(['#sol', '#rays', '#sea', '#nb'], { y: 1500, duration: .55, ease: 'power3.in' }, 5.0);
-    phoneIn(5.35); cam(-340, 5.7, .6); cam(-740, 6.55, .8); zoom(-190, ASK + .3, 1.1, .6);
+    phoneIn(5.35); cam(-340, 5.7, .6); cam(-740, 6.55, .8); zoom(-190, ASK - .35, 1.1, .6);
   },
   sfx: [['aire', .2, -3], ['nota', .1, -3, 0], ['nota', .4, -3, 2], ['nota', .7, -2, 4], ['brillo', .9], ['pop', 1.5, -5], ['aviso', 3.25], ['tarjeta', 3.35, -3], ['toque', 4.8], ['aire', 5.05, -2], ['hoja', 5.5, 3],
     ['desliza', 5.95], ['toque', 6.5], ['hoja', 6.7], ['desliza', 6.95], ['tick', 7.3], ['tick', 7.45], ['tick', 7.6], ...chatSfx(C), ['tarjeta', C.t('answered', -.15)], ...sube(C.t('answered', .15), 5)],

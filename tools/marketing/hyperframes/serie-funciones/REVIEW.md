@@ -1,4 +1,4 @@
-# Revisión: serie de funciones (8 videos y la presentación)
+# Revisión: serie de funciones (8 videos y las dos presentaciones)
 
 ## Decisiones
 - Cada video arranca con una metáfora animada distinta y termina en la app: noticias que se filtran, una escalera de ahorro, un precio que se sigue con los ojos, un reloj, barras que se corren, un calendario, un amanecer y seis maneras que se vuelven índice.
@@ -8,6 +8,8 @@
 - Tercera vuelta: cada respuesta del chat trae una tarjeta de la app distinta (anillo de cartera, curva de ahorro, reparto, mejor y peor, gráfico de precio, avance de una meta, alerta). Ninguna respuesta dice que falta un dato, y se corrigió que NVIDIA "pesa poco": es el 12% de la cartera.
 - `cargar` es más largo (26,8 s) porque muestra seis maneras. Para pauta conviene probar un corte de 15 s con tres.
 - `presentacion` es para quien no conoce la app: problema, quién es Porty, tres pasos, qué se le puede preguntar, funciones y valor. No menciona la IA (pedido del usuario): dice "tu asistente de inversiones". Los títulos cargan el mensaje; las pantallas son las mismas grabaciones de los otros videos.
+- Cámara del chat: mientras alguien pregunta, el teléfono queda quieto con la pregunta y el teclado a la vista. Antes la pregunta quedaba detrás del título y después el teléfono saltaba (corregido en `presentacion`, `alertas`, `noticias`, `brief` y `proactivo`).
+- `presentacion_corta` (39,5 s) existe porque la larga resultaba demasiado larga: deja el problema, quién es Porty, dos preguntas, tres funciones y el cierre.
 
 ## Qué se midió
 `check` sin errores; duración, cuadros por segundo, cuadros únicos, tramos quietos, volumen y pico en cada mp4 final. Hojas a 360 px miradas en los ocho.
@@ -19,9 +21,9 @@
 
 ## Puntos débiles
 - En la tarjeta "Tu cartera" la etiqueta "Concentración moderada" sale cortada: es así en la app.
-- `presentacion` dura 1:45 porque el usuario pidió secciones más pausadas (cada función, unos 4 s) y más preguntas en el chat. Sirve para perfil fijado, web o YouTube; para pauta fría hace falta un corte de 15 a 20 s. Hay pantallas detenidas a propósito (`tramos` en la escena) para que se lleguen a leer.
+- `presentacion` dura 1:45 porque el usuario pidió secciones más pausadas (cada función, unos 4 s) y más preguntas en el chat. Sirve para perfil fijado, web o YouTube; para redes está `presentacion_corta`, y para pauta fría convendría probar algo de 15 a 20 s. Hay pantallas detenidas a propósito (`tramos` en la escena) para que se lleguen a leer.
 - `noticias` dura casi 30 s: para pauta conviene un corte más corto.
 - Las respuestas del chat son texto escrito a mano, no una respuesta real del modelo.
 - La letra chica de las pantallas grabadas no se lee a 360 px; el mensaje lo llevan los títulos.
 - `cargar`: el resultado de eToro es una pantalla casi vacía, y el paso de iniciar sesión en eToro no se ve.
-- `presentacion`, `alertas`, `proactivo` y `brief` muestran avisos: no publicar hasta que las notificaciones funcionen en producción.
+- `presentacion`, `presentacion_corta`, `alertas`, `proactivo` y `brief` muestran avisos: no publicar hasta que las notificaciones funcionen en producción.

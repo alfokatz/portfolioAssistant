@@ -9,7 +9,7 @@ const SR = 48000;
 export const MUSICA = {
   noticias: { tema: 'City Sunshine', tono: 0 }, metas: { tema: 'Advertime', tono: 0 }, plan: { tema: 'Adding the Sun', tono: 0 },
   semanal: { tema: 'Hippety Hop', tono: 9 }, brief: { tema: 'Inspiration', tono: 0 }, proactivo: { tema: 'Chill Air', tono: 9 },
-  presentacion: { tema: 'Funshine', tono: 9 },
+  presentacion: { tema: 'Funshine', tono: 9 }, presentacion_corta: { tema: 'Slice of Life', tono: 2 },
   alertas: { tema: 'Electro Chill C', tono: 2 }, cargar: { tema: 'Limit 70', tono: 6 }, diagnostico: { tema: 'Chill Soft', tono: 9 },
 };
 // Efecto → archivos (se turnan para que no se repita el mismo), volumen sobre la música (dB), y variación de tono.

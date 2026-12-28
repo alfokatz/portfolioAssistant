@@ -33,6 +33,7 @@ ${audio}
 const DUR=${s.dur}, OUT=${JSON.stringify({ at: s.outro.at, x: s.outro.x ?? 540, y: s.outro.y ?? 1000 })};
 ${runtime}
 ${Object.entries(s.data ?? {}).map(([k, v]) => `const ${k} = ${JSON.stringify(v)};`).join('\n')}
+${s.lib ? `const LIB = (${s.lib.toString()})();` : ''}
 (${s.js.toString()})(tl);
 outro(tl);
 tl.to({}, {duration:.01}, DUR-.011);

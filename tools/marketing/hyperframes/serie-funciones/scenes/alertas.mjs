@@ -41,7 +41,7 @@ ${phone(rec, '#171614')}`,
     tl.fromTo('#peek', { y: 60 }, { y: 0, duration: .6, ease: 'back.out(1.5)' }, 0);
     // La app de verdad: se crea la alerta en \$120.
     tl.to('#peek', { y: 700, duration: .4, ease: 'power3.in' }, 2.05).to('#mv', { opacity: 0, duration: .3 }, 2.15);
-    phoneIn(2.35); zoom(-880, 2.6, 1.1, .7); zoom(20, ANS - .55, 1.1, .6); zoom(-480, DONE + .05, 1.1, .7); zoom(-250, OK + .45, 1.1, .7);
+    phoneIn(2.35); zoom(-310, 2.6, .95, .7); zoom(-250, OK + .45, 1, .9); // cámara fija en el chat: la pregunta y el teclado se ven siempre
     tl.to('#phw', { y: 1600, duration: .55, ease: 'power3.in' }, 6.95 + D).set('#phm', { opacity: 0 }, 7.5 + D);
     // De vuelta al precio, ahora con la línea en \$120.
     tl.to('#mv', { opacity: 1, duration: .3 }, 7.2 + D).to('#peek', { y: 0, duration: .7, ease: 'back.out(1.5)' }, 7.3 + D).to('#peek .eyes', { x: 0, y: -2, duration: .2 }, 7.2 + D)

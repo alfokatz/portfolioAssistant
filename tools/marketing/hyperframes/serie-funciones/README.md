@@ -1,10 +1,11 @@
 # Serie "Las funciones de Porty" (HyperFrames)
 
-Nueve videos 9:16 a 60 fps: una presentación de Porty para quien no lo conoce y ocho por función, más las imágenes fijas. Cada video abre con una animación propia, sigue con la **app real grabada** y cierra con Porty.
+Diez videos 9:16 a 60 fps: una presentación de Porty para quien no lo conoce, en versión larga y corta, y ocho por función, más las imágenes fijas. Cada video abre con una animación propia, sigue con la **app real grabada** y cierra con Porty.
 
 | Video | Dura | Gancho | Qué se ve de la app | Plan |
 |---|---|---|---|---|
-| `presentacion` | 104,7 s | "¿Tenés inversiones y no las entendés?" | Qué es Porty, cómo se usa en tres pasos (traés, preguntás, entendés), cuatro preguntas directas en el chat (cartera, noticias, análisis de Microsoft, Apple contra Microsoft), siete funciones y qué ganás | Mixto (aclarado en el cierre) |
+| `presentacion` | 104,4 s | "¿Tenés inversiones y no las entendés?" | Qué es Porty, cómo se usa en tres pasos (traés, preguntás, entendés), cuatro preguntas directas en el chat (cartera, noticias, análisis de Microsoft, Apple contra Microsoft), siete funciones y qué ganás | Mixto (aclarado en el cierre) |
+| `presentacion_corta` | 39,5 s | "¿Tenés inversiones y no las entendés?" | Quién es Porty, dos preguntas en el chat (cartera y Apple contra Microsoft), noticias, una meta y una alerta | Mixto (aclarado en el cierre) |
 | `noticias` | 29,7 s | "Demasiadas noticias. ¿Cuáles te importan?" | Las 9 secciones de Noticias, los resúmenes apareciendo y "¿Cómo me afecta?" en el chat, con el anillo de la cartera | Premium |
 | `metas` | 26,6 s | "Quiero irme de viaje. ¿Cuánto ahorro?" | Metas, "Viaje" y "¿Y si ahorro $300 por mes?": curva de ahorro y control que recalcula | Premium |
 | `alertas` | 20,8 s | "¿Otra vez mirando el precio?" | La alerta pedida y confirmada en el chat | Free (1 alerta) |
@@ -20,6 +21,7 @@ El de diagnóstico ("6 inversiones distintas. ¿Estás diversificado?") está en
 1. `./grabar.sh [toma…]` graba las pantallas reales (necesita Flutter y FFmpeg). Corre `test/screenshots/marketing_recordings_test.dart`: los widgets de la app con una cartera de ejemplo de $10.000 en activos reales (VOO, Microsoft, BND, Coca-Cola, NVIDIA y XLK), con los logos que usa la app. Al lado de cada `.mp4` queda un `.json` con el segundo de cada momento: las escenas se sincronizan con eso. No es una filmación de un teléfono: la barra de estado, el marco y el círculo del dedo se agregan.
 2. `node build.mjs [nombre…] [--lanzada]` arma cada proyecto en `.build/<nombre>/`. `--lanzada` cambia "Próximamente…" por "Descargala gratis…".
 3. En `.build/<nombre>/`: `npx --yes hyperframes@0.9.33 check` y `render -q delivery --video-frame-format png`.
+   Las dos presentaciones comparten piezas en `presentacion-partes.mjs`.
 4. `node imagenes/build.mjs <carpeta>` hace las imágenes (4:5 y 9:16) con cuadros de las mismas grabaciones.
 
 Salida: `docs/marketing/ads/piezas/2026-12-27/`. Licencias de música y efectos: `assets/CREDITOS.md`.
@@ -41,5 +43,5 @@ Salida: `docs/marketing/ads/piezas/2026-12-27/`. Licencias de música y efectos:
 - Hay activos reales con nombre, logo, variaciones y noticias inventadas. El manual de anuncios (`docs/marketing/ads/prompt-claude-code-videos.md`) pide no nombrar tickers; el usuario pidió mostrarlos. `porty-compliance` tiene que decidir si alcanza con "datos de ejemplo" o si hay que usar datos y titulares verdaderos.
 - `cargar` muestra las marcas eToro, Binance, Interactive Brokers, Schwab y Webull tal como están en la app: `porty-compliance` tiene que confirmar que se pueden usar en un anuncio.
 - `porty-compliance` tiene que revisar todos los textos: son nuevos.
-- `presentacion`, `alertas`, `proactivo` y `brief` dicen "te avisa" o muestran una notificación: no publicar hasta que el push funcione en producción (B4).
+- `presentacion`, `presentacion_corta`, `alertas`, `proactivo` y `brief` dicen "te avisa" o muestran una notificación: no publicar hasta que el push funcione en producción (B4).
 - Cambiar el cierre con `--lanzada` cuando la app esté en las tiendas.

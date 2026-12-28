@@ -32,7 +32,7 @@ ${phone(rec, BG, '18:30')}`,
     tl.to('#n1', { scale: .985, y: -6, duration: .2, ease: 'power2.out', yoyo: true, repeat: 1 }, 4.95).to('#n2', { y: -10, duration: .5, ease: 'sine.inOut', yoyo: true, repeat: 1 }, 5.4).to('#n1', { y: -8, duration: .45, ease: 'sine.inOut', yoyo: true, repeat: 1 }, 6.2)
       .to(['#n1', '#n2'], { y: -9, duration: .3, ease: 'power2.out' }, 7.2).to(['#n1', '#n2'], { y: 1500, duration: .5, stagger: -.05, ease: 'power3.in' }, 7.45)
       .to('#n2', { scale: .96, duration: .1, yoyo: true, repeat: 1 }, 7.25).to('#peek', { y: 700, duration: .45, ease: 'power3.in' }, 7.45);
-    phoneIn(7.7); cam(-300, 8.05, .6); cam(-560, 8.85, .7); cam(-820, 9.7, .8); zoom(-590, ASK + .35);
+    phoneIn(7.7); cam(-300, 8.05, .6); cam(-560, 8.85, .7); cam(-820, 9.7, .8); zoom(-590, ASK - .45, 1.1, .7);
   },
   sfx: [...Array.from({ length: 13 }, (_, i) => ['tick', .1 + i * .26, i % 2 ? -4 : -1]), ['aire', .15, -4], ['desliza', .95, 1], ['aire', 1.3, -2], ['desliza', 2.05, 1], ['aire', 2.6, -2], ['desliza', 3.35, 1], ['aviso', 4.2], ['aviso', 4.75, -4], ['pop', 4.05, -3], ['pop', 4.6, -3],
     ['toque', 7.3], ['aire', 7.55, -1], ['hoja', 7.85, 3], ['desliza', 8.3], ['toque', 8.85], ['hoja', 9.05], ['desliza', 9.4], ...[9.9, 10.05, 10.2].map((x, i) => ['nota', x, -4, [0, 2, 4][i]]), ...chatSfx(C), ['tarjeta', C.t('answered', -.15)], ...sube(C.t('card', .7), 4)],
