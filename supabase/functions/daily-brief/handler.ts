@@ -202,10 +202,11 @@ async function build(
       : [];
     const { byTicker, status, underlying } = await headlinesByTicker(deps, [...held, ...watch], day, { allow, rows });
 
-    // Capa 4 (búsqueda web por ticker, bajo demanda): solo Premium/Gold de
-    // pago, nunca la cortesía ni Free. Ver `_shared/ticker_search.ts`.
+    // Capa 4 (búsqueda web por ticker, bajo demanda): Premium/Gold de pago; la
+    // semana de cortesía, solo cuando las capas 1-3 no se pudieron consultar.
+    // Nunca Free. Ver `_shared/ticker_search.ts`.
     let searching: string[] = [];
-    if (ent.tier !== "free" && !ent.courtesy) {
+    if (ent.tier !== "free" || ent.courtesy) {
       const asked4 = [...held, ...watch].map((s) => s.toUpperCase());
       const names: Record<string, string | null> = {};
       await Promise.all([...new Set(asked4.map((s) => underlying[s] ?? s))].map(async (u) => {
@@ -214,6 +215,8 @@ async function build(
       const layer = await tickerSearchLayer(deps, {
         symbols: asked4.map((s) => ({ user: s, underlying: underlying[s] ?? s })),
         byTicker, status, names, day, allow, costs: await loadTickerSearchCosts(deps),
+        // El plan manda: quien se suscribe el día de su regalo ya es de pago.
+        onlyWhenDown: ent.tier === "free",
       });
       for (const [sym, items] of Object.entries(layer.extra)) byTicker[sym] = [...(byTicker[sym] ?? []), ...items];
       searching = layer.searching;

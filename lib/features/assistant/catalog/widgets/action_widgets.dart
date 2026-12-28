@@ -189,12 +189,12 @@ class _QaActionProposalCardState extends State<QaActionProposalCard> {
 
   // ------------------------------------------------------------ cuentas
 
-  double? get _priceValue => PositionDraftMath.positive(_norm(_price.text));
+  double? get _priceValue => PositionDraftMath.positive(_price.text);
 
   double? get _shares => switch (_p.kind) {
     ActionKind.delete => _selectedLotShares,
     _ => PositionDraftMath.shares(
-      amountText: _norm(_amount.text),
+      amountText: _amount.text,
       isUsd: _unit == AmountUnit.usd,
       price: _priceValue,
     ),
@@ -877,9 +877,6 @@ class _QaActionProposalCardState extends State<QaActionProposalCard> {
     if (value == null) return '';
     return value.toStringAsFixed(6).replaceFirst(RegExp(r'\.?0+$'), '');
   }
-
-  /// Acepta coma decimal (teclado en español).
-  static String _norm(String text) => text.trim().replaceAll(',', '.');
 }
 
 /// Una compra para elegir en un borrado. Fila propia y no

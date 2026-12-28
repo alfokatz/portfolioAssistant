@@ -392,7 +392,7 @@ Deno.test("tickerSearchLayer: solo sin noticias frescas, con tope por pedido, CE
   for (const s of [a, b, c, sym2]) await cleanTicker(s);
 });
 
-Deno.test("daily-brief: Premium recibe `searching`, la app vuelve a pedir y ve las notas; Free y cortesía nunca disparan la capa 4", async () => {
+Deno.test("daily-brief: Premium recibe `searching`, la app vuelve a pedir y ve las notas; Free nunca dispara la capa 4", async () => {
   const sym = rand();
   await cleanTicker(sym);
   await db.from("sec_ticker_cik").upsert({ ticker: sym, cik: "0009999003", title: `${sym} CORP`, refreshed_at: new Date().toISOString() });
@@ -444,6 +444,61 @@ Deno.test("daily-brief: Premium recibe `searching`, la app vuelve a pedir y ve l
   await db.from("data_source_cache").delete().or("cache_key.like.digest:%,cache_key.like.digestfail:%");
   await db.from("data_source_cache").delete().eq("cache_key", gdeltBreakerKey);
 });
+
+// `later`: se suscribió el mismo día del regalo.
+for (const { name, down, later } of [
+  { name: "cortesía con GDELT caído busca, y ve las notas aunque GDELT vuelva", down: true, later: false },
+  { name: "cortesía con GDELT respondiendo no busca, aunque el ticker se mueva", down: false, later: false },
+  { name: "de pago el día de su regalo busca como cualquier Premium", down: false, later: true },
+]) {
+  Deno.test(`daily-brief: ${name}`, async () => {
+    const sym = rand();
+    await cleanTicker(sym);
+    await db.from("sec_ticker_cik").upsert({ ticker: sym, cik: "0009999005", title: `${sym} CORP`, refreshed_at: new Date().toISOString() });
+    await db.from("upstream_rate_gate").upsert({ source: "gdelt", next_allowed_at: new Date(Date.now() - 1000).toISOString() });
+    await db.from("data_source_cache").delete().eq("cache_key", gdeltBreakerKey);
+    await writeCache(deps(noNet().fetch), moveKey(sym, today()), { pct: 6.2 });
+    const user = await createUser(later ? "premium" : "free");
+    await addPosition(user.id, sym);
+    const { error } = await db.from("daily_briefs").insert({
+      user_id: user.id, brief_day: today(), status: "generating", variant: "full", courtesy: true,
+    });
+    assertEquals(error, null);
+    const f = fakeFetch((url, init) =>
+      url.includes("gdeltproject")
+        ? (down ? new Response("limit", { status: 429 }) : Response.json({}))
+        : url.includes("openai") && String(init?.body).includes(`ticker ${sym}`)
+        ? openAiReply(sym, sym)
+        : new Response("x", { status: 500 })
+    );
+    const calls = () => f.calls.filter((c) => c.url.includes("openai") && JSON.stringify(c.body ?? "").includes(`ticker ${sym}`)).length;
+    const load = async () => {
+      const d = deps(f.fetch, envKey);
+      const body = await (await handle(
+        new Request(`http://local/functions/v1/daily-brief?scope=feed&lang=es&day=${today()}`, { headers: { Authorization: `Bearer ${user.jwt}` } }),
+        d,
+      )).json();
+      await d.settle();
+      return body;
+    };
+    await withBrief([user.id], async () => {
+      const first = await load();
+      assertEquals(first.plan, { tier: later ? "premium" : "free", variant: "full", courtesy: true });
+      if (!down && !later) {
+        assertEquals([first.mine_status, first.searching, calls()], ["empty", undefined, 0]);
+        return;
+      }
+      assertEquals([first.mine_status, calls()], ["searching", 1]);
+      // GDELT vuelve sin notas: lo ya buscado se sigue viendo, sin gastar más.
+      if (down) await writeCache(deps(f.fetch), tickerKey(sym, today()), { name: `${sym} Corp`, items: [], as_of: new Date().toISOString(), status: "ok" });
+      const second = await load();
+      assertEquals([second.mine_status, second.mine[0]?.ticker, calls()], ["ok", sym, 1]);
+    });
+    await cleanTicker(sym);
+    await db.from("data_source_cache").delete().or("cache_key.like.digest:%,cache_key.like.digestfail:%");
+    await db.from("data_source_cache").delete().eq("cache_key", gdeltBreakerKey);
+  });
+}
 
 Deno.test("daily-brief: con GDELT caído y sin búsqueda posible, \"Para vos\" muestra presentaciones de la SEC de hasta 2 semanas", async () => {
   const sym = rand();

@@ -100,7 +100,7 @@ class AddPositionProvider extends StateNotifier<AddPositionState> {
     state = state.copyWith(priceText: value);
   }
 
-  double? purchasePrice() => double.tryParse(state.priceText);
+  double? purchasePrice() => PositionDraftMath.positive(state.priceText);
 
   double? shares() => PositionDraftMath.shares(
     amountText: state.quantityText,

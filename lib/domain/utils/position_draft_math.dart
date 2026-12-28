@@ -1,12 +1,16 @@
+import 'package:portfolio_assistant/shared/utils/user_number.dart';
+
 /// Cuentas de una operación a medio cargar (compra o venta) a partir de lo
 /// que escribió el usuario. Las usan las pantallas de alta y cierre y la
 /// card de confirmación del chat (`QaActionProposal`), así las dos calculan
 /// exactamente igual.
 abstract final class PositionDraftMath {
   /// El número que escribió el usuario si es mayor a cero; si no, `null`.
+  /// Con coma o punto decimal: el teclado del iPhone muestra uno solo, el de
+  /// la región del teléfono ("2,5" en Argentina, "2.5" en EE. UU.).
   static double? positive(String text) {
-    final value = double.tryParse(text);
-    return value == null || value <= 0 ? null : value;
+    final value = parseUserNumber(text);
+    return value == null || !value.isFinite || value <= 0 ? null : value;
   }
 
   /// Acciones que representa [amountText]: tal cual, o un monto en USD

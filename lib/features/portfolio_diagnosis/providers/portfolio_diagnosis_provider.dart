@@ -81,3 +81,53 @@ final diagnosisSeenProvider =
       } catch (_) {}
       return DiagnosisSeenNotifier(prefs, userId);
     });
+
+/// Cuándo cargó algo a mano por última vez quien está armando su primera
+/// cartera de a una posición; `null` si no está esperando. Se guarda en el
+/// teléfono: si cierra la app antes de que se abra el diagnóstico, se le
+/// muestra al volver.
+class DiagnosisWaitNotifier extends StateNotifier<DateTime?> {
+  DiagnosisWaitNotifier(this._prefs, this._userId)
+    : super(_read(_prefs, _userId));
+
+  final SharedPreferences? _prefs;
+  final String? _userId;
+
+  static String _key(String? userId) =>
+      'portfolio_diagnosis_waiting${userId == null ? '' : ':$userId'}';
+
+  static DateTime? _read(SharedPreferences? prefs, String? userId) {
+    final ms = prefs?.getInt(_key(userId));
+    return ms == null ? null : DateTime.fromMillisecondsSinceEpoch(ms);
+  }
+
+  Future<void> loadedAt(DateTime at) async {
+    state = at;
+    try {
+      await _prefs?.setInt(_key(_userId), at.millisecondsSinceEpoch);
+    } catch (_) {}
+  }
+
+  Future<void> clear() async {
+    if (state == null) return;
+    state = null;
+    try {
+      await _prefs?.remove(_key(_userId));
+    } catch (_) {}
+  }
+}
+
+final diagnosisWaitProvider =
+    StateNotifierProvider<DiagnosisWaitNotifier, DateTime?>((ref) {
+      SharedPreferences? prefs;
+      String? userId;
+      try {
+        prefs = ref.watch(sharedPreferencesProvider);
+      } catch (_) {
+        // Sin preferencias (tests de otras pantallas): en memoria.
+      }
+      try {
+        userId = ref.read(supabaseClientProvider).auth.currentUser?.id;
+      } catch (_) {}
+      return DiagnosisWaitNotifier(prefs, userId);
+    });

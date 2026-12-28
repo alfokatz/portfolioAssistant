@@ -387,6 +387,9 @@ export type LayerInput = {
   day: string;
   allow: Allow;
   costs: TickerSearchCosts;
+  /// Semana de cortesía: busca solo si las capas 1-3 no se pudieron consultar.
+  /// Lo que ya se buscó hoy se muestra igual (no cuesta nada).
+  onlyWhenDown?: boolean;
 };
 
 export type LayerResult = {
@@ -427,7 +430,7 @@ export async function tickerSearchLayer(deps: DecideDeps, input: LayerInput): Pr
       if (hit) cachedHits.set(u, hit.body.items ?? []);
     }));
     // Sin fuentes no hace falta la variación (no se exige el movimiento).
-    const toDecide = candidates.filter((u) => !cachedHits.has(u) && !down.has(u));
+    const toDecide = input.onlyWhenDown ? [] : candidates.filter((u) => !cachedHits.has(u) && !down.has(u));
     const moves = toDecide.length > 0 ? await dayMoves(deps, toDecide, input.day) : new Map<string, number | null>();
     let started = 0;
     for (const u of candidates) {
@@ -436,6 +439,8 @@ export async function tickerSearchLayer(deps: DecideDeps, input: LayerInput): Pr
       if (cachedHits.has(u)) {
         items = cachedHits.get(u)!;
         result.outcomes[u] = "cached";
+      } else if (input.onlyWhenDown && !down.has(u)) {
+        result.outcomes[u] = "courtesy";
       } else {
         // El tope por pedido cuenta búsquedas nuevas; las demás se evalúan igual
         // para saber si ya hay una en curso, pero sin disparar.

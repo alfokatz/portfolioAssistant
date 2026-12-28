@@ -70,7 +70,7 @@ class ClosePositionProvider extends StateNotifier<ClosePositionState> {
     state = state.copyWith(sellAmountText: value);
   }
 
-  double? closePrice() => double.tryParse(state.priceText);
+  double? closePrice() => PositionDraftMath.positive(state.priceText);
 
   double? sharesToSell() {
     if (state.scope == CloseScope.all) return args.quantity;
