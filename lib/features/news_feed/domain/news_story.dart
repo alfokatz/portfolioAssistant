@@ -30,6 +30,7 @@ class NewsIntroStory extends NewsStory {
     this.count = 0,
     this.leadTicker,
     this.leadWeight,
+    this.newCount = 0,
     this.stillSearching = false,
     this.searchingTickers = const [],
   });
@@ -44,6 +45,9 @@ class NewsIntroStory extends NewsStory {
   final String? leadTicker;
   final double? leadWeight;
 
+  /// Cuántas llegaron después de la última visita (0 si son todas: no aporta).
+  final int newCount;
+
   /// Ya hay notas pero el servidor sigue buscando más.
   final bool stillSearching;
   final List<String> searchingTickers;
@@ -56,6 +60,7 @@ class NewsArticleStory extends NewsStory {
     this.weight,
     this.dayPct,
     this.video,
+    this.isNew = false,
   });
 
   final NewsArticle article;
@@ -66,6 +71,9 @@ class NewsArticleStory extends NewsStory {
   /// Variación del día del activo (de lo que movió la cartera).
   final double? dayPct;
   final NewsVideo? video;
+
+  /// Llegó después de la última visita.
+  final bool isNew;
 }
 
 /// Un video de un activo de la cartera, sin nota (Free, o un activo sin
@@ -119,7 +127,8 @@ class NewsStoryPieces {
 /// Arma el feed:
 ///
 /// 1. Porty abre (con el estado de lo tuyo).
-/// 2. Lo tuyo, de la posición que más pesa a la que menos (lo de la
+/// 2. Lo tuyo: primero lo que llegó después de la última visita ([newUrls]);
+///    adentro de cada grupo, de la posición que más pesa a la que menos (lo de la
 ///    watchlist al final); a igual peso, el orden del servidor. Cada nota
 ///    lleva el video de su activo, si hay.
 /// 3. Videos de activos que no tuvieron nota (en Free, todos).
@@ -131,6 +140,7 @@ List<NewsStory> buildNewsStories(
   Map<String, double> weights = const {},
   Map<String, double> dayMoves = const {},
   bool searching = false,
+  Set<String> newUrls = const {},
   NewsStoryPieces pieces = const NewsStoryPieces(),
 }) {
   String norm(String t) => t.trim().toUpperCase();
@@ -152,7 +162,12 @@ List<NewsStory> buildNewsStories(
   ];
   double rank(NewsArticle a) =>
       a.watch ? -2 : (a.ticker == null ? -1.5 : (weightOf(a.ticker) ?? -1));
+  // Si todas son nuevas (la primera visita, o la de otro día) no se marcan.
+  final newCount = bundle.mine.where((a) => newUrls.contains(a.url)).length;
+  final marksNew = newCount > 0 && newCount < bundle.mine.length;
+  bool isNew(NewsArticle a) => marksNew && newUrls.contains(a.url);
   indexed.sort((x, y) {
+    if (isNew(x.$2) != isNew(y.$2)) return isNew(x.$2) ? -1 : 1;
     final byWeight = rank(y.$2).compareTo(rank(x.$2));
     return byWeight != 0 ? byWeight : x.$1.compareTo(y.$1);
   });
@@ -178,6 +193,7 @@ List<NewsStory> buildNewsStories(
         weight: a.watch ? null : weightOf(a.ticker),
         dayPct: a.watch ? null : moveOf(a.ticker),
         video: video,
+        isNew: isNew(a),
       ),
     );
   }
@@ -202,6 +218,7 @@ List<NewsStory> buildNewsStories(
       count: b.mine.length,
       leadTicker: lead?.watch == true ? null : lead?.ticker,
       leadWeight: lead?.watch == true ? null : weightOf(lead?.ticker),
+      newCount: marksNew ? newCount : 0,
       stillSearching: searching,
     ),
     _ when searching => NewsIntroStory(
@@ -268,10 +285,11 @@ const maxTopicVideos = 3;
   return ('news_story_line_mid', {'ticker': ticker, 'pct': pct});
 }
 
-/// Una clave estable por pantalla, para seguirla si el feed cambia.
+/// Una clave estable por pantalla, para seguirla si el feed cambia. Las notas
+/// van por URL: el `id` es la posición en la respuesta y cambia de una a otra.
 String newsStoryKey(NewsStory s) => switch (s) {
   NewsIntroStory() => 'intro',
-  NewsArticleStory(:final article) => 'article:${article.id}',
+  NewsArticleStory(:final article) => 'article:${article.url}',
   NewsHoldingVideoStory(:final video) => 'hvideo:${video.videoId}',
   NewsMarketStory() => 'market',
   NewsTopicStory(:final digest) => 'topic:${digest.topicId}',

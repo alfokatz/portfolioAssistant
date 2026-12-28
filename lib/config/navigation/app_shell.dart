@@ -9,6 +9,7 @@ import 'package:portfolio_assistant/domain/subscription/subscription_policy.dart
 import 'package:portfolio_assistant/features/daily_brief/providers/daily_brief_provider.dart';
 import 'package:portfolio_assistant/features/etoro/view/widgets/etoro_auto_sync.dart';
 import 'package:portfolio_assistant/features/news_feed/providers/news_seen_provider.dart';
+import 'package:portfolio_assistant/features/news_feed/view/news_preloader.dart';
 import 'package:portfolio_assistant/features/home_widget/providers/home_widget_sync_provider.dart';
 import 'package:portfolio_assistant/features/home_widget/providers/widget_prompt_provider.dart';
 import 'package:portfolio_assistant/features/home_widget/view/widget_launch_listener.dart';
@@ -151,7 +152,14 @@ class AppShell extends ConsumerWidget with BaseScreen {
                     isHome: isHome,
                     child: EtoroAutoSync(
                       child: BinanceAutoSync(
-                        child: SnaptradeAutoSync(child: navigationShell),
+                        child: SnaptradeAutoSync(
+                          // Las noticias se cargan antes de entrar a su
+                          // pestaña y se actualizan solas.
+                          child: NewsPreloader(
+                            language: context.locale.languageCode,
+                            child: navigationShell,
+                          ),
+                        ),
                       ),
                     ),
                   ),

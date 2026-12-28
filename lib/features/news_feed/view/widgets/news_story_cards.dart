@@ -77,8 +77,13 @@ String newsIntroText(NewsIntroStory s) {
                   'pct': _pct(weight, signed: false),
                 },
               );
+      final fresh = switch (s.newCount) {
+        0 => '',
+        1 => 'news_story_intro_new_one'.tr(),
+        final n => 'news_story_intro_new_many'.tr(namedArgs: {'n': '$n'}),
+      };
       final more = s.stillSearching ? 'news_story_intro_searching'.tr() : '';
-      return [count, lead, more].where((t) => t.isNotEmpty).join(' ');
+      return [count, fresh, lead, more].where((t) => t.isNotEmpty).join(' ');
   }
 }
 
@@ -334,18 +339,20 @@ class _Chips extends StatelessWidget {
     this.dayPct,
     this.filingForm,
     this.filing = false,
+    this.isNew = false,
     this.bottom = AppDimens.sp12,
   });
   final String? ticker;
   final double bottom;
   final double? dayPct;
   final bool filing;
+  final bool isNew;
   final String? filingForm;
 
   @override
   Widget build(BuildContext context) {
     final pct = dayPct;
-    if (ticker == null && pct == null && !filing) {
+    if (ticker == null && pct == null && !filing && !isNew) {
       return const SizedBox.shrink();
     }
     return Padding(
@@ -358,6 +365,7 @@ class _Chips extends StatelessWidget {
           if (ticker != null) TickerChip(ticker!),
           if (pct != null) DayMoveChip(percent: pct, suffix: 'news_today'.tr()),
           if (filing) FilingChip(form: filingForm),
+          if (isNew) const NewStoryChip(),
         ],
       ),
     );
@@ -453,6 +461,7 @@ class _NewsArticleCardState extends ConsumerState<NewsArticleCard> {
       dayPct: s.dayPct,
       filing: a.isFiling,
       filingForm: a.filingForm,
+      isNew: s.isNew,
       bottom: video != null || hasPhoto ? AppDimens.sp12 : 0,
     );
     return Column(

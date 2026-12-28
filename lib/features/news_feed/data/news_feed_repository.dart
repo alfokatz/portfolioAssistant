@@ -27,15 +27,20 @@ class NewsFeedRepository {
   Future<DailyBriefStatus> status() => _store.status();
 
   /// Lanza [DailyBriefFailure] (`disabled`, `network`, `server`).
-  Future<NewsBundle> load(NewsScope scope, {String? topicId}) async {
-    final body = await _store.bundle(
-      scope.name,
-      day: DailyBriefNumbers.dayKey(_clock()),
-      lang: _language(),
-      topic: scope == NewsScope.topic ? topicId : null,
-    );
-    return NewsBundle.parse(body);
-  }
+  Future<NewsBundle> load(NewsScope scope, {String? topicId}) async =>
+      NewsBundle.parse(await loadBody(scope, topicId: topicId));
+
+  /// La respuesta cruda, para guardarla en el teléfono. Lanza lo mismo.
+  Future<Map<String, Object?>> loadBody(
+    NewsScope scope, {
+    String? topicId,
+    String? lang,
+  }) => _store.bundle(
+    scope.name,
+    day: DailyBriefNumbers.dayKey(_clock()),
+    lang: lang ?? _language(),
+    topic: scope == NewsScope.topic ? topicId : null,
+  );
 }
 
 final newsFeedRepositoryProvider = Provider<NewsFeedRepository>(
