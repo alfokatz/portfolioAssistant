@@ -1,5 +1,6 @@
 import 'package:portfolio_assistant/domain/entities/benchmark_point.dart';
 import 'package:portfolio_assistant/domain/entities/portfolio_history_point.dart';
+import 'package:portfolio_assistant/domain/entities/portfolio_summary.dart';
 import 'package:portfolio_assistant/domain/utils/portfolio_period_utils.dart';
 import 'package:portfolio_assistant/presentation/flows/home/models/chart_time_range.dart';
 
@@ -19,6 +20,51 @@ class BenchmarkPeriodReturns {
 }
 
 abstract final class HomeChartUtils {
+  /// Hasta cuántos días puede tardar una cartera nueva en juntar dos cierres
+  /// (un fin de semana largo).
+  static const _newPortfolioDays = 5;
+
+  /// El gráfico de una cartera recién cargada. El historial diario se arma
+  /// con los cierres desde la primera compra: si compraste hoy (o el fin de
+  /// semana, sin mercado) todavía no hay dos y el gráfico quedaba en blanco.
+  /// Mientras tanto va una recta entre lo que pagaste y lo que vale ahora.
+  ///
+  /// `null` si no aplica: ya hay historial, alguna compra no tiene fecha, o
+  /// la primera es vieja (ahí faltan datos y una recta sería inventarlos).
+  static List<PortfolioHistoryPoint>? newPortfolioHistory({
+    required List<PortfolioHistoryPoint> history,
+    required PortfolioSummary? summary,
+    required DateTime now,
+  }) {
+    if (history.length >= 2 || summary == null) return null;
+    final lots = summary.lots;
+    if (lots.isEmpty || lots.any((l) => !l.position.purchaseDateKnown)) {
+      return null;
+    }
+    final first = lots
+        .map((l) => l.position.purchaseDate)
+        .reduce((a, b) => a.isBefore(b) ? a : b);
+    final today = DateTime(now.year, now.month, now.day);
+    final oldest = DateTime(
+      today.year,
+      today.month,
+      today.day - _newPortfolioDays,
+    );
+    if (first.isBefore(oldest)) return null;
+    return [
+      PortfolioHistoryPoint(
+        date: DateTime(first.year, first.month, first.day),
+        totalValue: summary.totalCostBasis,
+        totalCostBasis: summary.totalCostBasis,
+      ),
+      PortfolioHistoryPoint(
+        date: now,
+        totalValue: summary.totalValue,
+        totalCostBasis: summary.totalCostBasis,
+      ),
+    ];
+  }
+
   static List<PortfolioHistoryPoint> filterHistory(
     List<PortfolioHistoryPoint> points,
     ChartTimeRange range,
