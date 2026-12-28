@@ -134,16 +134,27 @@ import '../helpers/genui_test_helpers.dart';
 final _out = Platform.environment['SCREENSHOTS_OUT'] ?? 'build/screenshots';
 final _enabled = Platform.environment['RUN_SCREENSHOTS'] == '1';
 final _en = Platform.environment['WEB_LANG'] == 'en';
-final _dir = '$_out/${_en ? 'en' : 'es'}';
+final _dir = '$_out/${_en ? 'en' : 'es'}${_device == null ? '' : '-$_device'}';
 final _logos = Platform.environment['WEB_LOGOS'];
 final _photos = Platform.environment['WEB_PHOTOS'];
 
 /// El texto del idioma que se está grabando.
 String _t(String es, String en) => _en ? en : es;
 
-// Un teléfono 1:2, la proporción de los clips de la web.
-const _size = Size(402, 804);
-const _dpr = 2.0;
+/// `STORE_DEVICE=iphone|ipad`: en vez de grabar, saca las fotos de las mismas
+/// escenas (`foto_*.png`) en los tamaños de App Store.
+final _device = Platform.environment['STORE_DEVICE'];
+
+// Sin dispositivo, un teléfono 1:2: la proporción de los clips de la web.
+final (Size, double, double) _screen = switch (_device) {
+  'iphone' => (const Size(440, 956), 3.0, 40.0),
+  // Un iPad de 10,5": 3:4 como el de 13", pero el texto se lee en la lámina.
+  'ipad' => (const Size(834, 1112), 2.0, 24.0),
+  _ => (const Size(402, 804), 2.0, 10.0),
+};
+final _size = _screen.$1;
+final _dpr = _screen.$2;
+final _top = _screen.$3;
 final _now = DateTime(2026, 11, 26, 9);
 
 Future<void> _loadAssets() async {
@@ -189,11 +200,8 @@ Future<void> _loadAssets() async {
 void _phoneView(WidgetTester tester) {
   tester.view.physicalSize = _size * _dpr;
   tester.view.devicePixelRatio = _dpr;
-  tester.view.padding = const FakeViewPadding(top: 10 * _dpr, bottom: 0 * _dpr);
-  tester.view.viewPadding = const FakeViewPadding(
-    top: 10 * _dpr,
-    bottom: 0 * _dpr,
-  );
+  tester.view.padding = FakeViewPadding(top: _top * _dpr);
+  tester.view.viewPadding = FakeViewPadding(top: _top * _dpr);
   tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
   addTearDown(tester.view.reset);
   addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
@@ -870,7 +878,9 @@ class _Recorder {
 
   final WidgetTester tester;
   final GlobalKey boundary;
-  final Process ffmpeg;
+
+  /// Null cuando solo se sacan fotos.
+  final Process? ffmpeg;
 
   static Future<_Recorder> start(
     WidgetTester tester,
@@ -878,6 +888,7 @@ class _Recorder {
     String id,
   ) async {
     Directory(_dir).createSync(recursive: true);
+    if (_device != null) return _Recorder(tester, boundary, null);
     final p =
         (await tester.runAsync(
           () => Process.start('ffmpeg', [
@@ -897,6 +908,8 @@ class _Recorder {
       each?.call(i);
       await tester.runAsync(() async {});
       await tester.pump(_frame);
+      final ffmpeg = this.ffmpeg;
+      if (ffmpeg == null) continue;
       final render =
           boundary.currentContext!.findRenderObject()! as RenderRepaintBoundary;
       await tester.runAsync(() async {
@@ -926,7 +939,14 @@ class _Recorder {
     await hold(seconds + 0.1);
   }
 
+  /// La foto de este momento, solo con `STORE_DEVICE`.
+  Future<void> still(String id) async {
+    if (_device != null) await _capture(tester, boundary, 'foto_$id');
+  }
+
   Future<void> stop() async {
+    final ffmpeg = this.ffmpeg;
+    if (ffmpeg == null) return;
     await tester.runAsync(() async {
       await ffmpeg.stdin.close();
       expect(await ffmpeg.exitCode, 0);
@@ -1068,6 +1088,7 @@ void main() {
       }
       await rec.hold(answer);
       await then(tester, rec);
+      await rec.still(id);
       await rec.stop();
       await _capture(tester, boundary, 'clip_$id');
       await _settle(tester, rounds: 20);
@@ -1075,6 +1096,7 @@ void main() {
   }
 
   chatClip('avisos', (tester, rec) => rec.hold(1.5));
+  chatClip('concentrado', (tester, rec) => rec.hold(1.5));
 
   chatClip('fondos', (tester, rec) async {
     await rec.hold(1.4);
@@ -1176,6 +1198,7 @@ void main() {
     await rec.hold(0.7);
     done.complete(_demoDiagnosis());
     await rec.hold(5);
+    await rec.still('diagnostico');
     await rec.stop();
     await _capture(tester, boundary, 'clip_diagnostico');
   }, skip: !_enabled);
@@ -1248,6 +1271,7 @@ void main() {
     await _settle(tester, rounds: 40);
     final rec = await _Recorder.start(tester, boundary, 'clip_inicio');
     await rec.hold(1.6);
+    await rec.still('inicio');
     await rec.scroll(find.byType(Scrollable).first, 250, 1.1);
     await rec.hold(0.9);
     await rec.scroll(find.byType(Scrollable).first, -250, 0.8);
@@ -1256,6 +1280,7 @@ void main() {
       find.text(_t('Hoy en tu cartera', 'Today in your portfolio')),
     );
     await rec.hold(3.6);
+    await rec.still('brief');
     await rec.stop();
     await _capture(tester, boundary, 'clip_inicio');
   }, skip: !_enabled);
@@ -1332,6 +1357,7 @@ void main() {
     }
     final rec = await _Recorder.start(tester, boundary, 'clip_feed');
     await rec.hold(3.4);
+    await rec.still('noticias');
     // El dedo sobre el botón, justo antes de pasar al chat.
     await tester.startGesture(
       tester.getCenter(
@@ -1368,6 +1394,7 @@ void main() {
     await _warmLogos(tester);
     final rec = await _Recorder.start(tester, boundary, 'clip_mis_metas');
     await rec.hold(3.2);
+    await rec.still('metas');
     await rec.stop();
     await _capture(tester, boundary, 'clip_mis_metas');
     await _settle(tester, rounds: 10);
