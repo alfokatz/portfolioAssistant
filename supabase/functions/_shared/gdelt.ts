@@ -26,6 +26,8 @@ export const gdeltConfig = {
   /// la tool del chat corta los titulares a los 10 s.
   maxWaitMs: 7_000,
   timeoutMs: 15_000,
+  /// Con alguien mirando la pantalla: si GDELT no contestó en esto, se sigue sin él.
+  userTimeoutMs: 8_000,
   maxRecords: 250,
   /// Dominios dentro de la consulta. Sin ninguno, las 250 notas más nuevas
   /// que nombran a la empresa casi nunca son de un medio permitido y la
@@ -211,7 +213,7 @@ export async function gdeltFetch(
   deps: Pick<Deps, "db" | "fetch">,
   url: string,
   maxWaitMs = gdeltConfig.maxWaitMs,
-  opts: { retry429?: boolean } = {},
+  opts: { retry429?: boolean; timeoutMs?: number } = {},
 ): Promise<unknown> {
   const deadline = Date.now() + maxWaitMs;
   for (let attempt = 0; attempt < 2; attempt++) {
@@ -226,7 +228,7 @@ export async function gdeltFetch(
     }
     let res: Response;
     try {
-      res = await deps.fetch(url, { signal: AbortSignal.timeout(gdeltConfig.timeoutMs) });
+      res = await deps.fetch(url, { signal: AbortSignal.timeout(opts.timeoutMs ?? gdeltConfig.timeoutMs) });
     } catch (e) {
       throw new GdeltUnavailable(`fetch failed: ${e}`);
     }
@@ -315,6 +317,29 @@ const entryTtl = (e: TickerHeadlines, nowMs: number) =>
 export const gdeltBreakerKey = "gdelt:breaker";
 export const gdeltBreakerSeconds = 90;
 
+/// GDELT caído de verdad (fallas seguidas, no un turno ocupado): los pedidos de
+/// los usuarios dejan de probarlo y no esperan nada. Lo sigue probando
+/// `news-warm` cada 15 min (`background`) y la primera respuesta buena cierra el
+/// corte. Pasado `gdeltOutageSeconds` sin que nadie lo pruebe, vuelve a probar
+/// cualquiera.
+export const gdeltOutageFails = 3;
+export const gdeltOutageSeconds = 2 * 3600;
+export type GdeltBreaker = { at: string; fails?: number };
+
+/// ¿Hay que saltear GDELT en este pedido?
+export function gdeltSkipped(
+  breaker: { body: GdeltBreaker; ageSeconds: number } | null,
+  background: boolean,
+): boolean {
+  if (!breaker || (breaker.body.fails === 0)) return false;
+  if (breaker.ageSeconds < gdeltBreakerSeconds) return true;
+  return !background && (breaker.body.fails ?? 1) >= gdeltOutageFails && breaker.ageSeconds < gdeltOutageSeconds;
+}
+
+/// La falla es del servicio (timeout, 429, 5xx) y no de esta consulta ni del
+/// turno propio.
+const isOutage = (e: unknown) => /fetch failed|rate limited|http (429|5\d\d)/.test(String(e));
+
 /// Tope de símbolos que pasan por los respaldos (Finnhub/Yahoo) en una
 /// llamada: acota el costo (la clave de Finnhub es de ~60 pedidos/min para
 /// toda la app).
@@ -357,6 +382,9 @@ export type HeadlinesOpts = {
   /// Capa 3 (SEC): tope de símbolos y de tiempo por llamada.
   secCap?: number;
   secBudgetMs?: number;
+  /// Nadie espera la respuesta (news-warm): prueba GDELT aunque esté marcado
+  /// como caído, con el tiempo máximo largo.
+  background?: boolean;
 };
 export type HeadlinesResult = {
   byTicker: Record<string, Headline[]>;
@@ -437,8 +465,10 @@ async function headlinesCore(
       const rows = opts.rows ?? await newsAllowlistMeta(deps);
       const allow = opts.allow ?? new Map(rows.map((r) => [r.domain, r.name]));
       const asOf = new Date(deps.now()).toISOString();
-      const breaker = await readCache(deps, gdeltBreakerKey).catch(() => null);
-      let gdeltDown = !!breaker && breaker.ageSeconds < gdeltBreakerSeconds;
+      const breaker = await readCache<GdeltBreaker>(deps, gdeltBreakerKey).catch(() => null);
+      let gdeltDown = gdeltSkipped(breaker, opts.background === true);
+      // Fallas seguidas hasta ahora (las muy viejas no cuentan).
+      let fails = breaker && breaker.ageSeconds < gdeltOutageSeconds ? breaker.body.fails ?? 1 : 0;
       const batches: string[][] = [];
       for (let i = 0; i < missing.length; i += 10) batches.push(missing.slice(i, i + 10));
       const limit = opts.maxBatches ?? batches.length;
@@ -467,13 +497,22 @@ async function headlinesCore(
         });
         let articles: Headline[];
         try {
-          articles = parseArticles(await gdeltFetch(deps, url, gdeltConfig.maxWaitMs, { retry429: false }), allow);
+          articles = parseArticles(await gdeltFetch(deps, url, gdeltConfig.maxWaitMs, {
+            retry429: false,
+            timeoutMs: opts.background ? gdeltConfig.timeoutMs : gdeltConfig.userTimeoutMs,
+          }), allow);
         } catch (e) {
           console.error("[headlinesByTicker]", String(e));
           pending.push(...Object.keys(batchNames));
           gdeltDown = true;
-          await writeCache(deps, gdeltBreakerKey, { at: asOf });
+          // Un turno ocupado o una consulta mal armada cortan 90 s, sin sumar.
+          if (isOutage(e)) fails++;
+          await writeCache(deps, gdeltBreakerKey, { at: asOf, fails: Math.max(fails, 1) });
           continue;
+        }
+        if (fails > 0) {
+          fails = 0;
+          await writeCache(deps, gdeltBreakerKey, { at: asOf, fails: 0 });
         }
         fetched++;
         const assigned = assignByName(articles, batchNames);

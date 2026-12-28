@@ -8,7 +8,8 @@ import 'package:flutter/material.dart';
 ///   en un keep-alive): el scroll, el estado y el chat no se pierden.
 /// - Deslizar: al pasar la mitad, [onPageSwiped] cambia de rama, así la
 ///   barra, el FAB y la URL acompañan. Una pestaña que todavía no se abrió se
-///   carga en ese momento (no se precargan: el arranque no paga de más).
+///   carga en ese momento (no se precargan: el arranque no paga de más; las
+///   noticias se traen aparte, después de la Home, en `NewsPreloader`).
 /// - Tocar la barra: salto sin recorrer las del medio, con la entrada corta
 ///   de siempre (cae y se asienta). Deslizar no la repite: el gesto ya es
 ///   el movimiento.
