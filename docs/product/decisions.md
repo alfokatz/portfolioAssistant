@@ -59,3 +59,5 @@ Una línea por decisión. Formato: fecha · decisión · por qué · quién deci
 - 2026-12-24 · Premium → Gold en Android reemplaza la suscripción: cobra Gold completo y acredita lo que quedaba de Premium · sirve entre mensual y anual, coincide con lo que dice el paywall y no regala Gold · propuesto por Claude.
 - 2026-12-25 · Todos los interruptores al 100 % para todos (agente, brief diario, notificaciones, widgets y `paywall_annual_first`); pisa el 0 % de `paywall_annual_first` y el orden por olas del agente · se aplica en develop; antes de producción quedan los pendientes de compliance del agente · usuario.
 - 2026-12-25 · `porty_lean_prompt` vuelve a estar apagado; el resto queda al 100 % · falta medirlo con evals y casi no baja el costo · usuario.
+- 2026-12-28 · La semana de cortesía usa la búsqueda web de noticias (OpenAI) cuando GDELT no responde; el tope sigue en US$ 20 por mes para toda la app · con GDELT caído, las cuentas nuevas veían "no pude consultar" · usuario.
+- 2026-12-28 · Cargando a mano o por el chat, el primer diagnóstico se abre tras 2 minutos y medio sin sumar nada (archivo y bróker, enseguida) · usuario.
