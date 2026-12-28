@@ -39,6 +39,7 @@ import 'package:portfolio_assistant/presentation/flows/onboarding/nav/onboarding
 import 'package:portfolio_assistant/presentation/flows/position/nav/position_router.dart';
 import 'package:portfolio_assistant/presentation/flows/settings/nav/settings_router.dart';
 import 'package:portfolio_assistant/infraestructure/managers/preferences_manager_impl.dart';
+import 'package:portfolio_assistant/presentation/shared/widgets/dismiss_keyboard_on_tap.dart';
 
 /// El pager del shell. Con el interruptor `daily_brief` (y su pieza `feed`)
 /// apagado la rama de Noticias no existe para el usuario: ni pestaña ni
@@ -83,6 +84,7 @@ class AppRouter {
 
     return GoRouter(
       debugLogDiagnostics: true,
+      observers: [HideKeyboardOnPop()],
       refreshListenable: refresh,
       redirect: (context, state) {
         final isAuthenticated = ref.read(isAuthenticatedProvider);

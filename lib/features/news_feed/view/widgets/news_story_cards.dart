@@ -179,7 +179,7 @@ class NewsSwipeHint extends StatelessWidget {
 }
 
 /// Porty abre: cuántas notas hay y por dónde arranca (o por qué no hay).
-class NewsIntroCard extends ConsumerWidget {
+class NewsIntroCard extends ConsumerStatefulWidget {
   const NewsIntroCard({super.key, required this.story, required this.onNext});
 
   final NewsIntroStory story;
@@ -188,11 +188,50 @@ class NewsIntroCard extends ConsumerWidget {
   final VoidCallback? onNext;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<NewsIntroCard> createState() => _NewsIntroCardState();
+}
+
+class _NewsIntroCardState extends ConsumerState<NewsIntroCard> {
+  /// Lo mínimo que se ve a Porty buscando: el servidor puede contestar en el
+  /// acto (recuerda la falla unos minutos) y parecía que el botón no andaba.
+  static const _minRetry = Duration(milliseconds: 900);
+
+  bool _retrying = false;
+
+  /// Ya reintentó acá y siguió sin poder.
+  bool _retried = false;
+
+  Future<void> _retry() async {
+    if (_retrying) return;
+    setState(() => _retrying = true);
+    await Future.wait([
+      ref.read(newsFeedProvider.notifier).load(),
+      Future<void>.delayed(_minRetry),
+    ]);
+    if (!mounted) return;
+    setState(() {
+      _retrying = false;
+      _retried = true;
+    });
+  }
+
+  String _text(NewsIntroStory story) {
+    if (story.kind == NewsIntroKind.unavailable) {
+      if (_retrying) return 'news_feed_searching_generic'.tr();
+      if (_retried) return 'news_feed_unavailable_again'.tr();
+    }
+    return newsIntroText(story);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final story = widget.story;
+    final onNext = widget.onNext;
     final colors = context.customColors;
     final tt = Theme.of(context).textTheme;
     final mood = switch (story.kind) {
       NewsIntroKind.searching => PortyAvatarState.thinking,
+      NewsIntroKind.unavailable when _retrying => PortyAvatarState.thinking,
       NewsIntroKind.unavailable => PortyAvatarState.concerned,
       _ => PortyAvatarState.idle,
     };
@@ -209,7 +248,7 @@ class NewsIntroCard extends ConsumerWidget {
         Semantics(
           liveRegion: true,
           child: Text(
-            newsIntroText(story),
+            _text(story),
             style: tt.headlineSmall?.copyWith(
               fontSize: 24,
               fontWeight: FontWeight.w600,
@@ -232,15 +271,15 @@ class NewsIntroCard extends ConsumerWidget {
                 ),
           ),
         ],
-        if (story.kind == NewsIntroKind.unavailable) ...[
+        if (story.kind == NewsIntroKind.unavailable && !_retrying) ...[
           const SizedBox(height: AppDimens.sp16),
           NewsPill(
             label: 'retry'.tr(),
-            onTap: () => ref.read(newsFeedProvider.notifier).load(),
+            onTap: _retry,
           ),
         ],
         const Spacer(),
-        if (onNext != null) NewsSwipeHint(onTap: onNext!),
+        if (onNext != null) NewsSwipeHint(onTap: onNext),
       ],
     );
   }

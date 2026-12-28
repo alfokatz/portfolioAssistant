@@ -208,12 +208,17 @@ const FLOWS = [
       ['completa ticker, precio y cantidad', async (page) => {
         await typeInto(page, role(page, 'textbox', /Ticker/), 'AAPL');
         await typeInto(page, role(page, 'textbox', /Precio de compra/), '150');
-        await typeInto(page, role(page, 'textbox', /Cantidad/), '10');
+        // Con coma, como la escribe el teclado del iPhone en Argentina.
+        await typeInto(page, role(page, 'textbox', /Cantidad/), '2,5');
       }],
       ['toca "Agregar a mi cartera"', async (page) => role(page, 'button', /^Agregar a mi cartera/).click()],
       ['la posición aparece en el inicio', async (page) => {
         await text(page, 'Mis posiciones').waitFor({ timeout: 30_000 });
         await text(page, 'AAPL').waitFor({ timeout: 30_000 });
+      }],
+      ['con una sola posición, el diagnóstico no se abre solo', async (page) => {
+        await page.waitForTimeout(3_000);
+        if (await text(page, 'Ir a mi cartera').count()) throw new Error('se abrió el diagnóstico');
       }],
     ],
   },
