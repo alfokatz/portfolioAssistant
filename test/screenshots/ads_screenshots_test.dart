@@ -900,7 +900,11 @@ class _Unused {
       throw StateError('unexpected call: ${invocation.memberName}');
 }
 
-class _UnusedRevenueCat extends _Unused implements RevenueCatService {}
+class _UnusedRevenueCat extends _Unused implements RevenueCatService {
+  @override
+  void Function() listenStoreTier(void Function(SubscriptionTier tier) _) =>
+      () {};
+}
 
 class _UnusedSummaryUseCase extends _Unused
     implements GetPortfolioSummaryUseCase {}
