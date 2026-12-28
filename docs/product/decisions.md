@@ -61,3 +61,4 @@ Una línea por decisión. Formato: fecha · decisión · por qué · quién deci
 - 2026-12-25 · `porty_lean_prompt` vuelve a estar apagado; el resto queda al 100 % · falta medirlo con evals y casi no baja el costo · usuario.
 - 2026-12-28 · La semana de cortesía usa la búsqueda web de noticias (OpenAI) cuando GDELT no responde; el tope sigue en US$ 20 por mes para toda la app · con GDELT caído, las cuentas nuevas veían "no pude consultar" · usuario.
 - 2026-12-28 · Cargando a mano o por el chat, el primer diagnóstico se abre tras 2 minutos y medio sin sumar nada (archivo y bróker, enseguida) · usuario.
+- 2026-12-28 · Las noticias se guardan en el teléfono, se precargan después de la Home y lo nuevo se avisa con el punto de la pestaña y "Hay noticias nuevas" · recargaban en cada apertura; puede sumar búsquedas pagas, con el mismo tope de US$ 20 · usuario.

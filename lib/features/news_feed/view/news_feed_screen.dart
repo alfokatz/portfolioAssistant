@@ -8,6 +8,8 @@ import 'package:portfolio_assistant/features/news_feed/domain/news_story.dart';
 import 'package:portfolio_assistant/features/news_feed/providers/news_explain_provider.dart';
 import 'package:portfolio_assistant/features/news_feed/providers/news_feed_provider.dart';
 import 'package:portfolio_assistant/features/news_feed/providers/news_holdings_provider.dart';
+import 'package:portfolio_assistant/features/news_feed/providers/news_seen_provider.dart';
+import 'package:portfolio_assistant/features/news_feed/view/widgets/news_cards.dart';
 import 'package:portfolio_assistant/features/news_feed/view/widgets/news_states.dart';
 import 'package:portfolio_assistant/features/news_feed/view/widgets/news_story_cards.dart';
 import 'package:portfolio_assistant/features/news_preferences/nav/news_preferences_router.dart';
@@ -55,11 +57,40 @@ class _NewsFeedScreenState extends ConsumerState<NewsFeedScreen> {
         'tab': widget.tab,
         'source': widget.source,
       });
-      // Ya cargado antes: se refresca sin borrar lo que se ve.
-      if (ref.read(newsFeedProvider).phase != NewsLoadPhase.loading) {
-        ref.read(newsFeedProvider.notifier).load();
-      }
     });
+  }
+
+  /// Volver a la pestaña refresca por atrás solo si pasó un rato: la precarga
+  /// o la visita anterior ya trajeron lo último.
+  static const _staleAfter = Duration(minutes: 5);
+  bool? _visible;
+
+  /// Después de cada frame: avisa si se está leyendo una nota (lo nuevo
+  /// espera), anota lo que ya se vio y refresca al volver.
+  void _afterFrame(List<NewsStory> stories, int page, bool visible) {
+    final feed = ref.read(newsFeedProvider.notifier);
+    if (visible && _visible != true) feed.refreshIfOlder(_staleAfter);
+    _visible = visible;
+    feed.reading = visible && page > 0;
+    if (!visible || stories.isEmpty) return;
+    final story = stories[page];
+    ref.read(newsSeenUrlsProvider.notifier).markSeen([
+      // La portada dice cuántas hay y cuántas son nuevas: es verlas.
+      if (story is NewsIntroStory)
+        for (final s in stories)
+          if (s is NewsArticleStory) s.article.url,
+      if (story is NewsArticleStory) story.article.url,
+    ]);
+  }
+
+  /// "Hay noticias nuevas": las trae y vuelve a la portada.
+  void _showNew() {
+    _currentKey = null;
+    _page = 0;
+    ref.read(newsFeedProvider.notifier)
+      ..reading = false
+      ..showPending();
+    _goTo(0);
   }
 
   @override
@@ -196,6 +227,7 @@ class _NewsFeedScreenState extends ConsumerState<NewsFeedScreen> {
               weights: weights,
               dayMoves: dayMoves,
               searching: state.searching,
+              newUrls: state.newUrls,
               pieces: pieces,
             );
     if (stories.isNotEmpty) {
@@ -212,12 +244,23 @@ class _NewsFeedScreenState extends ConsumerState<NewsFeedScreen> {
     // sumaban otros 72 px y quedaba un hueco vacío arriba de la barra.
     final navInset = MediaQuery.paddingOf(context).bottom;
     final page = stories.isEmpty ? 0 : _page.clamp(0, stories.length - 1);
-    if (stories.isNotEmpty) {
+    // La pestaña que no se ve tiene los tickers apagados (ShellBranchPager).
+    final visible = TickerMode.valuesOf(context).enabled;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _afterFrame(stories, page, visible);
       // Los resúmenes de Porty de esta nota y de las que siguen, de antemano.
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) prefetchNewsExplanations(ref, stories, page);
-      });
-    }
+      if (visible && stories.isNotEmpty) {
+        prefetchNewsExplanations(ref, stories, page);
+      }
+    });
+    final seen = ref.watch(newsSeenUrlsProvider);
+    final hasNew =
+        page > 0 &&
+        [
+          if (state.pending == null) ...?bundle?.mine,
+          ...?state.pending?.mine,
+        ].any((a) => !seen.contains(a.url));
     return Scaffold(
       body: SafeArea(
         bottom: false,
@@ -247,7 +290,24 @@ class _NewsFeedScreenState extends ConsumerState<NewsFeedScreen> {
                       ),
                     ),
                   ),
-                  if (stories.length > 1)
+                  // En el encabezado y no sobre la nota: nada puede tapar el
+                  // reproductor de YouTube, y así tampoco se mueve la nota.
+                  if (hasNew)
+                    Flexible(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Semantics(
+                          liveRegion: true,
+                          child: NewsPill(
+                            key: const Key('news-new-stories'),
+                            label: 'news_feed_new_stories'.tr(),
+                            filled: true,
+                            onTap: _showNew,
+                          ),
+                        ),
+                      ),
+                    )
+                  else if (stories.length > 1)
                     Text(
                       'news_story_counter'.tr(
                         namedArgs: {
@@ -338,7 +398,7 @@ class _NewsFeedScreenState extends ConsumerState<NewsFeedScreen> {
     return switch (story) {
       NewsIntroStory() => NewsIntroCard(story: story, onNext: next),
       NewsArticleStory() => NewsArticleCard(
-        key: ValueKey('article-${story.article.id}'),
+        key: ValueKey('article-${story.article.url}'),
         story: story,
         canCompare: status?.piece('compare') ?? true,
       ),

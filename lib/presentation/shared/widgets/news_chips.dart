@@ -1,3 +1,4 @@
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:portfolio_assistant/presentation/base/theme/app_dimens.dart';
 import 'package:portfolio_assistant/presentation/base/theme/theme_extension.dart';
@@ -117,6 +118,32 @@ class DayMoveChip extends StatelessWidget {
             color: colors.pnlColor(percent),
             fontWeight: FontWeight.w600,
             fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// "Nueva": una nota que llegó después de la última visita.
+class NewStoryChip extends StatelessWidget {
+  const NewStoryChip({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.customColors;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: colors.textPrimary,
+        borderRadius: BorderRadius.circular(AppDimens.radiusSm),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        child: Text(
+          'news_story_new'.tr(),
+          style: Theme.of(context).textTheme.labelMedium?.copyWith(
+            color: colors.surfaceCard,
+            fontWeight: FontWeight.w600,
           ),
         ),
       ),

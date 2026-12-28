@@ -11,6 +11,12 @@ Búsqueda POR TICKER, compartida entre usuarios. Migración `20261126100000_news
 
 `news-warm` precarga solo 1-3, solo de usuarios con `app_opened` en 7 días (`daily_brief_warm_symbols_active`). Nunca la 4.
 
+## GDELT caído
+Con 3 fallas seguidas (timeout, 429, 5xx) los pedidos de los usuarios dejan de esperarlo (hasta 2 h); `news-warm` lo sigue probando cada 15 min y la primera respuesta buena lo reabre. Estado: `select body, fetched_at from data_source_cache where cache_key = 'gdelt:breaker';` (`fails: 0` = anda).
+
+## En la app
+El último feed bueno (48 h) y los resúmenes (7 días) quedan en el teléfono, por usuario e idioma (`news_local_cache.dart`). `NewsPreloader` pide el feed 2 s después de que la Home tiene posiciones, cada 15 min con la app abierta y al volver a ella; por eso la capa 4 también corre para quien no abre la pestaña (sigue siendo una búsqueda por ticker y día para todos, con el mismo tope).
+
 ## Config (`app_config.daily_brief_costs`)
 `ticker_search_monthly_usd` (20; 0 apaga la capa 4), `ticker_search_min_move_pct` (2.5), `ticker_search_reserve_usd` (0.05, se reserva antes y se ajusta al costo real), `ticker_search_max_per_request` (3).
 
