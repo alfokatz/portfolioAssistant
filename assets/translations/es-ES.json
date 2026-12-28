@@ -310,6 +310,7 @@
   "auth_error_weak_password": "Esa contraseña es muy fácil de adivinar. Probá con otra.",
   "auth_error_same_password": "La contraseña nueva tiene que ser distinta de la anterior.",
   "auth_error_sign_up_failed": "No pudimos crear la cuenta con ese email. Si ya tenés una, iniciá sesión o restablecé tu contraseña.",
+  "auth_error_email_already_registered": "Ya hay una cuenta con este email. Iniciá sesión, o entrá con Google o Apple si la creaste así.",
   "auth_error_sign_up_disabled": "Por ahora no se pueden crear cuentas nuevas.",
   "auth_error_provider_disabled": "Este método de ingreso no está disponible por ahora.",
   "auth_error_link_expired": "El link venció o ya se usó. Si ya confirmaste tu email, iniciá sesión; si no, pedí uno nuevo.",

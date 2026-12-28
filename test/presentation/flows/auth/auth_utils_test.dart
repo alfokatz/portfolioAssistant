@@ -124,7 +124,9 @@ void main() {
       expect(of('email_not_confirmed'), AuthFailure.emailNotConfirmed);
       expect(of('over_request_rate_limit'), AuthFailure.rateLimited);
       expect(of('over_email_send_rate_limit'), AuthFailure.rateLimited);
-      expect(of('user_already_exists'), AuthFailure.signUpFailed);
+      expect(of('user_already_exists'), AuthFailure.emailAlreadyRegistered);
+      expect(of('email_exists'), AuthFailure.emailAlreadyRegistered);
+      expect(of('email_address_invalid'), AuthFailure.signUpFailed);
       expect(of('same_password'), AuthFailure.samePassword);
       expect(of('provider_disabled'), AuthFailure.providerDisabled);
       expect(of('flow_state_expired'), AuthFailure.linkExpired);
