@@ -143,12 +143,38 @@ class SubscriptionNotifier extends StateNotifier<SubscriptionState> {
        _authService = authService,
        _revenueCat = revenueCat,
        super(SubscriptionState.initial) {
-    load();
+    _firstLoad = load();
+    _stopListening = _revenueCat.listenStoreTier(_onStoreTier);
   }
 
   final AiUsageTracker _tracker;
   final SupabaseAuthService _authService;
   final RevenueCatService _revenueCat;
+  late final Future<void> _firstLoad;
+  late final void Function() _stopListening;
+  bool _catchingUp = false;
+
+  @override
+  void dispose() {
+    _stopListening();
+    super.dispose();
+  }
+
+  /// La tienda da un plan más alto que el que muestra la app: se compró fuera
+  /// de Porty (un código de oferta canjeado en el App Store). Manda el
+  /// servidor: solo se vuelve a leer hasta que el webhook lo actualice.
+  Future<void> _onStoreTier(SubscriptionTier storeTier) async {
+    await _firstLoad;
+    if (!mounted || _catchingUp || state.isPurchasing) return;
+    if (_authService.currentSession == null) return;
+    if (storeTier.index <= state.tier.index) return;
+    _catchingUp = true;
+    try {
+      await _refreshAfterPurchase(expectedTier: storeTier);
+    } finally {
+      _catchingUp = false;
+    }
+  }
 
   Future<void> load() => refresh();
 
@@ -167,6 +193,7 @@ class SubscriptionNotifier extends StateNotifier<SubscriptionState> {
 
     try {
       final status = await _tracker.getStatus();
+      if (!mounted) return;
       state = SubscriptionState(
         tier: status.tier,
         queriesUsed: status.queriesUsed,
@@ -177,6 +204,7 @@ class SubscriptionNotifier extends StateNotifier<SubscriptionState> {
         isTrial: status.isTrial,
       );
     } catch (_) {
+      if (!mounted) return;
       state = state.copyWith(isLoading: false);
     }
   }
@@ -228,7 +256,9 @@ class SubscriptionNotifier extends StateNotifier<SubscriptionState> {
     const delaysMs = [500, 1500, 2000, 2500, 3000];
     for (final delay in delaysMs) {
       await Future<void>.delayed(Duration(milliseconds: delay));
+      if (!mounted) return;
       await refresh();
+      if (!mounted) return;
       if (expectedTier != null && state.tier == expectedTier) return;
       if (expectedTier == null && state.tier != SubscriptionTier.free) return;
     }
