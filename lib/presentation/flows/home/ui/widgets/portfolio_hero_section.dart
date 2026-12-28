@@ -126,10 +126,13 @@ class _PortfolioHeroSectionState extends State<PortfolioHeroSection> {
       value = history[scrub].totalValue;
       pnl = upTo.absolute;
       pnlPercent = upTo.percent;
-      // En 1D cada punto es un momento del día: la hora.
+      // En 1D cada punto es un momento del día: la hora. Uno a medianoche es
+      // un día entero (el cierre anterior o la compra): la fecha.
+      final date = history[scrub].date.toLocal();
+      final wholeDay = date.hour == 0 && date.minute == 0;
       periodText =
-          widget.selectedRange == ChartTimeRange.d1
-              ? DateFormat.Hm().format(history[scrub].date.toLocal())
+          widget.selectedRange == ChartTimeRange.d1 && !wholeDay
+              ? DateFormat.Hm().format(date)
               : DateFormat.yMMMd().format(history[scrub].date);
     } else {
       value = summary?.totalValue ?? 0;

@@ -1,5 +1,7 @@
+import 'package:clock/clock.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:portfolio_assistant/features/ai_consent/view/ai_consent_home_card.dart';
 import 'package:portfolio_assistant/domain/entities/position_valuation.dart';
@@ -128,12 +130,25 @@ class _HomeScreenState extends BaseStatefulWidget<HomeScreen> {
         state.history.length < 2
             ? null
             : PortfolioDayMove.compute(history: state.history);
+    // Recién cargada: todavía no hay dos cierres para graficar. Memorizado:
+    // el gráfico corta el recorrido del dedo si la lista cambia.
+    final newHistory = useMemoized(
+      () => HomeChartUtils.newPortfolioHistory(
+        history: state.history,
+        summary: summary,
+        now: clock.now(),
+      ),
+      [state.history, summary],
+    );
     final chartHistory =
-        isDay
+        newHistory ??
+        (isDay
             ? (ref.watch(homeIntradayProvider).valueOrNull ?? filteredHistory)
-            : filteredHistory;
+            : filteredHistory);
     final periodPnl =
-        isDay && dayMove != null
+        newHistory != null
+            ? HomeChartUtils.periodPnlFromHistory(newHistory)
+            : isDay && dayMove != null
             ? PeriodPnl(absolute: dayMove.absolute, percent: dayMove.percent)
             : state.selectedRange == ChartTimeRange.all && summary != null
             ? PeriodPnl(
@@ -225,7 +240,9 @@ class _HomeScreenState extends BaseStatefulWidget<HomeScreen> {
                           () =>
                               ref.read(amountsHiddenProvider.notifier).toggle(),
                       periodLabel:
-                          isDay && dayMove != null
+                          newHistory != null
+                              ? ChartTimeRange.all.periodLabel
+                              : isDay && dayMove != null
                               ? (dayMove.period == DayMovePeriod.today
                                   ? 'home_range_d1'.tr()
                                   : 'home_widget_period_last_close'.tr())

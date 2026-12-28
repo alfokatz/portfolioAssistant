@@ -1,4 +1,5 @@
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:portfolio_assistant/config/translate/app_language.dart';
 import 'package:portfolio_assistant/domain/entities/price_candle.dart';
 import 'package:portfolio_assistant/domain/repositories/quote_repository.dart';
 import 'package:portfolio_assistant/infraestructure/repositories/quote_repository_impl.dart';
@@ -6,17 +7,26 @@ import 'package:portfolio_assistant/infraestructure/repositories/quote_repositor
 /// Períodos del selector de `QaPriceChart`. [wireValue] es lo que manda el
 /// modelo en `initialRange`.
 enum PriceChartRange {
-  day('1D', '1D', null),
-  week('1W', '1S', Duration(days: 7)),
-  month('1M', '1M', Duration(days: 30)),
-  quarter('3M', '3M', Duration(days: 90)),
-  year('1Y', '1A', Duration(days: 365)),
-  all('ALL', 'Todo', null);
+  day('1D', '1D', '1D', null),
+  week('1W', '1S', '1W', Duration(days: 7)),
+  month('1M', '1M', '1M', Duration(days: 30)),
+  quarter('3M', '3M', '3M', Duration(days: 90)),
+  year('1Y', '1A', '1Y', Duration(days: 365)),
+  all('ALL', 'Todo', 'All', null);
 
-  const PriceChartRange(this.wireValue, this.label, this.lookback);
+  const PriceChartRange(
+    this.wireValue,
+    this._labelEs,
+    this._labelEn,
+    this.lookback,
+  );
 
   final String wireValue;
-  final String label;
+  final String _labelEs;
+  final String _labelEn;
+
+  /// Etiqueta del selector, en el idioma de la app.
+  String get label => AppLanguage.isEnglish ? _labelEn : _labelEs;
 
   /// Ventana hacia atrás desde el último cierre diario. `null` para [day]
   /// (usa velas intradía) y [all] (todo el histórico).
