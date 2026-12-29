@@ -253,7 +253,16 @@ enum ProductEvent {
   goalContribLogged('goal_contrib_logged'),
 
   /// Props: `answer` (`logged` | `not_contribution`).
-  goalContribAskAnswered('goal_contrib_ask_answered');
+  goalContribAskAnswered('goal_contrib_ask_answered'),
+
+  /// Guía para traer la cartera. Props: `way` (`broker` | `file` | `write` |
+  /// `manual`), `step` (`opened` | `started` | `stuck` | `loaded` |
+  /// `finished`).
+  portfolioSetup('portfolio_setup'),
+
+  /// Terminó la presentación de Noticias. Props: `exit` (`topics` | `skip`),
+  /// `changed` (cuántos temas tocó).
+  newsIntroDone('news_intro_done');
 
   const ProductEvent(this.wire, {this.once = false});
 

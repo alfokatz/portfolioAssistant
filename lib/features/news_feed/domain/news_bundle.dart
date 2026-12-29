@@ -50,6 +50,8 @@ class NewsArticle {
     final url = raw['url'];
     if (id is! String || title is! String || title.trim().isEmpty) return null;
     if (source is! String || url is! String) return null;
+    // "CNBC" de CNBC: un link sin titular no dice de qué trata la nota.
+    if (title.trim().toLowerCase() == source.trim().toLowerCase()) return null;
     return NewsArticle(
       id: id,
       title: title,

@@ -335,10 +335,12 @@ void main() {
     await tester.pump();
     expect(opened.single.toString(), 'https://example.com/a');
 
-    await tester.tap(find.text('home_widget_ask_porty'));
+    await tester.tap(find.text('home_widget_ask_porty').first);
     await tester.pumpAndSettle();
     final request = assistantExtras.single as AssistantQuestionRequest;
-    expect(request.question, 'home_widget_question_news_why');
+    // Pregunta por ESA nota, y la nota viaja con la pregunta.
+    expect(request.question, 'home_widget_question_news_item');
+    expect(request.screen!.toBrief(turnsAgo: 0).toString(), contains('AAA abre una planta'));
     expect((request.origin! as WidgetQuestionOrigin).questionId, 'news_why');
 
     final actions = h.events.of(ProductEvent.widgetItemAction);
@@ -353,8 +355,9 @@ void main() {
     await seed();
     await pump(tester, initial: _uri('target=earnings&id=$_earningsId&rank=1').toString());
     await tester.pumpAndSettle();
-    expect(find.text('home_widget_read_on'), findsNothing);
-    await tester.tap(find.text('home_widget_ask_porty'));
+    // Los resultados no tienen nota para leer; la noticia de abajo, sí.
+    expect(find.text('home_widget_read_on'), findsOneWidget);
+    await tester.tap(find.text('home_widget_ask_porty').first);
     await tester.pumpAndSettle();
     final request = assistantExtras.single as AssistantQuestionRequest;
     expect(request.question, 'home_widget_question_earnings_when');

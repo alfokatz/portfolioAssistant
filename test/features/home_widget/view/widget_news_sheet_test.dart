@@ -69,7 +69,7 @@ void main() {
         );
       }
 
-      testWidgets('items in order, legend, actions only on the first',
+      testWidgets('items in order, legend, y cada uno con sus acciones',
           (tester) async {
         final read = <String>[];
         final asked = <String>[];
@@ -87,12 +87,13 @@ void main() {
         expect(find.text('home_widget_sheet_legend'), findsOneWidget);
         expect(find.textContaining('AAA anuncia'), findsOneWidget);
         expect(find.textContaining('home_widget_earnings_date'), findsOneWidget);
-        expect(find.text('home_widget_ask_porty'), findsOneWidget);
+        expect(find.text('home_widget_ask_porty'), findsNWidgets(2));
 
         await tester.tap(find.text('home_widget_read_on'));
-        await tester.tap(find.text('home_widget_ask_porty'));
+        await tester.tap(find.text('home_widget_ask_porty').first);
+        await tester.tap(find.text('home_widget_ask_porty').last);
         expect(read, ['a1b2c3d4']);
-        expect(asked, ['a1b2c3d4']);
+        expect(asked, ['a1b2c3d4', 'e5f6a7b8']);
         expect(tester.takeException(), isNull);
       });
 

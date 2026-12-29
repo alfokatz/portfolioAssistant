@@ -28,7 +28,8 @@ import 'package:portfolio_assistant/presentation/flows/home/providers/home_provi
 import 'package:portfolio_assistant/presentation/flows/home/providers/home_intraday_provider.dart';
 import 'package:portfolio_assistant/features/display_currency/providers/display_currency_provider.dart';
 import 'package:portfolio_assistant/presentation/flows/home/ui/widgets/home_app_bar.dart';
-import 'package:portfolio_assistant/presentation/flows/home/ui/widgets/home_empty_state.dart';
+import 'package:portfolio_assistant/features/portfolio_setup/providers/portfolio_setup_provider.dart';
+import 'package:portfolio_assistant/features/portfolio_setup/view/portfolio_setup_home.dart';
 import 'package:portfolio_assistant/presentation/flows/home/ui/widgets/home_section_tabs.dart';
 import 'package:portfolio_assistant/presentation/flows/home/ui/widgets/home_skeleton.dart';
 import 'package:portfolio_assistant/presentation/flows/home/ui/widgets/insights_overview.dart';
@@ -99,6 +100,7 @@ class _HomeScreenState extends BaseStatefulWidget<HomeScreen> {
     final notifier = ref.read(homeProvider.notifier);
     final subscription = ref.watch(subscriptionProvider);
     final summary = state.summary;
+    final needsSetup = ref.watch(portfolioSetupNeededProvider);
     final etoro = ref.watch(etoroConnectionProvider);
     // Lo importado cambió (sincronización, conexión, desconexión): recargar
     // en el lugar, sin skeleton.
@@ -222,7 +224,14 @@ class _HomeScreenState extends BaseStatefulWidget<HomeScreen> {
                       ),
                     ),
                   ),
-                if (summary != null) ...[
+                // Sin cartera, la Home es la guía para traerla: un total en
+                // cero no le dice a nadie qué hacer.
+                if (needsSetup) ...[
+                  _enter(0, const PortfolioSetupHome()),
+                  // Lo que ya tenga aparte de la cartera sigue a mano.
+                  const PortyInboxSection(standalone: true),
+                  const SizedBox(height: 100),
+                ] else if (summary != null) ...[
                   _enter(
                     0,
                     PortfolioHeroSection(
@@ -340,8 +349,7 @@ class _HomeScreenState extends BaseStatefulWidget<HomeScreen> {
                     ),
                   ),
                   const SizedBox(height: 100),
-                ] else
-                  HomeEmptyState(onAddPosition: notifier.openAddPosition),
+                ],
               ],
             ),
           ),
