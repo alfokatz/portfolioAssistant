@@ -1,5 +1,7 @@
 # Campaña de lanzamiento de Porty
 
+> **Reemplazada el 2026-12-29** por `2026-12-29-plan-de-traccion.md` (público, canales, fases y presupuesto). Siguen vigentes los mensajes permitidos y prohibidos (§5) y los riesgos (§10). La lista de espera que se menciona acá ya no existe.
+
 Fecha: 2026-11-11 · Estado: propuesta para aprobar · Alcance: estrategia completa de lanzamiento (orgánico, comunidad, PR, creadores, ASO, email y pago).
 Complementa, no reemplaza: `docs/marketing/social/2026-11-03-plan-lanzamiento-ig-tiktok.md` (piezas y calendario de redes), `docs/marketing/aso/ficha-google-play.md` (ficha), `docs/legal/reviews/2026-11-03-plan-redes.md` (reglas de copy).
 Herramientas de ads, gestión y automatización: `docs/marketing/ads/2026-11-11-herramientas-y-automatizacion.md`.
