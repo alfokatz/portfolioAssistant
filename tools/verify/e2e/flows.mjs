@@ -136,7 +136,9 @@ async function skipOnboarding(page) {
 async function goHome(page) {
   await signIn(page);
   await skipOnboarding(page);
-  await text(page, 'Mis posiciones').waitFor({ timeout: 30_000 });
+  // Con o sin cartera (sin ella, el inicio es la guía para traerla): la barra
+  // de abajo está siempre.
+  await role(page, 'button', /^Ajustes/).waitFor({ timeout: 30_000 });
 }
 
 // ── Flujos ──────────────────────────────────────────────────────────────────
@@ -190,9 +192,17 @@ const FLOWS = [
         await role(page, 'button', /^Empezar/).click();
       }],
       ['elige "Ahora no" para cargar la cartera', async (page) => role(page, 'button', /^Ahora no/).click()],
-      ['llega al inicio con la cartera vacía', async (page) => {
-        await text(page, 'Mis posiciones').waitFor({ timeout: 30_000 });
-        await text(page, '0 posiciones').waitFor();
+      ['llega al inicio, que le ofrece las formas de traer la cartera', async (page) => {
+        await seen(page, 'Para ayudarte necesito ver tu cartera', 30_000);
+        await role(page, 'button', /^Conectá tu bróker/).waitFor();
+      }],
+      ['elige la captura y ve los pasos', async (page) => {
+        await role(page, 'button', /^Archivo o captura/).click();
+        await seen(page, 'Sacá una captura');
+      }],
+      ['vuelve sin terminar y el inicio le ofrece seguir', async (page) => {
+        await role(page, 'button', /^Elegir otra forma/).click();
+        await seen(page, 'Todavía nos falta traer tu cartera');
       }],
     ],
   },
@@ -205,6 +215,10 @@ const FLOWS = [
         await role(page, 'button', /^Empezar/).click();
       }],
       ['elige "Cargala a mano"', async (page) => role(page, 'button', /^Cargala a mano/).click()],
+      ['ve la guía y toca "Agregar la primera"', async (page) => {
+        await seen(page, 'Las cargamos de a una');
+        await role(page, 'button', /^Agregar la primera/).click();
+      }],
       ['completa ticker, precio y cantidad', async (page) => {
         await typeInto(page, role(page, 'textbox', /Ticker/), 'AAPL');
         await typeInto(page, role(page, 'textbox', /Precio de compra/), '150');
@@ -212,13 +226,22 @@ const FLOWS = [
         await typeInto(page, role(page, 'textbox', /Cantidad/), '2,5');
       }],
       ['toca "Agregar a mi cartera"', async (page) => role(page, 'button', /^Agregar a mi cartera/).click()],
-      ['la posición aparece en el inicio', async (page) => {
-        await text(page, 'Mis posiciones').waitFor({ timeout: 30_000 });
-        await text(page, 'AAPL').waitFor({ timeout: 30_000 });
+      ['la guía la reconoce y pregunta si falta otra', async (page) => {
+        await seen(page, 'Ya tengo AAPL', 30_000);
+        await role(page, 'button', /^Agregar otra/).waitFor();
       }],
       ['con una sola posición, el diagnóstico no se abre solo', async (page) => {
         await page.waitForTimeout(3_000);
         if (await text(page, 'Ir a mi cartera').count()) throw new Error('se abrió el diagnóstico');
+      }],
+      ['toca "Esa es toda mi cartera" y Porty le muestra lo que vio', async (page) => {
+        await role(page, 'button', /^Esa es toda mi cartera/).click();
+        await role(page, 'button', /^Ir a mi cartera/).waitFor({ timeout: 45_000 });
+        await role(page, 'button', /^Ir a mi cartera/).click();
+      }],
+      ['la posición aparece en el inicio', async (page) => {
+        await text(page, 'Mis posiciones').waitFor({ timeout: 30_000 });
+        await text(page, 'AAPL').waitFor({ timeout: 30_000 });
       }],
     ],
   },

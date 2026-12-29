@@ -26,7 +26,18 @@ import { addPosition, createUser, db, deps, fakeFetch } from "./helpers.ts";
 
 const today = () => new Date().toISOString().slice(0, 10);
 const hoursAgo = (h: number) => new Date(Date.now() - h * 3600_000).toISOString();
-const rand = () => crypto.randomUUID().replace(/[^a-z]/g, "").slice(0, 4).toUpperCase().padEnd(4, "Q");
+// Ticker inventado que no se repite en toda la corrida: los tests piden varios y
+// suponen que son distintos (dos iguales cambiaban el resultado, no solo el nombre).
+const usedTickers = new Set<string>();
+function rand(): string {
+  while (true) {
+    const letters = [...crypto.getRandomValues(new Uint32Array(3))].map((n) => String.fromCharCode(65 + (n % 26)));
+    const sym = `Z${letters.join("")}`;
+    if (usedTickers.has(sym)) continue;
+    usedTickers.add(sym);
+    return sym;
+  }
+}
 const noNet = () => fakeFetch(() => new Response("no network", { status: 500 }));
 const allow = new Map([["reuters.com", "Reuters"], ["cnbc.com", "CNBC"]]);
 
