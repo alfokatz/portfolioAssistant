@@ -144,7 +144,10 @@ String _t(String es, String en) => _en ? en : es;
 /// `WEB_HERO=light|dark`: en vez de grabar, saca la foto de la portada de la web
 /// (`hero_<tema>_*.png`) en ese tema.
 final _hero = Platform.environment['WEB_HERO'];
-final _dark = _hero == 'dark';
+
+/// `WEB_THEME=dark`: graba los clips con la app en oscuro (la web muestra unos u
+/// otros según el tema del sistema).
+final _dark = (_hero ?? Platform.environment['WEB_THEME']) == 'dark';
 
 /// `STORE_DEVICE=iphone|ipad`: en vez de grabar, saca las fotos de las mismas
 /// escenas (`foto_*.png`) en los tamaños de App Store.
@@ -1165,7 +1168,7 @@ void main() {
     final item = catalog.items.firstWhere((i) => i.name == 'QaWeeklyReport');
     final container = _chatContainer(ScriptedOpenAi([]));
     addTearDown(container.dispose);
-    QaColors.resolve(Brightness.light);
+    QaColors.resolve(_dark ? Brightness.dark : Brightness.light);
     final component =
         componentsMatching(
           parseExampleComponents(item.exampleData.first()),
