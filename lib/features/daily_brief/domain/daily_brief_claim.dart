@@ -95,6 +95,7 @@ class DailyBriefStatus {
     required this.enabled,
     this.pieces = const {},
     this.reachable = true,
+    this.newsTabRemembered = false,
   });
 
   /// Apagado: la app no muestra nada nuevo.
@@ -114,6 +115,12 @@ class DailyBriefStatus {
 
   /// Una pieza que falta en la respuesta vale `true` (igual que el servidor).
   bool piece(String key) => enabled && (pieces[key] ?? true);
+
+  /// Todavía no contestó el servidor, pero la última vez Noticias estaba
+  /// prendida. Solo para la pestaña: no prende ninguna otra pieza.
+  final bool newsTabRemembered;
+
+  bool get showsNewsTab => newsTabRemembered || piece('feed');
 
   static DailyBriefStatus parse(Object? raw) {
     if (raw is! Map || raw['enabled'] != true) return off;
