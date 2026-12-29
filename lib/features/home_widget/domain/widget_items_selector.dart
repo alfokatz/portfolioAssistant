@@ -209,6 +209,10 @@ abstract final class WidgetItemsSelector {
           continue;
         }
         if (n.headline.trim().isEmpty || isRecommendation(n.headline)) continue;
+        // Solo el nombre del medio: no es un titular.
+        if (normalizeHeadline(n.headline) == normalizeHeadline(n.source)) {
+          continue;
+        }
         final current = latest[key];
         if (current == null || n.publishedAt.isAfter(current.publishedAt)) {
           latest[key] = n;

@@ -7,15 +7,14 @@ import 'package:portfolio_assistant/presentation/base/core/base_stateful_widget.
 import 'package:portfolio_assistant/presentation/base/theme/app_dimens.dart';
 import 'package:portfolio_assistant/presentation/base/theme/opaque_page_transitions.dart';
 import 'package:portfolio_assistant/presentation/base/theme/theme_extension.dart';
-import 'package:portfolio_assistant/features/broker_connect/nav/connect_broker_router.dart';
+import 'package:portfolio_assistant/features/portfolio_setup/domain/portfolio_way.dart';
+import 'package:portfolio_assistant/features/portfolio_setup/nav/portfolio_setup_router.dart';
 import 'package:portfolio_assistant/features/product_events/data/product_events.dart';
-import 'package:portfolio_assistant/features/statement_import/nav/statement_import_router.dart';
 import 'package:portfolio_assistant/presentation/flows/home/nav/home_router.dart';
 import 'package:portfolio_assistant/presentation/flows/onboarding/providers/onboarding_provider.dart';
 import 'package:portfolio_assistant/presentation/flows/onboarding/ui/pages/onboarding_bring_portfolio_page.dart';
 import 'package:portfolio_assistant/presentation/flows/onboarding/ui/pages/onboarding_welcome_page.dart';
 import 'package:portfolio_assistant/presentation/flows/onboarding/ui/widgets/onboarding_page_dots.dart';
-import 'package:portfolio_assistant/presentation/flows/position/nav/position_router.dart';
 import 'package:portfolio_assistant/presentation/flows/position/ui/widgets/position_primary_button.dart';
 
 /// Dos pasos: quién es Porty y traer la cartera. El "aha" (el primer
@@ -81,20 +80,16 @@ class _OnboardingScreenState extends BaseStatefulWidget<OnboardingScreen> {
     switch (exit) {
       case OnboardingExit.home:
         break;
-      case OnboardingExit.addPosition:
-        context.pushNamed(PositionRouter.addRouteName);
-      case OnboardingExit.importFile:
-        context.pushNamed(StatementImportRouter.routeName);
-      case OnboardingExit.writeIt:
-        context.pushNamed(
-          StatementImportRouter.routeName,
-          queryParameters: {StatementImportRouter.writeParam: '1'},
-        );
+      // Las cuatro formas de traerla pasan por la guía: Porty dice qué va a
+      // pasar, abre el camino y, si no se cargó nada, ofrece otra salida.
       case OnboardingExit.connectBroker:
-        // Elige el bróker y Porty toma el camino: eToro y Binance directo,
-        // el resto por SnapTrade. Cada pantalla explica qué hace Porty con
-        // la cuenta antes de pedir nada.
-        context.pushNamed(ConnectBrokerRouter.routeName);
+        PortfolioSetupRouter.open(context, PortfolioWay.broker);
+      case OnboardingExit.importFile:
+        PortfolioSetupRouter.open(context, PortfolioWay.file);
+      case OnboardingExit.writeIt:
+        PortfolioSetupRouter.open(context, PortfolioWay.write);
+      case OnboardingExit.addPosition:
+        PortfolioSetupRouter.open(context, PortfolioWay.manual);
       case OnboardingExit.assistant:
         // Assistant es una pestaña del shell: se entra con `goNamed`.
         context.goNamed(AssistantRouter.routeName);
