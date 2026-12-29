@@ -27,7 +27,9 @@ import 'package:portfolio_assistant/features/porty_activity/data/porty_activity_
 import 'package:portfolio_assistant/features/porty_activity/domain/porty_action_record.dart';
 import 'package:portfolio_assistant/features/porty_activity/providers/porty_activity_provider.dart';
 import 'package:portfolio_assistant/features/porty_activity/view/porty_activity_screen.dart';
-import 'package:portfolio_assistant/features/porty_activity/view/sample_consent_sheet.dart';
+import 'package:portfolio_assistant/features/assistant/models/answer_feedback_choice.dart';
+import 'package:portfolio_assistant/features/assistant/view/widgets/answer_feedback_bar.dart';
+import 'package:portfolio_assistant/features/porty_activity/domain/answer_feedback.dart';
 import 'package:portfolio_assistant/features/porty_memory/data/porty_episodes_repository.dart';
 import 'package:portfolio_assistant/features/porty_memory/domain/porty_episode.dart';
 import 'package:portfolio_assistant/features/porty_memory/view/remember_notice_card.dart';
@@ -143,22 +145,34 @@ class _Activity extends PortyActivityRepository {
 typedef _Scene = ({Widget home, List<Override> overrides});
 
 final Map<String, _Scene Function()> _scenes = {
-  'consent_sheet':
-      () => (
-        home: const Scaffold(
-          body: Align(
-            alignment: Alignment.bottomCenter,
-            child: SampleConsentSheet(
-              question: '¿Conviene sumar más Amazon después de los resultados?',
-              answer:
-                  'Hoy Amazon pesa cerca del 12 % de tu cartera. Sumar más '
-                  'la concentraría un poco, pero depende de cuánto riesgo '
-                  'querés en un solo activo.',
+  for (final (id, choice) in const [
+    ('feedback_reasons', AnswerFeedbackChoice(AnswerFeedbackRating.notIt)),
+    (
+      'feedback_sent',
+      AnswerFeedbackChoice(
+        AnswerFeedbackRating.notIt,
+        reason: AnswerFeedbackReason.notWhatIAsked,
+        sampleSent: true,
+      ),
+    ),
+  ])
+    id:
+        () => (
+          home: Scaffold(
+            body: SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: AnswerFeedbackBar(
+                  choice: choice,
+                  onRate: (_) {},
+                  onReason: (_) {},
+                  onUndoSample: () {},
+                ),
+              ),
             ),
           ),
+          overrides: <Override>[],
         ),
-        overrides: <Override>[],
-      ),
   'remember_notice':
       () => (
         home: const Scaffold(

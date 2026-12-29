@@ -57,12 +57,16 @@ const _contextOk = EdgeResponse(200, {
   SubscriptionTier tier, {
   NewsProvider provider = NewsProvider.v2,
   EdgeResponse context = _contextOk,
+  EdgeResponse headlines = const EdgeResponse(200, {
+    'status': 'empty',
+    'by_ticker': {},
+  }),
 }) {
   final edge = FakeEdgeClient(
     (path, _) =>
         path == 'news-context'
             ? context
-            : const EdgeResponse(200, {'status': 'empty', 'by_ticker': {}}),
+            : headlines,
   );
   final ctx = AssistantToolContext(
     tier: tier,
@@ -91,6 +95,25 @@ Future<Map<String, Object?>> _run(
 ) => GetNewsTool(ctx).run({'tickers': tickers});
 
 void main() {
+  test('una fuente vacía y la otra caída: no se afirma que no hay noticias',
+      () async {
+    const emptyContext = EdgeResponse(200, {'status': 'empty', 'summary': []});
+    final down = _world(
+      SubscriptionTier.gold,
+      context: emptyContext,
+      headlines: const EdgeResponse(502, null),
+    );
+    final r = await _run(down.ctx, ['AAPL']);
+    expect(r['status'], 'empty');
+    expect(r[AnswerGuide.key], GetNewsTool.partialEmptyGuide);
+
+    // Las dos contestaron que no hay: se puede decir.
+    final none = _world(SubscriptionTier.gold, context: emptyContext);
+    final n = await _run(none.ctx, ['AAPL']);
+    expect(n['status'], 'empty');
+    expect(n.containsKey(AnswerGuide.key), isFalse);
+  });
+
   group('get_news por plan', () {
     test('Free con un ticker que tiene: locked heldNews (Premium) y corta '
         'el turno', () async {

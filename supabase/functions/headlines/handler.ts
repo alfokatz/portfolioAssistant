@@ -12,13 +12,21 @@
 // GDELT se consulta por NOMBRE de empresa (el de la SEC, limpio, o [name]),
 // con un limitador global de 1 pedido cada ~5 s y caché compartida: 30 min
 // para lo reciente, 24 h para una semana ya cerrada.
+//
+// Lo reciente no depende solo de GDELT (suele tardar más de lo que espera la
+// app, o responder 429): si a los [config.liveWaitMs] no contestó, falló o no
+// trajo nada de un ticker, se responde con lo que ya está guardado para la
+// pestaña Noticias (titulares del ticker y búsqueda web de estos días). La
+// consulta lenta sigue por atrás y deja la caché lista para la próxima.
 
 import { bearer, corsHeaders, type Deps, json, typedError } from "../_shared/common.ts";
 import { allHeld, clientTextTrusted, newsAllowed, readCache, writeCache } from "../_shared/data_cache.ts";
-import { assignByName, gdeltFetch, gdeltUrl, type Headline, newsAllowlist, parseArticles, pressName } from "../_shared/gdelt.ts";
+import { assignByName, gdeltFetch, gdeltUrl, type Headline, newsAllowlist, parseArticles, pressName, tickerKey } from "../_shared/gdelt.ts";
 import { isRecommendation } from "../_shared/recommendation.ts";
 import { normalizeTicker } from "../_shared/sec.ts";
 import { resolveCik } from "../_shared/sec_data.ts";
+import { resolveUnderlyings } from "../_shared/ticker_map.ts";
+import { searchKey } from "../_shared/ticker_search.ts";
 
 export const config = {
   recentTtlSeconds: 30 * 60,
@@ -26,6 +34,11 @@ export const config = {
   ratePerMinute: 30,
   maxItemsPerTicker: 12,
   maxTickers: 10,
+  /// Cuánto se espera a GDELT antes de responder con lo guardado: la tool del
+  /// chat corta los titulares a los 10 s.
+  liveWaitMs: 6_000,
+  /// Días de caché de la pestaña Noticias que sirven de respaldo (hoy incluido).
+  storedDays: 3,
 };
 
 export type HeadlinesBody = {
@@ -50,6 +63,36 @@ async function companyName(deps: Deps, ticker: string): Promise<string | null> {
   }
 }
 
+/// Titulares ya guardados de cada símbolo: los del ticker por día
+/// (`gdelt:t:`) y los de la búsqueda web (`tsearch:`), que usa la pestaña
+/// Noticias. No consulta a nadie. Nunca lanza.
+export async function storedHeadlines(
+  deps: Pick<Deps, "db" | "now">,
+  symbols: string[],
+  allow: Map<string, string>,
+): Promise<Record<string, Headline[]>> {
+  const out: Record<string, Headline[]> = {};
+  const now = deps.now();
+  const days = Array.from({ length: config.storedDays }, (_, i) => new Date(now - i * 24 * 3600_000).toISOString().slice(0, 10));
+  const map = await resolveUnderlyings(deps, symbols).catch(() => new Map());
+  await Promise.all(symbols.map(async (s) => {
+    const base = map.get(s.toUpperCase())?.underlying ?? s;
+    const lists = await Promise.all(days.flatMap((d) => [tickerKey(base, d), searchKey(base, d)]).map((k) =>
+      readCache<{ items?: Headline[] }>(deps, k).then((c) => c?.body.items ?? []).catch(() => [])
+    ));
+    const seen = new Set<string>();
+    out[s] = lists.flat()
+      .filter((h) => {
+        if (seen.has(h.url) || !allow.has(h.domain) || isRecommendation(h.title)) return false;
+        seen.add(h.url);
+        return true;
+      })
+      .sort((a, b) => b.published_at.localeCompare(a.published_at))
+      .slice(0, config.maxItemsPerTicker);
+  }));
+  return out;
+}
+
 export async function handle(req: Request, deps: Deps): Promise<Response> {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "GET") return typedError(405, "method_not_allowed", "GET only");
@@ -59,6 +102,8 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   if (!userId) return typedError(401, "unauthorized", "Missing or invalid JWT");
 
   const url = new URL(req.url);
+  // Sin ventana del cliente = lo reciente: puede completarse con lo guardado.
+  const recent = !url.searchParams.get("from");
   const raw = (url.searchParams.get("tickers") ?? url.searchParams.get("ticker") ?? "").split(",");
   const tickers = [...new Set(raw.map((t) => t.trim()).filter(Boolean))];
   if (
@@ -109,8 +154,18 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     .filter(Boolean).sort().join(";");
   const key = `gdelt:${symbols.join(",")}|${from ?? ""}|${to ?? ""}${nameTag ? `|n:${nameTag}` : ""}`;
   const today = new Date(deps.now()).toISOString().slice(0, 10);
-  const reply = (body: HeadlinesBody, cache: string) =>
+  const send = (body: HeadlinesBody, cache: string) =>
     countOnly ? json(200, countBody(body, deps.now()), { "x-cache": cache }) : json(200, body, { "x-cache": cache });
+  /// Responde [body] y, si es lo reciente, completa con lo guardado los
+  /// tickers que vinieron sin nada (no se escribe en la caché).
+  const reply = async (body: HeadlinesBody, cache: string) => {
+    const bare = symbols.filter((s) => (body.by_ticker[s] ?? []).length === 0);
+    if (!recent || bare.length === 0) return send(body, cache);
+    const stored = await storedHeadlines(deps, bare, await newsAllowlist(deps));
+    const byTicker = { ...body.by_ticker, ...stored };
+    const any = Object.values(byTicker).some((l) => l.length > 0);
+    return send({ ...body, by_ticker: byTicker, status: any ? "ok" : "empty" }, cache);
+  };
   const ttl = to && to <= today ? config.closedWindowTtlSeconds : config.recentTtlSeconds;
   const hit = await readCache<HeadlinesBody>(deps, key);
   if (hit && hit.ageSeconds < ttl) {
@@ -126,32 +181,76 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   }
   const allow = await newsAllowlist(deps);
 
-  let articles: Headline[];
-  try {
+  const live = async (): Promise<HeadlinesBody> => {
     const window = from && to ? { from: new Date(`${from}T00:00:00Z`), to: new Date(`${to}T00:00:00Z`) } : {};
-    articles = parseArticles(await gdeltFetch(deps, gdeltUrl(Object.values(names), [...allow.keys()], window)), allow);
-  } catch (e) {
-    console.error("[headlines]", symbols.join(","), e);
-    if (hit) {
-      log("stale", started);
-      return reply(hit.body, "stale");
-    }
-    log("error", started);
-    return typedError(502, "upstream_unavailable", "GDELT unavailable");
-  }
-
-  const byTicker = assignByName(articles, names);
-  for (const t of Object.keys(byTicker)) byTicker[t] = byTicker[t].slice(0, config.maxItemsPerTicker);
-  const body: HeadlinesBody = {
+    const articles = parseArticles(await gdeltFetch(deps, gdeltUrl(Object.values(names), [...allow.keys()], window)), allow);
+    const byTicker = assignByName(articles, names);
+    for (const t of Object.keys(byTicker)) byTicker[t] = byTicker[t].slice(0, config.maxItemsPerTicker);
+    const body = bodyOf(byTicker);
+    await writeCache(deps, key, body);
+    return body;
+  };
+  const bodyOf = (byTicker: Record<string, Headline[]>): HeadlinesBody => ({
     status: Object.values(byTicker).some((l) => l.length > 0) ? "ok" : "empty",
     names,
     by_ticker: byTicker,
     as_of: new Date(deps.now()).toISOString(),
     source: { name: "GDELT Project", url: "https://www.gdeltproject.org/" },
-  };
-  await writeCache(deps, key, body);
-  log("miss", started);
-  return reply(body, "miss");
+  });
+
+  type Outcome = { body: HeadlinesBody } | { error: unknown };
+  const task: Promise<Outcome> = live().then((body) => ({ body }), (error) => ({ error }));
+  let result: Outcome | null = recent ? await within(task, config.liveWaitMs) : await task;
+  if (!result) {
+    // GDELT lento: con algo guardado se responde ya y la consulta termina por
+    // atrás. Otro pedido pudo haber dejado la caché lista mientras tanto.
+    const late = await readCache<HeadlinesBody>(deps, key);
+    const quick = late && late.ageSeconds < ttl ? late.body : await withStored(hit?.body ?? null);
+    if (quick) {
+      deps.background(task);
+      log("slow", started);
+      return reply(quick, "stale");
+    }
+    result = await task;
+  }
+  if ("body" in result) {
+    log("miss", started);
+    return reply(result.body, "miss");
+  }
+  console.error("[headlines]", symbols.join(","), result.error);
+  const late = await readCache<HeadlinesBody>(deps, key);
+  const fallback = (recent ? await withStored(late?.body ?? null) : null) ?? late?.body ?? null;
+  if (fallback) {
+    log("stale", started);
+    return reply(fallback, "stale");
+  }
+  log("error", started);
+  return typedError(502, "upstream_unavailable", "GDELT unavailable");
+
+  /// Lo guardado más lo que hubiera en [old] (vencido), lo más nuevo primero;
+  /// null si no hay ningún titular.
+  async function withStored(old: HeadlinesBody | null): Promise<HeadlinesBody | null> {
+    const byTicker = await storedHeadlines(deps, symbols, allow);
+    for (const s of symbols) {
+      const urls = new Set(byTicker[s].map((h) => h.url));
+      byTicker[s] = [...byTicker[s], ...(old?.by_ticker[s] ?? []).filter((h) => !urls.has(h.url))]
+        .sort((a, b) => b.published_at.localeCompare(a.published_at))
+        .slice(0, config.maxItemsPerTicker);
+    }
+    const body = bodyOf(byTicker);
+    return body.status === "ok" ? body : null;
+  }
+}
+
+/// El resultado de [task], o null si tarda más de [ms].
+function within<T>(task: Promise<T>, ms: number): Promise<T | null> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(null), ms);
+    task.then((v) => {
+      clearTimeout(timer);
+      resolve(v);
+    });
+  });
 }
 
 /// Solo números: tickers con al menos un titular en las últimas 48 h / 24 h
