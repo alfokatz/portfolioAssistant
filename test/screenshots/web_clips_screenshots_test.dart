@@ -162,6 +162,21 @@ final _dpr = _screen.$2;
 final _top = _screen.$3;
 final _now = DateTime(2026, 11, 26, 9);
 
+/// Recorta la línea de la fecha del encabezado de Inicio.
+class _WithoutDate extends CustomClipper<Path> {
+  const _WithoutDate();
+
+  @override
+  Path getClip(Size size) =>
+      Path()
+        ..fillType = PathFillType.evenOdd
+        ..addRect(Offset.zero & size)
+        ..addRect(const Rect.fromLTRB(0, 0, 300, 28));
+
+  @override
+  bool shouldReclip(_WithoutDate oldClipper) => false;
+}
+
 Future<void> _loadAssets() async {
   Future<void> load(String family, List<String> files) async {
     final loader = FontLoader(family);
@@ -1247,9 +1262,14 @@ void main() {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  HomeAppBar(
-                    firstName: _t('Martín', 'Martin'),
-                    now: _hero == null ? _now : DateTime(2027, 1, 7, 9),
+                  // Sin la fecha: en la web, una fecha vieja envejece la captura.
+                  ClipPath(
+                    key: const Key('sin-fecha'),
+                    clipper: const _WithoutDate(),
+                    child: HomeAppBar(
+                      firstName: _t('Martín', 'Martin'),
+                      now: _now,
+                    ),
                   ),
                   Consumer(
                     builder:
