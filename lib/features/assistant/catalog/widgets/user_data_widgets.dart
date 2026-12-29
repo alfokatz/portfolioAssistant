@@ -230,7 +230,7 @@ class _WeeklyReportBody extends StatelessWidget {
       children: [
         QaCardTitle(
           title: 'qa_ud_weekly_title'.tr(),
-          icon: Icons.auto_awesome_outlined,
+          icon: Icons.event_note_outlined,
           subtitle: _week,
         ),
         const SizedBox(height: QaSpace.sectionGap),

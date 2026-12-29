@@ -268,7 +268,7 @@ class _NotificationSettingsScreenState
                 if (followups) ...[
                   const SettingsDivider(),
                   SettingsToggleRow(
-                    icon: Icons.auto_awesome_outlined,
+                    icon: Icons.chat_bubble_outline_rounded,
                     label: 'notifications_porty'.tr(),
                     subtitle: 'notifications_porty_desc'.tr(),
                     value: prefs.porty,
