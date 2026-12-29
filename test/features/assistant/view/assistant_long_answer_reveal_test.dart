@@ -42,6 +42,8 @@ import 'package:portfolio_assistant/features/assistant/view/widgets/assistant_st
 import 'package:portfolio_assistant/features/investor_profile/providers/investor_profile_provider.dart';
 import 'package:portfolio_assistant/features/porty_activity/data/eval_samples_repository.dart';
 import 'package:portfolio_assistant/features/porty_activity/domain/porty_eval_sample.dart';
+import 'package:portfolio_assistant/features/porty_memory/data/porty_topics_repository.dart';
+import 'package:portfolio_assistant/features/porty_memory/domain/porty_topic.dart';
 import 'package:portfolio_assistant/features/subscription/config/conversion_flags.dart';
 import 'package:portfolio_assistant/features/subscription/providers/revenue_cat_provider.dart';
 import 'package:portfolio_assistant/features/subscription/providers/subscription_provider.dart';
@@ -912,6 +914,84 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    // Bug del video: se veían las sugerencias fijas y, al llegar la última
+    // charla, "¿Cómo sigue META…?" entraba arriba y empujaba al resto.
+    group('starter suggestions never change once shown', () {
+      List<String> labels(WidgetTester tester) => [
+        for (final w in tester.widgetList<AssistantStarterSuggestions>(
+          find.byType(AssistantStarterSuggestions),
+        ))
+          for (final s in w.suggestions) s.label,
+      ];
+
+      Future<List<List<String>>> pumpFrames(
+        WidgetTester tester,
+        int frames,
+      ) async {
+        final seen = <List<String>>[];
+        for (var i = 0; i < frames; i++) {
+          await tester.runAsync(() async {});
+          await tester.pump(const Duration(milliseconds: 50));
+          final now = labels(tester);
+          if (now.isNotEmpty &&
+              (seen.isEmpty || seen.last.join('|') != now.join('|'))) {
+            seen.add(now);
+          }
+        }
+        return seen;
+      }
+
+      Future<_TopicsRepo> open(WidgetTester tester) async {
+        await tester.binding.setSurfaceSize(genuiTestViewportSize);
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+        final repo = _TopicsRepo();
+        final screen = _Screen(
+          const [],
+          extra: [portyTopicsRepositoryProvider.overrideWithValue(repo)],
+        );
+        addTearDown(screen.dispose);
+        await tester.pumpWidget(app(screen));
+        return repo;
+      }
+
+      final topic = PortyTopic(
+        ticker: 'META',
+        question: '¿Cómo viene META?',
+        lastAskedAt: DateTime.now().subtract(const Duration(hours: 1)),
+      );
+
+      testWidgets('they wait for the last topic and come out with it', (
+        tester,
+      ) async {
+        final repo = await open(tester);
+        expect(await pumpFrames(tester, 10), isEmpty);
+        // El saludo no espera.
+        expect(greeting, findsOneWidget);
+
+        repo.gate.complete([topic]);
+        final seen = await pumpFrames(tester, 40);
+        expect(seen, hasLength(1));
+        expect(seen.single, hasLength(4));
+        expect(seen.single.first, contains('META'));
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('if it takes too long, the fixed ones show and stay', (
+        tester,
+      ) async {
+        final repo = await open(tester);
+        final seen = await pumpFrames(tester, 40);
+        expect(seen, hasLength(1));
+
+        repo.gate.complete([topic]);
+        final after = await pumpFrames(tester, 20);
+        expect(after, hasLength(1));
+        expect(after.single, seen.single);
+        expect(after.single.first, isNot(contains('META')));
+        expect(tester.takeException(), isNull);
+      });
+    });
+
     // Capturas antes/después de estar lista (no corre en la suite normal):
     //   RUN_SCREENSHOTS=1 SCREENSHOTS_OUT=/tmp/shots flutter test \
     //     test/features/assistant/view/assistant_long_answer_reveal_test.dart \
@@ -1333,6 +1413,16 @@ _Step _investAnswer(String text, List<String> tickers) => (body) {
     '${cards.join(',')}]}}',
   );
 };
+
+/// `porty_topics` que contesta cuando el test quiere.
+class _TopicsRepo extends PortyTopicsRepository {
+  _TopicsRepo() : super(client: () => null);
+
+  final gate = Completer<List<PortyTopic>>();
+
+  @override
+  Future<List<PortyTopic>> list() => gate.future;
+}
 
 class _Screen {
   _Screen(

@@ -96,6 +96,7 @@ import 'package:portfolio_assistant/features/assistant/view/widgets/goal_contrib
 import 'package:portfolio_assistant/features/assistant/view/widgets/porty_opening_card.dart';
 import 'package:portfolio_assistant/features/porty_memory/providers/porty_episodes_provider.dart';
 import 'package:portfolio_assistant/features/porty_memory/view/remember_notice_card.dart';
+import 'package:portfolio_assistant/features/porty_opening/domain/porty_opening.dart';
 import 'package:portfolio_assistant/features/porty_opening/providers/porty_opening_provider.dart';
 import 'package:portfolio_assistant/features/product_events/data/product_events.dart';
 import 'package:portfolio_assistant/config/translate/app_language.dart';
@@ -314,6 +315,11 @@ class _AssistantScreenState extends BaseStatefulWidget<AssistantScreen>
     runAfterPostFrameCallback(
       () => ref.read(assistantProvider(_args).notifier).bootstrap(),
     );
+    // Para ofrecer retomar la última charla: ya, no al final de `bootstrap`
+    // (las sugerencias esperan este dato).
+    runAfterPostFrameCallback(
+      () => unawaited(ref.read(portyTopicsProvider.notifier).ensureLoaded()),
+    );
     runAfterPostFrameCallback(_logChatOpened);
     // La pregunta pudo salir justo antes de abrir (`PortyChatSheet`).
     runAfterPostFrameCallback(_askAiConsent);
@@ -414,6 +420,7 @@ class _AssistantScreenState extends BaseStatefulWidget<AssistantScreen>
     _activity.removeListener(_handleActivity);
     _mood.dispose();
     _finishFollowTimer?.cancel();
+    _startersDeadline?.cancel();
     _textController.removeListener(_handleTextChanged);
     _pulseController.dispose();
     _textController.dispose();
@@ -1072,6 +1079,56 @@ class _AssistantScreenState extends BaseStatefulWidget<AssistantScreen>
   // rebuild mientras la intro sigue visible y todavía no se marcó revelada.
   bool _introRevealScheduled = false;
 
+  /// Lo máximo que el chat vacío espera los datos de sus sugerencias.
+  static const _startersMaxWait = Duration(milliseconds: 1500);
+  Timer? _startersDeadline;
+  bool _startersTimedOut = false;
+
+  /// Qué lleva el chat vacío además de las sugerencias fijas. Se decide una
+  /// sola vez, con los datos ya cargados (o al vencer [_startersMaxWait]):
+  /// antes se mostraban las fijas y, al llegar la última charla o la
+  /// apertura, la lista cambiaba a la vista del usuario.
+  ({bool opening, bool goalAsk, String? resumeTicker})? _starters;
+
+  /// `null` mientras falta algo. Una charla la reinicia: al borrarla, el chat
+  /// vacío decide de nuevo.
+  ({bool opening, bool goalAsk, String? resumeTicker})? _decideStarters({
+    required bool emptyChat,
+    required AssistantProvider notifier,
+    required bool subscriptionLoading,
+    required AsyncValue<PortyOpening?> opening,
+    required AsyncValue<GoalContributionAsk?>? goalAsk,
+    required PortyTopicsState topics,
+  }) {
+    if (!emptyChat) {
+      _startersDeadline?.cancel();
+      _startersDeadline = null;
+      _startersTimedOut = false;
+      return _starters = null;
+    }
+    if (_starters != null) return _starters;
+    final loading =
+        subscriptionLoading ||
+        opening.isLoading ||
+        !topics.loaded ||
+        (goalAsk?.isLoading ?? false);
+    if (loading && !_startersTimedOut) {
+      _startersDeadline ??= Timer(_startersMaxWait, () {
+        if (mounted) setState(() => _startersTimedOut = true);
+      });
+      return null;
+    }
+    _startersDeadline?.cancel();
+    final hasOpening = opening.valueOrNull != null;
+    return _starters = (
+      opening: hasOpening,
+      goalAsk: goalAsk?.valueOrNull != null,
+      // La apertura (F3) reemplaza a "retomar la última charla" cuando hay.
+      resumeTicker:
+          hasOpening ? null : notifier.resumeTopic(topics.topics)?.ticker,
+    );
+  }
+
   @override
   Widget buildView(BuildContext context) {
     final state = ref.watch(assistantProvider(_args));
@@ -1079,19 +1136,6 @@ class _AssistantScreenState extends BaseStatefulWidget<AssistantScreen>
     final service = notifier.service;
     final subscription = ref.watch(subscriptionProvider);
     final dictation = ref.watch(chatDictationProvider);
-
-    // La cascada de saludo + chips solo se muestra una vez (mientras no hay
-    // más que el mensaje de bienvenida) — una vez que arrancó, la marcamos
-    // revelada para que un desmontaje/remontaje posterior por scroll (ver
-    // `AssistantState.introRevealed`) no la vuelva a animar.
-    if (state.messages.length <= 1 &&
-        !state.introRevealed &&
-        !_introRevealScheduled) {
-      _introRevealScheduled = true;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) notifier.markIntroRevealed();
-      });
-    }
 
     ref.listen(assistantProvider(_args), (previous, next) {
       final prevLast = previous?.messages.lastOrNull;
@@ -1165,13 +1209,44 @@ class _AssistantScreenState extends BaseStatefulWidget<AssistantScreen>
       }
     });
 
-    // La apertura (F3) reemplaza a "retomar la última charla" cuando hay.
     final openingAsync = ref.watch(portyOpeningProvider);
-    final opening = openingAsync.valueOrNull;
+    final topics = ref.watch(portyTopicsProvider);
+    // B6.2: solo en la apertura, nunca por push.
+    final goalAskAsync =
+        openingAsync.valueOrNull == null
+            ? null
+            : ref.watch(goalContributionAskProvider);
+    final starters = _decideStarters(
+      emptyChat: state.messages.length <= 1,
+      notifier: notifier,
+      subscriptionLoading: subscription.isLoading,
+      opening: openingAsync,
+      goalAsk: goalAskAsync,
+      topics: topics,
+    );
+    // Qué se muestra quedó decidido; el contenido es el de ahora (si borró su
+    // memoria, no se ofrece retomar nada).
+    final opening =
+        starters?.opening ?? false ? openingAsync.valueOrNull : null;
+    final goalAsk =
+        starters?.goalAsk ?? false ? goalAskAsync?.valueOrNull : null;
     final resume =
-        opening == null && !openingAsync.isLoading
-            ? notifier.resumeTopic(ref.watch(portyTopicsProvider).topics)
-            : null;
+        topics.topics
+            .where((t) => t.ticker == starters?.resumeTicker)
+            .firstOrNull;
+
+    // La cascada de saludo + chips solo se muestra una vez (mientras no hay
+    // más que el mensaje de bienvenida) — una vez que arrancó, la marcamos
+    // revelada para que un desmontaje/remontaje posterior por scroll (ver
+    // `AssistantState.introRevealed`) no la vuelva a animar.
+    if (starters != null &&
+        !state.introRevealed &&
+        !_introRevealScheduled) {
+      _introRevealScheduled = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) notifier.markIntroRevealed();
+      });
+    }
 
     final sheetQuestions =
         widget.isSheet && widget.screen != null && !_askedFromSheet
@@ -1266,8 +1341,7 @@ class _AssistantScreenState extends BaseStatefulWidget<AssistantScreen>
                           ),
                         // Como hoja con preguntas de la pantalla, esas van
                         // arriba del campo en lugar de las de siempre.
-                        if (state.messages.length <= 1 &&
-                            sheetQuestions.isEmpty) ...[
+                        if (starters != null && sheetQuestions.isEmpty) ...[
                           const SizedBox(height: AppDimens.sp8),
                           if (opening != null) ...[
                             PortyOpeningCard(
@@ -1281,13 +1355,9 @@ class _AssistantScreenState extends BaseStatefulWidget<AssistantScreen>
                                       : null,
                             ),
                             const SizedBox(height: AppDimens.sp12),
-                            // B6.2: solo en la apertura, nunca por push. Sin
-                            // pregunta (flag apagado, sin compras nuevas) no
-                            // ocupa lugar.
-                            if (ref
-                                .watch(goalContributionAskProvider)
-                                .valueOrNull
-                                case final ask?) ...[
+                            // Sin pregunta (flag apagado, sin compras nuevas)
+                            // no ocupa lugar.
+                            if (goalAsk case final ask?) ...[
                               GoalContributionAskCard(
                                 key: ValueKey(
                                   'goal_contrib_ask_${ask.candidate.positionId}',

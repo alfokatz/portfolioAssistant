@@ -711,8 +711,6 @@ class AssistantProvider extends StateNotifier<AssistantState> {
     _pricePerformanceOn = await pricePerformanceF;
     _goalContributionsOn = await contributionsF;
     _whyMovedOn = await whyMovedF;
-    // Para ofrecer retomar la última charla en el chat vacío.
-    unawaited(ref.read(portyTopicsProvider.notifier).ensureLoaded());
     // La transcripción que quedó sin mandar de una sesión anterior (F1).
     unawaited(episodes.retryPending());
     _ensureService();
