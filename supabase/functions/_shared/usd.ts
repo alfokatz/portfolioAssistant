@@ -29,8 +29,12 @@ export function major(currency: string): { currency: string; divisor: number } {
 /// Índices y tipos de cambio: son puntos, no plata.
 const isNotMoney = (symbol: string) => symbol.startsWith("^") || symbol.includes("=");
 
+/// Una clase de acción de EE. UU. (`BRK.B`), no el sufijo de otra bolsa
+/// (`BP.L`). Igual que `PortfolioCalculator.toYahooFinanceSymbol`.
+const isShareClass = (symbol: string) => /^[A-Z]{1,5}\.[A-EG-KM-SUW-Z]$/.test(symbol);
+
 /// Sin moneda informada (Finnhub) solo se supone dólar si es de EE. UU.
-const looksUs = (symbol: string) => !symbol.includes(".") && (!/-[A-Z]{3,}$/.test(symbol) || /-USD[TC]?$/.test(symbol));
+const looksUs = (symbol: string) => isShareClass(symbol) || !symbol.includes(".") && (!/-[A-Z]{3,}$/.test(symbol) || /-USD[TC]?$/.test(symbol));
 
 function median(values: number[]): number | null {
   if (values.length === 0) return null;

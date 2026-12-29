@@ -451,6 +451,10 @@ class StatementImportNotifier extends StateNotifier<StatementImportState> {
     fillMissingPricesWithCurrent();
   }
 
+  /// Filas que el usuario pasó a mano de `AAPL.BA` a `AAPL`: es lo que él
+  /// dice, no se vuelven a cambiar.
+  final _notCedears = <int>{};
+
   /// En Argentina, una acción de EE. UU. comprada en pesos es un CEDEAR: una
   /// fracción de la acción, que cotiza en Buenos Aires con el mismo símbolo.
   /// Si existe (`AAPL.BA`), la fila pasa a ese ticker; contarla como `AAPL`
@@ -460,6 +464,7 @@ class StatementImportNotifier extends StateNotifier<StatementImportState> {
       for (final r in state.rows)
         if (r.quote == QuoteCheck.pending &&
             r.currency == 'ARS' &&
+            !_notCedears.contains(r.id) &&
             RegExp(r'^[A-Z0-9]{1,6}$').hasMatch(r.ticker))
           r.ticker,
     };
@@ -478,6 +483,7 @@ class StatementImportNotifier extends StateNotifier<StatementImportState> {
         for (final r in state.rows)
           r.currency == 'ARS' &&
                   r.quote == QuoteCheck.pending &&
+                  !_notCedears.contains(r.id) &&
                   found.containsKey(r.ticker)
               ? r.copyWith(ticker: '${r.ticker}.BA')
               : r,
@@ -496,15 +502,25 @@ class StatementImportNotifier extends StateNotifier<StatementImportState> {
           () async {
             final currency = r.currency ?? await _fx.currencyOf(r.ticker);
             if (currency == null) return;
+            var paid = r.filePrice!;
             final rate = await _fx.unitsPerUsd(
               currency,
               on: r.purchaseDate ?? _now(),
             );
+            // En Londres cotizan en peniques y el archivo no dijo si el
+            // precio está en peniques o en libras: vale lo que se parezca al
+            // precio de hoy.
+            if (r.currency == null &&
+                rate != null &&
+                const {'GBP', 'ZAR', 'ILS'}.contains(currency)) {
+              final today = await _priceOf(r.ticker);
+              if (today != null && paid / rate > today * 10) paid /= 100;
+            }
             out[r.id] = (
               price:
                   rate == null || rate <= 0
                       ? null
-                      : (r.filePrice! / rate * 1e8).roundToDouble() / 1e8,
+                      : (paid / rate * 1e8).roundToDouble() / 1e8,
               currency: currency,
             );
           }(),
@@ -621,6 +637,12 @@ class StatementImportNotifier extends StateNotifier<StatementImportState> {
     double? purchasePrice,
     DateTime? purchaseDate,
   }) {
+    if (ticker != null) {
+      final next = PortfolioCalculator.normalizeTicker(ticker);
+      if (state.rows.any((r) => r.id == id && r.ticker == '$next.BA')) {
+        _notCedears.add(id);
+      }
+    }
     _replace(
       id,
       (r) => r.copyWith(

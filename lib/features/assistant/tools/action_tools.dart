@@ -225,8 +225,8 @@ abstract class _ProposeTool implements DataTool {
   /// de la operación. Quien compra en Buenos Aires dice pesos: el modelo pasa
   /// el número tal cual, así que lo decide código, no el prompt. Con un
   /// precio, manda cuál de las dos lecturas se parece al cierre de ese día
-  /// ([close], en dólares); si no, lo que dice el mensaje. `failed` si está en
-  /// otra moneda y no hay cambio: nunca se toman pesos por dólares.
+  /// ([close], en dólares); si no, lo que dijo. `failed` si está en otra
+  /// moneda y no hay cambio: nunca se toman pesos por dólares.
   Future<({bool failed, double? price, double? amount})> _inUsd(
     Map<String, Object?> args,
     String ticker,
@@ -237,10 +237,15 @@ abstract class _ProposeTool implements DataTool {
     final amount = _positive(args, 'amount_usd');
     final asIs = (failed: false, price: price, amount: amount);
     if (price == null && amount == null) return asIs;
-    final currency = await ctx.data.fx.currencyOf(ticker);
-    if (currency == null || currency == 'USD') return asIs;
-    final rate = await ctx.data.fx.unitsPerUsd(currency, on: date);
-    final said = _saysPesos(ctx.userQuestion);
+    final said = _saidPesos;
+    final quoted = await ctx.data.fx.currencyOf(ticker);
+    final isUsd = quoted == null || quoted == 'USD';
+    // Lo que cotiza en dólares solo se lee en pesos si lo dijo.
+    if (isUsd && !said) return asIs;
+    final rate = await ctx.data.fx.unitsPerUsd(
+      isUsd ? 'ARS' : quoted,
+      on: date,
+    );
     if (rate == null || rate <= 0) {
       return said ? (failed: true, price: null, amount: null) : asIs;
     }
@@ -257,14 +262,46 @@ abstract class _ProposeTool implements DataTool {
     );
   }
 
-  /// Habla de pesos y no de dólares.
-  static bool _saysPesos(String? text) =>
-      text != null &&
-      RegExp(r'\b(pesos?|ars)\b', caseSensitive: false).hasMatch(text) &&
-      !RegExp(
+  /// `AAPL.BA` si lo que cuenta es un CEDEAR: dijo que pagó en pesos algo que
+  /// cotiza en EE. UU. y ese papel existe en Buenos Aires. Contarlo como la
+  /// acción entera lo valuaría muchas veces de más. Un precio parecido al de
+  /// la acción en dólares no cuenta, aunque hable de pesos.
+  Future<String?> _cedearOf(
+    Map<String, Object?> args,
+    String ticker,
+    double? close,
+  ) async {
+    if (!_saidPesos || !RegExp(r'^[A-Z0-9]{1,6}$').hasMatch(ticker)) {
+      return null;
+    }
+    final price = _positive(args, 'price_usd');
+    if (price != null &&
+        close != null &&
+        (math.log(price / close)).abs() < math.log(3)) {
+      return null;
+    }
+    final local = '$ticker.BA';
+    return await ctx.data.fx.currencyOf(local) == 'ARS' ? local : null;
+  }
+
+  /// En qué moneda habló: manda el último mensaje que nombre una ("puse 100
+  /// mil pesos", "¿cuándo?", "ayer"). Nombrar el dólar solo para decir el
+  /// tipo de cambio ("al dólar MEP") no es pagar en dólares.
+  bool get _saidPesos {
+    final texts = [...ctx.userTexts, ctx.userQuestion ?? ''];
+    for (final raw in texts.reversed) {
+      final text = raw.toLowerCase().replaceAll(
+        RegExp(r'd[oó]lar(es)?\s+(mep|blue|oficial|ccl|cable|bolsa|tarjeta)'),
+        ' ',
+      );
+      final pesos = RegExp(r'\b(pesos?|ars)\b').hasMatch(text);
+      final dollars = RegExp(
         r'(d[oó]lar|dollar|\busd\b|u\$s|us\$)',
-        caseSensitive: false,
       ).hasMatch(text);
+      if (pesos || dollars) return pesos && !dollars;
+    }
+    return false;
+  }
 
   /// Los lotes MANUALES del usuario en [ticker], del más viejo al más nuevo
   /// (FIFO). Los importados de eToro no se venden ni se borran desde Porty.
@@ -403,6 +440,15 @@ class ProposeBuyTool extends _ProposeTool {
     if (dateError != null) return dateError;
 
     final market = await _closeOn(ticker!, date);
+    final cedear = await _cedearOf(args, ticker, market.close);
+    if (cedear != null) {
+      return _invalid('bought_in_pesos_is_a_cedear', {
+        'cedear': cedear,
+        'next':
+            'Bought in pesos: it is the CEDEAR, a fraction of the US share. '
+            'Call propose_buy again now with this ticker and the same numbers.',
+      });
+    }
     final said = await _inUsd(args, ticker, date, market.close);
     if (said.failed) {
       return {'status': 'failed', 'reason': 'exchange_rate_unavailable'};

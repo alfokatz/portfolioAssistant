@@ -19,6 +19,10 @@ class PriceEntry {
   /// Hay dos monedas para elegir.
   bool get hasChoice => native != null && rate != null && rate! > 0;
 
+  /// Cotiza en otra moneda pero no se pudo traer el cambio de ese día: solo
+  /// se puede escribir en dólares, y hay que decirlo.
+  bool get lacksRate => native != null && !hasChoice;
+
   /// El precio y el monto se están escribiendo en [native].
   bool get isNative => hasChoice && inNative;
 

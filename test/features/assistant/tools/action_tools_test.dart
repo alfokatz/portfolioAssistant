@@ -78,10 +78,12 @@ AssistantToolContext _ctx({
   SubscriptionTier tier = SubscriptionTier.premium,
   _Quotes? quotes,
   String? userQuestion,
+  List<String> userTexts = const [],
 }) => AssistantToolContext(
   tier: tier,
   data: fakeDataSources(quotes: quotes ?? _Quotes(), fx: FakeFxRates()),
   userQuestion: userQuestion,
+  userTexts: userTexts,
   summary: _summary,
   now: DateTime(2026, 9, 29),
 );
@@ -412,6 +414,59 @@ void main() {
       );
       expect(us.price, 180);
     });
+
+    test('a US share paid in pesos is its CEDEAR', () async {
+      final asked = _ctx(userQuestion: 'Compré 10 AAPL a 20000 pesos');
+      final result = await ProposeBuyTool(asked).run({
+        'ticker': 'AAPL',
+        'shares': 10,
+        'date': '2026-09-25',
+        'price_usd': 20000,
+      });
+      expect(result['status'], 'invalid');
+      expect(result['cedear'], 'AAPL.BA');
+      final p = _proposal(
+        await ProposeBuyTool(asked).run({
+          'ticker': 'AAPL.BA',
+          'shares': 10,
+          'date': '2026-09-25',
+          'price_usd': 200000,
+        }),
+      );
+      expect(p.price, 200);
+    });
+
+    test(
+      'pesos said earlier in the chat, or "al dólar MEP", still count',
+      () async {
+        for (final ctx in [
+          _ctx(
+            userQuestion: 'ayer',
+            userTexts: ['Puse 100000 pesos en GGAL.BA', 'ayer'],
+          ),
+          _ctx(userQuestion: 'Puse 100000 pesos al dólar MEP en GGAL.BA'),
+        ]) {
+          final p = _proposal(
+            await ProposeBuyTool(ctx).run({
+              'ticker': 'GGAL.BA',
+              'amount_usd': 100000,
+              'date': '2026-09-25',
+            }),
+          );
+          expect(p.amountUsd, 100);
+        }
+        // Lo último que dijo manda.
+        final usd = _proposal(
+          await ProposeBuyTool(
+            _ctx(
+              userQuestion: 'no, 500 dólares',
+              userTexts: ['Puse 100000 pesos en GGAL.BA'],
+            ),
+          ).run({'ticker': 'GGAL.BA', 'amount_usd': 500, 'date': '2026-09-25'}),
+        );
+        expect(usd.amountUsd, 500);
+      },
+    );
 
     test('missing data → needs_input listing all of it', () async {
       final tool = ProposeBuyTool(_ctx());

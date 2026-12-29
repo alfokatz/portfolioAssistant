@@ -105,6 +105,33 @@ void main() {
       expect(p.purchasePrice(), 0.5);
     });
 
+    test('an amount in money switches currency with the price', () async {
+      final p = _provider(_Quotes())..setTickerText('GGAL.BA');
+      await p.fetchCurrentPrice();
+      p.setMode(BuyInputMode.usd);
+      p.setPriceText('5000');
+      p.setQuantityText('100000');
+      p.setPriceInNative(false);
+      expect(p.state.quantityText, '100.00');
+      expect(p.shares(), 20);
+    });
+
+    test('without a rate it says so and only takes dollars', () async {
+      final p = AddPositionProvider(
+        args: const AddPositionArgs(),
+        getPriceOnDateUseCase: GetPriceOnDateUseCase(
+          quoteRepository: _Quotes(),
+        ),
+        getCurrentPriceUseCase: GetCurrentPriceUseCase(
+          quoteRepository: _Quotes(),
+        ),
+        fx: FakeFxRates(now: const {}, past: const {}),
+      )..setTickerText('GGAL.BA');
+      await p.fetchCurrentPrice();
+      expect(p.state.entry.lacksRate, isTrue);
+      expect(p.state.entry.code, 'USD');
+    });
+
     test('back to a US ticker, only dollars', () async {
       final p = _provider(_Quotes())..setTickerText('GGAL.BA');
       await p.fetchCurrentPrice();

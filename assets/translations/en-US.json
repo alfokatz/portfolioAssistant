@@ -3356,6 +3356,7 @@
   "news_story_outro_topics": "Pick topics",
   "news_story_restart": "Back to the top",
   "price_entry_in": "In {}",
+  "price_entry_no_rate": "I couldn't get that day's exchange rate. Enter the price in US dollars, not {currency}.",
   "price_entry_usd": "That's {usd}, at that day's exchange rate ({rate} {currency} per dollar).",
   "price_entry_usd_mep": "That's {usd}, at that day's MEP dollar rate ({rate} pesos).",
   "add_position_cedear_hint": "Did you buy the CEDEAR in Argentina? It is worth a fraction of the US share.",

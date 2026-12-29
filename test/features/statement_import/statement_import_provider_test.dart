@@ -283,6 +283,50 @@ void main() {
       expect(n.state.rows.single.purchasePrice, 4);
     });
 
+    test('si saca el .BA a mano, no se lo vuelve a poner', () async {
+      final n = build(
+        prices: const {'AAPL': 300, 'AAPL.BA': 20},
+        result:
+            () => _result([
+              {
+                'ticker': 'AAPL',
+                'quantity': 10,
+                'purchase_price': 7000,
+                'purchase_date': '2024-05-10',
+                'currency': 'ARS',
+              },
+            ]),
+      );
+      await n.pickAndRead();
+      await n.checkQuotes();
+      await pumpEventQueue();
+      expect(n.state.rows.single.ticker, 'AAPL.BA');
+      n.updateRow(n.state.rows.single.id, ticker: 'AAPL');
+      await pumpEventQueue();
+      expect(n.state.rows.single.ticker, 'AAPL');
+    });
+
+    test('Londres sin moneda: peniques o libras, según el precio', () async {
+      for (final paid in [450, 4.5]) {
+        final n = build(
+          prices: const {'BP.L': 10},
+          result:
+              () => _result([
+                {
+                  'ticker': 'BP.L',
+                  'quantity': 1,
+                  'purchase_price': paid,
+                  'purchase_date': '2026-01-05',
+                },
+              ]),
+        );
+        await n.pickAndRead();
+        await n.checkQuotes();
+        await pumpEventQueue();
+        expect(n.state.rows.single.purchasePrice, 9, reason: '$paid');
+      }
+    });
+
     test('un monto en pesos se divide por el precio en dólares', () async {
       final n = build(
         prices: const {'GGAL.BA': 5},

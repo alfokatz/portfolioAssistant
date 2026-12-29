@@ -70,10 +70,18 @@ class ClosePositionProvider extends StateNotifier<ClosePositionState> {
 
   /// Ver `AddPositionProvider.setPriceInNative`.
   void setPriceInNative(bool value) {
+    final before = state.entry;
     final usd = closePrice();
-    final entry = state.entry.withChoice(value);
+    final entry = before.withChoice(value);
+    final amount =
+        state.sellMode == SellInputMode.usd
+            ? PositionDraftMath.positive(state.sellAmountText)
+            : null;
     state = state.copyWith(
       entry: entry,
+      // Un monto en plata va en la misma moneda que el precio.
+      sellAmountText:
+          amount == null ? null : entry.textFromUsd(before.toUsd(amount)),
       priceText: usd == null ? null : entry.textFromUsd(usd),
     );
   }

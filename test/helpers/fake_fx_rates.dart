@@ -1,11 +1,11 @@
 import 'package:portfolio_assistant/domain/repositories/fx_rates.dart';
 
-/// Tipos de cambio fijos: `.BA` en pesos, `.MC` en euros, el resto en
+/// Tipos de cambio fijos: `.BA` en pesos, `.MC` en euros, `.L` en libras, el resto en
 /// dólares. [past] es el cambio de antes de 2026.
 class FakeFxRates implements FxRates {
   FakeFxRates({
-    this.now = const {'ARS': 1000, 'EUR': 0.8},
-    this.past = const {'ARS': 500, 'EUR': 0.5},
+    this.now = const {'ARS': 1000, 'EUR': 0.8, 'GBP': 0.5},
+    this.past = const {'ARS': 500, 'EUR': 0.5, 'GBP': 0.5},
   });
 
   final Map<String, double> now;
@@ -16,6 +16,7 @@ class FakeFxRates implements FxRates {
     final t = ticker.toUpperCase();
     if (t.endsWith('.BA')) return 'ARS';
     if (t.endsWith('.MC')) return 'EUR';
+    if (t.endsWith('.L')) return 'GBP';
     return 'USD';
   }
 

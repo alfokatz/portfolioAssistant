@@ -3356,6 +3356,7 @@
   "news_story_outro_topics": "Elegir temas",
   "news_story_restart": "Volver al principio",
   "price_entry_in": "En {}",
+  "price_entry_no_rate": "No pude traer el tipo de cambio de ese día. Escribí el precio en dólares (US$), no en {currency}.",
   "price_entry_usd": "Son {usd}, con el tipo de cambio de ese día ({rate} {currency} por dólar).",
   "price_entry_usd_mep": "Son {usd}, con el dólar MEP de ese día ({rate} pesos).",
   "add_position_cedear_hint": "¿Compraste el CEDEAR en Argentina? Vale una fracción de la acción de EE. UU.",

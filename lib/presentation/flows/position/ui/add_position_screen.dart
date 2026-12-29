@@ -294,6 +294,10 @@ class _AddPositionScreenState extends BaseStatefulWidget<AddPositionScreen> {
         state.priceText.isNotEmpty) {
       _priceController.text = state.priceText;
     }
+    // Cambia solo al pasar el monto a la otra moneda.
+    if (_quantityController.text != state.quantityText) {
+      _quantityController.text = state.quantityText;
+    }
   }
 
   /// Lo que dice Porty arriba del formulario: pide el ticker, lo busca,

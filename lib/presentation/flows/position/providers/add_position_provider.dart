@@ -112,10 +112,18 @@ class AddPositionProvider extends StateNotifier<AddPositionState> {
   /// Escribir en la moneda en la que cotiza o en dólares: el precio que ya
   /// estaba se pasa a la otra.
   void setPriceInNative(bool value) {
+    final before = state.entry;
     final usd = purchasePrice();
-    final entry = state.entry.withChoice(value);
+    final entry = before.withChoice(value);
+    final amount =
+        state.mode == BuyInputMode.usd
+            ? PositionDraftMath.positive(state.quantityText)
+            : null;
     state = state.copyWith(
       entry: entry,
+      // Un monto en plata va en la misma moneda que el precio.
+      quantityText:
+          amount == null ? null : entry.textFromUsd(before.toUsd(amount)),
       priceText: usd == null ? null : entry.textFromUsd(usd),
     );
   }

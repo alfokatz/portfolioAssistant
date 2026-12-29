@@ -20,6 +20,17 @@ class PriceCurrencyChoice extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (entry.lacksRate) {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: AppDimens.sp12),
+        child: Text(
+          'price_entry_no_rate'.tr(namedArgs: {'currency': entry.native!}),
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+            color: context.customColors.textSecondary,
+          ),
+        ),
+      );
+    }
     if (!entry.hasChoice) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.only(bottom: AppDimens.sp12),

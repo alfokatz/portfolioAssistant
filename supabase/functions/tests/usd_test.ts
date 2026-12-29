@@ -14,6 +14,7 @@ const market: Record<string, Row> = {
   "BP.L": { price: 500, prev: 490, currency: "GBp" },
   "RARO.XX": { price: 5, currency: "XXX" },
   "SINMONEDA.BA": { price: 5 },
+  "BRK.B": { price: 500 },
   "^GSPC": { price: 7000, currency: "USD" },
   "^MERV": { price: 3000000, currency: "ARS" },
   "GBP=X": { price: 0.8, currency: "GBP" },
@@ -66,8 +67,9 @@ Deno.test("pesos y peniques salen en dólares; los índices, tal cual", async ()
 });
 
 Deno.test("sin tipo de cambio o sin moneda, no hay cotización (nunca pesos como dólares)", async () => {
-  const q = await fetchUsdQuotes(deps(), ["AAPL", "RARO.XX", "SINMONEDA.BA"]);
-  assertEquals([...q.keys()], ["AAPL"]);
+  const q = await fetchUsdQuotes(deps(), ["AAPL", "RARO.XX", "SINMONEDA.BA", "BRK.B"]);
+  // Finnhub no informa la moneda: una clase de acción de EE. UU. es dólares.
+  assertEquals([...q.keys()], ["AAPL", "BRK.B"]);
   const onlyApple = await fetchUsdQuotes(deps({ "AAPL.BA": market["AAPL.BA"] }), ["AAPL.BA"]);
   assertEquals(onlyApple.size, 0);
 });
