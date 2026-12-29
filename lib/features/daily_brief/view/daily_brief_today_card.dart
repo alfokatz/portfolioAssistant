@@ -169,11 +169,10 @@ class _DailyBriefTodayCardState extends ConsumerState<DailyBriefTodayCard> {
     );
   }
 
-  /// El detalle del día en una hoja con la misma superficie oscura: las
-  /// posiciones que más movieron, las noticias y, al pie, lo que Porty marca.
+  /// El detalle del día en una hoja con el fondo de las demás hojas (la
+  /// superficie oscura es solo de la franja de la Home): las posiciones que más movieron, las noticias y, al pie, lo que Porty marca.
   void _openDetail() {
     PortyHapticsService.maybeOf(context)?.selectionTap();
-    final colors = context.customColors;
     showModalBottomSheet<void>(
       context: context,
       // Por encima de la barra de pestañas y del botón +, que viven en el
@@ -182,7 +181,6 @@ class _DailyBriefTodayCardState extends ConsumerState<DailyBriefTodayCard> {
       isScrollControlled: true,
       useSafeArea: true,
       showDragHandle: true,
-      backgroundColor: colors.inverse,
       builder:
           (sheet) => _TodayDetail(
             footer: widget.footer,
@@ -216,7 +214,7 @@ class _DailyBriefTodayCardState extends ConsumerState<DailyBriefTodayCard> {
               onTap: brief == null ? null : _openDetail,
               child:
                   brief == null
-                      ? const _Preparing()
+                      ? _Preparing(color: context.customColors.onInverse)
                       : _Strip(brief: brief, marks: widget.footerCount),
             ),
           ),
@@ -292,7 +290,7 @@ class _TodayDetail extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (brief == null)
-            const _Preparing()
+            _Preparing(color: context.customColors.textPrimary)
           else
             _Ready(
               brief: brief,
@@ -428,11 +426,13 @@ String _phrase(BuildContext context, DailyBrief brief) {
 }
 
 class _Preparing extends StatelessWidget {
-  const _Preparing();
+  const _Preparing({required this.color});
+
+  /// Texto según dónde va: la franja oscura o la hoja.
+  final Color color;
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.customColors;
     final tt = Theme.of(context).textTheme;
     return Semantics(
       liveRegion: true,
@@ -450,7 +450,7 @@ class _Preparing extends StatelessWidget {
             child: Text(
               'daily_brief_home_preparing'.tr(),
               style: tt.bodyLarge?.copyWith(
-                color: colors.onInverse,
+                color: color,
                 fontWeight: FontWeight.w500,
                 height: 1.4,
               ),
@@ -497,7 +497,7 @@ class _Ready extends StatelessWidget {
                   Text(
                     'today_card_eyebrow'.tr(),
                     style: tt.labelMedium?.copyWith(
-                      color: colors.onInverseMuted,
+                      color: colors.textSecondary,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -509,7 +509,7 @@ class _Ready extends StatelessWidget {
                         children: DailyBriefFormat.markedSpans(phrase, bold),
                       ),
                       style: tt.titleMedium?.copyWith(
-                        color: colors.onInverse,
+                        color: colors.textPrimary,
                         fontWeight: FontWeight.w500,
                         height: 1.35,
                       ),
@@ -523,21 +523,21 @@ class _Ready extends StatelessWidget {
         for (var i = 0; i < movers.length; i++) ...[
           i == 0
               ? const SizedBox(height: AppDimens.sp16)
-              : Divider(height: 1, thickness: 1, color: colors.inverseLine),
+              : Divider(height: 1, thickness: 1, color: colors.border),
           _MoverRow(
             item: movers[i],
             onTap: movers[i].source == null ? null : () => onAsk(movers[i]),
           ),
         ],
         if (onSeeNews case final see?) ...[
-          Divider(height: 1, thickness: 1, color: colors.inverseLine),
+          Divider(height: 1, thickness: 1, color: colors.border),
           const SizedBox(height: AppDimens.sp4),
           Align(
             alignment: Alignment.centerLeft,
             child: TextButton(
               onPressed: see,
               style: TextButton.styleFrom(
-                foregroundColor: colors.onInverse,
+                foregroundColor: colors.textPrimary,
                 minimumSize: const Size(0, AppDimens.touchTarget),
                 padding: EdgeInsets.zero,
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -548,7 +548,7 @@ class _Ready extends StatelessWidget {
                   Text(
                     'today_card_cta'.tr(),
                     style: tt.titleSmall?.copyWith(
-                      color: colors.onInverse,
+                      color: colors.textPrimary,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -556,7 +556,7 @@ class _Ready extends StatelessWidget {
                   Icon(
                     Icons.arrow_forward_rounded,
                     size: 16,
-                    color: colors.onInverse,
+                    color: colors.textPrimary,
                   ),
                 ],
               ),
@@ -609,7 +609,7 @@ class _MoverRow extends StatelessWidget {
                       child: Text(
                         m.ticker,
                         style: tt.titleSmall?.copyWith(
-                          color: colors.onInverse,
+                          color: colors.textPrimary,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
@@ -617,7 +617,7 @@ class _MoverRow extends StatelessWidget {
                     Text(
                       DailyBriefFormat.pct(m.pct),
                       style: tt.titleSmall?.copyWith(
-                        color: colors.onInverse,
+                        color: colors.textPrimary,
                         fontWeight: FontWeight.w700,
                         fontFeatures: const [FontFeature.tabularFigures()],
                       ),
@@ -630,7 +630,7 @@ class _MoverRow extends StatelessWidget {
                   maxLines: 3,
                   overflow: TextOverflow.ellipsis,
                   style: tt.bodyMedium?.copyWith(
-                    color: colors.onInverseMuted,
+                    color: colors.textSecondary,
                     height: 1.4,
                     fontFeatures: const [FontFeature.tabularFigures()],
                   ),
@@ -640,7 +640,7 @@ class _MoverRow extends StatelessWidget {
                   Text(
                     'today_card_mover_ask'.tr(namedArgs: {'source': s.source}),
                     style: tt.labelMedium?.copyWith(
-                      color: colors.accentWarm,
+                      color: colors.textPrimary,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
