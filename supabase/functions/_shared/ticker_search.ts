@@ -156,6 +156,9 @@ export function parseTickerSearch(
     const cites = citesInRange(b, out.annotations, allow);
     for (const c of cites) {
       if (seen.has(c.url)) continue;
+      // Sin titular (solo el nombre del medio, ej. un link de newsletter): en
+      // la app se vería "CNBC" como si fuera la noticia.
+      if (c.title.trim().toLowerCase() === c.source.toLowerCase()) continue;
       if (isRecommendation(c.title) || looksLikeInstructions(c.title)) continue;
       if (![sentence, c.title].some((t) => mentions(t, subject.name) || mentions(t, subject.symbol))) continue;
       seen.add(c.url);

@@ -243,6 +243,11 @@ Deno.test("parseTickerSearch: solo notas con fecha, citas de la allowlist, de es
   assertEquals(items.map((h) => h.domain), ["reuters.com"]);
   assertEquals(items[0].title, "Acme story 0");
   assert(items[0].url.startsWith("https://"));
+
+  // Un link sin titular (visto: newsletter de CNBC, `link.cnbc.com/public/1`)
+  // no entra: el titular sería "CNBC".
+  const untitled = mk([lines[0]], () => [{ url: "https://link.cnbc.com/public/47622439" }]);
+  assertEquals(parseTickerSearch(untitled, allow, { name: "Acme", symbol: "ACME" }, Date.now()), []);
 });
 
 Deno.test("capa 4 se dispara: sin noticias, se movió >= 2,5 %, sin caché ni tope; guarda cost_usd y comparte el resultado", async () => {

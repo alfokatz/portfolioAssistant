@@ -8,10 +8,12 @@ import 'package:portfolio_assistant/features/news_feed/domain/news_story.dart';
 import 'package:portfolio_assistant/features/news_feed/providers/news_explain_provider.dart';
 import 'package:portfolio_assistant/features/news_feed/providers/news_feed_provider.dart';
 import 'package:portfolio_assistant/features/news_feed/providers/news_holdings_provider.dart';
+import 'package:portfolio_assistant/features/news_feed/providers/news_intro_provider.dart';
 import 'package:portfolio_assistant/features/news_feed/providers/news_seen_provider.dart';
 import 'package:portfolio_assistant/features/news_feed/view/widgets/news_cards.dart';
 import 'package:portfolio_assistant/features/news_feed/view/widgets/news_states.dart';
 import 'package:portfolio_assistant/features/news_feed/view/widgets/news_story_cards.dart';
+import 'package:portfolio_assistant/features/news_feed/view/widgets/news_welcome.dart';
 import 'package:portfolio_assistant/features/news_preferences/nav/news_preferences_router.dart';
 import 'package:portfolio_assistant/features/product_events/data/product_events.dart';
 import 'package:portfolio_assistant/presentation/base/theme/app_dimens.dart';
@@ -245,7 +247,14 @@ class _NewsFeedScreenState extends ConsumerState<NewsFeedScreen> {
     final navInset = MediaQuery.paddingOf(context).bottom;
     final page = stories.isEmpty ? 0 : _page.clamp(0, stories.length - 1);
     // La pestaña que no se ve tiene los tickers apagados (ShellBranchPager).
-    final visible = TickerMode.valuesOf(context).enabled;
+    // La primera vez, la presentación va antes que el feed (que ya se está
+    // cargando por atrás). Un link a un bloque puntual no se interrumpe.
+    final welcome =
+        !ref.watch(newsIntroSeenProvider) &&
+        widget.tab == 'mine' &&
+        (status?.piece('topics') ?? false);
+    // Con la presentación encima el feed no se está viendo: nada queda leído.
+    final visible = !welcome && TickerMode.valuesOf(context).enabled;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _afterFrame(stories, page, visible);
@@ -292,7 +301,9 @@ class _NewsFeedScreenState extends ConsumerState<NewsFeedScreen> {
                   ),
                   // En el encabezado y no sobre la nota: nada puede tapar el
                   // reproductor de YouTube, y así tampoco se mueve la nota.
-                  if (hasNew)
+                  if (welcome)
+                    const SizedBox(height: AppDimens.touchTarget)
+                  else if (hasNew)
                     Flexible(
                       child: FittedBox(
                         fit: BoxFit.scaleDown,
@@ -320,7 +331,7 @@ class _NewsFeedScreenState extends ConsumerState<NewsFeedScreen> {
                         fontFeatures: const [FontFeature.tabularFigures()],
                       ),
                     ),
-                  if (canPrefs)
+                  if (canPrefs && !welcome)
                     IconButton(
                       tooltip: 'news_feed_prefs'.tr(),
                       style: IconButton.styleFrom(
@@ -336,50 +347,71 @@ class _NewsFeedScreenState extends ConsumerState<NewsFeedScreen> {
                 ],
               ),
             ),
-            if (stories.length > 1)
+            if (stories.length > 1 && !welcome)
               Padding(
                 padding: const EdgeInsets.symmetric(
                   horizontal: AppDimens.pageHorizontal,
                 ),
                 child: _Progress(value: (page + 1) / stories.length),
               ),
-            Expanded(
-              child: LoadingSwitcher(
-                loading: bundle == null && state.phase == NewsLoadPhase.loading,
-                placeholder:
-                    (_) => PortyLoader(messages: LoaderPhrases.news.lines()),
-                child: (context) {
-                  if (bundle == null) {
-                    return NewsStoryFrame(
-                      bottomInset: navInset,
-                      child: NewsMessage(
-                        messageKey: 'feed_error',
-                        failed: !state.disabled,
-                        text: 'news_feed_error'.tr(),
-                        actionLabel: state.disabled ? null : 'retry'.tr(),
-                        onAction:
-                            () => ref.read(newsFeedProvider.notifier).load(),
+            if (welcome)
+              Expanded(
+                child: NewsWelcome(
+                  bottomInset: navInset,
+                  onDone: ({required topicsChanged}) {
+                    ref.read(newsIntroSeenProvider.notifier).markSeen();
+                    // Lo que se cargó por atrás era con los temas de antes.
+                    if (topicsChanged) {
+                      ref.read(newsFeedProvider.notifier).load();
+                    }
+                  },
+                ),
+              )
+            else
+              Expanded(
+                child: LoadingSwitcher(
+                  loading:
+                      bundle == null && state.phase == NewsLoadPhase.loading,
+                  placeholder:
+                      (_) => PortyLoader(messages: LoaderPhrases.news.lines()),
+                  child: (context) {
+                    if (bundle == null) {
+                      return NewsStoryFrame(
+                        bottomInset: navInset,
+                        child: NewsMessage(
+                          messageKey: 'feed_error',
+                          failed: !state.disabled,
+                          text: 'news_feed_error'.tr(),
+                          actionLabel: state.disabled ? null : 'retry'.tr(),
+                          onAction:
+                              () => ref.read(newsFeedProvider.notifier).load(),
+                        ),
+                      );
+                    }
+                    return NotificationListener<OverscrollNotification>(
+                      onNotification: _onInnerOverscroll,
+                      child: PageView.builder(
+                        key: const Key('news-feed-pager'),
+                        controller: _pager,
+                        scrollDirection: Axis.vertical,
+                        itemCount: stories.length,
+                        onPageChanged: (p) => _onPage(p, stories),
+                        itemBuilder:
+                            (context, i) => NewsStoryFrame(
+                              bottomInset: navInset,
+                              child: _story(
+                                stories,
+                                i,
+                                bundle,
+                                canPrefs,
+                                status,
+                              ),
+                            ),
                       ),
                     );
-                  }
-                  return NotificationListener<OverscrollNotification>(
-                    onNotification: _onInnerOverscroll,
-                    child: PageView.builder(
-                      key: const Key('news-feed-pager'),
-                      controller: _pager,
-                      scrollDirection: Axis.vertical,
-                      itemCount: stories.length,
-                      onPageChanged: (p) => _onPage(p, stories),
-                      itemBuilder:
-                          (context, i) => NewsStoryFrame(
-                            bottomInset: navInset,
-                            child: _story(stories, i, bundle, canPrefs, status),
-                          ),
-                    ),
-                  );
-                },
+                  },
+                ),
               ),
-            ),
           ],
         ),
       ),

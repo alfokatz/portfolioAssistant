@@ -32,6 +32,7 @@ import 'package:portfolio_assistant/features/watchlist/nav/watchlist_router.dart
 import 'package:portfolio_assistant/features/news_feed/nav/market_today_router.dart';
 import 'package:portfolio_assistant/features/news_feed/nav/news_feed_router.dart';
 import 'package:portfolio_assistant/features/news_feed/nav/news_topic_router.dart';
+import 'package:portfolio_assistant/features/portfolio_setup/nav/portfolio_setup_router.dart';
 import 'package:portfolio_assistant/features/news_preferences/nav/news_preferences_router.dart';
 import 'package:portfolio_assistant/features/weekly_report/nav/weekly_report_router.dart';
 import 'package:portfolio_assistant/presentation/flows/home/nav/home_router.dart';
@@ -178,6 +179,7 @@ class AppRouter {
         ...EtoroRouter.getRoutes(),
         StatementImportRouter.getRoute(),
         PortfolioDiagnosisRouter.getRoute(),
+        PortfolioSetupRouter.getRoute(),
         AllocationRouter.getRoute(),
         WatchlistRouter.getRoute(),
         BinanceRouter.getRoute(),

@@ -228,6 +228,18 @@ void main() {
       expect(b.pulse, hasLength(2));
     });
 
+    test('un título que es solo el nombre del medio no es una nota', () {
+      expect(
+        NewsArticle.tryParse({
+          'id': 'a',
+          'title': 'CNBC',
+          'source': 'CNBC',
+          'url': 'https://link.cnbc.com/public/1',
+        }),
+        isNull,
+      );
+    });
+
     test('image_url is optional and only https', () {
       final ok = NewsArticle.tryParse({
         'id': 'a',

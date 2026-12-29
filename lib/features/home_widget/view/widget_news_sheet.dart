@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:portfolio_assistant/features/assistant/view/widgets/porty_avatar.dart';
 import 'package:portfolio_assistant/presentation/shared/widgets/porty_says.dart';
+import 'package:portfolio_assistant/features/assistant/models/porty_screen_context.dart';
 import 'package:portfolio_assistant/features/assistant/nav/assistant_nav.dart';
 import 'package:portfolio_assistant/features/assistant/states/assistant_state.dart';
 import 'package:portfolio_assistant/features/home_widget/data/widget_items_cache.dart';
@@ -94,13 +95,33 @@ class WidgetNewsSheet extends StatelessWidget {
             onAsk: (item) {
               log('ask_porty', item.kind);
               final id = item.isNews ? 'news_why' : 'earnings_when';
-              final question = 'home_widget_question_$id'.tr(
-                namedArgs: {'ticker': item.ticker},
-              );
+              final title = (item.headline ?? '').trim();
+              // Con el titular: "¿Qué pasó con AMZN?" a secas pregunta por la
+              // acción y Porty contesta de cualquier otra nota.
+              final question =
+                  item.isNews && title.isNotEmpty
+                      ? 'home_widget_question_news_item'.tr(
+                        namedArgs: {'ticker': item.ticker, 'title': title},
+                      )
+                      : 'home_widget_question_$id'.tr(
+                        namedArgs: {'ticker': item.ticker},
+                      );
               Navigator.of(sheet).pop();
               if (host.mounted) {
                 GotoAssistant(
                   initialQuestion: question,
+                  screen:
+                      item.isNews && title.isNotEmpty
+                          ? PortyScreenContext.newsItem(
+                            PortyNewsItem(
+                              title: title,
+                              source: item.source,
+                              url: item.url,
+                              publishedAt: item.publishedAt,
+                              ticker: item.ticker,
+                            ),
+                          )
+                          : null,
                   origin: AssistantQuestionOrigin.widget(id),
                 ).navigate(context: host);
               }
@@ -214,7 +235,6 @@ class WidgetNewsSheet extends StatelessWidget {
                 _ItemRow(
                   item: items[i],
                   now: now,
-                  primary: i == 0,
                   onRead: onRead,
                   onAsk: onAsk,
                 ),
@@ -276,14 +296,12 @@ class _ItemRow extends StatelessWidget {
   const _ItemRow({
     required this.item,
     required this.now,
-    required this.primary,
     required this.onRead,
     required this.onAsk,
   });
 
   final WidgetCachedItem item;
   final DateTime now;
-  final bool primary;
   final void Function(WidgetCachedItem item)? onRead;
   final void Function(WidgetCachedItem item)? onAsk;
 
@@ -305,20 +323,15 @@ class _ItemRow extends StatelessWidget {
     return NewsHeadlineRow(
       meta: small,
       title: main,
-      actions:
-          primary
-              ? NewsHeadlineActions(
-                readLabel:
-                    item.isNews && (item.url ?? '').isNotEmpty
-                        ? 'home_widget_read_on'.tr(
-                          namedArgs: {'source': source},
-                        )
-                        : null,
-                onRead: () => onRead?.call(item),
-                askLabel: 'home_widget_ask_porty'.tr(),
-                onAsk: () => onAsk?.call(item),
-              )
-              : null,
+      actions: NewsHeadlineActions(
+        readLabel:
+            item.isNews && (item.url ?? '').isNotEmpty
+                ? 'home_widget_read_on'.tr(namedArgs: {'source': source})
+                : null,
+        onRead: () => onRead?.call(item),
+        askLabel: 'home_widget_ask_porty'.tr(),
+        onAsk: () => onAsk?.call(item),
+      ),
     );
   }
 }
