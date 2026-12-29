@@ -4,6 +4,20 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:portfolio_assistant/config/translate/app_language.dart';
+import 'package:portfolio_assistant/domain/entities/position_valuation.dart';
+import 'package:portfolio_assistant/features/allocation/nav/allocation_router.dart';
+import 'package:portfolio_assistant/features/daily_brief/providers/daily_brief_provider.dart';
+import 'package:portfolio_assistant/features/goals/domain/user_goal.dart';
+import 'package:portfolio_assistant/features/goals/nav/goals_router.dart';
+import 'package:portfolio_assistant/features/news_feed/nav/news_feed_router.dart';
+import 'package:portfolio_assistant/features/goals/providers/goals_provider.dart';
+import 'package:portfolio_assistant/features/home_widget/domain/widget_insight_copy.dart';
+import 'package:portfolio_assistant/features/home_widget/domain/widget_snapshot.dart';
+import 'package:portfolio_assistant/features/home_widget/domain/widget_tap_resolver.dart';
+import 'package:portfolio_assistant/features/porty_inbox/providers/porty_inbox_provider.dart';
+import 'package:portfolio_assistant/presentation/flows/home/data/home_portfolio_cache.dart';
+import 'package:portfolio_assistant/presentation/flows/home/providers/home_provider.dart';
+import 'package:portfolio_assistant/presentation/flows/position/nav/position_nav.dart';
 import 'package:portfolio_assistant/domain/subscription/plan_matrix.dart';
 import 'package:portfolio_assistant/features/assistant/nav/assistant_nav.dart';
 import 'package:portfolio_assistant/features/assistant/nav/assistant_router.dart';
@@ -138,7 +152,7 @@ class _WidgetLaunchListenerState extends ConsumerState<WidgetLaunchListener> {
       case WidgetLaunchTarget.question:
         unawaited(_askQuestion(launch));
       case WidgetLaunchTarget.home:
-        context.goNamed(HomeRouter.homeRouteName);
+        _openHomeItem(launch, cached);
       case WidgetLaunchTarget.chat:
         context.goNamed(AssistantRouter.routeName);
       case WidgetLaunchTarget.addPortfolio:
@@ -147,9 +161,14 @@ class _WidgetLaunchListenerState extends ConsumerState<WidgetLaunchListener> {
         context.pushNamed(ConnectBrokerRouter.routeName);
       case WidgetLaunchTarget.news:
       case WidgetLaunchTarget.earnings:
-        // Un id que no está en la caché (o venció) no abre nada: queda en la
-        // Home y no gasta ninguna consulta.
-        if (tapped == null) return;
+        // Un id que no está en la caché (o venció): las noticias están en su
+        // pestaña. No gasta ninguna consulta.
+        if (tapped == null) {
+          if (launch.target == WidgetLaunchTarget.news && _hasNewsTab()) {
+            context.goNamed(NewsFeedRouter.routeName);
+          }
+          return;
+        }
         WidgetNewsSheet.show(
           context,
           ref,
@@ -164,10 +183,142 @@ class _WidgetLaunchListenerState extends ConsumerState<WidgetLaunchListener> {
     }
   }
 
-  /// Resuelve el `ref` tocado en la caché privada del usuario de ahora y abre
-  /// el chat con la pregunta en el idioma activo. Si el `ref` no está, es de
-  /// otro usuario o su plantilla no coincide con la de la URL, abre el chat
-  /// vacío: no se manda nada.
+  /// Un renglón de la cartera: abre su detalle. Lo que más se movió abre su
+  /// noticia si hay una vigente y, si no, el detalle de la acción; la posición
+  /// más grande, su detalle; un aviso, la meta, el plan o la acción de la que
+  /// habla. Si no se reconoce, la Home.
+  void _openHomeItem(WidgetLaunch launch, List<WidgetCachedItem> cached) {
+    context.goNamed(HomeRouter.homeRouteName);
+    if (launch.itemKind == null) return;
+    final subject = _resolver().item(launch.itemKind, launch.itemId);
+    if (subject == null) return;
+    // Después de volver a la Home: el detalle queda arriba de ella.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      switch (subject) {
+        case WidgetTapTicker(:final ticker):
+          final news =
+              launch.itemKind == WidgetFeedKind.mover
+                  ? cached
+                      .where(
+                        (i) =>
+                            i.isNews &&
+                            i.ticker.toUpperCase() == ticker.toUpperCase(),
+                      )
+                      .firstOrNull
+                  : null;
+          if (news == null) {
+            GotoPositionDetail(ticker: ticker).navigate(context: context);
+          } else {
+            WidgetNewsSheet.show(
+              context,
+              ref,
+              items: [news, ...cached.where((i) => i.id != news.id)],
+            );
+          }
+        case WidgetTapInsight(:final insight):
+          _openInsight(insight);
+      }
+    });
+    WidgetsBinding.instance.scheduleFrame();
+  }
+
+  void _openInsight(WidgetInsightInput insight) {
+    if (insight.kind.isGoal) {
+      final goal =
+          _goals().where((g) => g.label == insight.goalLabel).firstOrNull;
+      if (goal == null) {
+        context.goNamed(GoalsRouter.routeName);
+      } else {
+        GoalsRouter.openDetail(context, goal.id);
+      }
+      return;
+    }
+    if (insight.kind == WidgetInsightKind.allocationDrift) {
+      context.pushNamed(AllocationRouter.routeName);
+      return;
+    }
+    final ticker = insight.ticker;
+    // Un tema de charla puede ser de algo que no tiene: sin detalle.
+    if (ticker == null || !_holds(ticker)) return;
+    GotoPositionDetail(ticker: ticker).navigate(context: context);
+  }
+
+  bool _hasNewsTab() {
+    try {
+      return ref.exists(newsFeedAvailableProvider) &&
+          ref.read(newsFeedAvailableProvider);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// La cartera de la Home o, si todavía está cargando, la última guardada.
+  List<PositionValuation> _valuations() {
+    try {
+      final live =
+          ref.exists(homeProvider) ? ref.read(homeProvider).summary : null;
+      final summary =
+          live ?? ref.read(homePortfolioCacheProvider)?.read()?.summary;
+      return summary?.valuations ?? const [];
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  bool _holds(String ticker) => _valuations().any(
+    (v) => v.position.ticker.toUpperCase() == ticker.toUpperCase(),
+  );
+
+  List<UserGoal> _goals() {
+    try {
+      return ref.exists(goalsProvider) ? ref.read(goalsProvider).goals : const [];
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  WidgetTapResolver _resolver() {
+    final valuations = _valuations();
+    WidgetFeedCacheEntry? feed;
+    try {
+      final uid = ref.read(widgetCurrentUserIdProvider)();
+      if (uid != null) {
+        feed = WidgetFeedCache(
+          ref.read(sharedPreferencesProvider),
+        ).read(uid: uid);
+      }
+    } catch (_) {}
+    var live = const <WidgetInsightInput>[];
+    try {
+      if (ref.exists(portyInsightsProvider)) {
+        live = widgetInsightInputs(ref.read(portyInsightsProvider));
+      }
+    } catch (_) {}
+    return WidgetTapResolver(
+      tickers: [
+        for (final v in valuations) v.position.ticker,
+        if (feed?.driftTicker case final drift?) drift,
+      ],
+      biggestTicker:
+          valuations.isEmpty
+              ? null
+              : valuations
+                  .reduce((a, b) => b.marketValue > a.marketValue ? b : a)
+                  .position
+                  .ticker,
+      goalLabels: [
+        for (final g in _goals()) g.label,
+        if (feed?.goalLabel case final goal?) goal,
+      ],
+      insights: [...live, ...?feed?.insights],
+    );
+  }
+
+  /// Abre el chat con la pregunta tocada, en el idioma activo: la busca en la
+  /// caché privada del usuario de ahora y, si no está, la reconoce con sus
+  /// datos ([WidgetTapResolver]). Si no es de nada suyo (otro usuario, otra
+  /// plantilla), abre el chat vacío: no se manda nada.
   Future<void> _askQuestion(WidgetLaunch launch) async {
     String? text;
     try {
@@ -178,14 +329,23 @@ class _WidgetLaunchListenerState extends ConsumerState<WidgetLaunchListener> {
               : WidgetFeedCache(
                 ref.read(sharedPreferencesProvider),
               ).question(uid: uid, ref: launch.questionRef!);
-      if (cached != null && cached.template == launch.questionTemplate) {
+      final template = launch.questionTemplate!;
+      final question =
+          cached != null
+              ? (cached.template == template
+                  ? (args: cached.args, hidden: cached.hidden)
+                  : null)
+              : uid == null
+              ? null
+              : _resolver().question(template, launch.questionRef!);
+      if (question != null) {
         final texts = await ref.read(widgetTextsLoaderProvider)(
           AppLanguage.code,
         );
         text = WidgetQuestionText.resolve(
-          cached.template,
-          cached.args,
-          cached.hidden,
+          template,
+          question.args,
+          question.hidden,
           texts,
         );
       }

@@ -477,6 +477,10 @@ object PortyWidgetRenderer {
                 target = "home"
             }
         }
+        // Igual que iOS: el id opaco con el que la app sabe qué detalle abrir.
+        if (target == "home" && item.kind != "teaser") {
+            item.id?.let { parts.add("id=${safe(it)}") }
+        }
         if (item.kind != "teaser") {
             parts.add("kind=${safe(item.kind)}")
             parts.add("prio=${PortyFeedPicker.prio(item, now)}")

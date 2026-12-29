@@ -501,10 +501,9 @@ class _NewsArticleCardState extends ConsumerState<NewsArticleCard> {
           ),
           const SizedBox(height: AppDimens.sp16),
         ],
-        // Flexible y no Expanded: los botones van justo después del texto
-        // (antes quedaba un hueco grande en una nota sin foto); si el texto
-        // no entra, se desliza.
-        Flexible(
+        // El texto ocupa lo que queda y los botones van abajo de la pantalla,
+        // siempre en el mismo lugar; si el texto no entra, se desliza.
+        Expanded(
           child: SingleChildScrollView(
             physics: const ClampingScrollPhysics(),
             child: Column(
@@ -553,7 +552,7 @@ class _NewsArticleCardState extends ConsumerState<NewsArticleCard> {
             ),
           ),
         ),
-        const SizedBox(height: AppDimens.sp12),
+        const SizedBox(height: AppDimens.sp16),
         _PillRow(
           children: [
             NewsPill(
@@ -615,8 +614,8 @@ class NewsHoldingVideoCard extends ConsumerWidget {
           children: [
             NewsInlineVideo(video: v, maxHeight: videoMaxHeight(box)),
             const SizedBox(height: AppDimens.sp16),
-            // El título y la frase de Porty se deslizan si no entran.
-            Flexible(
+            // Igual que en una nota: botón abajo, texto que se desliza.
+            Expanded(
               child: SingleChildScrollView(
                 physics: const ClampingScrollPhysics(),
                 child: Column(
@@ -643,7 +642,7 @@ class NewsHoldingVideoCard extends ConsumerWidget {
                 ),
               ),
             ),
-            const SizedBox(height: AppDimens.sp12),
+            const SizedBox(height: AppDimens.sp16),
             _PillRow(
               children: [
                 NewsPill(

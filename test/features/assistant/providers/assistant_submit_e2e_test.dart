@@ -163,8 +163,11 @@ class _LoadedHome extends HomeProvider {
         deletePositionsByTickerUseCase: _UnusedDeleteUseCase(),
         getClosedPositionsUseCase: _NoClosedPositions(),
       ) {
-    state = HomeState(summary: heldSummary);
+    if (startsLoaded) state = HomeState(summary: heldSummary);
   }
+
+  /// `false`: la cartera no llegó (y volver a pedirla falla).
+  static bool startsLoaded = true;
 }
 
 /// `porty_topics` en memoria: lo que registra cada turno vuelve en la
@@ -439,6 +442,24 @@ void main() {
     addTearDown(h.dispose);
     return h;
   }
+
+  test('a question from outside is sent when the chat opens, even if the '
+      'portfolio could not load', () async {
+    for (final loaded in [true, false]) {
+      _LoadedHome.startsLoaded = loaded;
+      addTearDown(() => _LoadedHome.startsLoaded = true);
+      final h = harness(SubscriptionTier.free, [_answer('Listo')]);
+      h.notifier.askFromOutside('¿Cómo le fue a AAPL en la última rueda?');
+      await h.notifier.bootstrap();
+
+      expect(h.notifier.state.isServiceReady, isTrue);
+      expect(h.api.requests, hasLength(1));
+      expect(
+        h.notifier.state.messages.map((m) => m.content),
+        contains('¿Cómo le fue a AAPL en la última rueda?'),
+      );
+    }
+  });
 
   test('a portfolio question is answered in one request with the portfolio '
       'brief and every tool offered', () async {

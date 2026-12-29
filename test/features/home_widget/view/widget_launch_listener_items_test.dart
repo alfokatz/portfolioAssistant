@@ -7,7 +7,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:portfolio_assistant/features/assistant/view/widgets/porty_avatar.dart';
+import 'package:portfolio_assistant/domain/entities/position.dart';
 import 'package:portfolio_assistant/domain/entities/subscription_tier.dart';
+import 'package:portfolio_assistant/domain/utils/portfolio_calculator.dart';
+import 'package:portfolio_assistant/features/home_widget/domain/widget_tap_resolver.dart';
+import 'package:portfolio_assistant/presentation/flows/home/data/home_portfolio_cache.dart';
+import 'package:portfolio_assistant/presentation/flows/home/nav/home_router.dart';
 import 'package:portfolio_assistant/features/assistant/nav/assistant_router.dart';
 import 'package:portfolio_assistant/features/assistant/states/assistant_state.dart';
 import 'package:portfolio_assistant/features/home_widget/data/home_widget_store.dart';
@@ -95,6 +100,7 @@ void main() {
     final router = GoRouter(
       routes: [
         GoRoute(
+          name: HomeRouter.homeRouteName,
           path: '/',
           builder:
               (_, __) => const Scaffold(
@@ -119,6 +125,9 @@ void main() {
           homeWidgetStoreProvider.overrideWithValue(store),
           widgetLaunchedWithSessionProvider.overrideWithValue(withSession),
           widgetCurrentUserIdProvider.overrideWithValue(() => uid),
+          homePortfolioCacheProvider.overrideWithValue(
+            HomePortfolioCache(prefs: prefs, userId: () => uid),
+          ),
           widgetUrlLauncherProvider.overrideWithValue((u) async {
             opened.add(u);
             return true;
@@ -168,6 +177,35 @@ void main() {
     expect(props['tier'], isNotNull);
     expect(props.toString(), isNot(contains('AAA')));
     expect(props.toString(), isNot(contains(_newsId)));
+  });
+
+  testWidgets('the stock that moved the most opens its news when there is one',
+      (tester) async {
+    await seed();
+    await HomePortfolioCache(prefs: prefs, userId: () => 'u1').write(
+      HomeSnapshot(
+        summary: PortfolioCalculator.summarize([
+          PortfolioCalculator.valuate(
+            position: Position(
+              id: '1',
+              ticker: 'AAA',
+              quantity: 1,
+              purchasePrice: 10,
+              purchaseDate: DateTime(2026, 1, 2),
+            ),
+            currentPrice: 12,
+          ),
+        ]),
+      ),
+    );
+    final id = WidgetTapResolver.feedId('mover', 'AAA');
+    await pump(
+      tester,
+      initial: _uri('target=home&id=$id&kind=mover&prio=3&size=large').toString(),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('AAA abre una planta'), findsOneWidget);
+    expect(assistantExtras, isEmpty);
   });
 
   testWidgets('unknown or expired id: nothing opens, no query spent',

@@ -663,6 +663,7 @@ class AssistantProvider extends StateNotifier<AssistantState> {
     if (state.bootstrapped) return;
 
     state = state.copyWith(bootstrapped: true);
+    if (_initialQuestion != null) _setActivity(TurnActivity.thinking);
 
     // Mientras prepara la conversación (puede tener que traer la cartera),
     // Porty piensa en el header: no hay un loader aparte en el chat.
@@ -670,32 +671,46 @@ class AssistantProvider extends StateNotifier<AssistantState> {
     if (summary == null) {
       _setActivity(TurnActivity.thinking);
       try {
-        await ref.read(homeProvider.notifier).refresh();
+        await ref
+            .read(homeProvider.notifier)
+            .refresh()
+            .timeout(const Duration(seconds: 12));
+      } catch (_) {
+        // Sin cartera (sin red, o tarda demasiado) el chat igual arranca: si
+        // no, una pregunta tocada en el widget o en la Home no sale nunca.
       } finally {
-        _setActivity(TurnActivity.idle);
+        if (_initialQuestion == null) _setActivity(TurnActivity.idle);
       }
     }
 
-    // En paralelo: la lectura del interruptor del brief no suma espera.
+    // Todos en paralelo: cada interruptor es una lectura de red, y en fila
+    // una pregunta tocada en el widget esperaba segundos sin que se viera nada.
     final leanF = _leanPromptForConversation();
     final briefStatusF = _dailyBriefStatusForConversation();
     final followupsF = _followupsForConversation();
     final heartbeatF = _heartbeatForConversation();
+    final xrayF = _flagForConversation(portyXrayEnabledProvider);
+    final dividendsF = _flagForConversation(portyDividendsEnabledProvider);
+    final simulateF = _flagForConversation(portySimulateEnabledProvider);
+    final chatImportF = _flagForConversation(portyChatImportEnabledProvider);
+    final pricePerformanceF = _flagForConversation(
+      portyPricePerformanceEnabledProvider,
+    );
+    final contributionsF = _flagForConversation(
+      portyGoalContributionsEnabledProvider,
+    );
+    final whyMovedF = _flagForConversation(portyWhyMovedEnabledProvider);
     _leanPrompt = await leanF;
     _dailyBriefStatus = await briefStatusF;
     _followupsOn = await followupsF;
     _heartbeatOn = await heartbeatF;
-    _xrayOn = await _flagForConversation(portyXrayEnabledProvider);
-    _dividendsOn = await _flagForConversation(portyDividendsEnabledProvider);
-    _simulateOn = await _flagForConversation(portySimulateEnabledProvider);
-    _chatImportOn = await _flagForConversation(portyChatImportEnabledProvider);
-    _pricePerformanceOn = await _flagForConversation(
-      portyPricePerformanceEnabledProvider,
-    );
-    _goalContributionsOn = await _flagForConversation(
-      portyGoalContributionsEnabledProvider,
-    );
-    _whyMovedOn = await _flagForConversation(portyWhyMovedEnabledProvider);
+    _xrayOn = await xrayF;
+    _dividendsOn = await dividendsF;
+    _simulateOn = await simulateF;
+    _chatImportOn = await chatImportF;
+    _pricePerformanceOn = await pricePerformanceF;
+    _goalContributionsOn = await contributionsF;
+    _whyMovedOn = await whyMovedF;
     // Para ofrecer retomar la última charla en el chat vacío.
     unawaited(ref.read(portyTopicsProvider.notifier).ensureLoaded());
     // La transcripción que quedó sin mandar de una sesión anterior (F1).
@@ -752,6 +767,8 @@ class AssistantProvider extends StateNotifier<AssistantState> {
     final outside = (text: trimmed, screen: screen, origin: origin);
     if (!state.isServiceReady) {
       _initialQuestion = outside;
+      // Que se vea que la pregunta llegó mientras el chat se prepara.
+      if (state.bootstrapped) _setActivity(TurnActivity.thinking);
     } else if (state.isWaiting) {
       _queuedQuestion = outside;
     } else {
@@ -980,6 +997,7 @@ class AssistantProvider extends StateNotifier<AssistantState> {
     if (!ref.read(aiConsentProvider).isGranted) {
       _awaitingConsent = (text: trimmed, origin: origin, suggested: suggested);
       state = state.copyWith(awaitingAiConsent: trimmed);
+      if (!state.isWaiting) _setActivity(TurnActivity.idle);
       return;
     }
     // El lock se toma de forma sincrónica, antes de cualquier `await`, para
