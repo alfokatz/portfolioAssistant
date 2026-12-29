@@ -45,7 +45,7 @@ class WidgetLaunch {
 
   final WidgetLaunchTarget target;
 
-  /// Solo con `news` / `earnings`: 8 hex, opaco.
+  /// El renglón tocado (`news`, `earnings` y `home` con clase): 8 hex, opaco.
   final String? itemId;
 
   /// Posición del ítem tocado (1 a 4).
@@ -127,8 +127,15 @@ class WidgetLaunch {
         dataAgeMin: common.age,
       );
     }
+    final homeId = params['id'];
     return WidgetLaunch(
       target: target,
+      itemId:
+          target == WidgetLaunchTarget.home &&
+                  homeId != null &&
+                  _idPattern.hasMatch(homeId)
+              ? homeId
+              : null,
       itemKind: target == WidgetLaunchTarget.home ? common.kind : null,
       itemPrio: target == WidgetLaunchTarget.home ? common.prio : null,
       size: common.size,

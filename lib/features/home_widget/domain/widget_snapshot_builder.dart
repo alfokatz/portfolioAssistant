@@ -252,7 +252,14 @@ abstract final class WidgetSnapshotBuilder {
     return WidgetReadyBuild(
       snapshot: snapshot,
       feedState: nextState,
-      questionDrafts: questions.drafts,
+      questionDrafts: [
+        ...questions.drafts,
+        // El mediano muestra la pregunta del renglón al que se llegó con
+        // "siguiente", no solo la del primero.
+        if (!positionsHidden)
+          for (final i in feed)
+            if (base.drafts[i.id] case final draft?) draft,
+      ],
     );
   }
 

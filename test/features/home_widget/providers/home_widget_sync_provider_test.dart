@@ -137,6 +137,54 @@ void main() {
       },
     );
 
+    test('every question the widget draws can be resolved when tapped', () async {
+      final sync = HomeWidgetSyncController(
+        store: store,
+        prefs: prefs,
+        events: events,
+        scheduler: scheduler,
+        loadTexts: loadRealTexts,
+        loadCandles: _candles,
+        currentUserId: () => 'uid-1',
+        amountsHidden: () => hidden,
+        initialLang: 'es',
+        now: () => _now,
+        feedExtras:
+            () => const WidgetFeedExtras(
+              insights: [
+                WidgetInsightInput(
+                  id: 'alertNear:AAPL',
+                  kind: WidgetInsightKind.alertNear,
+                  score: 90,
+                  ticker: 'AAPL',
+                ),
+                WidgetInsightInput(
+                  id: 'deepLoss:TSLA',
+                  kind: WidgetInsightKind.deepLoss,
+                  score: 80,
+                  ticker: 'TSLA',
+                ),
+              ],
+            ),
+      );
+      addTearDown(sync.dispose);
+      sync.onHome(null, _good());
+      await sync.flush();
+
+      final feed = (store.last['v2']! as Map)['feed'] as List;
+      final refs = [
+        for (final i in feed)
+          if ((i as Map)['q'] case final Map q) q['ref'] as String,
+      ];
+      expect(refs, hasLength(3));
+      for (final ref in refs) {
+        expect(
+          WidgetFeedCache(prefs).question(uid: 'uid-1', ref: ref),
+          isNotNull,
+        );
+      }
+    });
+
     test('debounces bursts into one write', () async {
       c.onHome(null, _good());
       c.onHome(_good(), _good());
