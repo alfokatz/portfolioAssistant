@@ -437,4 +437,76 @@ void main() {
       },
     );
   });
+
+  // Bug del video: al abrir la app la barra tenía cuatro pestañas y Noticias
+  // aparecía después, corriendo a las demás.
+  group('the News tab is remembered between launches', () {
+    Future<DailyBriefController> launch(
+      SharedPreferences prefs,
+      DailyBriefStatus status, {
+      List<DailyBriefClaim> claims = const [BriefClaimNoPortfolio()],
+    }) async {
+      final c = _controller(
+        FakeDailyBriefStore(statusResult: status, claims: claims),
+        FakeDailyBriefWriter(),
+        prefs: prefs,
+      );
+      await c.ensureFor(history(), lots);
+      return c;
+    }
+
+    DailyBriefController reopened(SharedPreferences prefs) => _controller(
+      FakeDailyBriefStore(statusResult: DailyBriefStatus.off),
+      FakeDailyBriefWriter(),
+      prefs: prefs,
+    );
+
+    late SharedPreferences prefs;
+    setUp(() async {
+      SharedPreferences.setMockInitialValues({});
+      prefs = await SharedPreferences.getInstance();
+    });
+
+    test('on: shown before the server answers, and nothing else is', () async {
+      expect(reopened(prefs).state.status.showsNewsTab, isFalse);
+      await launch(prefs, const DailyBriefStatus(enabled: true));
+      final status = reopened(prefs).state.status;
+      expect(status.showsNewsTab, isTrue);
+      expect(status.enabled, isFalse);
+      expect(status.piece('compare'), isFalse);
+    });
+
+    test('also with the brief of the day cached', () async {
+      final c = await launch(
+        prefs,
+        const DailyBriefStatus(enabled: true),
+        claims: const [BriefClaimNumbersOnly()],
+      );
+      expect(c.state.brief, isNotNull);
+      final again = reopened(prefs);
+      expect(again.state.brief, isNotNull);
+      expect(again.state.status.showsNewsTab, isTrue);
+    });
+
+    test('turned off on the server: hidden, and stays hidden', () async {
+      await launch(prefs, const DailyBriefStatus(enabled: true));
+      final c = reopened(prefs);
+      await c.ensureFor(history(), lots);
+      expect(c.state.status.showsNewsTab, isFalse);
+      expect(reopened(prefs).state.status.showsNewsTab, isFalse);
+    });
+
+    test('no network: it keeps what it had', () async {
+      await launch(prefs, const DailyBriefStatus(enabled: true));
+      final c = await launch(prefs, DailyBriefStatus.unreachable);
+      expect(c.state.status.showsNewsTab, isTrue);
+      expect(reopened(prefs).state.status.showsNewsTab, isTrue);
+    });
+
+    test('another account does not inherit it', () async {
+      await launch(prefs, const DailyBriefStatus(enabled: true));
+      _user = 'user-b';
+      expect(reopened(prefs).state.status.showsNewsTab, isFalse);
+    });
+  });
 }

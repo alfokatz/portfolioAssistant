@@ -144,7 +144,10 @@ String _t(String es, String en) => _en ? en : es;
 /// `WEB_HERO=light|dark`: en vez de grabar, saca la foto de la portada de la web
 /// (`hero_<tema>_*.png`) en ese tema.
 final _hero = Platform.environment['WEB_HERO'];
-final _dark = _hero == 'dark';
+
+/// `WEB_THEME=dark`: graba los clips con la app en oscuro (la web muestra unos u
+/// otros según el tema del sistema).
+final _dark = (_hero ?? Platform.environment['WEB_THEME']) == 'dark';
 
 /// `STORE_DEVICE=iphone|ipad`: en vez de grabar, saca las fotos de las mismas
 /// escenas (`foto_*.png`) en los tamaños de App Store.
@@ -161,6 +164,21 @@ final _size = _screen.$1;
 final _dpr = _screen.$2;
 final _top = _screen.$3;
 final _now = DateTime(2026, 11, 26, 9);
+
+/// Recorta la línea de la fecha del encabezado de Inicio.
+class _WithoutDate extends CustomClipper<Path> {
+  const _WithoutDate();
+
+  @override
+  Path getClip(Size size) =>
+      Path()
+        ..fillType = PathFillType.evenOdd
+        ..addRect(Offset.zero & size)
+        ..addRect(const Rect.fromLTRB(0, 0, 300, 28));
+
+  @override
+  bool shouldReclip(_WithoutDate oldClipper) => false;
+}
 
 Future<void> _loadAssets() async {
   Future<void> load(String family, List<String> files) async {
@@ -1150,7 +1168,7 @@ void main() {
     final item = catalog.items.firstWhere((i) => i.name == 'QaWeeklyReport');
     final container = _chatContainer(ScriptedOpenAi([]));
     addTearDown(container.dispose);
-    QaColors.resolve(Brightness.light);
+    QaColors.resolve(_dark ? Brightness.dark : Brightness.light);
     final component =
         componentsMatching(
           parseExampleComponents(item.exampleData.first()),
@@ -1247,9 +1265,14 @@ void main() {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  HomeAppBar(
-                    firstName: _t('Martín', 'Martin'),
-                    now: _hero == null ? _now : DateTime(2027, 1, 7, 9),
+                  // Sin la fecha: en la web, una fecha vieja envejece la captura.
+                  ClipPath(
+                    key: const Key('sin-fecha'),
+                    clipper: const _WithoutDate(),
+                    child: HomeAppBar(
+                      firstName: _t('Martín', 'Martin'),
+                      now: _now,
+                    ),
                   ),
                   Consumer(
                     builder:

@@ -186,16 +186,26 @@ class DailyBriefController extends StateNotifier<DailyBriefState> {
     final uid = _userId();
     if (uid == null) return;
     _loadedFor = uid;
+    // La pestaña Noticias sale desde el primer cuadro si la última vez estaba:
+    // antes aparecía al contestar el servidor y corría a las demás.
+    final newsTab = _readNewsTab();
     final cached = _readCache(DailyBriefNumbers.dayKey(_clock()));
-    if (cached != null) {
+    if (cached == null) {
+      if (newsTab) {
+        state = const DailyBriefState(
+          status: DailyBriefStatus(enabled: false, newsTabRemembered: true),
+        );
+      }
+    } else {
       state = DailyBriefState(
         phase: DailyBriefPhase.ready,
         brief: cached,
         // Sin piezas hasta que llegue el estado real: nada de entradas
         // (feed, comparar) que el servidor pueda tener apagadas.
-        status: const DailyBriefStatus(
+        status: DailyBriefStatus(
           enabled: true,
-          pieces: {
+          newsTabRemembered: newsTab,
+          pieces: const {
             'push': false,
             'feed': false,
             'topics': false,
@@ -233,6 +243,7 @@ class DailyBriefController extends StateNotifier<DailyBriefState> {
     final hadFull = hadBrief && state.brief!.variant == DailyBriefVariant.full;
     final status = await _store.status();
     if (_stale(epoch)) return;
+    if (status.reachable) _saveNewsTab(status.showsNewsTab);
     if (hadFull && status.reachable && status.enabled) {
       _unreachableUntil = null;
       _settledDay = day;
@@ -317,6 +328,7 @@ class DailyBriefController extends StateNotifier<DailyBriefState> {
         await _numbersOnly(day, epoch, status: status, save: false);
       case BriefClaimDisabled():
         _disabledDay = day;
+        _saveNewsTab(false);
         _clearCache();
         state = const DailyBriefState();
       case BriefClaimNoPortfolio() || BriefClaimNotBusinessDay():
@@ -580,6 +592,23 @@ class DailyBriefController extends StateNotifier<DailyBriefState> {
   String get _cachePrefix => 'daily_brief_cache_${_loadedFor ?? 'anon'}_';
   String get _lastCloseKey => 'daily_brief_last_close_${_loadedFor ?? 'anon'}';
 
+  /// Lleva el usuario: `SessionScope` la borra al cerrar sesión.
+  String get _newsTabKey => 'news_tab_${_loadedFor ?? 'anon'}';
+
+  bool _readNewsTab() {
+    try {
+      return _prefs?.getBool(_newsTabKey) ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  void _saveNewsTab(bool shown) {
+    try {
+      _prefs?.setBool(_newsTabKey, shown);
+    } catch (_) {}
+  }
+
   DailyBrief? _readCache(String day) {
     try {
       final raw = _prefs?.getString('$_cachePrefix$day');
@@ -682,10 +711,11 @@ final dailyBriefControllerProvider =
     });
 
 /// La entrada al feed de noticias: solo con el interruptor general y la pieza
-/// `feed` prendidos (`daily_brief_status`). Apagado, la app queda igual.
+/// `feed` prendidos (`daily_brief_status`). Apagado, la app queda igual. Hasta
+/// que el servidor contesta vale lo de la última vez.
 final newsFeedAvailableProvider = Provider<bool>(
   (ref) => ref.watch(
-    dailyBriefControllerProvider.select((s) => s.status.piece('feed')),
+    dailyBriefControllerProvider.select((s) => s.status.showsNewsTab),
   ),
 );
 
