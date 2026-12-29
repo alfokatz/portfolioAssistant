@@ -1,4 +1,4 @@
-import { H, porty, phone, chatTake, chatSfx } from '../kit.mjs';
+import { H, LG, porty, phone, chatTake, chatSfx } from '../kit.mjs';
 const C = chatTake('metas', 7.35, .3);
 const N = 12, X = 36, W = 84, top = (i) => 1330 - i * 52;
 const steps = Array.from({ length: N }, (_, i) => `<div id="s${i}" class="st" style="left:${X + i * W}px;top:${top(i)}px;height:${1960 - top(i)}px"><i id="f${i}"></i></div>`).join('');
@@ -10,8 +10,8 @@ export default {
 #flag{left:972px;top:470px;width:120px;height:300px;transform-origin:10% 100%} 
 #cnt{left:60px;top:520px;z-index:5} #cnt b{display:block;font-size:118px;letter-spacing:-6px;line-height:1.05} #cnt span{font-size:38px;font-weight:600;color:#4F5B51}
 `,
-  html: `${H('k1', 'Quiero irme de viaje.', '¿Cuánto ahorro?')}${H('k2', '$3,000 en 12 meses son', '$250 por mes.')}${H('k3', 'Y Porty te muestra', 'cómo venís.')}${H('k4', '¿Y si ahorrás más?', 'Preguntale.')}${H('k5', 'Movés el aporte', 'y se recalcula.')}
-<div id="all" class="a" style="inset:0"><div id="cnt" class="a"><b>$<span id="n" style="font:inherit;color:inherit">250</span></b><span>mes <span id="mo">1</span> de 12</span></div>
+  html: `${H('k1', LG('Quiero irme de viaje.', 'I want to go to Japan.'), LG('¿Cuánto ahorro?', 'How much a month?'))}${H('k2', LG('$3,000 en 12 meses son', '$3,000 in 12 months is'), LG('$250 por mes.', '$250 a month.'))}${H('k3', LG('Y Porty te muestra', 'And Porty shows you'), LG('cómo venís.', 'where you stand.'))}${H('k4', LG('¿Y si ahorrás más?', 'What if you save more?'), LG('Preguntale.', 'Just ask.'))}${H('k5', LG('Movés el aporte', 'Move the slider,'), LG('y se recalcula.', 'see the new plan.'))}
+<div id="all" class="a" style="inset:0"><div id="cnt" class="a"><b>$<span id="n" style="font:inherit;color:inherit">250</span></b><span>${LG('mes', 'month')} <span id="mo">1</span> ${LG('de', 'of')} 12</span></div>
 ${steps}<div id="flag" class="a"><svg viewBox="0 0 120 300" style="overflow:visible"><path d="M12 298V8" stroke="#2F3437" stroke-width="9" stroke-linecap="round"/><path id="fl" d="M14 12L80 35L14 58Z" fill="#6F8F74"/></svg></div>
 ${porty('hop', `left:${X - 40}px;top:${top(0) - 146}px;width:156px;height:156px;z-index:6`)}
 </div>${phone(C.rec, '#DFE8DF')}`,
@@ -42,5 +42,5 @@ ${porty('hop', `left:${X - 40}px;top:${top(0) - 146}px;width:156px;height:156px;
   },
   sfx: [['desliza', .08], ['tela', .45], ['pop', .7], ['aire', 2.4, -2], ...Array.from({ length: 11 }, (_, i) => ['nota', 3.2 + (i + 1) * .27 + .17, -3 + i * .3, i]), ...Array.from({ length: 11 }, (_, i) => ['pop', 3.2 + (i + 1) * .27, -8]),
     ['enviar', 6.5], ['golpe', 6.95, -3], ['brillo', 6.72, 1], ['nota', 6.95, 2, 10], ['nota', 7.03, 1, 12], ['aire', 7.15], ['hoja', 7.5, 3], ['toque', 8.4], ['desliza', 8.6], ...chatSfx(C, true), ['tarjeta', C.t('answered', -.2)]],
-  outro: { at: C.out, a: '¿Qué querés', b: 'lograr vos?', prop: 'bandera' },
+  outro: { at: C.out, a: LG('¿Qué querés', 'What are you'), b: LG('lograr vos?', 'saving for?'), prop: 'bandera' },
 };

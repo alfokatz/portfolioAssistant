@@ -1,37 +1,37 @@
-import { H, porty, marks, teclas, sube } from '../kit.mjs';
+import { H, LG, porty, marks, teclas, sube } from '../kit.mjs';
 import { css, lib, lioHtml, globos, icono, tomas, telefono } from '../presentacion-partes.mjs';
 // Presentación para quien no conoce Porty: quién es, para qué sirve, cómo se usa (3 pasos), qué se le puede preguntar, todo lo que hace y qué ganás.
 const BG = '#F3E6DB', A = 11.4, X = 5; // X: cuánto dura "cualquier otra duda", entre el chat y las funciones
 // Tomas reales seguidas: [toma, tramos [desde, hasta, pausa], título, línea de acento].
 const W = [
-  ['brief', [[0, .8, 3.3]], 'Tus inversiones,', 'en un solo lugar.'],
-  ['etoro', [[0, .5, .8], [.5, 1.7, 1], [1.7, 4.6, 0]], 'Traés tu cartera', 'como prefieras.'],
-  ['preg_cartera', [[.1, 8.7, .2]], 'Preguntás', 'lo que quieras.'],
-  ['preg_noticia', [[.6, 9.3, 0]], 'Preguntale', 'por las noticias.'],
-  ['preg_empresa', [[.6, 10, 0]], 'Pedile que analice', 'una empresa.'],
-  ['preg_comparar', [[.6, 9, 0]], 'O que compare', 'dos acciones.'],
-  ['diagnostico', [[.3, 4.1, 0]], 'Mira adentro', 'de tus fondos.'],
-  ['noticias', [[3.35, 5.75, 1.6]], 'Las noticias', 'que te interesan.'],
-  ['metas', [[0, 2.7, 1.2]], 'Tus metas,', 'mes a mes.'],
-  ['plan', [[0, 1.9, 2.1]], 'Armás un plan', 'y ves si te corriste.'],
-  ['alertas', [[5, 8.85, .1]], 'Alertas al precio', 'que vos elijas.'],
-  ['brief', [[.4, 3.3, 1]], 'Cada mañana,', 'qué se movió.'],
-  ['semanal', [[0, 3.8, .2]], 'Cada sábado,', 'cómo te fue.']];
+  ['brief', [[0, .8, 3.3]], LG('Tus inversiones,', 'All your investments,'), LG('en un solo lugar.', 'in one place.')],
+  ['etoro', [[0, .5, .8], [.5, 1.7, 1], [1.7, 4.6, 0]], LG('Traés tu cartera', 'Bring your portfolio'), LG('como prefieras.', 'your way.')],
+  ['preg_cartera', [[.1, 8.7, .2]], LG('Preguntás', 'Ask'), LG('lo que quieras.', 'whatever you want.')],
+  ['preg_noticia', [[.6, 9.3, 0]], LG('Preguntale', 'Ask it'), LG('por las noticias.', 'about the news.')],
+  ['preg_empresa', [[.6, 10, 0]], LG('Pedile que analice', 'Have it break down'), LG('una empresa.', 'a company.')],
+  ['preg_comparar', [[.6, 9, 0]], LG('O que compare', 'Or compare'), LG('dos acciones.', 'two stocks.')],
+  ['diagnostico', [[.3, 4.1, 0]], LG('Mira adentro', 'It looks inside'), LG('de tus fondos.', 'your funds.')],
+  ['noticias', [[3.35, 5.75, 1.6]], LG('Las noticias', 'The news'), LG('que te interesan.', 'you care about.')],
+  ['metas', [[0, 2.7, 1.2]], LG('Tus metas,', 'Your goals,'), LG('mes a mes.', 'month by month.')],
+  ['plan', [[0, 1.9, 2.1]], LG('Armás un plan', 'Set a plan'), LG('y ves si te corriste.', 'and see if you drift.')],
+  ['alertas', [[5, 8.85, .1]], LG('Alertas al precio', 'Alerts at the price'), LG('que vos elijas.', 'you choose.')],
+  ['brief', [[.4, 3.3, 1]], LG('Cada mañana,', 'Every morning,'), LG('qué se movió.', 'what moved.')],
+  ['semanal', [[0, 3.8, .2]], LG('Cada sábado,', 'Every Saturday,'), LG('cómo te fue.', 'how you did.')]];
 const [R, V] = tomas(W, A, 6, X);
 const END = +(V + 5.6).toFixed(2), Q = +(R[6].at - X).toFixed(2), F = R.slice(6);
 // Segundo del video en que pasa cada cosa en las cuatro preguntas.
 const P = [2, 3, 4, 5].map(i => { const M = marks(R[i].clip), m = R[i].tramos[0][0], o = { at: R[i].at }; for (const k of ['question', 'answer', 'answered', 'card']) if (M[k] != null) o[k] = +Math.max(R[i].at + .1, R[i].at + M[k] - m).toFixed(2); return o; });
-const DUDAS = [['¿Cómo viene mi cartera?', 90, 520], ['¿Por qué bajó hoy?', 470, 650], ['¿Qué es un ETF?', 120, 780]];
-const OTRAS = [['¿Qué es un dividendo?', 70, 500], ['¿Qué tiene adentro VOO?', 340, 612], ['¿Tengo mucho en tecnología?', 90, 724], ['¿Cuánto me falta para mi viaje?', 210, 836]];
-const GANAS = ['Todo junto y ordenado', 'Explicado con palabras claras', 'Sin vivir mirando la app'];
+const DUDAS = [[LG('¿Cómo viene mi cartera?', 'How is my portfolio doing?'), 90, 520], [LG('¿Por qué bajó hoy?', 'Why is it down today?'), 470, 650], [LG('¿Qué es un ETF?', `What's an ETF?`), 120, 780]];
+const OTRAS = [[LG('¿Qué es un dividendo?', `What's a dividend?`), 70, 500], [LG('¿Qué tiene adentro VOO?', `What's inside VOO?`), 340, 612], [LG('¿Tengo mucho en tecnología?', 'Am I heavy on tech?'), 90, 724], [LG('¿Cuánto me falta para mi viaje?', 'How close is my trip?'), 210, 836]];
+const GANAS = [LG('Todo junto y ordenado', 'Everything in one place'), LG('Explicado con palabras claras', 'Explained in plain English'), LG('Sin vivir mirando la app', 'No checking all day long')];
 const fila = (id, xs, w, x0) => xs.map((n, i) => `<div class="st" id="${id}${i}" style="left:${60 + i * x0}px;width:${w}px"><i></i><span>${n}</span></div>`).join('');
 export default {
   title: 'Qué es Porty', bg: BG, rec: R, data: { R, V, Q, X, P },
   css, lib,
-  html: `${H('k1', '¿Tenés inversiones', 'y no las entendés?')}${H('k2', 'Hola,', 'soy Porty.')}${H('k3', 'Tu asistente', 'de inversiones.')}${R.map((r, i) => H('s' + i, r.a, r.b)).join('')}${H('s2b', 'Y te contesta', 'con tus números.')}${H('k4', 'Y cualquier otra duda', 'sobre tus inversiones.')}${H('k5', 'Entendés qué tenés', 'y decidís vos.')}
+  html: `${H('k1', LG('¿Tenés inversiones', 'Do you understand'), LG('y no las entendés?', 'what you own?'))}${H('k2', LG('Hola,', 'Hi,'), LG('soy Porty.', `I'm Porty.`))}${H('k3', LG('Tu asistente', 'Your investing'), LG('de inversiones.', 'assistant.'))}${R.map((r, i) => H('s' + i, r.a, r.b)).join('')}${H('s2b', LG('Y te contesta', 'And it answers'), LG('con tus números.', 'with your numbers.'))}${H('k4', LG('Y cualquier otra duda', 'And anything else'), LG('sobre tus inversiones.', 'you want to know.'))}${H('k5', LG('Entendés qué tenés', 'Know what you own'), LG('y decidís vos.', 'and make the call.'))}
 ${lioHtml}
 ${globos('d', DUDAS)}${globos('o', OTRAS)}
-${fila('st', ['1. Traés', '2. Preguntás', '3. Entendés'], 284, 300)}${fila('ch', ['Portfolio', 'Noticias', 'Empresas', 'Comparar'], 210, 222)}
+${fila('st', [LG('1. Traés', '1. Bring it'), LG('2. Preguntás', '2. Ask'), LG('3. Entendés', '3. Understand')], 284, 300)}${fila('ch', ['Portfolio', LG('Noticias', 'News'), LG('Empresas', 'Companies'), LG('Comparar', 'Compare')], 210, 222)}
 ${[0, 1, 2, 3, 4, 5, 6].map(i => icono('f' + i, 60 + i * 128, i)).join('')}
 ${GANAS.map((g, i) => `<div class="ga" id="g${i}" style="top:${500 + i * 180}px"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="31" fill="#6F8F74"/><path d="M18 33L28 43L46 23" fill="none" stroke="#fff" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/></svg>${g}</div>`).join('')}
 ${porty('yo', 'left:250px;top:900px;width:580px;height:580px;z-index:9')}
@@ -81,5 +81,5 @@ ${telefono(R, BG)}`,
     // Cada función: pasa, y una nota más arriba que la anterior.
     ...F.flatMap((r, i) => [...(i ? [['aire', r.at + .18, -2]] : []), ['nota', r.at + (i ? .22 : .6), 1, i]]), ['vidrio', F[0].at + 1], ['libro', F[1].at + .6], ['responde', F[1].at + 1.8, -3], ['toque', F[2].at + 1.3], ['tela', F[2].at + .5], ...teclas(F[3].at + .7, 5, .12, 'tick', 0), ['toque', F[4].at + 1.65], ['campanita', F[4].at + 2.1], ['toque', F[5].at + .75], ['brillo', F[5].at + 1.2, -3], ['papel', F[6].at + .5], ['desliza', F[6].at + 2.1],
     ['aire', V + .1], ...[0, 1, 2].flatMap(i => [['tarjeta', V + .9 + i * .85, -2], ['nota', V + 1.03 + i * .85, 1, [2, 4, 7][i]]]), ['pop', V + 1.05, -3]].map(([n, x, ...r]) => [n, +x.toFixed(3), ...r]),
-  outro: { at: END, queda: 4.5, a: 'Tus inversiones,', b: 'explicadas.', prop: 'anteojos' },
+  outro: { at: END, queda: 4.5, a: LG('Tus inversiones,', 'All your investments,'), b: LG('explicadas.', 'explained.'), prop: 'anteojos' },
 };

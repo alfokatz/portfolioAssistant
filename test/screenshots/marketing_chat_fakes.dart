@@ -35,6 +35,7 @@ import 'package:portfolio_assistant/presentation/flows/home/states/home_state.da
 import '../features/assistant/fakes/assistant_fakes.dart';
 import '../features/subscription/paywall_test_harness.dart' show FakeSession;
 
+import 'marketing_english.dart';
 import 'marketing_prices.dart';
 
 /// Un turno: las tools que llama el modelo y lo que contesta. En [cards],
@@ -138,7 +139,7 @@ Map<String, Object?> Function(Map<String, dynamic>) _answer(ChatTurn turn) => (
   };
   final cards = [
     for (final (i, c) in turn.cards.indexed)
-      {...(fill(c)! as Map), 'id': 'c$i'},
+      {...(fill(loc(c))! as Map), 'id': 'c$i'},
   ];
   final update = jsonEncode({
     'version': 'v0.9',
@@ -150,7 +151,7 @@ Map<String, Object?> Function(Map<String, dynamic>) _answer(ChatTurn turn) => (
           'component': 'Column',
           'children': ['t', for (final c in cards) c['id']],
         },
-        {'id': 't', 'component': 'QaAnswerText', 'text': turn.text},
+        {'id': 't', 'component': 'QaAnswerText', 'text': loc(turn.text)},
         ...cards,
       ],
     },
@@ -174,10 +175,10 @@ class _News extends FakeCompanyNewsRepository {
     for (final (i, (title, summary)) in (_byTicker[ticker] ?? const []).indexed)
       CompanyNewsItem(
         ticker: ticker,
-        headline: title,
-        summary: summary,
+        headline: loc(title),
+        summary: loc(summary),
         url: 'https://example.com/$ticker-$i',
-        source: 'Diario de ejemplo',
+        source: loc('Diario de ejemplo'),
         publishedAt: DateTime.now().subtract(Duration(days: i + 1)),
       ),
   ]);
@@ -206,7 +207,7 @@ class _News extends FakeCompanyNewsRepository {
 final _msft = CompanyFundamentals(
   ticker: 'MSFT',
   companyName: 'Microsoft Corp',
-  industry: 'Tecnología',
+  industry: loc('Tecnología'),
   peTTM: 32,
   netMarginTTM: 36,
   roeTTM: 33,

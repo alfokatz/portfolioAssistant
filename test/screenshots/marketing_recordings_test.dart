@@ -9,6 +9,7 @@
 //     flutter test test/screenshots/marketing_recordings_test.dart
 //   (una toma: --name 'rec_metas'; todas en paralelo:
 //    tools/marketing/hyperframes/serie-funciones/grabar.sh)
+//   En inglés: RECORDINGS_LANG=en (marketing_english.dart).
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -33,6 +34,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:intl/intl.dart' show Intl;
 import 'package:portfolio_assistant/config/networking/error/http_error.dart';
+import 'package:portfolio_assistant/config/translate/app_language.dart';
 import 'package:portfolio_assistant/domain/entities/company_brand.dart';
 import 'package:portfolio_assistant/domain/entities/investor_profile.dart';
 import 'package:portfolio_assistant/domain/entities/portfolio_history_point.dart';
@@ -122,13 +124,17 @@ import '../features/goals/goal_contributions_fakes.dart';
 import '../features/news_preferences/fakes/news_preferences_fakes.dart';
 import '../features/subscription/paywall_test_harness.dart';
 import '../features/weekly_report/weekly_report_ui_test.dart' as weekly;
+import '../helpers/ai_consent_override.dart';
 import 'marketing_chat_fakes.dart';
+import 'marketing_english.dart';
 import 'marketing_prices.dart';
 
 final _out = Platform.environment['RECORDINGS_OUT'] ?? 'build/recordings';
 final _enabled = Platform.environment['RUN_RECORDINGS'] == '1';
 
 const _size = Size(402, 874);
+final _locale =
+    recordingsInEnglish ? const Locale('en', 'US') : const Locale('es', 'ES');
 const _dpr = 2.5; // 1005 × 2185: alcanza para acercarse en un video de 1080.
 const _fps = 60;
 
@@ -290,10 +296,11 @@ class _Recorder {
   /// Abre "Preguntale" y pregunta: toca la sugerencia, o la escribe si
   /// [typed].
   Future<void> ask(
-    String question, {
+    String text, {
     bool typed = false,
     double after = 2.6,
   }) async {
+    final question = loc(text);
     mark('ask');
     await tap(find.byType(PortyAskButton));
     await hold(.75);
@@ -411,13 +418,16 @@ Future<void> _loadAssets() async {
     await load('PlusJakartaSans_${w == 400 ? 'regular' : w}', [file]);
     await load('Plus Jakarta Sans', [file]);
   }
-  final es =
-      jsonDecode(File('assets/translations/es-ES.json').readAsStringSync())
-          as Map<String, dynamic>;
-  Localization.load(const Locale('es', 'ES'), translations: Translations(es));
+  final file = 'assets/translations/${_locale.toLanguageTag()}.json';
+  final texts =
+      jsonDecode(File(file).readAsStringSync()) as Map<String, dynamic>;
+  Localization.load(_locale, translations: Translations(texts));
+  await initializeDateFormatting('en_US');
   await initializeDateFormatting('es_ES');
   await initializeDateFormatting('es_419');
-  Intl.defaultLocale = 'es_419'; // como MyApp en español
+  // Como MyApp en cada idioma.
+  Intl.defaultLocale = recordingsInEnglish ? 'en_US' : 'es_419';
+  AppLanguage.set(_locale.languageCode);
 }
 
 Widget _app(
@@ -434,14 +444,15 @@ Widget _app(
         CompanyBrandLoader(_Brands()),
       ),
       ...PaywallHarness(tier: SubscriptionTier.gold).overrides,
+      aiConsentOverride(),
       ...overrides,
     ],
     child: MaterialApp.router(
       debugShowCheckedModeBanner: false,
       theme: theme,
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      supportedLocales: const [Locale('es', 'ES')],
-      locale: const Locale('es', 'ES'),
+      supportedLocales: [_locale],
+      locale: _locale,
       builder:
           (context, child) => Stack(
             children: [
@@ -572,7 +583,7 @@ class _Home extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              HomeAppBar(firstName: 'Martín', now: now),
+              HomeAppBar(firstName: loc('Martín'), now: now),
               PortfolioHeroSection(
                 summary: PortfolioSummary(
                   totalValue: value,
@@ -751,7 +762,7 @@ class _Store extends FakeDailyBriefStore {
   _Store([Map<String, Object?>? bundle])
     : super(
         claims: const [BriefClaimGranted(courtesy: false, attempt: 1)],
-        bundleBody: bundle ?? _bundle,
+        bundleBody: loc(bundle ?? _bundle),
       );
 }
 
@@ -782,7 +793,7 @@ class _Explain extends NewsExplainClient {
   Future<NewsExplanation?> explain(NewsExplainRequest request) async {
     final id = request.url.split('/').last;
     if (manual) await _gate(id).future;
-    return NewsExplanation(summary: _texts[id]!);
+    return NewsExplanation(summary: loc(_texts[id]!));
   }
 }
 
@@ -844,7 +855,7 @@ UserGoal _goal(
   final start = DateTime(now.year, now.month - ago, now.day);
   return UserGoal(
     id: id,
-    label: label,
+    label: loc(label),
     type: GoalType.purchase,
     targetAmount: target,
     targetDate: DateTime(start.year, start.month + months, start.day),
@@ -903,14 +914,15 @@ class _Alerts extends PriceAlertsRepository {
   Future<PriceAlert> create(PriceAlertDraft draft) async => _of(draft);
 }
 
+final _cash = loc('EFECTIVO');
+
 class _Plan implements AllocationRepository {
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 
   @override
-  Future<AllocationPlan?> load() async => const AllocationPlan(
-    targets: {'VOO': 40, 'BND': 30, 'AAPL': 20, 'EFECTIVO': 10},
-  );
+  Future<AllocationPlan?> load() async =>
+      AllocationPlan(targets: {'VOO': 40, 'BND': 30, 'AAPL': 20, _cash: 10});
 }
 
 /// Los logos que usa la app (Finnhub), bajados por grabar.sh a
@@ -969,62 +981,64 @@ WeeklyReport _report() {
   };
   return WeeklyReport.tryParse({
     ...raw,
-    'week': '2026-12-14',
-    'change_pct': 1.2,
-    'change_abs': 118.58,
-    'value_end': 10000.0,
-    'sp500_pct': .9,
-    'comparison': 'similar',
-    'daily': [
-      for (final (day, p, s) in const [
-        ('2026-12-11', 0.0, 0.0),
-        ('2026-12-14', .5, .3),
-        ('2026-12-15', .2, .4),
-        ('2026-12-16', .7, .5),
-        ('2026-12-17', 1.0, .6),
-        ('2026-12-18', 1.2, .9),
-      ])
-        {'day': day, 'p': p, 's': s},
-    ],
-    'movers': [
-      {
-        'ticker': 'NVDA',
-        'move_pct': 5.0,
-        'contribution_pp': .6,
-        'bought_this_week': false,
-        'role': 'addedMost',
-        'why': 'Subió en la semana en que presentó un chip nuevo.',
-        'source': source('NVDA', 'Presentó un chip nuevo'),
+    ...loc(<String, Object?>{
+      'week': '2026-12-14',
+      'change_pct': 1.2,
+      'change_abs': 118.58,
+      'value_end': 10000.0,
+      'sp500_pct': .9,
+      'comparison': 'similar',
+      'daily': [
+        for (final (day, p, s) in const [
+          ('2026-12-11', 0.0, 0.0),
+          ('2026-12-14', .5, .3),
+          ('2026-12-15', .2, .4),
+          ('2026-12-16', .7, .5),
+          ('2026-12-17', 1.0, .6),
+          ('2026-12-18', 1.2, .9),
+        ])
+          {'day': day, 'p': p, 's': s},
+      ],
+      'movers': [
+        {
+          'ticker': 'NVDA',
+          'move_pct': 5.0,
+          'contribution_pp': .6,
+          'bought_this_week': false,
+          'role': 'addedMost',
+          'why': 'Subió en la semana en que presentó un chip nuevo.',
+          'source': source('NVDA', 'Presentó un chip nuevo'),
+        },
+        {
+          'ticker': 'KO',
+          'move_pct': -1.8,
+          'contribution_pp': -.2,
+          'bought_this_week': false,
+          'role': 'subtractedMost',
+          'why': 'Aflojó en una semana en la que subió más la tecnología.',
+          'source': null,
+        },
+      ],
+      'news': [
+        {
+          'ticker': 'MSFT',
+          'title': 'Microsoft suma más funciones de IA a sus programas',
+          'source': 'Diario de ejemplo',
+          'url': 'https://example.com/n',
+          'date': '2026-12-16',
+        },
+      ],
+      'investors': <Object?>[],
+      'upcoming_earnings': <Object?>[],
+      'reading':
+          'Tu cartera subió parecido al mercado. Lo que más sumó fue NVDA.',
+      'learn': {
+        'concept': 'Qué es un reporte de resultados',
+        'text':
+            'Cada trimestre las empresas cuentan cuánto vendieron y ganaron. '
+            'El precio puede moverse ese día.',
       },
-      {
-        'ticker': 'KO',
-        'move_pct': -1.8,
-        'contribution_pp': -.2,
-        'bought_this_week': false,
-        'role': 'subtractedMost',
-        'why': 'Aflojó en una semana en la que subió más la tecnología.',
-        'source': null,
-      },
-    ],
-    'news': [
-      {
-        'ticker': 'MSFT',
-        'title': 'Microsoft suma más funciones de IA a sus programas',
-        'source': 'Diario de ejemplo',
-        'url': 'https://example.com/n',
-        'date': '2026-12-16',
-      },
-    ],
-    'investors': <Object?>[],
-    'upcoming_earnings': <Object?>[],
-    'reading':
-        'Tu cartera subió parecido al mercado. Lo que más sumó fue NVDA.',
-    'learn': {
-      'concept': 'Qué es un reporte de resultados',
-      'text':
-          'Cada trimestre las empresas cuentan cuánto vendieron y ganaron. '
-          'El precio puede moverse ese día.',
-    },
+    }),
   })!;
 }
 
@@ -1056,7 +1070,7 @@ PortfolioDiagnosis _diagnosis() => PortfolioDiagnosisBuilder.build(
 );
 
 /// Lo que Porty te marca al pie de "Hoy en tu cartera".
-const _marks = [
+final _marks = [
   PortyInsight(
     kind: PortyInsightKind.allocationDrift,
     subject: 'plan',
@@ -1070,7 +1084,7 @@ const _marks = [
     subject: 'g',
     tone: PortyInsightTone.good,
     score: 70,
-    goalLabel: 'Notebook',
+    goalLabel: loc('Notebook'),
     numbers: {'pct': 93, 'left': 84},
   ),
   PortyInsight(
@@ -1085,7 +1099,7 @@ const _marks = [
 
 // ------------------------------------------------------------- traer la cartera
 
-const _note = '10 VOO, 2000 dólares en QQQ y 5 de NVDA';
+final _note = loc('10 VOO, 2000 dólares en QQQ y 5 de NVDA');
 
 /// Lee cualquier archivo, captura o texto en un segundo.
 class _ImportClient implements StatementImportClient {
@@ -1267,7 +1281,7 @@ Widget _import(String file) {
     ImportAiNotice.prefsKey: ImportAiNotice.version,
   });
   Future<PickedStatement?> pick() async =>
-      PickedStatement(name: file, bytes: Uint8List(1));
+      PickedStatement(name: loc(file), bytes: Uint8List(1));
   return _app(
     const StatementImportScreen(),
     overrides: [
@@ -1311,17 +1325,17 @@ void main() {
       store: store,
       numbers: DailyBriefNumbersLoader(quotes: _Quotes()),
       writer: FakeDailyBriefWriter(
-        writing: const DailyBriefWriting(
+        writing: DailyBriefWriting(
           prose: DailyBriefProse(
             why: [
               BriefLine(
                 ticker: 'NVDA',
-                text: 'Subió el día que presentó un chip nuevo.',
+                text: loc('Subió el día que presentó un chip nuevo.'),
                 newsId: 'h1',
               ),
               BriefLine(
                 ticker: 'MSFT',
-                text: 'Sumó funciones de IA a sus programas.',
+                text: loc('Sumó funciones de IA a sus programas.'),
                 newsId: 'h2',
               ),
             ],
@@ -1331,7 +1345,7 @@ void main() {
       ),
       userId: () => 'u',
       clock: briefNow,
-      language: () => 'es',
+      language: () => AppLanguage.code,
     );
     await controller.ensureFor(_briefHistory, _briefLots);
     return [
@@ -1376,7 +1390,7 @@ void main() {
   Future<void> question(_Recorder r, String text, {double card = 0}) async {
     await r.hold(.5);
     r.mark('question');
-    await r.type(find.byType(TextField), text, each: .05);
+    await r.type(find.byType(TextField), loc(text), each: .05);
     await r.hold(.2);
     await r.tap(find.byType(AssistantSendButton));
     await r.answered(after: card > 0 ? 1.6 : 3.2);
@@ -1468,7 +1482,7 @@ void main() {
         }
         await r.hold(.6);
         r.mark('ask');
-        await r.tap(find.text('¿Cómo me afecta?').hitTestable());
+        await r.tap(find.text(loc('¿Cómo me afecta?')).hitTestable());
         await r.answered();
       },
     ),
@@ -1534,7 +1548,7 @@ void main() {
       },
       script: (r) async {
         await r.hold(1.2);
-        await r.tap(find.text('Viaje'));
+        await r.tap(find.text(loc('Viaje')));
         // Sin scroll: más abajo el plan nombra ETFs reales, y en un anuncio
         // no se muestran como sugerencia.
         await r.hold(1.2);
@@ -1575,14 +1589,14 @@ void main() {
         r.mark('question');
         await r.type(
           find.byType(TextField),
-          'Avisame si NVDA llega a 200',
+          loc('Avisame si NVDA llega a 200'),
           each: .05,
         );
         await r.hold(.2);
         await r.tap(find.byType(AssistantSendButton));
         await r.answered(after: .8);
         r.mark('confirm');
-        await r.tap(find.text('Crear alerta').last);
+        await r.tap(find.text(loc('Crear alerta')).last);
         await r.hold(2);
       },
     ),
@@ -1738,18 +1752,18 @@ void main() {
             const AllocationScreen(),
             overrides: [
               allocationRepositoryProvider.overrideWithValue(_Plan()),
-              goalHoldingsProvider.overrideWithValue(const {
+              goalHoldingsProvider.overrideWithValue({
                 'VOO': 520.0,
                 'BND': 250.0,
                 'AAPL': 150.0,
-                'EFECTIVO': 80.0,
+                _cash: 80.0,
               }),
               ...chatOverrides(
                 summary: _summaryOf([
                   _pos('VOO', 5200, 1.09, 7.8),
                   _pos('BND', 2500, 1.02, 33.3),
                   _pos('AAPL', 1500, 1.06, 6),
-                  _pos('EFECTIVO', 800, 1, 800),
+                  _pos(_cash, 800, 1, 800),
                 ]),
                 turns: const [
                   ChatTurn(
@@ -1778,12 +1792,13 @@ void main() {
             weekly.FixedWeeklyReportController(weekly.ready(_report())),
             openScreen: true,
             localizationsDelegates: GlobalMaterialLocalizations.delegates,
-            supportedLocales: const [Locale('es', 'ES')],
-            locale: const Locale('es', 'ES'),
+            supportedLocales: [_locale],
+            locale: _locale,
             holdings: const {'NVDA': 1200, 'KO': 1300, 'MSFT': 1800},
             extraOverrides: [
               // Sin la vibración, que ya la pone `reportApp`.
               ...PaywallHarness(tier: SubscriptionTier.gold).overrides.skip(1),
+              aiConsentOverride(),
               ..._chat(const [
                 ChatTurn(
                   'Tu cartera subió 1.2%, un poco más que el S&P 500. NVDA fue '
@@ -1848,7 +1863,7 @@ void main() {
         await r.tap(find.byType(DailyBriefTodayCard));
         await r.hold(2);
         r.mark('ask');
-        await r.tap(find.textContaining('¿Cómo me afecta?').first);
+        await r.tap(find.textContaining(loc('¿Cómo me afecta?')).first);
         await r.answered();
       },
     ),
@@ -1881,7 +1896,7 @@ void main() {
         await r.tap(find.byType(DailyBriefTodayCard));
         await r.hold(1.8);
         r.mark('ask');
-        await r.tap(find.textContaining('Te falta poco para').first);
+        await r.tap(find.textContaining(loc('Te falta poco para')).first);
         await r.answered(after: .4);
         await r.showCard(110);
       },
@@ -1893,7 +1908,7 @@ void main() {
         await r.hold(.5);
         await r.tap(find.text('eToro').last);
         await r.hold(.75);
-        await r.tap(find.text('Conectar eToro'));
+        await r.tap(find.text(loc('Conectar eToro')));
         await r.hold(2.6);
       },
     ),
@@ -1901,7 +1916,7 @@ void main() {
       app: (_) async => _brokers(),
       script: (r) async {
         await r.hold(.55);
-        await r.tap(find.text('Otro bróker'));
+        await r.tap(find.text(loc('Otro bróker')));
         await r.hold(2.4);
       },
     ),
@@ -1909,7 +1924,7 @@ void main() {
       app: (_) async => _import('captura.png'),
       script: (r) async {
         await r.hold(.6);
-        await r.tap(find.text('Una captura de pantalla'));
+        await r.tap(find.text(loc('Una captura de pantalla')));
         await r.hold(3.4);
       },
     ),
@@ -1917,9 +1932,9 @@ void main() {
       app: (_) async => _import('posiciones.csv'),
       script: (r) async {
         await r.hold(.5);
-        await r.tap(find.text('Un archivo de tu bróker'));
+        await r.tap(find.text(loc('Un archivo de tu bróker')));
         await r.hold(1.75);
-        await r.tap(find.text('Importar 5 posiciones'));
+        await r.tap(find.text(loc('Importar 5 posiciones')));
         await r.hold(2.2);
       },
     ),
@@ -1927,11 +1942,11 @@ void main() {
       app: (_) async => _import(''),
       script: (r) async {
         await r.hold(.3);
-        await r.tap(find.text('Escribilo o decilo'));
+        await r.tap(find.text(loc('Escribilo o decilo')));
         await r.hold(.5);
         await r.tap(find.byType(AssistantMicButton));
         await r.hold(1.75);
-        await r.tap(find.text('Que lo lea Porty'));
+        await r.tap(find.text(loc('Que lo lea Porty')));
         await r.hold(2.6);
       },
     ),

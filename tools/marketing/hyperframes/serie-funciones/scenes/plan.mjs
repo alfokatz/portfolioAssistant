@@ -1,6 +1,6 @@
-import { H, porty, phone, chatTake, chatSfx, teclas, sube } from '../kit.mjs';
+import { H, LG, porty, phone, chatTake, chatSfx, teclas, sube } from '../kit.mjs';
 const BG = '#EDE7DE', C = chatTake('plan', 5.75), rec = C.rec, B = 1330, U = 1.3, W = 190, G = 42, X = 60;
-const T = [['VOO', 40, 52, '#D98E5D'], ['BND', 30, 25, '#2F3437'], ['Apple', 20, 15, '#6F8F74'], ['Efectivo', 10, 8, '#B8A27E']];
+const T = [['VOO', 40, 52, '#D98E5D'], ['BND', 30, 25, '#2F3437'], ['Apple', 20, 15, '#6F8F74'], [LG('Efectivo', 'Cash'), 10, 8, '#B8A27E']];
 export default {
   title: 'Plan de cartera', dur: 15.5, bg: BG, rec, data: { ASK: C.t('ask'), CARD: C.t('card') },
   css: `
@@ -11,7 +11,7 @@ export default {
 .nm{position:absolute;width:${W + 42}px;text-align:center;top:${B + 92}px;font-size:29px;font-weight:600;letter-spacing:-.8px;color:#5F5E5B;line-height:1.15}
 #gd{left:40px;right:40px;top:${B}px;height:6px;border-radius:3px;background:#D5CABC;z-index:5}
 `,
-  html: `${H('k1', 'Este era tu plan.', '¿Sigue igual?')}${H('k2', 'Lo que sube', 'pasa a pesar más.')}${H('k3', 'Y Porty te muestra', 'dónde te corriste.')}${H('k4', '¿Y ahora qué?', 'Preguntale.')}${H('k5', 'Te hace la cuenta,', 'sin vender nada.')}
+  html: `${H('k1', LG('Este era tu plan.', 'This was your plan.'), LG('¿Sigue igual?', 'Is it still?'))}${H('k2', LG('Lo que sube', 'Winners grow into'), LG('pasa a pesar más.', 'a bigger slice.'))}${H('k3', LG('Y Porty te muestra', 'And Porty shows you'), LG('dónde te corriste.', 'where you drifted.'))}${H('k4', LG('¿Y ahora qué?', 'So, what now?'), LG('Preguntale.', 'Just ask.'))}${H('k5', LG('Te hace la cuenta,', 'It runs the numbers.'), LG('sin vender nada.', 'Nothing sold.'))}
 <div id="all" class="a" style="inset:0">${T.map(([n, a, b, c], i) => { const h = a * 10 * U, x = X + i * (W + G);
     return `<div id="c${i}" class="cl" style="left:${x}px;top:${B - h}px;height:${h}px;background:${c}"></div><div id="t${i}" class="tg" style="left:${x - 12}px;top:${B - h - 4}px"></div><div id="p${i}" class="pc" style="left:${x - 20}px;top:${B + 14}px"><span id="n${i}">${a}</span>%</div><div class="nm" style="left:${x - 21}px">${n}</div>`; }).join('')}<div id="gd" class="a"></div></div>
 ${porty('peek', 'left:720px;top:1470px;width:340px;height:340px;z-index:9')}
@@ -35,5 +35,5 @@ ${phone(rec, BG)}`,
   },
   sfx: [...[0, 1, 2, 3].map(i => ['nota', .12 + i * .1, 0, 3 - i]), ['libro', .3, -3], ['pop', .75], ...[0, 1, 2, 3].map(i => ['tick', .98 + i * .1]), ['desliza', 1.75], ['desliza', 2.25], ['aire', 2.6, -4], ['desliza', 2.85], ['aire', 3.2, -1], ...teclas(3.1, 7, .11, 'tick', 0), ['golpe', 3.75], ['cambio', 4.05, 2], ['pop', 4.12],
     ['aire', 5.5], ['hoja', 5.9, 3], ['desliza', 6.9], ...chatSfx(C, true), ['tarjeta', C.t('answered', -.2)], ...sube(C.t('card', 1), 3)],
-  outro: { at: C.out, a: 'Es tu plan.', b: 'Porty hace la cuenta.', prop: 'barras' },
+  outro: { at: C.out, a: LG('Es tu plan.', `It's your plan.`), b: LG('Porty hace la cuenta.', 'Porty does the math.'), prop: 'barras' },
 };

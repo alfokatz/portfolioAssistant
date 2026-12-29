@@ -1,4 +1,6 @@
 import { readFileSync } from 'node:fs';
+// Idioma de la serie: IDIOMA=en arma la versión en inglés (textos, grabaciones y carpetas propias).
+export const EN = process.env.IDIOMA === 'en', LG = (es, en) => EN ? en : es, REC = LG('grabaciones', 'grabaciones/en'), BUILD = LG('.build', '.build/en'), PIEZAS = '2026-12-27' + LG('', '/en');
 // Kit de la serie: tipografía, Porty, notificación, títulos y cierre comunes.
 export const css = `
 @font-face{font-family:PJS;font-weight:500;src:url(assets/fonts/PlusJakartaSans-Medium.ttf)}
@@ -41,7 +43,7 @@ export const phone = (rec, m, hour = '9:41') => `<div id="phw"><div id="ph"><div
 <div id="phb" data-layout-ignore><span>${hour}</span><i></i><svg viewBox="0 0 120 32"><g fill="#2F3437"><rect x="0" y="19" width="6" height="11" rx="2"/><rect x="9" y="13" width="6" height="17" rx="2"/><rect x="18" y="7" width="6" height="23" rx="2"/><rect x="27" y="1" width="6" height="29" rx="2"/><rect x="66" y="7" width="38" height="19" rx="5"/><rect x="107" y="12" width="4" height="9" rx="2"/></g><rect x="62.500" y="3.500" width="45" height="26" rx="8" fill="none" stroke="#2F3437" stroke-width="2.400" opacity=".5"/></svg></div></div></div></div>
 <div id="phm" style="background:${m}"><i style="background:linear-gradient(${m},${m}00)"></i></div>`;
 // En qué segundo de la toma pasa cada cosa (lo anota la grabadora).
-export const marks = (toma) => JSON.parse(readFileSync(`grabaciones/${toma}.json`));
+export const marks = (toma) => JSON.parse(readFileSync(`${REC}/${toma}.json`));
 // Toma con chat que sube en `at` (desde el segundo `m`): dura hasta que se ve la tarjeta de la respuesta; `t(marca)` = segundo del video.
 export const chatTake = (clip, at, m = 0) => { const M = marks(clip), t = (k, d = 0) => +(at + M[k] - m + d).toFixed(3); return { M, t, out: t('end', -.85), rec: { clip, at, m, dur: +(M.end - m).toFixed(2) } }; };
 // Efectos: [nombre (ver sonido.mjs), segundo, dB de más o de menos, grado de la escala si es 'nota'].

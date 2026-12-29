@@ -1,21 +1,21 @@
-import { H, porty, marks, teclas, sube } from '../kit.mjs';
+import { H, LG, porty, marks, teclas, sube } from '../kit.mjs';
 import { css, lib, lioHtml, globos, tomas, telefono } from '../presentacion-partes.mjs';
 // La presentación en menos de 40 s: el problema, quién es, dos preguntas en el chat, tres funciones y el cierre.
 const BG = '#F3E6DB', C = 2.4, A = 5.4, X = 3.3;
 const W = [
-  ['brief', [[0, .8, 1.9]], 'Tus inversiones,', 'en un solo lugar.'],
-  ['preg_cartera', [[1.3, 7.6, 0]], 'Preguntale', 'lo que quieras.'],
-  ['preg_comparar', [[1.6, 8.1, 0]], 'Pedile que compare', 'dos acciones.'],
-  ['noticias', [[5, 5.75, 2.25]], 'Las noticias', 'que te interesan.'],
-  ['metas', [[.9, 2.5, 1.4]], 'Tus metas,', 'mes a mes.'],
-  ['alertas', [[6.3, 8.6, .7]], 'Alertas al precio', 'que vos elijas.']];
+  ['brief', [[0, .8, 1.9]], LG('Tus inversiones,', 'All your investments,'), LG('en un solo lugar.', 'in one place.')],
+  ['preg_cartera', [[1.3, 7.6, 0]], LG('Preguntale', 'Ask it'), LG('lo que quieras.', 'whatever you want.')],
+  ['preg_comparar', [[1.6, 8.1, 0]], LG('Pedile que compare', 'Have it compare'), LG('dos acciones.', 'two stocks.')],
+  ['noticias', [[5, 5.75, 2.25]], LG('Las noticias', 'The news'), LG('que te interesan.', 'you care about.')],
+  ['metas', [[.9, 2.5, 1.4]], LG('Tus metas,', 'Your goals,'), LG('mes a mes.', 'month by month.')],
+  ['alertas', [[6.3, 8.6, .7]], LG('Alertas al precio', 'Alerts at the price'), LG('que vos elijas.', 'you choose.')]];
 const [R, V] = tomas(W, A, 3, X), Q = +(R[3].at - X).toFixed(2);
 const P = [1, 2].map(i => { const M = marks(R[i].clip), m = R[i].tramos[0][0]; return { at: R[i].at, answer: +(R[i].at + M.answer - m).toFixed(2), answered: +(R[i].at + M.answered - m).toFixed(2) }; });
-const OTRAS = [['¿Qué pasó con NVIDIA?', 70, 500], ['Analizame Microsoft', 400, 624], ['¿Qué es un dividendo?', 110, 748]];
+const OTRAS = [[LG('¿Qué pasó con NVIDIA?', `What's going on with NVIDIA?`), 70, 500], [LG('Analizame Microsoft', 'Break down Microsoft'), 400, 624], [LG('¿Qué es un dividendo?', `What's a dividend?`), 110, 748]];
 export default {
   title: 'Qué es Porty, corta', bg: BG, rec: R, data: { R, V, Q, P, C }, lib,
   css: css + '#phw{top:470px} #phm{height:468px}',
-  html: `${H('k1', '¿Tenés inversiones', 'y no las entendés?')}${H('k2', 'Soy Porty, tu asistente', 'de inversiones.')}${R.map((r, i) => H('s' + i, r.a, r.b)).join('')}${H('k4', 'Y cualquier otra duda', 'sobre tus inversiones.')}
+  html: `${H('k1', LG('¿Tenés inversiones', 'Do you understand'), LG('y no las entendés?', 'what you own?'))}${H('k2', LG('Soy Porty, tu asistente', `I'm Porty, your investing`), LG('de inversiones.', 'assistant.'))}${R.map((r, i) => H('s' + i, r.a, r.b)).join('')}${H('k4', LG('Y cualquier otra duda', 'And anything else'), LG('sobre tus inversiones.', 'you want to know.'))}
 ${lioHtml}${globos('o', OTRAS)}
 ${porty('yo', 'left:250px;top:900px;width:580px;height:580px;z-index:9')}
 ${telefono(R, BG)}`,
@@ -38,5 +38,5 @@ ${telefono(R, BG)}`,
     ...P.flatMap((p, i) => [['aire', p.at + .18, -2], ['nota', p.at + .25, 0, i * 2], ...teclas(p.at + .1, 4, .1), ['toque', p.answer - .85], ['enviar', p.answer - .6], ['responde', p.answer + .05], ...teclas(p.answer + .25, Math.round((p.answered - p.answer - .7) / .21), .21, 'letra'), ['tarjeta', p.answered - .35]]), ...sube(P[1].answered + .1, 5),
     ['aire', Q + .1], ['pop', Q + 1, -3], ...[0, 1, 2].map(i => ['responde', Q + .65 + i * .4, i]), ['hoja', R[3].at + .1, 2],
     ...R.slice(3).flatMap((r, i) => [...(i ? [['aire', r.at + .18, -2]] : []), ['nota', r.at + .3, 1, i * 2]]), ['libro', R[3].at + .5], ['responde', R[3].at + .9, -3], ['toque', R[4].at + .45], ['tela', R[4].at + 1], ['toque', R[5].at + .35], ['campanita', R[5].at + .8]].map(([n, x, ...r]) => [n, +x.toFixed(3), ...r]),
-  outro: { at: V, queda: 4, a: 'Tus inversiones,', b: 'explicadas.', prop: 'anteojos' },
+  outro: { at: V, queda: 4, a: LG('Tus inversiones,', 'All your investments,'), b: LG('explicadas.', 'explained.'), prop: 'anteojos' },
 };
