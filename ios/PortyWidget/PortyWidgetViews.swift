@@ -87,6 +87,11 @@ private func itemURL(
             target = "home"
         }
     }
+    // Un renglón de la cartera (lo que más se movió, la posición más grande,
+    // un aviso): el id opaco con el que la app sabe qué detalle abrir.
+    if target == "home", item.kind != "teaser", let id = item.id {
+        parts.append("id=\(safe(id))")
+    }
     if item.kind != "teaser" {
         parts.append("kind=\(safe(item.kind))")
         parts.append("prio=\(FeedPicker.prio(item, nowMs: nowMs))")

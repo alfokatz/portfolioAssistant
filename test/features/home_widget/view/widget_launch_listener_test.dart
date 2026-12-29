@@ -5,6 +5,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:portfolio_assistant/domain/entities/position.dart';
+import 'package:portfolio_assistant/domain/utils/portfolio_calculator.dart';
+import 'package:portfolio_assistant/features/home_widget/domain/widget_tap_resolver.dart';
+import 'package:portfolio_assistant/presentation/flows/home/data/home_portfolio_cache.dart';
+import 'package:portfolio_assistant/presentation/flows/home/nav/home_router.dart';
+import 'package:portfolio_assistant/presentation/flows/position/nav/position_router.dart';
 import 'package:portfolio_assistant/features/assistant/nav/assistant_router.dart';
 import 'package:portfolio_assistant/features/assistant/states/assistant_state.dart';
 import 'package:portfolio_assistant/features/broker_connect/nav/connect_broker_router.dart';
@@ -63,8 +69,15 @@ void main() {
     final router = GoRouter(
       routes: [
         GoRoute(
+          name: HomeRouter.homeRouteName,
           path: '/',
           builder: (_, __) => const WidgetLaunchListener(child: Text('home')),
+        ),
+        GoRoute(
+          name: PositionRouter.detailRouteName,
+          path: '/detail',
+          builder:
+              (_, state) => Text('detail ${(state.extra! as Map)['ticker']}'),
         ),
         GoRoute(
           name: AssistantRouter.routeName,
@@ -91,6 +104,10 @@ void main() {
           homeWidgetStoreProvider.overrideWithValue(store),
           productEventsProvider.overrideWithValue(events),
           widgetLaunchedWithSessionProvider.overrideWithValue(withSession),
+          if (uid != null)
+            homePortfolioCacheProvider.overrideWithValue(
+              HomePortfolioCache(prefs: prefs, userId: () => uid),
+            ),
           if (uid != null) widgetCurrentUserIdProvider.overrideWithValue(() => uid),
           widgetTextsLoaderProvider.overrideWithValue(loadRealTexts),
         ],
@@ -162,6 +179,111 @@ void main() {
     expect(find.text('assistant'), findsOneWidget);
     final extra = assistantExtras.last! as AssistantQuestionRequest;
     expect(extra.question, '¿Cómo voy con Casa?');
+  });
+
+  Future<void> seedPortfolio(SharedPreferences prefs) async {
+    Position p(String t) => Position(
+      id: t,
+      ticker: t,
+      quantity: 1,
+      purchasePrice: 10,
+      purchaseDate: DateTime(2026, 1, 2),
+    );
+    await HomePortfolioCache(prefs: prefs, userId: () => 'uid-1').write(
+      HomeSnapshot(
+        summary: PortfolioCalculator.summarize([
+          PortfolioCalculator.valuate(position: p('AAA'), currentPrice: 12),
+          PortfolioCalculator.valuate(position: p('BBB'), currentPrice: 90),
+        ]),
+      ),
+    );
+  }
+
+  // Lo que pasó en un teléfono real: el widget mostraba la pregunta pero la
+  // caché privada no tenía su ref, y el chat se abría vacío.
+  testWidgets('a question whose ref was never cached is still sent', (
+    tester,
+  ) async {
+    for (final (template, ticker, text) in [
+      (WidgetQuestionTemplate.moverLast, 'AAA', '¿Cómo le fue a AAA en la última rueda?'),
+      (WidgetQuestionTemplate.biggest, 'BBB', '¿Qué tanto depende mi cartera de BBB?'),
+    ]) {
+      final ref = WidgetQuestionDraft(
+        template: template,
+        source: WidgetQuestionSource.novelty,
+        subject: 't:$ticker',
+        args: {'ticker': ticker},
+      ).ref(hidden: false);
+      await tester.pumpWidget(const SizedBox());
+      await tester.runAsync(
+        () => pump(
+          tester,
+          uid: 'uid-1',
+          initial:
+              'porty-widget://open?homeWidget&target=question&q=${template.wire}&ref=$ref&src=novelty&size=large',
+          seed: seedPortfolio,
+        ),
+      );
+      await tester.pumpAndSettle();
+      final extra = assistantExtras.last! as AssistantQuestionRequest;
+      expect(extra.question, text);
+    }
+  });
+
+  testWidgets('a ticker the user does not hold is not sent', (tester) async {
+    final ref = const WidgetQuestionDraft(
+      template: WidgetQuestionTemplate.moverLast,
+      source: WidgetQuestionSource.novelty,
+      subject: 't:ZZZ',
+      args: {'ticker': 'ZZZ'},
+    ).ref(hidden: false);
+    await tester.runAsync(
+      () => pump(
+        tester,
+        uid: 'uid-1',
+        initial:
+            'porty-widget://open?homeWidget&target=question&q=mover_last&ref=$ref&src=novelty&size=large',
+        seed: seedPortfolio,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('assistant'), findsOneWidget);
+    expect(assistantExtras.last, isNull);
+  });
+
+  testWidgets('a portfolio row opens the detail of that position', (
+    tester,
+  ) async {
+    for (final (kind, ticker, withId) in [
+      ('mover', 'AAA', true),
+      ('biggest', 'BBB', true),
+      // Un widget dibujado por la versión anterior no manda el id.
+      ('biggest', 'BBB', false),
+    ]) {
+      final id = WidgetTapResolver.feedId(kind, ticker);
+      await tester.pumpWidget(const SizedBox());
+      await pump(
+        tester,
+        uid: 'uid-1',
+        initial:
+            'porty-widget://open?homeWidget&target=home&size=large'
+            '${withId ? '&id=$id' : ''}&kind=$kind&prio=3',
+        seed: seedPortfolio,
+      );
+      expect(find.text('detail $ticker'), findsOneWidget);
+      expect(events.logged.single.$2.values, isNot(contains(ticker)));
+    }
+  });
+
+  testWidgets('an unknown row stays on Home', (tester) async {
+    await pump(
+      tester,
+      uid: 'uid-1',
+      initial:
+          'porty-widget://open?homeWidget&target=home&size=large&id=00000000&kind=mover&prio=3',
+      seed: seedPortfolio,
+    );
+    expect(find.text('home'), findsOneWidget);
   });
 
   testWidgets('a ref from another user opens an empty chat', (tester) async {
