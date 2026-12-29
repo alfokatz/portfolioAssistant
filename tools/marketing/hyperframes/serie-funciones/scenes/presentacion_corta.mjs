@@ -38,5 +38,5 @@ ${telefono(R, BG)}`,
     ...P.flatMap((p, i) => [['aire', p.at + .18, -2], ['nota', p.at + .25, 0, i * 2], ...teclas(p.at + .1, 4, .1), ['toque', p.answer - .85], ['enviar', p.answer - .6], ['responde', p.answer + .05], ...teclas(p.answer + .25, Math.round((p.answered - p.answer - .7) / .21), .21, 'letra'), ['tarjeta', p.answered - .35]]), ...sube(P[1].answered + .1, 5),
     ['aire', Q + .1], ['pop', Q + 1, -3], ...[0, 1, 2].map(i => ['responde', Q + .65 + i * .4, i]), ['hoja', R[3].at + .1, 2],
     ...R.slice(3).flatMap((r, i) => [...(i ? [['aire', r.at + .18, -2]] : []), ['nota', r.at + .3, 1, i * 2]]), ['libro', R[3].at + .5], ['responde', R[3].at + .9, -3], ['toque', R[4].at + .45], ['tela', R[4].at + 1], ['toque', R[5].at + .35], ['campanita', R[5].at + .8]].map(([n, x, ...r]) => [n, +x.toFixed(3), ...r]),
-  outro: { at: V, queda: 6.3, a: 'Tus inversiones,', b: 'explicadas.', prop: 'anteojos', legal: 'Comparar acciones, metas y noticias de tu cartera son de Premium. Rendimientos pasados no garantizan resultados futuros. No es asesoramiento financiero.' },
+  outro: { at: V, queda: 4, a: 'Tus inversiones,', b: 'explicadas.', prop: 'anteojos' },
 };

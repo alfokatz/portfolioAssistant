@@ -9,7 +9,6 @@ html,body{width:1080px;height:1920px;overflow:hidden}
 #root{position:relative;width:1080px;height:1920px;font-family:PJS;font-weight:500;color:#2F3437;font-feature-settings:"tnum";overflow:hidden}
 #scene{position:absolute;inset:0;overflow:hidden}
 .a{position:absolute}
-#disc{position:absolute;left:60px;top:176px;font-size:28px;color:#5F5E5B;z-index:40;white-space:nowrap} #disc.dk{color:#A7A29C}
 .h{position:absolute;left:60px;top:236px;width:900px;font-weight:700;font-size:74px;line-height:1.1;letter-spacing:-2.6px;z-index:30}
 .h em{font-style:normal;color:#C27443;display:block;font-size:88px;letter-spacing:-3.2px;margin-top:4px}
 .h .w{display:inline-block} .dk .h,.h.dk{color:#E9E6E1} .h.dk em{color:#D98E5D} .h.ink em{color:#2F3437}
@@ -33,7 +32,6 @@ html,body{width:1080px;height:1920px;overflow:hidden}
 #hero{left:290px;top:690px;width:500px;height:500px;z-index:53}
 #end{position:absolute;inset:0;z-index:54} #end .h{font-size:82px;letter-spacing:-3px} #end .h em{display:inline;font-size:82px}
 #cta{position:absolute;left:60px;top:446px;width:870px;font-size:40px;line-height:1.3;font-weight:600;letter-spacing:-.8px}
-#legal{position:absolute;left:60px;top:568px;width:880px;font-size:28px;line-height:1.35;color:#5F5E5B}
 #wm{position:absolute;left:0;right:0;top:1206px;text-align:center;font-weight:700;font-size:92px;line-height:1.2;letter-spacing:-4px}
 `;
 export const P = (extra = '') => `<svg viewBox="-3 -6 70 70"><path d="M33 7C47 7 57 17 57 32C57 47 47 57 31 57C16 57 7 48 7 34C7 18 18 7 33 7Z" fill="#D98E5D"/><g class="eyes"><ellipse class="e" cx="28" cy="30" rx="3.6" ry="3.6" fill="#2F3437"/><ellipse class="e" cx="40" cy="30" rx="3.6" ry="3.6" fill="#2F3437"/></g><path class="m" d="M29.6 40Q33.6 43 38.6 38.6" fill="none" stroke="#2F3437" stroke-width="3.2" stroke-linecap="round"/>${extra}</svg>`;
@@ -68,7 +66,7 @@ export const PROPS = {
   taza: '<g class="prop"><path d="M48 42H66V53A6 6 0 0 1 60 59H54A6 6 0 0 1 48 53Z" fill="#fff" stroke="#2F3437" stroke-width="2.2" stroke-linejoin="round"/><path d="M66 45H69A3.6 3.6 0 0 1 69 53H66" fill="none" stroke="#2F3437" stroke-width="2.2"/><path d="M54 37Q52 34.500 54 32M60 37Q58 34.500 60 32" fill="none" stroke="#A9A29B" stroke-width="1.8" stroke-linecap="round"/></g>',
 };
 export const outroHtml = (o, cta) => `<div id="flood" style="left:${(o.x ?? 540) - 1600}px;top:${(o.y ?? 1000) - 1600}px"></div><div id="floor"></div><div id="hsh"></div>${porty('hero', '', PROPS[o.prop])}
-<div id="end"><h2 class="h" id="k-end">${words(o.a)} <em>${words(o.b)}</em></h2><div id="cta">${cta}</div><div id="legal">${o.legal}</div><div id="wm">Porty</div></div>`;
+<div id="end"><h2 class="h" id="k-end">${words(o.a)} <em>${words(o.b)}</em></h2><div id="cta">${cta}</div><div id="wm">Porty</div></div>`;
 export const runtime = `
 const tl = gsap.timeline({ paused: true });
 const q = (s) => document.querySelector(s), qa = (s) => [...document.querySelectorAll(s)];
@@ -92,8 +90,7 @@ const cam = (y, t, d = .8) => tl.to('#phw', {y, duration:d, ease:'power3.inOut'}
 // Acerca la cámara al chat para que se lea.
 const zoom = (y, t, s = 1.1, d = .8) => tl.to('#phw', {y, x:s > 1 ? -18 : 0, scale:s, duration:d, ease:'power3.inOut'}, t);
 function outro(tl) { const t = OUT.at;
-  tl.to('#disc', {opacity:0, duration:.2}, t + .1)
-    .fromTo('#flood', {scale:0}, {scale:1, duration:.72, ease:'power2.inOut'}, t)
+  tl.fromTo('#flood', {scale:0}, {scale:1, duration:.72, ease:'power2.inOut'}, t)
     .fromTo('#floor', {y:780}, {y:0, duration:.7, ease:'expo.out'}, t + .4).set('#scene', {opacity:0}, t + .74)
     .fromTo('#hero', {y:420, opacity:0, scaleX:.9, scaleY:1.14}, {y:0, opacity:1, scaleX:1, scaleY:1, duration:.42, ease:'power3.out'}, t + .3);
   squash('#hero', t + .72, 1);
@@ -105,6 +102,5 @@ function outro(tl) { const t = OUT.at;
   tl.to('#hero .prop', {rotation:-5, duration:.4, ease:'sine.inOut', yoyo:true, repeat:3, transformOrigin:'50% 100%'}, t + 3.0);
   tl.fromTo('#k-end .w', {opacity:0, filter:'blur(6px)'}, {opacity:1, filter:'blur(0px)', duration:.13, stagger:.055, ease:'power2.out'}, t + .5)
     .fromTo('#cta', {opacity:0, filter:'blur(8px)'}, {opacity:1, filter:'blur(0px)', duration:.2}, t + .8)
-    .fromTo('#legal', {opacity:0}, {opacity:1, duration:.25}, t + .9)
     .fromTo('#wm', {opacity:0, y:50}, {opacity:1, y:0, duration:.55, ease:'expo.out'}, t + .85); }
 `;

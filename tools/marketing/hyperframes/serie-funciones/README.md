@@ -4,16 +4,16 @@ Diez videos 9:16 a 60 fps: una presentación de Porty para quien no lo conoce, e
 
 | Video | Dura | Gancho | Qué se ve de la app | Plan |
 |---|---|---|---|---|
-| `presentacion` | 104,4 s | "¿Tenés inversiones y no las entendés?" | Qué es Porty, cómo se usa en tres pasos (traés, preguntás, entendés), cuatro preguntas directas en el chat (cartera, noticias, análisis de Microsoft, Apple contra Microsoft), siete funciones y qué ganás | Mixto (aclarado en el cierre) |
-| `presentacion_corta` | 39,5 s | "¿Tenés inversiones y no las entendés?" | Quién es Porty, dos preguntas en el chat (cartera y Apple contra Microsoft), noticias, una meta y una alerta | Mixto (aclarado en el cierre) |
-| `noticias` | 29,7 s | "Demasiadas noticias. ¿Cuáles te importan?" | Las 9 secciones de Noticias, los resúmenes apareciendo y "¿Cómo me afecta?" en el chat, con el anillo de la cartera | Premium |
-| `metas` | 26,6 s | "Quiero irme de viaje. ¿Cuánto ahorro?" | Metas, "Viaje" y "¿Y si ahorro $300 por mes?": curva de ahorro y control que recalcula | Premium |
-| `alertas` | 20,8 s | "¿Otra vez mirando el precio?" | La alerta pedida y confirmada en el chat | Free (1 alerta) |
-| `proactivo` | 22,1 s | "No hace falta que mires la app todo el día." | Inicio, "También te marco 3 cosas" y "¿Cuánto me falta para Notebook?" con el avance de la meta | Mixto |
-| `plan` | 22,4 s | "Este era tu plan. ¿Sigue igual?" | Mi plan de cartera y "¿Cómo reparto $500 de aporte?" con el reparto | Premium |
-| `semanal` | 20,5 s | "¿Cómo te fue esta semana?" | Tu semana y "Resumime la semana en dos líneas" con la mejor y la peor | Gold |
-| `brief` | 19,7 s | "Buen día. ¿Qué pasó con lo tuyo?" | Inicio, "Hoy en tu cartera" y "¿Cómo me afecta?" con el gráfico de NVIDIA | Free |
-| `cargar` | 26,8 s | "Traer tu cartera es simple y rápido." | Seis maneras de traer la cartera: eToro, otro bróker, captura, archivo, voz y a mano | Mixto: la conexión con brókers es Premium (eToro trae una importación gratis en Free) |
+| `presentacion` | 99,9 s | "¿Tenés inversiones y no las entendés?" | Qué es Porty, cómo se usa en tres pasos (traés, preguntás, entendés), cuatro preguntas directas en el chat (cartera, noticias, análisis de Microsoft, Apple contra Microsoft), siete funciones y qué ganás | Mixto |
+| `presentacion_corta` | 37,2 s | "¿Tenés inversiones y no las entendés?" | Quién es Porty, dos preguntas en el chat (cartera y Apple contra Microsoft), noticias, una meta y una alerta | Mixto |
+| `noticias` | 28,7 s | "Demasiadas noticias. ¿Cuáles te importan?" | Las 9 secciones de Noticias, los resúmenes apareciendo y "¿Cómo me afecta?" en el chat, con el anillo de la cartera | Premium |
+| `metas` | 25,6 s | "Quiero irme de viaje. ¿Cuánto ahorro?" | Metas, "Viaje" y "¿Y si ahorro $300 por mes?": curva de ahorro y control que recalcula | Premium |
+| `alertas` | 19,8 s | "¿Otra vez mirando el precio?" | La alerta pedida y confirmada en el chat | Free (1 alerta) |
+| `proactivo` | 21,1 s | "No hace falta que mires la app todo el día." | Inicio, "También te marco 3 cosas" y "¿Cuánto me falta para Notebook?" con el avance de la meta | Mixto |
+| `plan` | 21,4 s | "Este era tu plan. ¿Sigue igual?" | Mi plan de cartera y "¿Cómo reparto $500 de aporte?" con el reparto | Premium |
+| `semanal` | 19,5 s | "¿Cómo te fue esta semana?" | Tu semana y "Resumime la semana en dos líneas" con la mejor y la peor | Gold |
+| `brief` | 18,7 s | "Buen día. ¿Qué pasó con lo tuyo?" | Inicio, "Hoy en tu cartera" y "¿Cómo me afecta?" con el gráfico de NVIDIA | Free |
+| `cargar` | 25,8 s | "Traer tu cartera es simple y rápido." | Seis maneras de traer la cartera: eToro, otro bróker, captura, archivo, voz y a mano | Mixto: la conexión con brókers es Premium (eToro trae una importación gratis en Free) |
 
 El de diagnóstico ("6 inversiones distintas. ¿Estás diversificado?") está en `../cien-puntos/`.
 
@@ -40,8 +40,14 @@ Salida: `docs/marketing/ads/piezas/2026-12-27/`. Licencias de música y efectos:
 - Las empresas y los fondos son reales; precios, variaciones y noticias no. Los pesos de tecnología y de NVIDIA dentro de VOO y XLK son aproximados.
 - En el chat, la pantalla, las tarjetas y el chequeo de la respuesta son de la app; el texto de Porty está escrito en `test/screenshots/marketing_chat_fakes.dart` (no lo generó el modelo) y llega más rápido que en la vida real.
 
+## Textos legales
+Por pedido del usuario (29/12/2026), ni los videos ni las imágenes llevan avisos en pantalla: distraen del anuncio. Si `porty-compliance` o la plataforma los piden, van en el texto del anuncio:
+- Todos: "Pantallas de ejemplo. No es asesoramiento financiero."
+- Con rendimientos (`presentacion`, `presentacion_corta`, `brief`, `semanal`, `proactivo`): "Rendimientos pasados no garantizan resultados futuros."
+- Con funciones pagas: el plan de cada pieza está en la tabla de arriba.
+
 ## Antes de publicar
-- Hay activos reales con nombre, logo, variaciones y noticias inventadas. El manual de anuncios (`docs/marketing/ads/prompt-claude-code-videos.md`) pide no nombrar tickers; el usuario pidió mostrarlos. `porty-compliance` tiene que decidir si alcanza con "datos de ejemplo" o si hay que usar datos y titulares verdaderos.
+- Hay activos reales con nombre, logo, variaciones y noticias inventadas. El manual de anuncios (`docs/marketing/ads/prompt-claude-code-videos.md`) pide no nombrar tickers; el usuario pidió mostrarlos. `porty-compliance` tiene que decidir si se puede publicar así, ahora sin el aviso "datos de ejemplo" en pantalla, o si hay que usar datos y titulares verdaderos.
 - `cargar` muestra las marcas eToro, Binance, Interactive Brokers, Schwab y Webull tal como están en la app: `porty-compliance` tiene que confirmar que se pueden usar en un anuncio.
 - `porty-compliance` tiene que revisar todos los textos: son nuevos.
 - `presentacion`, `presentacion_corta`, `alertas`, `proactivo` y `brief` dicen "te avisa" o muestran una notificación: no publicar hasta que el push funcione en producción (B4).

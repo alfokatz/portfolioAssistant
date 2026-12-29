@@ -35,5 +35,5 @@ ${phone(rec, BG)}`,
   },
   sfx: [...[0, 1, 2, 3].map(i => ['nota', .12 + i * .1, 0, 3 - i]), ['libro', .3, -3], ['pop', .75], ...[0, 1, 2, 3].map(i => ['tick', .98 + i * .1]), ['desliza', 1.75], ['desliza', 2.25], ['aire', 2.6, -4], ['desliza', 2.85], ['aire', 3.2, -1], ...teclas(3.1, 7, .11, 'tick', 0), ['golpe', 3.75], ['cambio', 4.05, 2], ['pop', 4.12],
     ['aire', 5.5], ['hoja', 5.9, 3], ['desliza', 6.9], ...chatSfx(C, true), ['tarjeta', C.t('answered', -.2)], ...sube(C.t('card', 1), 3)],
-  outro: { at: C.out, a: 'Es tu plan.', b: 'Porty hace la cuenta.', prop: 'barras', legal: 'El plan de cartera es de Premium. No es una sugerencia de compra ni asesoramiento financiero.' },
+  outro: { at: C.out, a: 'Es tu plan.', b: 'Porty hace la cuenta.', prop: 'barras' },
 };

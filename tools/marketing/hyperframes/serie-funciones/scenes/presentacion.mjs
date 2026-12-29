@@ -81,5 +81,5 @@ ${telefono(R, BG)}`,
     // Cada función: pasa, y una nota más arriba que la anterior.
     ...F.flatMap((r, i) => [...(i ? [['aire', r.at + .18, -2]] : []), ['nota', r.at + (i ? .22 : .6), 1, i]]), ['vidrio', F[0].at + 1], ['libro', F[1].at + .6], ['responde', F[1].at + 1.8, -3], ['toque', F[2].at + 1.3], ['tela', F[2].at + .5], ...teclas(F[3].at + .7, 5, .12, 'tick', 0), ['toque', F[4].at + 1.65], ['campanita', F[4].at + 2.1], ['toque', F[5].at + .75], ['brillo', F[5].at + 1.2, -3], ['papel', F[6].at + .5], ['desliza', F[6].at + 2.1],
     ['aire', V + .1], ...[0, 1, 2].flatMap(i => [['tarjeta', V + .9 + i * .85, -2], ['nota', V + 1.03 + i * .85, 1, [2, 4, 7][i]]]), ['pop', V + 1.05, -3]].map(([n, x, ...r]) => [n, +x.toFixed(3), ...r]),
-  outro: { at: END, queda: 9, a: 'Tus inversiones,', b: 'explicadas.', prop: 'anteojos', legal: 'Premium: conectar tu bróker, comparar acciones, metas, plan y noticias de tu cartera. Gold: análisis de empresas e informe completo. Rendimientos pasados no garantizan resultados futuros. No es asesoramiento financiero.' },
+  outro: { at: END, queda: 4.5, a: 'Tus inversiones,', b: 'explicadas.', prop: 'anteojos' },
 };

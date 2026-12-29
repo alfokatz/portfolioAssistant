@@ -14,7 +14,7 @@ const all = readdirSync('scenes').filter(f => f.endsWith('.mjs')).map(f => f.sli
 const CTA = live ? 'Descargala gratis en App Store y Google Play.' : 'Próximamente en App Store y Google Play. Vas a poder descargarla gratis.';
 for (const name of names.length ? names : all) {
   const s = (await import(`./scenes/${name}.mjs`)).default, dir = `.build/${name}`;
-  s.dur = +(s.outro.at + (s.outro.queda ?? 5)).toFixed(2); // el cierre queda en pantalla lo que tarda en leerse el texto legal
+  s.dur = +(s.outro.at + (s.outro.queda ?? 4)).toFixed(2); // lo que queda en pantalla el cierre
   rmSync(dir, { recursive: true, force: true }); mkdirSync(dir, { recursive: true }); cpSync('assets', `${dir}/assets`, { recursive: true });
   if (s.rec) { mkdirSync(`${dir}/assets/rec`, { recursive: true }); for (const r of [s.rec].flat()) r.tramos ? pausar(r, `${dir}/assets/rec/${r.file}.mp4`) : cpSync(`grabaciones/${r.clip}.mp4`, `${dir}/assets/rec/${r.clip}.mp4`); }
   await mezclar(name, `${dir}/assets/mezcla.wav`);
@@ -26,7 +26,6 @@ for (const name of names.length ? names : all) {
 <script src="assets/vendor/gsap.min.js"></script><style>${css}${s.css}</style></head><body>
 <div id="root" data-composition-id="main" data-start="0" data-duration="${s.dur}" data-width="1080" data-height="1920" data-fps="60" style="background:${s.bg}">
 <div id="scene">${s.html}</div>
-<div id="disc" class="${s.dark ? 'dk' : ''}">Imagen ilustrativa con datos de ejemplo.</div>
 ${outroHtml(s.outro, CTA)}
 ${audio}
 </div><script>

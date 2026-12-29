@@ -55,5 +55,5 @@ ${phone(V[0], '#F1EFEC').replace(/<video[\s\S]*?<\/video>/, V.map((r, i) => `<di
   sfx: [['diarios', .35], ['diarios', 1.3, 2], ['aire', 1.6], ['pop', 1.8], ...[3.0, 3.14, 3.28].map(x => ['papel', x]), ['aire', 3.6, -2], ...[3.82, 3.98, 4.14].map((x, i) => ['nota', x, -1, [0, 2, 4][i]]), ['libro', 4.0, -4], ['desliza', A - .25, 2], ['hoja', A + .15, 3], ['aire', A + .1, -2],
     ...['h3', 'h2', 'h1', 'video', 'mercado', 'tema', 'video2', 'fin'].map(k => ['desliza', f(k, -.3)]), ...['h3', 'h2', 'h1'].flatMap(k => [['responde', f(k + '_resumen', .05), -1], ...teclas(f(k + '_resumen', .15), 6, .14, 'letra')]), ['tick', f('video')], ['pop', f('mercado', .1), -3], ['pop', f('tema', .1), -3], ['tick', f('video2')], ['nota', f('fin', .1), 0, 2], ['nota', f('fin', .2), 0, 4],
     ['aire', +(B + .2).toFixed(3)], ['toque', g('ask', .18)], ['enviar', g('ask', .3)], ['responde', g('answer', .05)], ...teclas(g('answer', .2), 16, .21, 'letra'), ['tarjeta', g('answered', -.1)], ...[0, 1, 2, 3, 4].map(i => ['tick', g('answered', .15 + i * .11), 1])],
-  outro: { at: g('end', -.85), a: 'Listo.', b: 'Ya estás al día.', prop: 'diario', legal: 'Las noticias de tu cartera son de Premium. No es asesoramiento financiero.' },
+  outro: { at: g('end', -.85), a: 'Listo.', b: 'Ya estás al día.', prop: 'diario' },
 };

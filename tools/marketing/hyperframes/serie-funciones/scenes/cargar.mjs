@@ -55,5 +55,5 @@ ${phone(R[0], BG).replace(/<video[\s\S]*?<\/video>/, R.map((r, i) => `<div class
     ['toque', R[0].at + .4], ['toque', R[0].at + 1.55], ['tarjeta', R[0].at + 2.55, -2], ['toque', R[1].at + .8], ['foto', R[2].at + .7], ['tarjeta', R[2].at + 1.35], ['papel', R[3].at + .75], ['libro', R[3].at + 1.2], ['tarjeta', R[3].at + 2.7, -2],
     ['responde', R[4].at + .6], ...teclas(R[4].at + 1.2, 10, .19, 'letra', 4), ['tarjeta', R[4].at + 3.75], ...teclas(R[5].at + .8, 6, .15), ['tarjeta', R[5].at + 2.1, -2]].map(([n, x, ...r]) => [n, +x.toFixed(3), ...r]),
   data: { R },
-  outro: { at: END, a: 'Elegí la que', b: 'te quede más cómoda.', prop: 'barras', legal: 'Algunas funciones son de planes pagos. Las marcas son de sus titulares. No es asesoramiento financiero.' },
+  outro: { at: END, a: 'Elegí la que', b: 'te quede más cómoda.', prop: 'barras' },
 };

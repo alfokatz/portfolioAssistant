@@ -29,5 +29,5 @@ ${phone(rec, BG, '8:05')}`,
   },
   sfx: [['aire', .2, -3], ['nota', .1, -3, 0], ['nota', .4, -3, 2], ['nota', .7, -2, 4], ['brillo', .9], ['pop', 1.5, -5], ['aviso', 3.25], ['tarjeta', 3.35, -3], ['toque', 4.8], ['aire', 5.05, -2], ['hoja', 5.5, 3],
     ['desliza', 5.95], ['toque', 6.5], ['hoja', 6.7], ['desliza', 6.95], ['tick', 7.3], ['tick', 7.45], ['tick', 7.6], ...chatSfx(C), ['tarjeta', C.t('answered', -.15)], ...sube(C.t('answered', .15), 5)],
-  outro: { at: C.out, a: 'Lo tuyo,', b: 'cada mañana.', prop: 'taza', legal: 'Algunas funciones son de planes pagos. Rendimientos pasados no garantizan resultados futuros. No es asesoramiento financiero.' },
+  outro: { at: C.out, a: 'Lo tuyo,', b: 'cada mañana.', prop: 'taza' },
 };

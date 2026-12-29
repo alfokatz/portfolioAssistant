@@ -9,8 +9,9 @@
 - `cargar` es más largo (26,8 s) porque muestra seis maneras. Para pauta conviene probar un corte de 15 s con tres.
 - `presentacion` es para quien no conoce la app: problema, quién es Porty, tres pasos, qué se le puede preguntar, funciones y valor. No menciona la IA (pedido del usuario): dice "tu asistente de inversiones". Los títulos cargan el mensaje; las pantallas son las mismas grabaciones de los otros videos.
 - Cámara del chat: mientras alguien pregunta, el teléfono queda quieto con la pregunta y el teclado a la vista. Antes la pregunta quedaba detrás del título y después el teléfono saltaba (corregido en `presentacion`, `alertas`, `noticias`, `brief` y `proactivo`).
-- `presentacion_corta` (39,5 s) existe porque la larga resultaba demasiado larga: deja el problema, quién es Porty, dos preguntas, tres funciones y el cierre.
+- `presentacion_corta` (37,2 s) existe porque la larga resultaba demasiado larga: deja el problema, quién es Porty, dos preguntas, tres funciones y el cierre.
 - Gráficos: las curvas eran sumas de ondas y se notaba (la comparación de Apple y Microsoft parecía un serrucho). Ahora se mueven como una acción: subas, caídas y días quietos.
+- Sin avisos legales ni "Imagen ilustrativa" en pantalla, por pedido del usuario. Los cierres se acortaron: duraban más solo para que se leyera la letra chica. El riesgo está anotado abajo.
 
 ## Qué se midió
 `check` sin errores; duración, cuadros por segundo, cuadros únicos, tramos quietos, volumen y pico en cada mp4 final. Hojas a 360 px miradas en los ocho.
@@ -18,7 +19,7 @@
 ## Qué no se verificó
 - El sonido se midió (−16,5 LUFS, picos por debajo de −1,3 dB) pero nadie lo escuchó antes de entregarlo: la música se eligió con un modelo que compara audio con texto, más tempo, volumen y tonalidad.
 - No se probó en un celular ni dentro de Instagram o TikTok.
-- Los textos no pasaron por `porty-compliance`.
+- Los textos no pasaron por `porty-compliance`. Sin avisos en pantalla, es más importante: hay empresas reales con precios y noticias inventados, y funciones pagas sin aclarar el plan.
 
 ## Puntos débiles
 - En la tarjeta "Tu cartera" la etiqueta "Concentración moderada" sale cortada: es así en la app.

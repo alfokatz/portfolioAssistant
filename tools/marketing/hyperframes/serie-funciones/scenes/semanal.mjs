@@ -4,7 +4,7 @@ const pts = [[0, 210], [80, 150], [160, 190], [240, 110], [330, 70]];
 export default {
   title: 'Informe semanal', dur: 14.5, bg: BG, rec, data: { ASK: C.t('ask'), DONE: C.t('answered') },
   css: `
-#disc{color:#3A2A1F !important} #k2 em,#k1 em{color:#211711}
+#k2 em,#k1 em{color:#211711}
 #cal{left:240px;top:560px;width:600px;height:680px;perspective:1800px;z-index:4}
 #bk{inset:0;border-radius:56px;background:#C9804F} .pg{position:absolute;left:0;top:0;width:600px;height:660px;border-radius:56px;background:#FBFBFA;overflow:hidden;transform-origin:50% 0%;box-shadow:0 14px 30px rgba(80,40,15,.18);backface-visibility:hidden}
 .pg i{position:absolute;left:0;right:0;top:0;height:150px;background:#2F3437} .pg b{position:absolute;left:0;right:0;top:32px;text-align:center;color:#FBFBFA;font-size:66px;letter-spacing:2px;line-height:86px} .pg u{position:absolute;left:0;right:0;top:190px;text-align:center;text-decoration:none;font-size:300px;font-weight:700;letter-spacing:-16px;line-height:1.1}
@@ -28,5 +28,5 @@ ${phone(rec, BG)}`,
   },
   sfx: [['libro', .1], ...[.72, 1.2, 1.56, 1.88, 2.2].map((x, i) => ['papel', x, i * .5]), ...[.72, 1.2, 1.56, 1.88, 2.2].map((x, i) => ['nota', x + .08, -5, i]), ['golpe', 2.42, -2], ['nota', 2.42, 1, 5], ['nota', 2.5, 0, 7], ['aire', 3.65, -1], ['hoja', 4.1, 3], ...sube(4.4, 5), ['desliza', 5.2], ['desliza', 5.95], ['pop', 6.2, -3], ['desliza', C.t('ask', -.4)],
     ...chatSfx(C), ['tarjeta', C.t('answered', -.15)], ['nota', C.t('answered', .15), 0, 4], ['nota', C.t('answered', .3), -1, 1]],
-  outro: { at: +(C.out + .55).toFixed(2), a: 'Tu semana,', b: 'en un informe.', prop: 'taza', legal: 'El informe completo es de Gold. Rendimientos pasados no garantizan resultados futuros. No es asesoramiento financiero.' },
+  outro: { at: +(C.out + .55).toFixed(2), a: 'Tu semana,', b: 'en un informe.', prop: 'taza' },
 };

@@ -60,5 +60,5 @@ ${phone(rec, '#171614')}`,
   sfx: [['pop', .12], ...[.35, .8, 1.25, 1.7].map((x, i) => ['nota', x, -5, [0, 2, 1, 3][i]]), ['desliza', 2.1], ['hoja', 2.5, 3], ['aire', 2.55, -2],
     ...teclas(t('question', .1), 9, .16), ['toque', t('answer', -.75)], ['enviar', t('answer', -.68)], ...chatSfx({ M: { ...M, ask: null, question: null }, t }), ['tarjeta', t('answered', -.2)], ['toque', t('confirm', .18), 1], ['nota', t('confirm', .5), 1, 2], ['nota', t('confirm', .6), 1, 5],
     ['aire', d(7.1)], ['desliza', d(7.35)], ['pop', d(7.65)], ...[8.15, 8.5, 8.8, 9.05, 9.25].map((x, i) => ['nota', d(x), -5 + i, i]), ['golpe', d(9.42)], ['aviso', d(9.95)], ['tarjeta', d(10.05), -2]],
-  outro: { at: d(12.3), a: 'Elegí un precio.', b: 'Porty te avisa.', prop: 'campana', legal: 'Algunas funciones son de planes pagos. No es asesoramiento financiero.' },
+  outro: { at: d(12.3), a: 'Elegí un precio.', b: 'Porty te avisa.', prop: 'campana' },
 };

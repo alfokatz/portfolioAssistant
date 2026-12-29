@@ -4,8 +4,6 @@
   .layer{position:absolute;inset:0;overflow:hidden}
   #light{background:#FBFBFA}
   #xray{background:#171614;clip-path:circle(var(--lr) at var(--lx) var(--ly))}
-  .disc{position:absolute;left:60px;top:176px;font-size:28px;font-weight:500;color:#5F5E5B;white-space:nowrap}
-  #xray .disc{color:#A7A29C}
   .h{position:absolute;left:60px;top:240px;width:900px;font-weight:700;font-size:76px;line-height:1.1;letter-spacing:-2.4px;color:#2F3437}
   .h em{font-style:normal;color:#C27443}
   .h .big{display:block;font-size:90px;letter-spacing:-3.2px;margin-top:6px}
@@ -54,18 +52,15 @@
   #end{position:absolute;inset:0;z-index:15}
   #end .h{font-size:86px;letter-spacing:-3px}
   #cta{position:absolute;left:60px;top:452px;width:870px;font-size:40px;line-height:1.3;font-weight:600;letter-spacing:-.8px;color:#2F3437}
-  #legal{position:absolute;left:60px;top:576px;width:870px;font-size:28px;line-height:1.35;font-weight:500;color:#5F5E5B}
   #wm{position:absolute;left:0;right:0;top:1206px;text-align:center;font-weight:700;font-size:92px;line-height:1.2;letter-spacing:-4px;color:#2F3437}
 </style>
 <div id="root" data-composition-id="stage" data-width="1080" data-height="1920">
   <div id="light" class="layer">
-    <div class="disc">Imagen ilustrativa con datos de ejemplo.</div>
     <h2 id="k1" class="h">6 inversiones distintas. <em class="big">¿Estás diversificado?</em></h2>
     <h2 id="k2" class="h"><span class="w">Dejame</span> <span class="w">mirar</span> <em class="big"><span class="w">adentro</span> <span class="w">de</span> <span class="w">tus</span> <span class="w">fondos.</span></em></h2>
     <div id="lt"></div><div id="ld"></div>
   </div>
   <div id="xray" class="layer">
-    <div id="xdisc" class="disc">Imagen ilustrativa con datos de ejemplo.</div>
     <div id="xt"></div>
     <div id="numwrap"><div id="num"><span id="n">30</span>%</div>
       <div id="lab"><p id="l1">en tecnología <span>mirando solo tus acciones.</span></p><p id="l2">en tecnología <span>contando lo de tus fondos.</span></p></div></div>
@@ -93,7 +88,6 @@
   <div id="end">
     <h2 class="h" id="k4"><span class="w">¿Qué</span> <span class="w">hay</span> <em class="w">adentro</em> <em class="w">de</em> <em class="w">la</em> <em class="w">tuya?</em></h2>
     <div id="cta" data-var-text="cta">Próximamente en App Store y Google Play. Vas a poder descargarla gratis.</div>
-    <div id="legal">Algunas funciones son de planes pagos. No es asesoramiento financiero.</div>
     <div id="wm">Porty</div>
   </div>
 </div>
@@ -129,7 +123,7 @@
   const rnd = (i) => { const s = Math.sin(i * 127.1 + 11.7) * 43758.5453; return s - Math.floor(s); };
 
   const tl = gsap.timeline({ paused: true });
-  gsap.set(["#k2 .w","#k3 .w","#k4 .w","#numwrap","#pill","#l2","#cta","#legal","#wm","#hero","#hl","#hshadow","#hi"], {opacity:0});
+  gsap.set(["#k2 .w","#k3 .w","#k4 .w","#numwrap","#pill","#l2","#cta","#wm","#hero","#hl","#hshadow","#hi"], {opacity:0});
   gsap.set("#phone", {y:1500}); gsap.set("#flood", {scale:0}); gsap.set("#floor", {y:780}); gsap.set("#ring", {opacity:0});
 
   // 1 · Gancho (0–2,3): los puntos de cada tarjeta laten en ola; Porty se asoma y mira.
@@ -196,7 +190,6 @@
 
   // 5 · Cierre (12,9–16,4): los puntos salen de la barra y arman a Porty.
   tl.to("#k3", {opacity:0, filter:"blur(8px)", duration:.18, ease:"power2.in"}, 12.9)
-    .to("#xdisc", {opacity:0, duration:.2}, 13.0)
     .to("#phone", {y:1500, duration:.6, ease:"power3.in"}, 12.95)
     .to("#flood", {scale:1, duration:.75, ease:"power2.inOut"}, 13.0)
     .to("#floor", {y:0, duration:.7, ease:"expo.out"}, 13.4);
@@ -213,7 +206,6 @@
     .fromTo(["#hel","#her"], {attr:{ry:.4}}, {attr:{ry:3.6}, duration:.14, ease:"power2.out"}, 13.98);
   tl.fromTo("#k4 .w", {opacity:0, filter:"blur(6px)"}, {opacity:1, filter:"blur(0px)", duration:.13, stagger:.065, ease:"power2.out"}, 13.45)
     .fromTo("#cta", {opacity:0, filter:"blur(8px)"}, {opacity:1, filter:"blur(0px)", duration:.2}, 13.95)
-    .fromTo("#legal", {opacity:0}, {opacity:1, duration:.25}, 14.05)
     .fromTo("#wm", {opacity:0, y:50}, {opacity:1, y:0, duration:.55, ease:"expo.out"}, 14.0);
   // Lupa sobre el ojo: el ojo se agranda.
   tl.fromTo("#hl", {opacity:0, x:420, y:240, rotation:35}, {opacity:1, x:0, y:0, rotation:0, duration:.55, ease:"back.out(1.3)"}, 14.45)

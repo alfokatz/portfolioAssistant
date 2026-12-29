@@ -36,5 +36,5 @@ ${phone(rec, BG, '18:30')}`,
   },
   sfx: [...Array.from({ length: 13 }, (_, i) => ['tick', .1 + i * .26, i % 2 ? -4 : -1]), ['aire', .15, -4], ['desliza', .95, 1], ['aire', 1.3, -2], ['desliza', 2.05, 1], ['aire', 2.6, -2], ['desliza', 3.35, 1], ['aviso', 4.2], ['aviso', 4.75, -4], ['pop', 4.05, -3], ['pop', 4.6, -3],
     ['toque', 7.3], ['aire', 7.55, -1], ['hoja', 7.85, 3], ['desliza', 8.3], ['toque', 8.85], ['hoja', 9.05], ['desliza', 9.4], ...[9.9, 10.05, 10.2].map((x, i) => ['nota', x, -4, [0, 2, 4][i]]), ...chatSfx(C), ['tarjeta', C.t('answered', -.15)], ...sube(C.t('card', .7), 4)],
-  outro: { at: C.out, a: 'Vos seguí', b: 'con tu día.', prop: 'anteojos', legal: 'Algunos avisos son de planes pagos. Rendimientos pasados no garantizan resultados futuros. No es asesoramiento financiero.' },
+  outro: { at: C.out, a: 'Vos seguí', b: 'con tu día.', prop: 'anteojos' },
 };
