@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:portfolio_assistant/domain/use_cases/add_position_use_case.dart';
+import 'package:portfolio_assistant/features/display_currency/domain/display_currency.dart';
+import 'package:portfolio_assistant/features/display_currency/providers/display_currency_provider.dart';
 import 'package:portfolio_assistant/features/assistant/catalog/kit/qa_identity.dart';
 import 'package:portfolio_assistant/features/broker_connect/nav/connect_broker_router.dart';
 import 'package:portfolio_assistant/features/assistant/catalog/kit/qa_tokens.dart';
@@ -16,6 +18,7 @@ import 'package:portfolio_assistant/presentation/flows/position/providers/add_po
 import 'package:portfolio_assistant/presentation/flows/position/states/add_position_state.dart';
 import 'package:portfolio_assistant/presentation/flows/position/ui/widgets/position_date_field.dart';
 import 'package:portfolio_assistant/presentation/flows/position/ui/widgets/position_primary_button.dart';
+import 'package:portfolio_assistant/presentation/flows/position/ui/widgets/price_currency_fields.dart';
 import 'package:portfolio_assistant/presentation/shared/formatting/app_number_format.dart';
 import 'package:portfolio_assistant/presentation/shared/widgets/porty_says.dart';
 import 'package:portfolio_assistant/presentation/shared/widgets/segmented_choice.dart';
@@ -103,6 +106,14 @@ class _AddPositionScreenState extends BaseStatefulWidget<AddPositionScreen> {
     _priceController.dispose();
     super.dispose();
   }
+
+  /// Quien invierte en Argentina suele tener el CEDEAR (una fracción de la
+  /// acción), no la acción de EE. UU.: se le ofrece cambiar.
+  bool _offersCedear(String ticker) =>
+      !ticker.contains('-') &&
+      !ticker.contains('.') &&
+      (ref.watch(displayCurrencyProvider) == DisplayCurrency.ars ||
+          View.of(context).platformDispatcher.locale.countryCode == 'AR');
 
   Future<void> _pickDate(AddPositionProvider notifier) async {
     final current = ref.read(addPositionProvider(_args)).purchaseDate;
@@ -419,6 +430,15 @@ class _AddPositionScreenState extends BaseStatefulWidget<AddPositionScreen> {
                           : null,
               onChanged: notifier.setTickerText,
             ),
+            if (found && _offersCedear(ticker))
+              _CedearHint(
+                ticker: ticker,
+                onUse: () {
+                  _tickerController.text = '$ticker.BA';
+                  notifier.setTickerText('$ticker.BA');
+                  _lookUpTicker();
+                },
+              ),
             const SizedBox(height: AppDimens.sp32),
             _SectionTitle('add_position_when'.tr()),
             PositionDateField(
@@ -427,11 +447,16 @@ class _AddPositionScreenState extends BaseStatefulWidget<AddPositionScreen> {
               onTap: () => _pickDate(notifier),
             ),
             const SizedBox(height: AppDimens.sp12),
+            PriceCurrencyChoice(
+              entry: state.entry,
+              onChanged: notifier.setPriceInNative,
+            ),
             TextFormField(
               controller: _priceController,
               decoration: InputDecoration(
                 labelText: 'position_purchase_price'.tr(),
-                prefixText: r'$ ',
+                prefixText: state.entry.isNative ? null : r'$ ',
+                suffixText: state.entry.isNative ? state.entry.code : null,
                 suffixIcon: DelayedLoaderVisibility(
                   loading: state.loadingPrice,
                   builder:
@@ -466,6 +491,7 @@ class _AddPositionScreenState extends BaseStatefulWidget<AddPositionScreen> {
                 notifier.fetchCurrentPrice();
               },
             ),
+            PriceInUsdHint(entry: state.entry, usd: notifier.purchasePrice()),
             const SizedBox(height: AppDimens.sp8),
             Text(
               'add_position_price_hint'.tr(),
@@ -484,10 +510,7 @@ class _AddPositionScreenState extends BaseStatefulWidget<AddPositionScreen> {
                   value: BuyInputMode.shares,
                   label: 'position_amount_type_shares'.tr(),
                 ),
-                (
-                  value: BuyInputMode.usd,
-                  label: 'position_amount_type_usd'.tr(),
-                ),
+                (value: BuyInputMode.usd, label: state.entry.code),
               ],
             ),
             const SizedBox(height: AppDimens.sp12),
@@ -497,7 +520,9 @@ class _AddPositionScreenState extends BaseStatefulWidget<AddPositionScreen> {
                 labelText:
                     state.mode == BuyInputMode.shares
                         ? 'position_quantity'.tr()
-                        : 'position_invested_amount'.tr(),
+                        : 'position_invested_amount'.tr(
+                          namedArgs: {'currency': state.entry.code},
+                        ),
               ),
               keyboardType: const TextInputType.numberWithOptions(
                 decimal: true,
@@ -616,6 +641,44 @@ class _Card extends StatelessWidget {
           ),
           const SizedBox(height: AppDimens.sp16),
           child,
+        ],
+      ),
+    );
+  }
+}
+
+/// "¿Es un CEDEAR? Usar AAPL.BA".
+class _CedearHint extends StatelessWidget {
+  const _CedearHint({required this.ticker, required this.onUse});
+
+  final String ticker;
+  final VoidCallback onUse;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.customColors;
+    return Padding(
+      padding: const EdgeInsets.only(top: AppDimens.sp8, left: AppDimens.sp4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'add_position_cedear_hint'.tr(),
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: colors.textSecondary,
+              height: 1.45,
+            ),
+          ),
+          TextButton(
+            onPressed: onUse,
+            style: TextButton.styleFrom(
+              padding: EdgeInsets.zero,
+              minimumSize: const Size(0, AppDimens.touchTarget),
+            ),
+            child: Text(
+              'add_position_cedear_use'.tr(namedArgs: {'ticker': '$ticker.BA'}),
+            ),
+          ),
         ],
       ),
     );

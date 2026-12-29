@@ -20,6 +20,8 @@ import 'package:portfolio_assistant/features/statement_import/domain/import_row.
 import 'package:portfolio_assistant/features/statement_import/providers/statement_import_provider.dart';
 import 'package:portfolio_assistant/shared/utils/user_number.dart';
 
+import '../../helpers/fake_fx_rates.dart';
+
 class _FakeClient implements StatementImportClient {
   _FakeClient(this.respond);
 
@@ -210,8 +212,116 @@ void main() {
       newImportId: () => 'import-id-1',
       onImported: (_) async => refreshed++,
       now: () => today,
+      fx: FakeFxRates(),
     );
   }
+
+  group('otras monedas', () {
+    test('un CEDEAR comprado en pesos entra como .BA, con el costo en dólares '
+        'al cambio de ese día', () async {
+      final n = build(
+        prices: const {'AAPL': 300, 'AAPL.BA': 20, 'GGAL.BA': 7},
+        result:
+            () => _result([
+              {
+                'ticker': 'AAPL',
+                'quantity': 10,
+                'purchase_price': 7000,
+                'purchase_date': '2024-05-10',
+                'currency': 'ARS',
+              },
+              // Sin moneda: el precio está en la del mercado.
+              {
+                'ticker': 'GGAL.BA',
+                'quantity': 5,
+                'purchase_price': 3000,
+                'purchase_date': '2026-02-01',
+              },
+              {
+                'ticker': 'AAPL',
+                'quantity': 1,
+                'purchase_price': 150,
+                'purchase_date': '2024-05-10',
+                'currency': 'USD',
+              },
+            ]),
+      );
+      await n.pickAndRead();
+      await n.checkQuotes();
+      await pumpEventQueue();
+      final rows = n.state.rows;
+      expect(rows.map((r) => r.ticker), ['AAPL.BA', 'GGAL.BA', 'AAPL']);
+      expect(rows.map((r) => r.purchasePrice), [14, 3, 150]);
+      expect(rows.map((r) => r.filePrice), [7000, 3000, null]);
+      expect(rows.every((r) => r.isReady), isTrue);
+    });
+
+    test('la fecha que falta cambia el tipo de cambio; un precio corregido a '
+        'mano ya no se toca', () async {
+      final n = build(
+        prices: const {'GGAL.BA': 7},
+        result:
+            () => _result([
+              {
+                'ticker': 'GGAL.BA',
+                'quantity': 5,
+                'purchase_price': 3000,
+                'currency': 'ARS',
+              },
+            ]),
+      );
+      await n.pickAndRead();
+      await n.checkQuotes();
+      await pumpEventQueue();
+      expect(n.state.rows.single.purchasePrice, 3);
+      n.updateRow(0, purchaseDate: DateTime(2024));
+      await pumpEventQueue();
+      expect(n.state.rows.single.purchasePrice, 6);
+      n.updateRow(0, purchasePrice: 4);
+      n.updateRow(0, purchaseDate: DateTime(2026, 3));
+      await pumpEventQueue();
+      expect(n.state.rows.single.purchasePrice, 4);
+    });
+
+    test('un monto en pesos se divide por el precio en dólares', () async {
+      final n = build(
+        prices: const {'GGAL.BA': 5},
+        result:
+            () => _result([
+              {
+                'ticker': 'GGAL.BA',
+                'quantity': 0,
+                'amount': 100000,
+                'currency': 'ARS',
+              },
+            ]),
+      );
+      await n.pickAndRead();
+      await n.checkQuotes();
+      await pumpEventQueue();
+      expect(n.state.rows.single.quantity, 20);
+    });
+
+    test('sin tipo de cambio, el precio queda por completar', () async {
+      final n = build(
+        prices: const {'ABC.SA': 5},
+        result:
+            () => _result([
+              {
+                'ticker': 'ABC.SA',
+                'quantity': 1,
+                'purchase_price': 30,
+                'purchase_date': '2026-01-05',
+                'currency': 'BRL',
+              },
+            ]),
+      );
+      await n.pickAndRead();
+      await n.checkQuotes();
+      await pumpEventQueue();
+      expect(n.state.rows.single.issues, {ImportIssue.price});
+    });
+  });
 
   group('StatementReadResult.fromJson', () {
     test('lee filas, avisos y descarta lo inválido', () {

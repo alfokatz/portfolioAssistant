@@ -1,4 +1,5 @@
 import 'package:portfolio_assistant/domain/utils/portfolio_calculator.dart';
+import 'package:portfolio_assistant/domain/utils/quote_currency.dart';
 
 /// De dónde salieron las filas (lo devuelve `statement-import`).
 enum ImportSource {
@@ -89,6 +90,7 @@ class ImportRow {
     this.quote = QuoteCheck.pending,
     this.amount,
     this.quantityFromAmount = false,
+    this.filePrice,
   });
 
   /// Identificador local (posición en el archivo), para editar la fila.
@@ -96,9 +98,18 @@ class ImportRow {
   final String ticker;
   final String? name;
   final double quantity;
+
+  /// En dólares, por unidad: lo que se guarda.
   final double? purchasePrice;
   final DateTime? purchaseDate;
+
+  /// La moneda del costo (y del monto) según el archivo.
   final String? currency;
+
+  /// El precio de compra tal como estaba en el archivo, si no estaba en
+  /// dólares: [purchasePrice] sale de acá con el cambio del día de la compra.
+  /// `null` si ya venía en dólares o si el usuario lo corrigió a mano.
+  final double? filePrice;
 
   /// El usuario la deja en la importación.
   final bool included;
@@ -127,14 +138,25 @@ class ImportRow {
     final name = json['name'];
     final currency = json['currency'];
     final amount = json['amount'];
+    final normalized = PortfolioCalculator.normalizeTicker(ticker);
+    final code =
+        currency is String && currency.trim().isNotEmpty
+            ? currency.trim().toUpperCase()
+            : null;
+    // Sin moneda en el archivo, el precio está en la del mercado: en dólares
+    // solo si el ticker es de EE. UU.
+    final isUsd =
+        code == null ? QuoteCurrency.isUsd(normalized) : code == 'USD';
+    final paid = price is num && price > 0 ? price.toDouble() : null;
     return ImportRow(
       id: id,
-      ticker: PortfolioCalculator.normalizeTicker(ticker),
+      ticker: normalized,
       name: name is String && name.trim().isNotEmpty ? name.trim() : null,
       quantity: quantity.toDouble(),
-      purchasePrice: price is num && price > 0 ? price.toDouble() : null,
+      purchasePrice: isUsd ? paid : null,
+      filePrice: isUsd ? null : paid,
       purchaseDate: date is String ? DateTime.tryParse(date) : null,
-      currency: currency is String ? currency : null,
+      currency: code,
       amount: amount is num && amount > 0 ? amount.toDouble() : null,
     );
   }
@@ -149,10 +171,8 @@ class ImportRow {
 
   bool get isReady => issues.isEmpty;
 
-  /// La moneda del archivo no es dólar: Porty valúa en dólares, así que el
-  /// precio de compra puede no corresponder.
-  bool get hasForeignCurrency =>
-      currency != null && currency!.toUpperCase() != 'USD';
+  /// La moneda del archivo no es dólar.
+  bool get hasForeignCurrency => currency != null && currency != 'USD';
 
   ImportRow copyWith({
     String? ticker,
@@ -162,6 +182,8 @@ class ImportRow {
     bool? included,
     QuoteCheck? quote,
     bool? quantityFromAmount,
+    String? currency,
+    double? filePrice,
   }) {
     return ImportRow(
       id: id,
@@ -170,7 +192,9 @@ class ImportRow {
       quantity: quantity ?? this.quantity,
       purchasePrice: purchasePrice ?? this.purchasePrice,
       purchaseDate: purchaseDate ?? this.purchaseDate,
-      currency: currency,
+      currency: currency ?? this.currency,
+      // Un precio nuevo sin decir de dónde sale es una corrección a mano.
+      filePrice: filePrice ?? (purchasePrice != null ? null : this.filePrice),
       included: included ?? this.included,
       amount: amount,
       // Si la corrige a mano, ya no es "calculada".

@@ -14,6 +14,7 @@ import 'package:portfolio_assistant/features/assistant/tools/share_classes.dart'
 import 'package:portfolio_assistant/features/assistant/tools/assistant_tool_context.dart';
 import 'package:portfolio_assistant/features/assistant/tools/portfolio_tools.dart';
 
+import '../../../helpers/fake_fx_rates.dart';
 import '../fakes/assistant_fakes.dart';
 
 /// Precio fijo por día: el cierre de cada fecha es conocido.
@@ -65,10 +66,7 @@ final _summary = PortfolioSummary(
   totalCostBasis: 3000,
   totalPnlAbsolute: 1000,
   totalPnlPercent: 33,
-  valuations: [
-    valuation('TSLA', qty: 15),
-    valuation('AAPL', qty: 5),
-  ],
+  valuations: [valuation('TSLA', qty: 15), valuation('AAPL', qty: 5)],
   lots: [
     _lot('tsla-new', 'TSLA', 5, DateTime(2026, 3, 1)),
     _lot('tsla-old', 'TSLA', 10, DateTime(2025, 6, 1)),
@@ -79,9 +77,11 @@ final _summary = PortfolioSummary(
 AssistantToolContext _ctx({
   SubscriptionTier tier = SubscriptionTier.premium,
   _Quotes? quotes,
+  String? userQuestion,
 }) => AssistantToolContext(
   tier: tier,
-  data: fakeDataSources(quotes: quotes ?? _Quotes()),
+  data: fakeDataSources(quotes: quotes ?? _Quotes(), fx: FakeFxRates()),
+  userQuestion: userQuestion,
   summary: _summary,
   now: DateTime(2026, 9, 29),
 );
@@ -128,37 +128,41 @@ void main() {
   // eval action-ambiguous-company: "Compré 5 acciones de Alphabet" y el
   // modelo proponía GOOGL sin preguntar (se salteaba search_symbol).
   group('share classes: never guess GOOGL vs GOOG', () {
-    AssistantToolContext ctxSaying(String question, {List<String> held = const []}) =>
-        AssistantToolContext(
-          tier: SubscriptionTier.premium,
-          data: fakeDataSources(quotes: _Quotes()),
-          summary: PortfolioSummary(
-            totalValue: 1000,
-            totalCostBasis: 1000,
-            totalPnlAbsolute: 0,
-            totalPnlPercent: 0,
-            valuations: [for (final t in held) valuation(t, qty: 1)],
-          ),
-          now: DateTime(2026, 9, 29),
-          userQuestion: question,
-        );
+    AssistantToolContext ctxSaying(
+      String question, {
+      List<String> held = const [],
+    }) => AssistantToolContext(
+      tier: SubscriptionTier.premium,
+      data: fakeDataSources(quotes: _Quotes()),
+      summary: PortfolioSummary(
+        totalValue: 1000,
+        totalCostBasis: 1000,
+        totalPnlAbsolute: 0,
+        totalPnlPercent: 0,
+        valuations: [for (final t in held) valuation(t, qty: 1)],
+      ),
+      now: DateTime(2026, 9, 29),
+      userQuestion: question,
+    );
 
     const buy = {'ticker': 'GOOGL', 'shares': 5, 'date': '2026-09-25'};
 
-    test('the company name only → ambiguous with both classes, no proposal',
-        () async {
-      final result = await ProposeBuyTool(
-        ctxSaying('Compré 5 acciones de Alphabet el 25 de septiembre'),
-      ).run(buy);
-      expect(result['status'], 'ambiguous');
-      expect(result['reason'], 'share_class');
-      expect(
-        (result['matches'] as List).map((m) => (m as Map)['symbol']),
-        ['GOOGL', 'GOOG'],
-      );
-      expect(result[AnswerGuide.key], ShareClasses.guide);
-      expect(result.containsKey('proposal_id'), isFalse);
-    });
+    test(
+      'the company name only → ambiguous with both classes, no proposal',
+      () async {
+        final result = await ProposeBuyTool(
+          ctxSaying('Compré 5 acciones de Alphabet el 25 de septiembre'),
+        ).run(buy);
+        expect(result['status'], 'ambiguous');
+        expect(result['reason'], 'share_class');
+        expect((result['matches'] as List).map((m) => (m as Map)['symbol']), [
+          'GOOGL',
+          'GOOG',
+        ]);
+        expect(result[AnswerGuide.key], ShareClasses.guide);
+        expect(result.containsKey('proposal_id'), isFalse);
+      },
+    );
 
     test('the user wrote the ticker → proposes as always', () async {
       final result = await ProposeBuyTool(
@@ -172,31 +176,35 @@ void main() {
       expect(c['status'], isNot('ambiguous'));
     });
 
-    test('holding exactly that class is not ambiguous; the other one is',
-        () async {
-      final same = await ProposeBuyTool(
-        ctxSaying('Compré 5 de Alphabet', held: ['GOOGL']),
-      ).run(buy);
-      expect(same['status'], isNot('ambiguous'));
-      final other = await ProposeBuyTool(
-        ctxSaying('Compré 5 de Alphabet', held: ['GOOG']),
-      ).run(buy);
-      expect(other['status'], 'ambiguous');
-    });
+    test(
+      'holding exactly that class is not ambiguous; the other one is',
+      () async {
+        final same = await ProposeBuyTool(
+          ctxSaying('Compré 5 de Alphabet', held: ['GOOGL']),
+        ).run(buy);
+        expect(same['status'], isNot('ambiguous'));
+        final other = await ProposeBuyTool(
+          ctxSaying('Compré 5 de Alphabet', held: ['GOOG']),
+        ).run(buy);
+        expect(other['status'], 'ambiguous');
+      },
+    );
 
-    test('sells too; other tickers and unknown user text are untouched',
-        () async {
-      final sell = await ProposeSellTool(
-        ctxSaying('Vendí 2 de Berkshire', held: ['BRK-A', 'BRK-B']),
-      ).run({'ticker': 'BRK.B', 'shares': 2, 'date': '2026-09-25'});
-      expect(sell['status'], 'ambiguous');
-      final aapl = await ProposeBuyTool(
-        ctxSaying('Compré 5 de Apple'),
-      ).run({...buy, 'ticker': 'AAPL'});
-      expect(aapl['status'], isNot('ambiguous'));
-      final unknown = await ProposeBuyTool(_ctx()).run(buy);
-      expect(unknown['status'], isNot('ambiguous'));
-    });
+    test(
+      'sells too; other tickers and unknown user text are untouched',
+      () async {
+        final sell = await ProposeSellTool(
+          ctxSaying('Vendí 2 de Berkshire', held: ['BRK-A', 'BRK-B']),
+        ).run({'ticker': 'BRK.B', 'shares': 2, 'date': '2026-09-25'});
+        expect(sell['status'], 'ambiguous');
+        final aapl = await ProposeBuyTool(
+          ctxSaying('Compré 5 de Apple'),
+        ).run({...buy, 'ticker': 'AAPL'});
+        expect(aapl['status'], isNot('ambiguous'));
+        final unknown = await ProposeBuyTool(_ctx()).run(buy);
+        expect(unknown['status'], isNot('ambiguous'));
+      },
+    );
   });
 
   group('propose_buy position limit', () {
@@ -228,12 +236,15 @@ void main() {
       expect(result.containsKey('proposal_id'), isFalse);
     });
 
-    test('the 11th ticker is refused before asking for date or quantity', () async {
-      final result = await ProposeBuyTool(
-        ctxWith(SubscriptionTier.free, 10),
-      ).run({'ticker': 'NEWCO'});
-      expect(result['status'], 'limit_reached');
-    });
+    test(
+      'the 11th ticker is refused before asking for date or quantity',
+      () async {
+        final result = await ProposeBuyTool(
+          ctxWith(SubscriptionTier.free, 10),
+        ).run({'ticker': 'NEWCO'});
+        expect(result['status'], 'limit_reached');
+      },
+    );
 
     test('Free with 9 holdings can still add the 10th ticker', () async {
       final result = await ProposeBuyTool(
@@ -365,6 +376,43 @@ void main() {
       expect(p.priceSource, PriceSource.user);
     });
 
+    test('pesos are never taken as dollars', () async {
+      // El modelo pasa el número tal cual: 190.000 pesos se parece al cierre
+      // (US$ 200 a 1.000), 190 dólares también.
+      for (final said in [190000, 190]) {
+        final p = _proposal(
+          await ProposeBuyTool(_ctx()).run({
+            'ticker': 'GGAL.BA',
+            'shares': 2,
+            'date': '2026-09-25',
+            'price_usd': said,
+          }),
+        );
+        expect(p.price, closeTo(190, 1e-9), reason: '$said');
+      }
+      final byAmount = _proposal(
+        await ProposeBuyTool(
+          _ctx(userQuestion: 'Compré 400.000 pesos de Galicia el viernes'),
+        ).run({
+          'ticker': 'GGAL.BA',
+          'amount_usd': 400000,
+          'date': '2026-09-25',
+        }),
+      );
+      expect(byAmount.amountUsd, 400);
+      expect(byAmount.shares, 2);
+      // Un ticker de EE. UU. no cambia, diga lo que diga.
+      final us = _proposal(
+        await ProposeBuyTool(_ctx(userQuestion: 'cobro en pesos')).run({
+          'ticker': 'AAPL',
+          'shares': 2,
+          'date': '2026-09-25',
+          'price_usd': 180,
+        }),
+      );
+      expect(us.price, 180);
+    });
+
     test('missing data → needs_input listing all of it', () async {
       final tool = ProposeBuyTool(_ctx());
       expect(_data(await tool.run({'ticker': 'AAPL'})), {
@@ -406,12 +454,15 @@ void main() {
       }
     });
 
-    test('without history and without a price from the user → failed', () async {
-      final result = await ProposeBuyTool(
-        _ctx(quotes: _Quotes(fail: true)),
-      ).run({'ticker': 'ZZZZ', 'shares': 1, 'date': '2026-09-25'});
-      expect(result, {'status': 'failed', 'reason': 'price_unavailable'});
-    });
+    test(
+      'without history and without a price from the user → failed',
+      () async {
+        final result = await ProposeBuyTool(
+          _ctx(quotes: _Quotes(fail: true)),
+        ).run({'ticker': 'ZZZZ', 'shares': 1, 'date': '2026-09-25'});
+        expect(result, {'status': 'failed', 'reason': 'price_unavailable'});
+      },
+    );
 
     test('without history but with the user\'s price → proposal', () async {
       final p = _proposal(
@@ -551,7 +602,9 @@ void main() {
 
     test('not held → invalid', () async {
       expect(
-        (await ProposeDeletePositionTool(_ctx()).run({'ticker': 'MSFT'}))['reason'],
+        (await ProposeDeletePositionTool(
+          _ctx(),
+        ).run({'ticker': 'MSFT'}))['reason'],
         'not_held',
       );
     });

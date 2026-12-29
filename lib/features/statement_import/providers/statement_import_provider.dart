@@ -5,6 +5,7 @@ import 'package:dartz/dartz.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:portfolio_assistant/config/networking/error/http_error.dart';
+import 'package:portfolio_assistant/domain/repositories/fx_rates.dart';
 import 'package:portfolio_assistant/domain/subscription/subscription_policy.dart';
 import 'package:portfolio_assistant/domain/use_cases/add_position_use_case.dart';
 import 'package:portfolio_assistant/domain/use_cases/close_position_use_case.dart';
@@ -17,6 +18,7 @@ import 'package:portfolio_assistant/features/statement_import/data/statement_imp
 import 'package:portfolio_assistant/features/statement_import/domain/holding_change.dart';
 import 'package:portfolio_assistant/features/statement_import/domain/import_row.dart';
 import 'package:portfolio_assistant/features/subscription/providers/subscription_provider.dart';
+import 'package:portfolio_assistant/infraestructure/data_sources/yahoo_quote_remote_data_source.dart';
 import 'package:portfolio_assistant/presentation/flows/home/providers/home_provider.dart';
 import 'package:uuid/uuid.dart';
 
@@ -321,6 +323,7 @@ class StatementImportNotifier extends StateNotifier<StatementImportState> {
     String Function()? newImportId,
     Future<void> Function(ImportOrigin origin)? onImported,
     DateTime Function()? now,
+    FxRates fx = const NoFxRates(),
   }) : _client = client,
        _pick = pick,
        _pickScreenshot = pickScreenshot,
@@ -333,6 +336,7 @@ class StatementImportNotifier extends StateNotifier<StatementImportState> {
        _newImportId = newImportId ?? (() => const Uuid().v4()),
        _onImported = onImported,
        _now = now ?? DateTime.now,
+       _fx = fx,
        super(const StatementImportState());
 
   final StatementImportClient _client;
@@ -347,6 +351,7 @@ class StatementImportNotifier extends StateNotifier<StatementImportState> {
   final String Function() _newImportId;
   final Future<void> Function(ImportOrigin origin)? _onImported;
   final DateTime Function() _now;
+  final FxRates _fx;
 
   /// Elige un archivo y lo lee. Si el usuario cancela, no cambia nada.
   Future<void> pickAndRead() => _pickAndRead(_pick, ImportOrigin.file);
@@ -446,8 +451,98 @@ class StatementImportNotifier extends StateNotifier<StatementImportState> {
     fillMissingPricesWithCurrent();
   }
 
-  /// Busca la cotización de cada ticker pendiente (de a pocos a la vez).
+  /// En Argentina, una acción de EE. UU. comprada en pesos es un CEDEAR: una
+  /// fracción de la acción, que cotiza en Buenos Aires con el mismo símbolo.
+  /// Si existe (`AAPL.BA`), la fila pasa a ese ticker; contarla como `AAPL`
+  /// la valuaría muchas veces de más.
+  Future<void> _resolveCedears() async {
+    final candidates = {
+      for (final r in state.rows)
+        if (r.quote == QuoteCheck.pending &&
+            r.currency == 'ARS' &&
+            RegExp(r'^[A-Z0-9]{1,6}$').hasMatch(r.ticker))
+          r.ticker,
+    };
+    if (candidates.isEmpty) return;
+    final found = <String, double>{};
+    await Future.wait([
+      for (final t in candidates)
+        () async {
+          final price = await _priceOf('$t.BA');
+          if (price != null) found[t] = price;
+        }(),
+    ]);
+    if (!mounted || found.isEmpty) return;
+    state = state.copyWith(
+      rows: [
+        for (final r in state.rows)
+          r.currency == 'ARS' &&
+                  r.quote == QuoteCheck.pending &&
+                  found.containsKey(r.ticker)
+              ? r.copyWith(ticker: '${r.ticker}.BA')
+              : r,
+      ],
+    );
+  }
+
+  /// Pasa a dólares los precios que el archivo trae en otra moneda, con el
+  /// cambio del día de la compra (sin fecha, el de hoy: se rehace cuando la
+  /// ponga). Sin tipo de cambio, el precio queda por completar.
+  Future<void> _convertPrices() async {
+    final out = <int, ({double? price, String? currency})>{};
+    await Future.wait([
+      for (final r in state.rows)
+        if (r.filePrice != null)
+          () async {
+            final currency = r.currency ?? await _fx.currencyOf(r.ticker);
+            if (currency == null) return;
+            final rate = await _fx.unitsPerUsd(
+              currency,
+              on: r.purchaseDate ?? _now(),
+            );
+            out[r.id] = (
+              price:
+                  rate == null || rate <= 0
+                      ? null
+                      : (r.filePrice! / rate * 1e8).roundToDouble() / 1e8,
+              currency: currency,
+            );
+          }(),
+    ]);
+    if (!mounted || out.isEmpty) return;
+    state = state.copyWith(
+      rows: [
+        for (final r in state.rows)
+          // Si mientras tanto la corrigió a mano, manda lo suyo.
+          if (out[r.id] case final c? when r.filePrice != null)
+            r.copyWith(
+              purchasePrice: c.price,
+              currency: c.currency,
+              filePrice: r.filePrice,
+            )
+          else
+            r,
+      ],
+    );
+  }
+
+  /// Busca la cotización de cada ticker pendiente (de a pocos a la vez) y
+  /// pasa a dólares lo que haga falta.
   Future<void> checkQuotes() async {
+    await _resolveCedears();
+    if (!mounted) return;
+    await _convertPrices();
+    if (!mounted) return;
+    // Lo que dijo en plata se divide por el precio en dólares.
+    final amountRates = <String, double>{};
+    for (final c in {
+      for (final r in state.rows)
+        if (r.amount != null && r.hasForeignCurrency) r.currency!,
+    }) {
+      final rate = await _fx.unitsPerUsd(c);
+      if (!mounted) return;
+      if (rate != null && rate > 0) amountRates[c] = rate;
+    }
     final pending =
         {
           for (final r in state.rows)
@@ -475,7 +570,11 @@ class StatementImportNotifier extends StateNotifier<StatementImportState> {
             if (r.quote != QuoteCheck.pending)
               r
             else if (found.containsKey(r.ticker))
-              _withQuote(r, found[r.ticker]!)
+              _withQuote(
+                r,
+                found[r.ticker]!,
+                r.hasForeignCurrency ? amountRates[r.currency] : 1,
+              )
             else if (missing.contains(r.ticker))
               r.copyWith(quote: QuoteCheck.notFound)
             else
@@ -486,15 +585,16 @@ class StatementImportNotifier extends StateNotifier<StatementImportState> {
   }
 
   /// Con cotización. Si dijo cuánta plata tiene y no cuántas unidades, la
-  /// cantidad sale de dividir por el precio de hoy.
-  static ImportRow _withQuote(ImportRow r, double price) {
+  /// cantidad sale de dividir por el precio de hoy. [unitsPerUsd]: el cambio
+  /// de la moneda del monto; `null` si no se sabe (queda por completar).
+  static ImportRow _withQuote(ImportRow r, double price, double? unitsPerUsd) {
     final amount = r.amount;
-    if (r.quantity > 0 || amount == null || price <= 0) {
+    if (r.quantity > 0 || amount == null || unitsPerUsd == null || price <= 0) {
       return r.copyWith(quote: QuoteCheck.found);
     }
     return r.copyWith(
       quote: QuoteCheck.found,
-      quantity: (amount / price * 1e6).roundToDouble() / 1e6,
+      quantity: (amount / unitsPerUsd / price * 1e6).roundToDouble() / 1e6,
       quantityFromAmount: true,
     );
   }
@@ -533,6 +633,9 @@ class StatementImportNotifier extends StateNotifier<StatementImportState> {
     );
     if (state.rows.any((r) => r.quote == QuoteCheck.pending)) {
       unawaited(checkQuotes());
+    } else if (purchaseDate != null) {
+      // Otro día de compra, otro tipo de cambio.
+      unawaited(_convertPrices());
     }
   }
 
@@ -546,6 +649,7 @@ class StatementImportNotifier extends StateNotifier<StatementImportState> {
           r.purchaseDate == null ? r.copyWith(purchaseDate: date) : r,
       ],
     );
+    // Sin fecha ya se había usado el cambio de hoy: no hay nada que rehacer.
   }
 
   /// Las que no tienen precio de compra pasan a tener el de hoy (la
@@ -701,6 +805,7 @@ final statementImportProvider = StateNotifierProvider.autoDispose<
           ref.read(subscriptionProvider).tier,
         ),
     firstImport: ref.watch(firstImportRepositoryProvider),
+    fx: ref.watch(fxRatesProvider),
     onImported: (origin) {
       // Si era la primera carga, la Home la registra con el camino (archivo,
       // captura o escrita).

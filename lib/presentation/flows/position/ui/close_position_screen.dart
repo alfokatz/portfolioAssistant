@@ -18,6 +18,7 @@ import 'package:portfolio_assistant/presentation/flows/position/providers/close_
 import 'package:portfolio_assistant/presentation/flows/position/states/close_position_state.dart';
 import 'package:portfolio_assistant/presentation/flows/position/ui/widgets/position_date_field.dart';
 import 'package:portfolio_assistant/presentation/flows/position/ui/widgets/position_primary_button.dart';
+import 'package:portfolio_assistant/presentation/flows/position/ui/widgets/price_currency_fields.dart';
 import 'package:portfolio_assistant/presentation/shared/formatting/app_number_format.dart';
 import 'package:portfolio_assistant/presentation/shared/widgets/motion_aware_size.dart';
 import 'package:portfolio_assistant/presentation/shared/widgets/segmented_choice.dart';
@@ -43,7 +44,8 @@ class ClosePositionScreen extends StatefulHookConsumerWidget {
       _ClosePositionScreenState();
 }
 
-class _ClosePositionScreenState extends BaseStatefulWidget<ClosePositionScreen> {
+class _ClosePositionScreenState
+    extends BaseStatefulWidget<ClosePositionScreen> {
   final _formKey = GlobalKey<FormState>();
   late final ClosePositionArgs _args;
   late final TextEditingController _priceController;
@@ -113,10 +115,9 @@ class _ClosePositionScreenState extends BaseStatefulWidget<ClosePositionScreen> 
       case ClosePositionInvalidInputResult():
         return;
       case ClosePositionFailureResult(:final error):
-        ref.read(alertProvider.notifier).showError(
-              title: 'error'.tr(),
-              message: error.message,
-            );
+        ref
+            .read(alertProvider.notifier)
+            .showError(title: 'error'.tr(), message: error.message);
       case ClosePositionSuccessResult(:final closed):
         PortyHapticsService.maybeOf(context)?.answerRevealCompleted();
         setState(() => _closed = closed);
@@ -143,28 +144,22 @@ class _ClosePositionScreenState extends BaseStatefulWidget<ClosePositionScreen> 
     if (shares == null) return null;
 
     return Padding(
-      padding: const EdgeInsets.only(
-        top: AppDimens.sp8,
-        left: AppDimens.sp4,
-      ),
+      padding: const EdgeInsets.only(top: AppDimens.sp8, left: AppDimens.sp4),
       child: Text(
         'position_shares_equivalent'.tr(
           namedArgs: {'shares': AppNumberFormat.shares(shares)},
         ),
         style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: colors.accentBlue,
-              fontWeight: FontWeight.w500,
-            ),
+          color: colors.accentBlue,
+          fontWeight: FontWeight.w500,
+        ),
       ),
     );
   }
 
   /// Resultado del cierre: lo que ganás o perdés con la venta es el número
   /// protagonista; abajo, de dónde sale.
-  Widget _preview(
-    BuildContext context,
-    ClosePositionProvider notifier,
-  ) {
+  Widget _preview(BuildContext context, ClosePositionProvider notifier) {
     final colors = context.customColors;
     final tt = Theme.of(context).textTheme;
     final closePrice = notifier.closePrice();
@@ -236,7 +231,8 @@ class _ClosePositionScreenState extends BaseStatefulWidget<ClosePositionScreen> 
     final state = ref.read(closePositionProvider(_args));
     if (state.scope == CloseScope.all) return null;
 
-    final closePrice = notifier.closePrice();
+    // El monto está en la misma moneda que el precio escrito.
+    final closePrice = notifier.enteredPrice();
     if (closePrice == null || closePrice <= 0) return 'invalid_number'.tr();
 
     final raw = double.tryParse(value ?? '');
@@ -375,10 +371,7 @@ class _ClosePositionScreenState extends BaseStatefulWidget<ClosePositionScreen> 
                             value: SellInputMode.shares,
                             label: 'position_amount_type_shares'.tr(),
                           ),
-                          (
-                            value: SellInputMode.usd,
-                            label: 'position_amount_type_usd'.tr(),
-                          ),
+                          (value: SellInputMode.usd, label: state.entry.code),
                         ],
                       ),
                       const SizedBox(height: AppDimens.sp12),
@@ -388,7 +381,9 @@ class _ClosePositionScreenState extends BaseStatefulWidget<ClosePositionScreen> 
                           labelText:
                               state.sellMode == SellInputMode.shares
                                   ? 'position_quantity'.tr()
-                                  : 'close_position_sell_usd'.tr(),
+                                  : 'close_position_sell_usd'.tr(
+                                    namedArgs: {'currency': state.entry.code},
+                                  ),
                           hintText:
                               state.sellMode == SellInputMode.shares
                                   ? AppNumberFormat.shares(quantity)
@@ -420,11 +415,17 @@ class _ClosePositionScreenState extends BaseStatefulWidget<ClosePositionScreen> 
                     onTap: () => _pickDate(notifier),
                   ),
                   const SizedBox(height: AppDimens.sp12),
+                  PriceCurrencyChoice(
+                    entry: state.entry,
+                    onChanged: notifier.setPriceInNative,
+                  ),
                   TextFormField(
                     controller: _priceController,
                     decoration: InputDecoration(
                       labelText: 'close_position_price'.tr(),
-                      prefixText: r'$ ',
+                      prefixText: state.entry.isNative ? null : r'$ ',
+                      suffixText:
+                          state.entry.isNative ? state.entry.code : null,
                       suffixIcon: DelayedLoaderVisibility(
                         loading: state.loadingPrice,
                         builder:
@@ -437,8 +438,8 @@ class _ClosePositionScreenState extends BaseStatefulWidget<ClosePositionScreen> 
                                       ),
                                     )
                                     : IconButton(
-                                      tooltip: 'close_position_price_refresh'
-                                          .tr(),
+                                      tooltip:
+                                          'close_position_price_refresh'.tr(),
                                       onPressed:
                                           state.loadingPrice
                                               ? null
@@ -457,12 +458,14 @@ class _ClosePositionScreenState extends BaseStatefulWidget<ClosePositionScreen> 
                     },
                     onChanged: notifier.setPriceText,
                   ),
+                  PriceInUsdHint(
+                    entry: state.entry,
+                    usd: notifier.closePrice(),
+                  ),
                   const SizedBox(height: AppDimens.sp8),
                   Text(
                     'close_position_price_hint'.tr(),
-                    style: tt.bodySmall?.copyWith(
-                      color: colors.textSecondary,
-                    ),
+                    style: tt.bodySmall?.copyWith(color: colors.textSecondary),
                   ),
                 ],
               ),

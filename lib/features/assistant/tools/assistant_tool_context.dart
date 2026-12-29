@@ -5,6 +5,7 @@ import 'package:portfolio_assistant/domain/entities/portfolio_history_point.dart
 import 'package:portfolio_assistant/domain/entities/portfolio_summary.dart';
 import 'package:portfolio_assistant/domain/entities/subscription_tier.dart';
 import 'package:portfolio_assistant/domain/managers/preferences_manager.dart';
+import 'package:portfolio_assistant/domain/repositories/fx_rates.dart';
 import 'package:portfolio_assistant/domain/repositories/quote_repository.dart';
 import 'package:portfolio_assistant/domain/subscription/plan_matrix.dart';
 import 'package:portfolio_assistant/domain/subscription/subscription_policy.dart';
@@ -40,6 +41,7 @@ import 'package:portfolio_assistant/infraestructure/repositories/gdelt_headlines
 class AssistantDataSources {
   AssistantDataSources({
     required this.quoteRepository,
+    this.fx = const NoFxRates(),
     required this.preferences,
     CompanyTickerResolver? tickerResolver,
     EarningsSource? earnings,
@@ -67,6 +69,9 @@ class AssistantDataSources {
        _providerConfig = newsProviderConfig ?? NewsProviderConfig.instance;
 
   final QuoteRepository quoteRepository;
+
+  /// Para pasar a dólares lo que el usuario dice en otra moneda.
+  final FxRates fx;
   final PreferencesManager preferences;
 
   // Lazy: los clientes de Finnhub y Yahoo se arman al construirse, y un turno

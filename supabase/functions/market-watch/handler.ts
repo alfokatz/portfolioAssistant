@@ -16,7 +16,7 @@ import type { DispatchStore } from "../notify-dispatch/store.ts";
 import { evaluateAlert } from "./alerts.ts";
 import { marketDate, marketPhase } from "./market_clock.ts";
 import { benchmarkSymbol, computeMoves, watchlistMoves, watchlistOutboxRows } from "./moves.ts";
-import { fetchQuotes } from "./quotes.ts";
+import { fetchUsdQuotes } from "../_shared/usd.ts";
 import type { MarketStore } from "./store.ts";
 
 export type MarketDeps = Pick<Deps, "env" | "now" | "fetch"> & {
@@ -84,7 +84,9 @@ export async function runMarketWatch(deps: MarketDeps, opts: { force?: boolean }
   summary.symbols = symbols.length;
   if (symbols.length === 0) return summary;
 
-  const quotes = await fetchQuotes(deps, symbols, alertSymbols);
+  // En dólares: así valen los totales, las alertas (la app las crea en
+  // dólares) y todo lo que lee `market_quotes`.
+  const quotes = await fetchUsdQuotes(deps, symbols, alertSymbols);
   summary.quotes = quotes.size;
   await deps.store.saveQuotes([...quotes.values()], now);
 

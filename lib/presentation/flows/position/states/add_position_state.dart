@@ -1,3 +1,5 @@
+import 'package:portfolio_assistant/presentation/flows/position/states/price_entry.dart';
+
 enum BuyInputMode { shares, usd }
 
 class AddPositionArgs {
@@ -24,6 +26,9 @@ class AddPositionState {
   final String quantityText;
   final String priceText;
 
+  /// En qué moneda están [priceText] y el monto.
+  final PriceEntry entry;
+
   const AddPositionState({
     required this.purchaseDate,
     this.saving = false,
@@ -35,6 +40,7 @@ class AddPositionState {
     this.tickerText = '',
     this.quantityText = '',
     this.priceText = '',
+    this.entry = PriceEntry.usd,
   });
 
   AddPositionState copyWith({
@@ -48,6 +54,7 @@ class AddPositionState {
     String? tickerText,
     String? quantityText,
     String? priceText,
+    PriceEntry? entry,
     bool clearCurrentPrice = false,
   }) {
     return AddPositionState(
@@ -62,6 +69,7 @@ class AddPositionState {
       tickerText: tickerText ?? this.tickerText,
       quantityText: quantityText ?? this.quantityText,
       priceText: priceText ?? this.priceText,
+      entry: entry ?? this.entry,
     );
   }
 }

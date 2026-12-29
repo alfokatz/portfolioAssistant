@@ -16,6 +16,7 @@
 // El secreto del usuario de SnapTrade nunca vuelve a la app ni va a los
 // logs. El portal se abre siempre con `connectionType = read`.
 
+import { fxHistory } from "../_shared/usd.ts";
 import { bearer, corsHeaders, type Deps, json, typedError } from "../_shared/common.ts";
 import { countedBrokerages, planConfig, selectBrokerages } from "./mapping.ts";
 import { SnaptradeClient, snaptradeConfig, SnaptradeError } from "./snaptrade.ts";
@@ -162,6 +163,7 @@ async function sync(ctx: Ctx, force: boolean) {
     maxBrokerages: planConfig[ctx.tier].maxBrokerages,
     force,
     requestTransactions: force,
+    fx: (currency) => fxHistory(ctx.deps, currency),
   });
   log({ op: "sync", outcome: outcome.ok ? (outcome.throttled ? "throttled" : "ok") : outcome.error });
   if (outcome.ok) return json(200, { result: outcome.result, throttled: outcome.throttled });

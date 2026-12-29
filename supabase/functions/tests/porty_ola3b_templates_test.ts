@@ -24,7 +24,6 @@ const KEYS = [
   "rr_method",
   "rr_sp500_basis",
   "rr_low_coverage",
-  "rr_other_currency",
   "rr_series_short",
   "next_step_open_performance",
   "next_step_open_undated",

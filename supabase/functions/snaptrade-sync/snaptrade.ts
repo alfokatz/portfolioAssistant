@@ -82,6 +82,8 @@ export type RawActivity = {
   price: number;
   fee: number;
   tradeDate: string;
+  /// Moneda de [price] y [fee] (ISO), si la informa.
+  currency: string | null;
 };
 
 /// JSON con las claves ordenadas en todos los niveles (como
@@ -286,6 +288,7 @@ export class SnaptradeClient {
         const type = (symbol.type ?? {}) as Record<string, unknown>;
         const units = num(a.units);
         const price = num(a.price);
+        const currency = (a.currency ?? {}) as Record<string, unknown>;
         const date = typeof a.trade_date === "string" ? a.trade_date : null;
         if (typeof a.id !== "string" || units === null || price === null || !date) continue;
         out.push({
@@ -297,6 +300,7 @@ export class SnaptradeClient {
           price,
           fee: Math.abs(num(a.fee) ?? 0),
           tradeDate: date,
+          currency: typeof currency.code === "string" ? currency.code : null,
         });
       }
       if (data.length < snaptradeConfig.activityPageSize) break;
