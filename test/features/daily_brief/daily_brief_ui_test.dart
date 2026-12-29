@@ -16,6 +16,7 @@ import 'package:portfolio_assistant/features/daily_brief/providers/daily_brief_p
 import 'package:portfolio_assistant/features/daily_brief/view/daily_brief_today_card.dart';
 import 'package:portfolio_assistant/features/news_feed/nav/news_feed_router.dart';
 import 'package:portfolio_assistant/features/product_events/data/product_events.dart';
+import 'package:portfolio_assistant/presentation/base/theme/theme_extension.dart';
 import 'package:portfolio_assistant/presentation/base/theme/theme_data.dart';
 
 import '../subscription/paywall_test_harness.dart';
@@ -159,6 +160,36 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('today_card_cta'), findsOneWidget);
+    });
+  }
+
+  for (final brightness in Brightness.values) {
+    testWidgets('the strip is the dark block; the detail sheet uses the normal '
+        'sheet surface and ink (${brightness.name})', (tester) async {
+      await pumpHome(
+        tester,
+        _controller(_premiumStore()),
+        feedAvailable: true,
+        brightness: brightness,
+      );
+      final colors =
+          tester.element(find.byType(DailyBriefTodayCard)).customColors;
+      Color? surfaceOf(Finder text) =>
+          tester
+              .widgetList<Material>(
+                find.ancestor(of: text, matching: find.byType(Material)),
+              )
+              .firstWhere((m) => m.type != MaterialType.transparency)
+              .color;
+      expect(surfaceOf(find.text('today_card_eyebrow')), colors.inverse);
+      await openDetail(tester);
+      final ticker = find.text('NVDA');
+      expect(surfaceOf(ticker), colors.surfaceCard);
+      expect(tester.widget<Text>(ticker).style?.color, colors.textPrimary);
+      expect(
+        tester.widget<Text>(find.text('today_card_mover_ask')).style?.color,
+        colors.textPrimary,
+      );
     });
   }
 
