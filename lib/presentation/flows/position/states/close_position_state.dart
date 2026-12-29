@@ -1,3 +1,5 @@
+import 'package:portfolio_assistant/presentation/flows/position/states/price_entry.dart';
+
 enum CloseScope { all, partial }
 
 enum SellInputMode { shares, usd }
@@ -25,6 +27,9 @@ class ClosePositionState {
   final String priceText;
   final String sellAmountText;
 
+  /// En qué moneda están [priceText] y el monto.
+  final PriceEntry entry;
+
   const ClosePositionState({
     required this.closeDate,
     this.saving = false,
@@ -33,6 +38,7 @@ class ClosePositionState {
     this.sellMode = SellInputMode.shares,
     this.priceText = '',
     required this.sellAmountText,
+    this.entry = PriceEntry.usd,
   });
 
   ClosePositionState copyWith({
@@ -43,6 +49,7 @@ class ClosePositionState {
     SellInputMode? sellMode,
     String? priceText,
     String? sellAmountText,
+    PriceEntry? entry,
   }) {
     return ClosePositionState(
       closeDate: closeDate ?? this.closeDate,
@@ -52,6 +59,7 @@ class ClosePositionState {
       sellMode: sellMode ?? this.sellMode,
       priceText: priceText ?? this.priceText,
       sellAmountText: sellAmountText ?? this.sellAmountText,
+      entry: entry ?? this.entry,
     );
   }
 }

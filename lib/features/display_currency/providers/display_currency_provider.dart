@@ -91,7 +91,7 @@ final fxRateProvider = FutureProvider.autoDispose
     .family<double?, DisplayCurrency>((ref, currency) async {
       if (currency.isUsd) return null;
       final quotes = ref.watch(quoteRepositoryProvider);
-      final result = await quotes.getCurrentPrice(currency.yahooSymbol);
+      final result = await quotes.getCurrentPrice(currency.rateSymbol);
       return result.fold<double?>((_) => null, (r) => r > 0 ? r : null);
     });
 
@@ -115,10 +115,10 @@ Future<FxBreakdown?> loadFxBreakdown({
   required List<PositionValuation> lots,
 }) async {
   if (currency.isUsd || lots.isEmpty) return null;
-  final now = await quotes.getCurrentPrice(currency.yahooSymbol);
+  final now = await quotes.getCurrentPrice(currency.rateSymbol);
   final rateNow = now.fold<double?>((_) => null, (r) => r > 0 ? r : null);
   if (rateNow == null) return null;
-  final history = await quotes.getHistoricalDaily(currency.yahooSymbol);
+  final history = await quotes.getHistoricalDaily(currency.rateSymbol);
   return FxBreakdown.compute(
     lots: [
       for (final l in lots)

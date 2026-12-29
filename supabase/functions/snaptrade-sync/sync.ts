@@ -2,7 +2,8 @@
 // posiciones `snaptrade` de Porty.
 
 import { lotsFor, type Trade } from "./lots.ts";
-import { activityTicker, type BrokerageSummary, type Holding, mapPositions, selectBrokerages } from "./mapping.ts";
+import { major, type RateOn } from "../_shared/usd.ts";
+import { activityTicker, type BrokerageSummary, type Holding, mapPositions, selectBrokerages, toUsd } from "./mapping.ts";
 import { type RawTaxLot, type SnaptradeClient, SnaptradeError } from "./snaptrade.ts";
 import type { ClosedRow, PositionRow, SnaptradeStore } from "./store.ts";
 
@@ -46,6 +47,10 @@ export async function runSync(opts: {
   /// sincronización diaria). Lo nuevo entra en una sincronización posterior.
   requestTransactions?: boolean;
   newId?: () => string;
+  /// Cambio histórico de una moneda contra el dólar ([fxHistory]). Si no se
+  /// puede consultar, falla la sincronización y queda la foto anterior: peor
+  /// sería guardar euros como dólares o borrar la posición.
+  fx?: (currency: string) => Promise<RateOn | null>;
 }): Promise<SyncOutcome> {
   const { userId, store, client, now } = opts;
   const connection = await store.getConnection(userId);
@@ -85,7 +90,7 @@ export async function runSync(opts: {
         await client.syncTransactions(user, b.id).catch(() => {});
       }
     }
-    const { positions, closed, result } = await snapshot(client, user, brokerages, now, opts.newId);
+    const { positions, closed, result } = await snapshot(client, user, brokerages, now, opts.newId, opts.fx);
     await store.applySync(userId, positions, closed, brokerages, result);
     return { ok: true, result, throttled: false };
   } catch (e) {
@@ -114,9 +119,15 @@ export async function snapshot(
   brokerages: BrokerageSummary[],
   now: () => number,
   newId: () => string = () => crypto.randomUUID(),
+  fx: (currency: string) => Promise<RateOn | null> = (c) => Promise.resolve(c === "USD" ? () => 1 : null),
 ): Promise<{ positions: PositionRow[]; closed: ClosedRow[]; result: SyncResult }> {
   const imported = new Map(brokerages.filter((b) => b.imported).map((b) => [b.id, b.name]));
   const nowIso = new Date(now()).toISOString();
+  const rates = new Map<string, Promise<RateOn | null>>();
+  const ratesOf = (currency: string) => {
+    if (!rates.has(currency)) rates.set(currency, fx(currency));
+    return rates.get(currency)!;
+  };
   const positions: PositionRow[] = [];
   const closed: ClosedRow[] = [];
   const tickers = new Set<string>();
@@ -142,12 +153,21 @@ export async function snapshot(
       // El mismo ticker dos veces en una cuenta: se suman, con el costo
       // promedio ponderado.
       const held = new Map<string, Holding>();
-      for (const h of holdings) {
+      // La moneda en la que el bróker informa cada ticker: la usan las
+      // operaciones que no la traen.
+      const currencyOf = new Map(holdings.map((h) => [h.ticker, h.currency]));
+      for (const native of holdings) {
+        const rateOn = await ratesOf(native.currency);
+        const h = rateOn && toUsd(native, rateOn, nowIso);
+        if (!h) {
+          notImported.push({ ticker: native.ticker, reason: "no_price", broker });
+          continue;
+        }
         const prev = held.get(h.ticker);
         held.set(h.ticker, prev ? merge(prev, h) : h);
       }
 
-      const trades = await tradesOf(client, user, account.id);
+      const trades = await tradesOf(client, user, account.id, currencyOf, ratesOf);
       const byTicker = new Map<string, Trade[]>();
       for (const t of trades) byTicker.set(t.ticker, [...(byTicker.get(t.ticker) ?? []), t]);
 
@@ -210,6 +230,8 @@ async function tradesOf(
   client: SnaptradeClient,
   user: { userId: string; userSecret: string },
   accountId: string,
+  currencyOf: Map<string, string>,
+  ratesOf: (currency: string) => Promise<RateOn | null>,
 ): Promise<Trade[]> {
   let raw;
   try {
@@ -221,12 +243,25 @@ async function tradesOf(
     }
     throw e;
   }
-  const trades = raw.flatMap((a) => {
+  // En dólares, cada una con el cambio de su día. Sin cambio para ese día no
+  // entra: lo que falte explicar va con el costo que informa el bróker.
+  const trades: Trade[] = [];
+  for (const a of raw) {
     const ticker = activityTicker(a.symbol, a.securityType);
-    return ticker && !Number.isNaN(Date.parse(a.tradeDate))
-      ? [{ id: a.id, type: a.type, ticker, units: a.units, price: a.price, fee: a.fee, date: a.tradeDate }]
-      : [];
-  });
+    if (!ticker || Number.isNaN(Date.parse(a.tradeDate))) continue;
+    const { currency, divisor } = major(a.currency ?? currencyOf.get(ticker) ?? "USD");
+    const rate = (await ratesOf(currency))?.(a.tradeDate) ?? null;
+    if (rate === null) continue;
+    trades.push({
+      id: a.id,
+      type: a.type,
+      ticker,
+      units: a.units,
+      price: a.price / divisor / rate,
+      fee: a.fee / divisor / rate,
+      date: a.tradeDate,
+    });
+  }
   // Cuántas operaciones da el bróker (sin ids): si da 0, las compras quedan
   // sin fecha (algunos brókers no las informan por SnapTrade).
   log({ op: "activities", raw: raw.length, trades: trades.length });
@@ -240,7 +275,7 @@ function log(fields: Record<string, unknown>) {
 function merge(a: Holding, b: Holding): Holding {
   const quantity = a.quantity + b.quantity;
   const cost = a.cost !== null && b.cost !== null ? (a.cost * a.quantity + b.cost * b.quantity) / quantity : null;
-  return { ticker: a.ticker, quantity, cost, price: b.price, taxLots: [...a.taxLots, ...b.taxLots] };
+  return { ticker: a.ticker, quantity, cost, price: b.price, taxLots: [...a.taxLots, ...b.taxLots], currency: a.currency };
 }
 
 /// Los tax lots como compras: ya son lo que sigue abierto, así que

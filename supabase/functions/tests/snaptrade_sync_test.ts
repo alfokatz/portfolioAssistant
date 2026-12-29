@@ -3,7 +3,7 @@
 //
 //   deno test --allow-env tests/snaptrade_sync_test.ts
 
-import { assert, assertEquals } from "jsr:@std/assert@1";
+import { assert, assertEquals, assertRejects } from "jsr:@std/assert@1";
 import type { Deps } from "../_shared/common.ts";
 import { handle } from "../snaptrade-sync/handler.ts";
 import { lotsFor, type Trade } from "../snaptrade-sync/lots.ts";
@@ -14,7 +14,9 @@ import {
   portyTicker,
   selectBrokerages,
 } from "../snaptrade-sync/mapping.ts";
-import { type Authorization, type RawPosition, signature, type SnaptradeUser } from "../snaptrade-sync/snaptrade.ts";
+import { snapshot } from "../snaptrade-sync/sync.ts";
+import type { RateOn } from "../_shared/usd.ts";
+import { type Authorization, type RawPosition, signature, type SnaptradeClient, type SnaptradeUser } from "../snaptrade-sync/snaptrade.ts";
 import type { BrokerageSummary } from "../snaptrade-sync/mapping.ts";
 import type { ClosedRow, PositionRow, SnaptradeConnection, SnaptradeStore } from "../snaptrade-sync/store.ts";
 
@@ -156,9 +158,9 @@ Deno.test("posiciones: acciones, ETF y cripto entran; efectivo, opciones y corto
     raw({ symbol: "NOPE", price: null, costBasis: null }),
   ]);
   assertEquals(holdings, [
-    { ticker: "AAPL", quantity: 10, cost: 150, price: 200, taxLots: [] },
-    { ticker: "VAB.TO", quantity: 10, cost: null, price: 25, taxLots: [] },
-    { ticker: "BTC-USD", quantity: 0.5, cost: 40000, price: 60000, taxLots: [] },
+    { ticker: "AAPL", quantity: 10, cost: 150, price: 200, taxLots: [], currency: "USD" },
+    { ticker: "VAB.TO", quantity: 10, cost: null, price: 25, taxLots: [], currency: "USD" },
+    { ticker: "BTC-USD", quantity: 0.5, cost: 40000, price: 60000, taxLots: [], currency: "USD" },
   ]);
   assertEquals(skipped, [
     { ticker: "SPAXX", reason: "cash" },
@@ -798,4 +800,49 @@ Deno.test("desconectar: si SnapTrade no responde, no se desconecta (seguiría co
   assertEquals(res.status, 503);
   assertEquals(store.disconnected, null);
   assert(store.user);
+});
+
+// ── Otras monedas: todo entra en dólares ──
+
+Deno.test("euros y peniques: el precio con el cambio de hoy, cada compra con el de su día", async () => {
+  const client = {
+    accounts: () => Promise.resolve([{ id: "acc", authorizationId: "auth-1", name: "", institution: "IBKR" }]),
+    positions: () =>
+      Promise.resolve([
+        raw({ symbol: "SAN.MC", units: 10, price: 8, costBasis: 5, currency: "EUR" }),
+        raw({ symbol: "BP.L", units: 4, price: 500, costBasis: 400, currency: "GBX" }),
+        raw({ symbol: "RARO.XX", units: 1, price: 9, costBasis: 9, currency: "XXX" }),
+        raw({ symbol: "AAPL", units: 1, price: 200, costBasis: 150, currency: "USD" }),
+      ]),
+    activities: () =>
+      Promise.resolve([
+        { id: "b1", type: "BUY", symbol: "SAN.MC", securityType: "cs", units: 10, price: 5, fee: 0, tradeDate: "2024-03-01T00:00:00Z", currency: null },
+      ]),
+  } as unknown as SnaptradeClient;
+  // EUR: 0,5 por dólar el día de la compra y 0,8 hoy; GBP: 0,5 siempre.
+  const fx = (c: string): Promise<RateOn | null> =>
+    Promise.resolve(
+      c === "USD" ? () => 1 : c === "EUR" ? (d: string) => d.startsWith("2024") ? 0.5 : 0.8 : c === "GBP" ? () => 0.5 : null,
+    );
+  const brokerages = selectBrokerages([auth({})], null);
+  const r = await snapshot(client, { userId: "u", userSecret: "s" }, brokerages, () => now, () => "id", fx);
+  const by = Object.fromEntries(r.positions.map((p) => [p.ticker, p]));
+  assertEquals([by["SAN.MC"].purchase_price, by["SAN.MC"].broker_price], [10, 10]);
+  assertEquals([by["BP.L"].purchase_price, by["BP.L"].broker_price], [8, 10]);
+  assertEquals([by["AAPL"].purchase_price, by["AAPL"].broker_price], [150, 200]);
+  // Una moneda sin cambio no entra como si fueran dólares.
+  assertEquals(by["RARO.XX"], undefined);
+  assertEquals(r.result.notImported, [{ ticker: "RARO.XX", reason: "no_price", broker: "Interactive Brokers" }]);
+});
+
+Deno.test("si no se puede consultar el cambio, la sincronización falla (no borra ni guarda euros)", async () => {
+  const client = {
+    accounts: () => Promise.resolve([{ id: "acc", authorizationId: "auth-1", name: "", institution: "IBKR" }]),
+    positions: () => Promise.resolve([raw({ symbol: "SAN.MC", currency: "EUR" })]),
+    activities: () => Promise.resolve([]),
+  } as unknown as SnaptradeClient;
+  await assertRejects(() =>
+    snapshot(client, { userId: "u", userSecret: "s" }, selectBrokerages([auth({})], null), () => now, () => "id", () =>
+      Promise.reject(new Error("fx down")))
+  );
 });

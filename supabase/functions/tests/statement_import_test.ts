@@ -531,3 +531,13 @@ Deno.test("en un archivo, una fila sin cantidad se sigue descartando", () => {
   });
   assertEquals(ok.ok && ok.rows.length, 0);
 });
+
+Deno.test("parseCsv + finalizeRows: peniques (GBp, GBX) pasan a libras; GBP queda igual", () => {
+  const csv = ["Symbol,Quantity,Average price,Currency", "BP.L,10,450,GBp", "VOD.L,10,70,GBX", "HSBA.L,10,7,GBP"].join("\n");
+  const r = finalizeRows(parseCsv(csv)!.rows, "2026-12-29");
+  assertEquals(r.rows.map((x) => [x.ticker, x.purchase_price, x.currency]), [
+    ["BP.L", 4.5, "GBP"],
+    ["VOD.L", 0.7, "GBP"],
+    ["HSBA.L", 7, "GBP"],
+  ]);
+});

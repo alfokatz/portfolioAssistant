@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -1068,16 +1070,24 @@ class _RowTile extends StatelessWidget {
         _Tag('statement_import_tag_price'.tr(), warn: true),
       if (issues.contains(ImportIssue.date))
         _Tag('statement_import_tag_date'.tr(), warn: true),
-      if (row.hasForeignCurrency)
+      if (row.filePrice != null && row.hasForeignCurrency)
         _Tag(
           'statement_import_tag_currency'.tr(
-            namedArgs: {'currency': row.currency!},
+            namedArgs: {
+              'currency': row.currency!,
+              'price': AppNumberFormat.shares(row.filePrice!),
+            },
           ),
         ),
       if (row.quantityFromAmount && row.amount != null)
         _Tag(
           'statement_import_tag_from_amount'.tr(
-            namedArgs: {'amount': AppNumberFormat.wholeMoney(row.amount!)},
+            namedArgs: {
+              'amount':
+                  row.hasForeignCurrency
+                      ? '${AppNumberFormat.shares(row.amount!)} ${row.currency}'
+                      : AppNumberFormat.wholeMoney(row.amount!),
+            },
           ),
         ),
       if (_brokerTag != null) _Tag(_brokerTag!),
@@ -1145,42 +1155,54 @@ class _RowTile extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.baseline,
-                      textBaseline: TextBaseline.alphabetic,
-                      children: [
-                        Flexible(
-                          flex: 0,
-                          child: Text(
-                            row.ticker,
-                            style: tt.titleSmall?.copyWith(
-                              color:
-                                  muted
-                                      ? colors.textSecondary
-                                      : colors.textPrimary,
-                              fontWeight: FontWeight.w700,
-                              decoration:
-                                  !row.included
-                                      ? TextDecoration.lineThrough
-                                      : null,
-                              decorationColor: colors.textSecondary,
-                            ),
-                          ),
-                        ),
-                        if (row.name != null) ...[
-                          const SizedBox(width: AppDimens.sp8),
-                          Expanded(
-                            child: Text(
-                              row.name!,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: tt.bodySmall?.copyWith(
-                                color: colors.textSecondary,
+                    // El ticker puede ser largo (`BBVA.MC`) y el texto, grande:
+                    // nunca más ancho que la fila.
+                    LayoutBuilder(
+                      builder:
+                          (context, box) => Row(
+                            crossAxisAlignment: CrossAxisAlignment.baseline,
+                            textBaseline: TextBaseline.alphabetic,
+                            children: [
+                              ConstrainedBox(
+                                constraints: BoxConstraints(
+                                  maxWidth: math.max(
+                                    0,
+                                    box.maxWidth - AppDimens.sp8,
+                                  ),
+                                ),
+                                child: Text(
+                                  row.ticker,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: tt.titleSmall?.copyWith(
+                                    color:
+                                        muted
+                                            ? colors.textSecondary
+                                            : colors.textPrimary,
+                                    fontWeight: FontWeight.w700,
+                                    decoration:
+                                        !row.included
+                                            ? TextDecoration.lineThrough
+                                            : null,
+                                    decorationColor: colors.textSecondary,
+                                  ),
+                                ),
                               ),
-                            ),
+                              if (row.name != null) ...[
+                                const SizedBox(width: AppDimens.sp8),
+                                Expanded(
+                                  child: Text(
+                                    row.name!,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: tt.bodySmall?.copyWith(
+                                      color: colors.textSecondary,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ],
                           ),
-                        ],
-                      ],
                     ),
                     const SizedBox(height: 2),
                     Text(

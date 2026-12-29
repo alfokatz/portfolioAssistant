@@ -23,6 +23,8 @@ export const systemPrompt = [
   "net quantity per instrument, and as purchase_price the average price paid for the buys.",
   "ticker: the symbol as used by Yahoo Finance (AAPL, BRK-B; non-US listings with their Yahoo suffix, " +
   "for example GGAL.BA for Buenos Aires, SAN.MC for Madrid, BP.L for London; crypto as BTC-USD).",
+  "Argentine holdings: a foreign company or ETF held through an Argentine broker, or labelled CEDEAR, is a CEDEAR " +
+  "(a fraction of the US share), NOT the US share: add .BA to its symbol (AAPL → AAPL.BA, SPY → SPY.BA).",
   "quantity: units held (a positive number).",
   "purchase_price: average cost per unit in the instrument's currency. If only the total cost is shown, divide " +
   "it by the quantity. null if the document does not show it. Never use the current market price as cost.",
@@ -39,7 +41,7 @@ export const noteInstructions = [
   "The input is NOT a document: it is the user describing what they own, in their own words (often Spanish).",
   "Return one holding per instrument they say they own now. Map names to Yahoo tickers " +
   "(Apple → AAPL, el S&P 500 → VOO only if they name a fund that tracks it, bitcoin → BTC-USD, " +
-  "Mercado Libre → MELI, Galicia en Argentina → GGAL.BA). If you cannot tell which instrument, skip it.",
+  "Mercado Libre → MELI, Galicia en Argentina → GGAL.BA, \"CEDEAR de Apple\" → AAPL.BA). If you cannot tell which instrument, skip it.",
   "quantity: the units they say (\"10 acciones\", \"0,5 bitcoin\"). If they do not say units, 0.",
   "amount: if instead of units they say how much money they have in it (\"2000 dólares\", \"u$s 500\"), " +
   "that amount as a number; otherwise null. Never convert it to units yourself.",

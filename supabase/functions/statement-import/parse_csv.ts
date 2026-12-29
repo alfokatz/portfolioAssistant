@@ -388,7 +388,7 @@ export function parseCsv(text: string): CsvResult | null {
       quantity,
       purchase_price: price,
       purchase_date: parseDate(cell(r, "date"), order),
-      currency: cell(r, "currency")?.trim().toUpperCase() || null,
+      currency: cell(r, "currency")?.trim() || null,
     });
   }
   if (rows.length === 0) return null;

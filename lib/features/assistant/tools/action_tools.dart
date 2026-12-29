@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:portfolio_assistant/domain/entities/price_candle.dart';
 import 'package:portfolio_assistant/domain/repositories/quote_repository.dart';
 import 'package:portfolio_assistant/domain/subscription/plan_matrix.dart';
@@ -219,6 +221,88 @@ abstract class _ProposeTool implements DataTool {
     DateTime date,
   ) => ActionPrices.closeOn(ctx.data.quoteRepository, ticker, date);
 
+  /// Lo que dijo el usuario (precio, monto) en dólares, con el cambio del día
+  /// de la operación. Quien compra en Buenos Aires dice pesos: el modelo pasa
+  /// el número tal cual, así que lo decide código, no el prompt. Con un
+  /// precio, manda cuál de las dos lecturas se parece al cierre de ese día
+  /// ([close], en dólares); si no, lo que dijo. `failed` si está en otra
+  /// moneda y no hay cambio: nunca se toman pesos por dólares.
+  Future<({bool failed, double? price, double? amount})> _inUsd(
+    Map<String, Object?> args,
+    String ticker,
+    DateTime date,
+    double? close,
+  ) async {
+    final price = _positive(args, 'price_usd');
+    final amount = _positive(args, 'amount_usd');
+    final asIs = (failed: false, price: price, amount: amount);
+    if (price == null && amount == null) return asIs;
+    final said = _saidPesos;
+    final quoted = await ctx.data.fx.currencyOf(ticker);
+    final isUsd = quoted == null || quoted == 'USD';
+    // Lo que cotiza en dólares solo se lee en pesos si lo dijo.
+    if (isUsd && !said) return asIs;
+    final rate = await ctx.data.fx.unitsPerUsd(
+      isUsd ? 'ARS' : quoted,
+      on: date,
+    );
+    if (rate == null || rate <= 0) {
+      return said ? (failed: true, price: null, amount: null) : asIs;
+    }
+    double distance(double p) => (math.log(p / close!)).abs();
+    final native =
+        price != null && close != null
+            ? distance(price / rate) < distance(price)
+            : said;
+    if (!native) return asIs;
+    return (
+      failed: false,
+      price: price == null ? null : price / rate,
+      amount: amount == null ? null : amount / rate,
+    );
+  }
+
+  /// `AAPL.BA` si lo que cuenta es un CEDEAR: dijo que pagó en pesos algo que
+  /// cotiza en EE. UU. y ese papel existe en Buenos Aires. Contarlo como la
+  /// acción entera lo valuaría muchas veces de más. Un precio parecido al de
+  /// la acción en dólares no cuenta, aunque hable de pesos.
+  Future<String?> _cedearOf(
+    Map<String, Object?> args,
+    String ticker,
+    double? close,
+  ) async {
+    if (!_saidPesos || !RegExp(r'^[A-Z0-9]{1,6}$').hasMatch(ticker)) {
+      return null;
+    }
+    final price = _positive(args, 'price_usd');
+    if (price != null &&
+        close != null &&
+        (math.log(price / close)).abs() < math.log(3)) {
+      return null;
+    }
+    final local = '$ticker.BA';
+    return await ctx.data.fx.currencyOf(local) == 'ARS' ? local : null;
+  }
+
+  /// En qué moneda habló: manda el último mensaje que nombre una ("puse 100
+  /// mil pesos", "¿cuándo?", "ayer"). Nombrar el dólar solo para decir el
+  /// tipo de cambio ("al dólar MEP") no es pagar en dólares.
+  bool get _saidPesos {
+    final texts = [...ctx.userTexts, ctx.userQuestion ?? ''];
+    for (final raw in texts.reversed) {
+      final text = raw.toLowerCase().replaceAll(
+        RegExp(r'd[oó]lar(es)?\s+(mep|blue|oficial|ccl|cable|bolsa|tarjeta)'),
+        ' ',
+      );
+      final pesos = RegExp(r'\b(pesos?|ars)\b').hasMatch(text);
+      final dollars = RegExp(
+        r'(d[oó]lar|dollar|\busd\b|u\$s|us\$)',
+      ).hasMatch(text);
+      if (pesos || dollars) return pesos && !dollars;
+    }
+    return false;
+  }
+
   /// Los lotes MANUALES del usuario en [ticker], del más viejo al más nuevo
   /// (FIFO). Los importados de eToro no se venden ni se borran desde Porty.
   List<ActionLot> _lotsOf(String ticker) {
@@ -339,7 +423,7 @@ class ProposeBuyTool extends _ProposeTool {
       return {'status': 'limit_reached', 'limit': limit};
     }
     final shares = _positive(args, 'shares');
-    final amountUsd = _positive(args, 'amount_usd');
+    final amount = _positive(args, 'amount_usd');
     final date = _date(args);
     if (_sentNonPositive(args, 'shares') ||
         _sentNonPositive(args, 'amount_usd')) {
@@ -347,7 +431,7 @@ class ProposeBuyTool extends _ProposeTool {
     }
     final missing = [
       if (ticker == null) 'ticker',
-      if (shares == null && amountUsd == null) 'quantity',
+      if (shares == null && amount == null) 'quantity',
       if (date == null) 'date',
     ];
     if (missing.isNotEmpty) return _needsInput(missing);
@@ -355,8 +439,22 @@ class ProposeBuyTool extends _ProposeTool {
     final dateError = _checkDate(date!);
     if (dateError != null) return dateError;
 
-    final userPrice = _positive(args, 'price_usd');
     final market = await _closeOn(ticker!, date);
+    final cedear = await _cedearOf(args, ticker, market.close);
+    if (cedear != null) {
+      return _invalid('bought_in_pesos_is_a_cedear', {
+        'cedear': cedear,
+        'next':
+            'Bought in pesos: it is the CEDEAR, a fraction of the US share. '
+            'Call propose_buy again now with this ticker and the same numbers.',
+      });
+    }
+    final said = await _inUsd(args, ticker, date, market.close);
+    if (said.failed) {
+      return {'status': 'failed', 'reason': 'exchange_rate_unavailable'};
+    }
+    final userPrice = said.price;
+    final amountUsd = said.amount;
     // Sin histórico no se puede verificar que el ticker exista: sin un
     // precio del usuario, no se propone algo que puede ser inventado.
     if (!market.fetched && userPrice == null) {
@@ -429,7 +527,7 @@ class ProposeSellTool extends _ProposeTool {
     final ticker = _ticker(args);
     final all = args['all'] == true;
     final shares = _positive(args, 'shares');
-    final amountUsd = _positive(args, 'amount_usd');
+    final amount = _positive(args, 'amount_usd');
     final date = _date(args);
     if (!all &&
         (_sentNonPositive(args, 'shares') ||
@@ -440,7 +538,7 @@ class ProposeSellTool extends _ProposeTool {
     if (ticker != null && _heldShares(ticker) == null) return _notHeld(ticker);
     final missing = [
       if (ticker == null) 'ticker',
-      if (!all && shares == null && amountUsd == null) 'quantity',
+      if (!all && shares == null && amount == null) 'quantity',
       if (date == null) 'date',
     ];
     if (missing.isNotEmpty) return _needsInput(missing);
@@ -456,8 +554,14 @@ class ProposeSellTool extends _ProposeTool {
       });
     }
 
-    final userPrice = _positive(args, 'price_usd');
-    final price = userPrice ?? (await _closeOn(ticker, date)).close;
+    final close = (await _closeOn(ticker, date)).close;
+    final said = await _inUsd(args, ticker, date, close);
+    if (said.failed) {
+      return {'status': 'failed', 'reason': 'exchange_rate_unavailable'};
+    }
+    final userPrice = said.price;
+    final amountUsd = said.amount;
+    final price = userPrice ?? close;
     final double? sold =
         all ? held : shares ?? (price == null ? null : amountUsd! / price);
     if (sold != null && sold > held + _quantityEpsilon) {

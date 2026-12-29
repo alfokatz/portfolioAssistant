@@ -1,28 +1,36 @@
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:portfolio_assistant/config/networking/error/http_error.dart';
+import 'package:portfolio_assistant/domain/repositories/fx_rates.dart';
 import 'package:portfolio_assistant/domain/use_cases/add_position_use_case.dart';
 import 'package:portfolio_assistant/domain/use_cases/get_current_price_use_case.dart';
 import 'package:portfolio_assistant/domain/use_cases/get_price_on_date_use_case.dart';
 import 'package:portfolio_assistant/domain/utils/position_draft_math.dart';
+import 'package:portfolio_assistant/infraestructure/data_sources/yahoo_quote_remote_data_source.dart';
+import 'package:portfolio_assistant/presentation/flows/position/providers/price_entry_loader.dart';
 import 'package:portfolio_assistant/presentation/flows/position/states/add_position_state.dart';
+import 'package:portfolio_assistant/presentation/flows/position/states/price_entry.dart';
 
 class AddPositionProvider extends StateNotifier<AddPositionState> {
   AddPositionProvider({
     required AddPositionArgs args,
     required this.getPriceOnDateUseCase,
     required this.getCurrentPriceUseCase,
+    this.fx = const NoFxRates(),
   }) : super(
-          AddPositionState(
-            purchaseDate: DateTime.now(),
-            datePicked: args.prefilledPrice != null,
-            tickerText: args.prefilledTicker ?? '',
-            quantityText: args.prefilledQuantity?.toString() ?? '',
-            priceText: args.prefilledPrice?.toString() ?? '',
-          ),
-        );
+         AddPositionState(
+           purchaseDate: DateTime.now(),
+           datePicked: args.prefilledPrice != null,
+           tickerText: args.prefilledTicker ?? '',
+           quantityText: args.prefilledQuantity?.toString() ?? '',
+           priceText: args.prefilledPrice?.toString() ?? '',
+           // El precio que trae Porty del chat ya está en dólares.
+           entry: PriceEntry(inNative: args.prefilledPrice == null),
+         ),
+       );
 
   final GetPriceOnDateUseCase getPriceOnDateUseCase;
   final GetCurrentPriceUseCase getCurrentPriceUseCase;
+  final FxRates fx;
 
   /// El usuario escribió el precio a mano: ya no se completa solo.
   bool _priceEditedByUser = false;
@@ -42,12 +50,15 @@ class AddPositionProvider extends StateNotifier<AddPositionState> {
       params: GetPriceOnDateParams(ticker: ticker, date: state.purchaseDate),
     );
 
+    final entry = await _loadEntry(ticker);
+    if (!mounted) return;
     result.fold(
-      (_) => state = state.copyWith(loadingPrice: false),
+      (_) => state = state.copyWith(loadingPrice: false, entry: entry),
       (price) {
         state = state.copyWith(
           loadingPrice: false,
-          priceText: price > 0 ? price.toStringAsFixed(2) : state.priceText,
+          entry: entry,
+          priceText: price > 0 ? entry.textFromUsd(price) : state.priceText,
         );
       },
     );
@@ -62,23 +73,58 @@ class AddPositionProvider extends StateNotifier<AddPositionState> {
     state = state.copyWith(loadingCurrent: true);
 
     final result = await getCurrentPriceUseCase.call(params: ticker);
+    final entry = await _loadEntry(ticker);
+    if (!mounted) return;
 
     result.fold(
-      (_) => state = state.copyWith(loadingCurrent: false, clearCurrentPrice: true),
-      (price) => state = state.copyWith(
-        loadingCurrent: false,
-        currentPrice: price,
-        // Con la fecha de hoy (sin elegir otra), el precio de compra es el
-        // actual, salvo que el usuario lo haya escrito él.
-        priceText:
-            !state.datePicked &&
-                    PositionDraftMath.acceptsFetchedPrice(
-                      fetched: price,
-                      editedByUser: _priceEditedByUser,
-                    )
-                ? price.toStringAsFixed(2)
-                : null,
-      ),
+      (_) =>
+          state = state.copyWith(
+            loadingCurrent: false,
+            clearCurrentPrice: true,
+            entry: entry,
+          ),
+      (price) =>
+          state = state.copyWith(
+            loadingCurrent: false,
+            currentPrice: price,
+            entry: entry,
+            // Con la fecha de hoy (sin elegir otra), el precio de compra es el
+            // actual, salvo que el usuario lo haya escrito él.
+            priceText:
+                !state.datePicked &&
+                        PositionDraftMath.acceptsFetchedPrice(
+                          fetched: price,
+                          editedByUser: _priceEditedByUser,
+                        )
+                    ? entry.textFromUsd(price)
+                    : null,
+          ),
+    );
+  }
+
+  Future<PriceEntry> _loadEntry(String ticker) => loadPriceEntry(
+    fx,
+    ticker: ticker,
+    date: state.purchaseDate,
+    inNative: state.entry.inNative,
+  );
+
+  /// Escribir en la moneda en la que cotiza o en dólares: el precio que ya
+  /// estaba se pasa a la otra.
+  void setPriceInNative(bool value) {
+    final before = state.entry;
+    final usd = purchasePrice();
+    final entry = before.withChoice(value);
+    final amount =
+        state.mode == BuyInputMode.usd
+            ? PositionDraftMath.positive(state.quantityText)
+            : null;
+    state = state.copyWith(
+      entry: entry,
+      // Un monto en plata va en la misma moneda que el precio.
+      quantityText:
+          amount == null ? null : entry.textFromUsd(before.toUsd(amount)),
+      priceText: usd == null ? null : entry.textFromUsd(usd),
     );
   }
 
@@ -100,12 +146,20 @@ class AddPositionProvider extends StateNotifier<AddPositionState> {
     state = state.copyWith(priceText: value);
   }
 
-  double? purchasePrice() => PositionDraftMath.positive(state.priceText);
+  /// Lo que dice el campo, en la moneda elegida.
+  double? enteredPrice() => PositionDraftMath.positive(state.priceText);
+
+  /// El precio de compra en dólares: lo que se guarda.
+  double? purchasePrice() {
+    final entered = enteredPrice();
+    return entered == null ? null : state.entry.toUsd(entered);
+  }
 
   double? shares() => PositionDraftMath.shares(
     amountText: state.quantityText,
     isUsd: state.mode == BuyInputMode.usd,
-    price: purchasePrice(),
+    // El monto y el precio están en la misma moneda.
+    price: enteredPrice(),
   );
 
   Future<AddPositionSaveResult> save({
@@ -163,9 +217,10 @@ final class AddPositionFailureResult extends AddPositionSaveResult {
 
 final addPositionProvider = StateNotifierProvider.autoDispose
     .family<AddPositionProvider, AddPositionState, AddPositionArgs>(
-  (ref, args) => AddPositionProvider(
-    args: args,
-    getPriceOnDateUseCase: ref.watch(getPriceOnDateUseCaseProvider),
-    getCurrentPriceUseCase: ref.watch(getCurrentPriceUseCaseProvider),
-  ),
-);
+      (ref, args) => AddPositionProvider(
+        args: args,
+        getPriceOnDateUseCase: ref.watch(getPriceOnDateUseCaseProvider),
+        getCurrentPriceUseCase: ref.watch(getCurrentPriceUseCaseProvider),
+        fx: ref.watch(fxRatesProvider),
+      ),
+    );

@@ -4,7 +4,10 @@ import 'package:portfolio_assistant/config/env/app_env.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:portfolio_assistant/domain/data_sources/quote_remote_data_source.dart';
 import 'package:portfolio_assistant/domain/entities/price_candle.dart';
+import 'package:portfolio_assistant/domain/repositories/fx_rates.dart';
 import 'package:portfolio_assistant/domain/utils/portfolio_calculator.dart';
+import 'package:portfolio_assistant/domain/utils/usd_conversion.dart';
+import 'package:portfolio_assistant/domain/utils/quote_currency.dart';
 import 'package:yahoo_finance_data_reader/yahoo_finance_data_reader.dart';
 
 class _CachedQuote {
@@ -14,7 +17,14 @@ class _CachedQuote {
   _CachedQuote({required this.price, required this.fetchedAt});
 }
 
-class YahooQuoteRemoteDataSource implements QuoteRemoteDataSource {
+/// Precios de Yahoo, SIEMPRE en dólares: lo que cotiza en otra moneda se
+/// convierte acá, en la puerta, con el tipo de cambio de cada día
+/// ([UsdConversion]). Así el total, los pesos, el gráfico, el informe y el
+/// chat suman la misma moneda sin saber de monedas. Sin tipo de cambio no hay
+/// precio: mejor "sin cotización" que pesos contados como dólares.
+///
+/// Los índices (`^GSPC`) y los tipos de cambio (`EUR=X`) van tal cual.
+class YahooQuoteRemoteDataSource implements QuoteRemoteDataSource, FxRates {
   final YahooFinanceDailyReader _reader;
   final Dio _dio;
   final Map<String, _CachedQuote> _priceCache = {};
@@ -25,10 +35,9 @@ class YahooQuoteRemoteDataSource implements QuoteRemoteDataSource {
     YahooFinanceDailyReader? reader,
     Duration? cacheTtl,
     Dio? dio,
-  })  : _reader = reader ?? YahooFinanceDailyReader(),
-        _dio = dio ?? _createIntradayDio(),
-        _cacheTtl = cacheTtl ??
-            Duration(minutes: AppEnv.yahooCacheTtlMinutes);
+  }) : _reader = reader ?? YahooFinanceDailyReader(),
+       _dio = dio ?? _createIntradayDio(),
+       _cacheTtl = cacheTtl ?? Duration(minutes: AppEnv.yahooCacheTtlMinutes);
 
   String _symbol(String ticker) =>
       PortfolioCalculator.toYahooFinanceSymbol(ticker);
@@ -79,18 +88,11 @@ class YahooQuoteRemoteDataSource implements QuoteRemoteDataSource {
 
   final Map<String, Future<List<PriceCandle>>> _historyInFlight = {};
 
-  Future<List<PriceCandle>> _fetchHistory(String symbol) async {
-    final response = await _reader.getDailyDTOs(symbol);
-    final candles = response.candlesData
-        .map(
-          (c) => PriceCandle(
-            date: c.date,
-            close: c.close,
-          ),
-        )
-        .toList()
-      ..sort((a, b) => a.date.compareTo(b.date));
+  /// Moneda (como la escribe Yahoo) de cada símbolo ya bajado.
+  final Map<String, String> _currencies = {};
 
+  Future<List<PriceCandle>> _fetchHistory(String symbol) async {
+    final candles = await _usdHistory(symbol);
     _historyCache[symbol] = candles;
     if (candles.isNotEmpty) {
       _priceCache[symbol] = _CachedQuote(
@@ -99,6 +101,97 @@ class YahooQuoteRemoteDataSource implements QuoteRemoteDataSource {
       );
     }
     return candles;
+  }
+
+  Future<List<PriceCandle>> _usdHistory(String symbol) async {
+    if (symbol == UsdConversion.mepSymbol) return _mepHistory();
+    final candles = await _nativeHistory(symbol);
+    if (UsdConversion.isNotMoney(symbol)) return candles;
+    final money = _moneyOf(symbol);
+    if (money.currency == 'USD') return candles;
+    return UsdConversion.toUsd(
+      candles,
+      await _rates(money.currency),
+      divisor: money.divisor,
+    );
+  }
+
+  /// La moneda que informó Yahoo. Si no la informó, solo se supone dólar
+  /// cuando el ticker es de EE. UU.
+  ({String currency, double divisor}) _moneyOf(String symbol) {
+    final reported = _currencies[symbol];
+    if (reported != null) return UsdConversion.major(reported);
+    if (QuoteCurrency.isUsd(symbol)) return (currency: 'USD', divisor: 1);
+    throw Exception('Unknown currency for $symbol');
+  }
+
+  /// Unidades de [currency] por dólar, por día. Usa la misma caché que los
+  /// precios.
+  Future<List<PriceCandle>> _rates(String currency) async {
+    final rates = await getHistoricalDaily(UsdConversion.rateSymbol(currency));
+    if (rates.isEmpty) throw Exception('No exchange rate for $currency');
+    return rates;
+  }
+
+  Future<List<PriceCandle>> _mepHistory() async {
+    Future<List<PriceCandle>> leg(String symbol) async {
+      try {
+        return await _nativeHistory(symbol);
+      } catch (_) {
+        // Con que esté uno de los pares alcanza.
+        return const [];
+      }
+    }
+
+    final official = leg(UsdConversion.officialArsSymbol);
+    final pairs = await Future.wait([
+      for (final (pesos, dollars) in UsdConversion.mepPairs)
+        () async {
+          final legs = await Future.wait([leg(pesos), leg(dollars)]);
+          return (legs[0], legs[1]);
+        }(),
+    ]);
+    return UsdConversion.mep(pairs, await official);
+  }
+
+  /// Velas en la moneda en la que cotiza.
+  Future<List<PriceCandle>> _nativeHistory(String symbol) async {
+    final json = await _reader.getDailyData(symbol);
+    final meta = json['meta'];
+    final currency = meta is Map ? meta['currency'] : null;
+    if (currency is String && currency.trim().isNotEmpty) {
+      _currencies[symbol] = currency.trim();
+    }
+    return YahooFinanceResponse.fromJson(json).candlesData
+        .map((c) => PriceCandle(date: c.date, close: c.close))
+        .toList()
+      ..sort((a, b) => a.date.compareTo(b.date));
+  }
+
+  @override
+  Future<String?> currencyOf(String ticker) async {
+    final symbol = _symbol(ticker);
+    if (UsdConversion.isNotMoney(symbol)) return null;
+    // Sin sufijo de bolsa es de EE. UU.: no hace falta preguntar.
+    if (QuoteCurrency.isUsd(symbol)) return 'USD';
+    try {
+      if (!_currencies.containsKey(symbol)) await getHistoricalDaily(symbol);
+      return _moneyOf(symbol).currency;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  Future<double?> unitsPerUsd(String currency, {DateTime? on}) async {
+    if (currency.trim().toUpperCase() == 'USD') return 1;
+    try {
+      final rates = await _rates(currency.trim());
+      final rate = UsdConversion.rateOn(rates, on ?? DateTime.now());
+      return rate != null && rate > 0 ? rate : null;
+    } catch (_) {
+      return null;
+    }
   }
 
   static const _intradayChartUrl =
@@ -124,15 +217,41 @@ class YahooQuoteRemoteDataSource implements QuoteRemoteDataSource {
   /// el gráfico cae al mismo fallback que un ticker sin histórico.
   @override
   Future<List<PriceCandle>> getIntradayCandles(String ticker) async {
+    final symbol = _symbol(ticker);
+    if (symbol == UsdConversion.mepSymbol) return const [];
     try {
       final response = await _dio.get<dynamic>(
-        '$_intradayChartUrl/${_symbol(ticker)}',
+        '$_intradayChartUrl/$symbol',
         queryParameters: {'range': '1d', 'interval': '5m'},
       );
-      return parseIntradayChart(response.data);
+      final candles = parseIntradayChart(response.data);
+      if (candles.isEmpty || UsdConversion.isNotMoney(symbol)) return candles;
+      final reported = parseChartCurrency(response.data);
+      if (reported != null) _currencies[symbol] = reported;
+      final money = _moneyOf(symbol);
+      if (money.currency == 'USD') return candles;
+      return UsdConversion.toUsd(
+        candles,
+        await _rates(money.currency),
+        divisor: money.divisor,
+      );
     } catch (e) {
       debugPrint('Yahoo intraday failed for $ticker: $e');
       return const [];
+    }
+  }
+
+  /// `chart.result[0].meta.currency`, o `null` si no viene.
+  @visibleForTesting
+  static String? parseChartCurrency(Object? body) {
+    try {
+      final result = ((body as Map)['chart'] as Map)['result'] as List;
+      final currency = ((result.first as Map)['meta'] as Map)['currency'];
+      return currency is String && currency.trim().isNotEmpty
+          ? currency.trim()
+          : null;
+    } catch (_) {
+      return null;
     }
   }
 
@@ -147,10 +266,10 @@ class YahooQuoteRemoteDataSource implements QuoteRemoteDataSource {
       final timestamps = first['timestamp'] as List;
       final closes =
           (((first['indicators'] as Map)['quote'] as List).first
-              as Map)['close'] as List;
-      final count = timestamps.length < closes.length
-          ? timestamps.length
-          : closes.length;
+                  as Map)['close']
+              as List;
+      final count =
+          timestamps.length < closes.length ? timestamps.length : closes.length;
       final candles = <PriceCandle>[];
       for (var i = 0; i < count; i++) {
         final ts = timestamps[i];
@@ -158,10 +277,11 @@ class YahooQuoteRemoteDataSource implements QuoteRemoteDataSource {
         if (ts is! num || close is! num) continue;
         candles.add(
           PriceCandle(
-            date: DateTime.fromMillisecondsSinceEpoch(
-              ts.toInt() * 1000,
-              isUtc: true,
-            ).toLocal(),
+            date:
+                DateTime.fromMillisecondsSinceEpoch(
+                  ts.toInt() * 1000,
+                  isUtc: true,
+                ).toLocal(),
             close: close.toDouble(),
           ),
         );
@@ -176,3 +296,9 @@ class YahooQuoteRemoteDataSource implements QuoteRemoteDataSource {
 final quoteRemoteDataSourceProvider = Provider<QuoteRemoteDataSource>(
   (ref) => YahooQuoteRemoteDataSource(),
 );
+
+/// La misma fuente (y caché) que los precios.
+final fxRatesProvider = Provider<FxRates>((ref) {
+  final source = ref.watch(quoteRemoteDataSourceProvider);
+  return source is FxRates ? source as FxRates : const NoFxRates();
+});

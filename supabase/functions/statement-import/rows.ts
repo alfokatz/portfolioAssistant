@@ -1,6 +1,8 @@
 // Filas de una importación: lo que devuelve `statement-import` a la app,
 // salga del lector de CSV o de la IA. Puro.
 
+import { major } from "../_shared/usd.ts";
+
 export type ImportRow = {
   /// Ticker en el formato de Porty (el de Yahoo: `AAPL`, `BRK-B`, `GGAL.BA`).
   ticker: string;
@@ -82,18 +84,18 @@ export function finalizeRows(
       skipped++;
       continue;
     }
+    // Los peniques (`GBp`, `GBX`) se llevan a la moneda entera.
+    const money = major(r.currency ?? "");
     const amount = r.amount !== null && r.amount !== undefined && Number.isFinite(r.amount) && r.amount > 0
-      ? round(r.amount, 2)
+      ? round(r.amount / money.divisor, 2)
       : null;
     const price = r.purchase_price !== null && Number.isFinite(r.purchase_price) && r.purchase_price > 0
-      ? round(r.purchase_price, 6)
+      ? round(r.purchase_price / money.divisor, 6)
       : null;
     const date = r.purchase_date && /^\d{4}-\d{2}-\d{2}$/.test(r.purchase_date) && r.purchase_date <= today
       ? r.purchase_date
       : null;
-    const currency = r.currency && /^[A-Z]{3}$/.test(r.currency.trim().toUpperCase())
-      ? r.currency.trim().toUpperCase()
-      : null;
+    const currency = /^[A-Z]{3}$/.test(money.currency) ? money.currency : null;
     const name = r.name?.trim() ? r.name.trim().slice(0, 80) : null;
     out.push({
       ticker,

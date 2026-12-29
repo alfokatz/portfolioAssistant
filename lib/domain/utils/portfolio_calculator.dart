@@ -7,10 +7,18 @@ class PortfolioCalculator {
     return ticker.trim().toUpperCase();
   }
 
-  /// Yahoo Finance uses dashes for share classes (e.g. BRK.B → BRK-B).
+  /// Yahoo escribe las clases de acciones con guion (BRK.B → BRK-B) y las
+  /// bolsas de afuera con punto (GGAL.BA, VOD.L): solo se cambian las
+  /// primeras. Mismo criterio que `normalizeTicker` de `statement-import`.
   static String toYahooFinanceSymbol(String ticker) {
-    return normalizeTicker(ticker).replaceAll('.', '-');
+    final t = normalizeTicker(ticker);
+    final m = _shareClass.firstMatch(t);
+    return m == null ? t : '${m[1]}-${m[2]}';
   }
+
+  /// Una letra después del punto, salvo las que son bolsas (Londres, Tokio,
+  /// Toronto Venture, Fráncfort).
+  static final _shareClass = RegExp(r'^([A-Z]{1,5})\.([A-EG-KM-SUW-Z])$');
 
   static PositionValuation valuate({
     required Position position,
@@ -42,59 +50,64 @@ class PortfolioCalculator {
       byTicker.putIfAbsent(key, () => []).add(valuation);
     }
 
-    final aggregated = byTicker.entries.map((entry) {
-      final group = entry.value;
-      if (group.length == 1) return group.first;
+    final aggregated =
+        byTicker.entries.map((entry) {
+          final group = entry.value;
+          if (group.length == 1) return group.first;
 
-      final totalQuantity = group.fold<double>(
-        0,
-        (sum, v) => sum + v.position.quantity,
-      );
-      final totalCostBasis = group.fold<double>(
-        0,
-        (sum, v) => sum + v.position.costBasis,
-      );
-      final totalMarketValue = group.fold<double>(
-        0,
-        (sum, v) => sum + v.marketValue,
-      );
-      final totalPnlAbsolute = totalMarketValue - totalCostBasis;
-      final totalPnlPercent = totalCostBasis > 0
-          ? (totalPnlAbsolute / totalCostBasis) * 100
-          : 0.0;
-      final avgPurchasePrice =
-          totalQuantity > 0 ? totalCostBasis / totalQuantity : 0.0;
-      final earliestPurchase = group
-          .map((v) => v.position.purchaseDate)
-          .reduce((a, b) => a.isBefore(b) ? a : b);
-      final sources = group.map((v) => v.position.source).toSet();
-      final source = PositionSource.combine(sources);
-      final syncedDates = [
-        for (final v in group)
-          if (v.position.syncedAt != null) v.position.syncedAt!,
-      ];
-      final syncedAt = syncedDates.isEmpty
-          ? null
-          : syncedDates.reduce((a, b) => a.isAfter(b) ? a : b);
+          final totalQuantity = group.fold<double>(
+            0,
+            (sum, v) => sum + v.position.quantity,
+          );
+          final totalCostBasis = group.fold<double>(
+            0,
+            (sum, v) => sum + v.position.costBasis,
+          );
+          final totalMarketValue = group.fold<double>(
+            0,
+            (sum, v) => sum + v.marketValue,
+          );
+          final totalPnlAbsolute = totalMarketValue - totalCostBasis;
+          final totalPnlPercent =
+              totalCostBasis > 0
+                  ? (totalPnlAbsolute / totalCostBasis) * 100
+                  : 0.0;
+          final avgPurchasePrice =
+              totalQuantity > 0 ? totalCostBasis / totalQuantity : 0.0;
+          final earliestPurchase = group
+              .map((v) => v.position.purchaseDate)
+              .reduce((a, b) => a.isBefore(b) ? a : b);
+          final sources = group.map((v) => v.position.source).toSet();
+          final source = PositionSource.combine(sources);
+          final syncedDates = [
+            for (final v in group)
+              if (v.position.syncedAt != null) v.position.syncedAt!,
+          ];
+          final syncedAt =
+              syncedDates.isEmpty
+                  ? null
+                  : syncedDates.reduce((a, b) => a.isAfter(b) ? a : b);
 
-      return PositionValuation(
-        position: Position(
-          id: entry.key,
-          ticker: entry.key,
-          quantity: totalQuantity,
-          purchasePrice: avgPurchasePrice,
-          purchaseDate: earliestPurchase,
-          source: source,
-          syncedAt: syncedAt,
-          // Con alguna compra sin fecha, la primera compra tampoco se sabe.
-          purchaseDateKnown: group.every((v) => v.position.purchaseDateKnown),
-        ),
-        currentPrice: group.first.currentPrice,
-        marketValue: totalMarketValue,
-        pnlAbsolute: totalPnlAbsolute,
-        pnlPercent: totalPnlPercent,
-      );
-    }).toList();
+          return PositionValuation(
+            position: Position(
+              id: entry.key,
+              ticker: entry.key,
+              quantity: totalQuantity,
+              purchasePrice: avgPurchasePrice,
+              purchaseDate: earliestPurchase,
+              source: source,
+              syncedAt: syncedAt,
+              // Con alguna compra sin fecha, la primera compra tampoco se sabe.
+              purchaseDateKnown: group.every(
+                (v) => v.position.purchaseDateKnown,
+              ),
+            ),
+            currentPrice: group.first.currentPrice,
+            marketValue: totalMarketValue,
+            pnlAbsolute: totalPnlAbsolute,
+            pnlPercent: totalPnlPercent,
+          );
+        }).toList();
 
     aggregated.sort((a, b) => b.marketValue.compareTo(a.marketValue));
     return aggregated;
@@ -111,10 +124,14 @@ class PortfolioCalculator {
       );
     }
 
-    final totalValue =
-        valuations.fold<double>(0, (sum, v) => sum + v.marketValue);
-    final totalCostBasis =
-        valuations.fold<double>(0, (sum, v) => sum + v.position.costBasis);
+    final totalValue = valuations.fold<double>(
+      0,
+      (sum, v) => sum + v.marketValue,
+    );
+    final totalCostBasis = valuations.fold<double>(
+      0,
+      (sum, v) => sum + v.position.costBasis,
+    );
     final totalPnlAbsolute = totalValue - totalCostBasis;
     final totalPnlPercent =
         totalCostBasis > 0 ? (totalPnlAbsolute / totalCostBasis) * 100 : 0.0;
