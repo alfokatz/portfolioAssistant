@@ -1,8 +1,8 @@
 import 'package:intl/intl.dart';
+import 'package:portfolio_assistant/domain/utils/usd_conversion.dart';
 
 /// En qué moneda quiere ver el usuario su cartera, además de en dólares.
-/// Porty valúa todo en dólares (las cotizaciones de Yahoo de lo que se
-/// carga son en USD): esto es una conversión para mostrar.
+/// Porty valúa todo en dólares: esto es una conversión para mostrar.
 enum DisplayCurrency {
   usd('USD', '\$', 2),
   uyu('UYU', '\$U ', 0),
@@ -33,8 +33,10 @@ enum DisplayCurrency {
 
   bool get isUsd => this == DisplayCurrency.usd;
 
-  /// Cotización en Yahoo: unidades de esta moneda por dólar (`UYU=X`).
-  String get yahooSymbol => '$code=X';
+  /// Con qué se pide el tipo de cambio: unidades de esta moneda por dólar
+  /// (`UYU=X`; para el peso argentino, el MEP). El mismo con el que se pasan
+  /// a dólares los precios: así, ida y vuelta, da los pesos del bróker.
+  String get rateSymbol => UsdConversion.rateSymbol(code);
 
   /// Clave de traducción del nombre ("Peso uruguayo").
   String get labelKey => 'currency_name_$name';

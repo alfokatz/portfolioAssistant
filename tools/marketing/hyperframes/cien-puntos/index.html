@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="es" data-resolution="portrait">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=1080, height=1920" />
+<!-- "Cien puntos" (17,3 s, 60 fps). Una sola escena continua: los mismos 100 puntos son la cartera, la grilla, la barra y Porty. -->
+<script src="assets/vendor/gsap.min.js"></script>
+<style>
+@font-face{font-family:PJS;font-weight:500;src:url(assets/fonts/PlusJakartaSans-Medium.ttf)}
+@font-face{font-family:PJS;font-weight:600;src:url(assets/fonts/PlusJakartaSans-SemiBold.ttf)}
+@font-face{font-family:PJS;font-weight:700;src:url(assets/fonts/PlusJakartaSans-Bold.ttf)}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:1080px;height:1920px;overflow:hidden;background:#FBFBFA}
+#root{position:relative;width:1080px;height:1920px;font-family:PJS;color:#2F3437;font-feature-settings:"tnum"}
+</style>
+</head>
+<body>
+<div id="root" data-composition-id="main" data-start="0" data-duration="17.3" data-width="1080" data-height="1920" data-fps="60">
+  <div id="stage" data-composition-id="stage" data-composition-src="compositions/stage.html" data-start="0" data-duration="17.3" data-track-index="1" data-track-kind="graphics" data-width="1080" data-height="1920"></div>
+</div>
+<script>
+const tl = gsap.timeline({ paused: true });
+tl.to({}, {duration:.01}, 17.29);
+window.__timelines["main"] = tl;
+</script>
+</body>
+</html>

@@ -1,10 +1,9 @@
 /// En qué moneda cotiza un ticker, deducido de su forma (formato de Yahoo,
 /// el que usa Porty).
 ///
-/// La app no guarda la moneda de cada posición: los precios llegan en la
-/// moneda del mercado. Sumar `GGAL.BA` (pesos) con `AAPL` (dólares) daría un
-/// número sin sentido, así que lo que no se puede confirmar en dólares queda
-/// fuera de los totales y se nombra aparte.
+/// Es una pista por la forma del ticker, para no salir a la red cuando es de
+/// EE. UU. La moneda de verdad la informa la fuente del precio, que entrega
+/// todo en dólares.
 abstract final class QuoteCurrency {
   static const _shareClasses = {'A', 'B', 'C'};
 
@@ -35,10 +34,4 @@ abstract final class QuoteCurrency {
     }
     return true;
   }
-
-  /// Los tickers de [tickers] que no se pueden confirmar en dólares.
-  static Set<String> nonUsd(Iterable<String> tickers) => {
-    for (final t in tickers)
-      if (!isUsd(t)) t.trim().toUpperCase(),
-  };
 }

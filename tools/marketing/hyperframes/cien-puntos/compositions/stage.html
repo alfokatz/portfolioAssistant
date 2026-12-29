@@ -1,0 +1,221 @@
+<template>
+<style>
+  #root{position:absolute;inset:0;--lx:540px;--ly:1700px;--lr:0px}
+  .layer{position:absolute;inset:0;overflow:hidden}
+  #light{background:#FBFBFA}
+  #xray{background:#171614;clip-path:circle(var(--lr) at var(--lx) var(--ly))}
+  .h{position:absolute;left:60px;top:240px;width:900px;font-weight:700;font-size:76px;line-height:1.1;letter-spacing:-2.4px;color:#2F3437}
+  .h em{font-style:normal;color:#C27443}
+  .h .big{display:block;font-size:90px;letter-spacing:-3.2px;margin-top:6px}
+  .h .w{display:inline-block}
+  #k2 .big{font-size:78px;letter-spacing:-2.8px;margin-top:10px}
+  #xray .h{color:#E9E6E1} #xray .h em{color:#D98E5D}
+
+  .tile{position:absolute;width:468px;height:232px;border-radius:34px;background:#fff;border:2px solid #E9E7E3;box-shadow:0 14px 34px rgba(70,50,35,.07)}
+  .tile b{position:absolute;left:28px;top:24px;font-size:31px;font-weight:600;letter-spacing:-.5px;color:#2F3437;white-space:nowrap}
+  #xray .tile{background:#1F1D1B;border-color:#3A3632;box-shadow:none}
+  #xray .tile b{color:#A7A29C}
+  .d{position:absolute;left:-14px;top:-14px;width:28px;height:28px;border-radius:50%}
+
+  #ring{position:absolute;left:0;top:0;width:calc(var(--lr) * 2);height:calc(var(--lr) * 2);transform:translate(calc(var(--lx) - var(--lr)),calc(var(--ly) - var(--lr)));z-index:20}
+  #ring i{position:absolute;inset:-9px;border-radius:50%;border:18px solid #2F3437;box-shadow:0 0 0 4px #FBFBFA,0 26px 50px rgba(40,25,15,.28)}
+  #ring u{position:absolute;left:83%;top:83%;width:150px;height:38px;border-radius:19px;background:#2F3437;transform:rotate(45deg);transform-origin:0 50%;box-shadow:0 0 0 4px #FBFBFA}
+
+  #numwrap{position:absolute;left:52px;top:214px;display:flex;align-items:center;gap:30px;color:#E9E6E1}
+  #num{font-weight:700;font-size:216px;line-height:1.1;letter-spacing:-11px;color:#D98E5D;min-width:396px;white-space:nowrap}
+  #lab{position:relative;width:440px;height:170px}
+  #lab p{position:absolute;left:0;top:0;font-weight:600;font-size:44px;line-height:1.24;letter-spacing:-1px;width:440px}
+  #lab p span{color:#A7A29C}
+  #pill{position:absolute;left:350px;top:838px;width:380px;text-align:center;font-size:32px;font-weight:600;color:#211711;background:#D98E5D;border-radius:30px;padding:10px 0;z-index:6}
+
+  #phone{position:absolute;left:110px;top:436px;width:860px;height:1824px;perspective:2200px;z-index:2}
+  #pbody{position:absolute;inset:0;border-radius:92px;background:#0E0D0C;box-shadow:0 0 0 3px #4A453F,0 60px 120px rgba(0,0,0,.5)}
+  #scr{position:absolute;inset:20px;border-radius:74px;background:#FBFBFA;overflow:hidden;color:#2F3437}
+  /* Grabación real de la app (serie-funciones/grabar.sh diagnostico). */
+  #rec{position:absolute;left:0;top:0;width:820px;height:1784px}
+  #sb{position:absolute;left:0;right:0;top:0;height:96px;font-size:32px;font-weight:600;line-height:100px}
+  #sb span{position:absolute;left:74px} #sb i{position:absolute;left:290px;top:24px;width:240px;height:58px;border-radius:29px;background:#0E0D0C} #sb svg{position:absolute;right:62px;top:34px;width:120px;height:32px}
+  #hi{position:absolute;left:18px;top:424px;width:784px;height:212px;border-radius:34px;border:6px solid #D98E5D}
+
+  #flood{position:absolute;left:-1000px;top:-560px;width:3080px;height:3080px;border-radius:50%;background:#F3EDE6;z-index:3}
+  #floor{position:absolute;left:0;right:0;top:1160px;height:760px;background:#E9DBCD;z-index:4}
+  #dots{position:absolute;left:0;top:0;z-index:5}
+
+  .porty{position:absolute;transform-origin:50% 92%}
+  .porty svg{width:100%;height:100%;overflow:visible}
+  #peek{left:260px;top:1390px;width:560px;height:560px;z-index:10}
+  #hero{left:290px;top:690px;width:500px;height:500px;z-index:12}
+  #hshadow{position:absolute;left:380px;top:1158px;width:320px;height:34px;border-radius:50%;background:rgba(80,55,35,.2);z-index:11}
+  #hl{position:absolute;left:532px;top:850px;width:190px;height:190px;z-index:14}
+  #hl i{position:absolute;inset:0;border-radius:50%;border:17px solid #2F3437;background:rgba(255,255,255,.16)}
+  #hl u{position:absolute;left:83%;top:83%;width:120px;height:32px;border-radius:16px;background:#2F3437;transform:rotate(45deg);transform-origin:0 50%}
+  #end{position:absolute;inset:0;z-index:15}
+  #end .h{font-size:86px;letter-spacing:-3px}
+  #cta{position:absolute;left:60px;top:452px;width:870px;font-size:40px;line-height:1.3;font-weight:600;letter-spacing:-.8px;color:#2F3437}
+  #wm{position:absolute;left:0;right:0;top:1206px;text-align:center;font-weight:700;font-size:92px;line-height:1.2;letter-spacing:-4px;color:#2F3437}
+</style>
+<div id="root" data-composition-id="stage" data-width="1080" data-height="1920">
+  <div id="light" class="layer">
+    <h2 id="k1" class="h">6 inversiones distintas. <em class="big">¿Estás diversificado?</em></h2>
+    <h2 id="k2" class="h"><span class="w">Dejame</span> <span class="w">mirar</span> <em class="big"><span class="w">adentro</span> <span class="w">de</span> <span class="w">tus</span> <span class="w">fondos.</span></em></h2>
+    <div id="lt"></div><div id="ld"></div>
+  </div>
+  <div id="xray" class="layer">
+    <div id="xt"></div>
+    <div id="numwrap"><div id="num"><span id="n">30</span>%</div>
+      <div id="lab"><p id="l1">en tecnología <span>mirando solo tus acciones.</span></p><p id="l2">en tecnología <span>contando lo de tus fondos.</span></p></div></div>
+    <div id="pill">Adentro de tus fondos</div>
+    <h2 id="k3" class="h"><span class="w">Porty</span> <span class="w">te</span> <span class="w">marca</span> <span class="w">lo</span> <span class="w">que</span> <em class="w">no</em> <em class="w">se</em> <em class="w">ve</em> <em class="w">a</em> <em class="w">simple</em> <em class="w">vista.</em></h2>
+    <div id="phone"><div id="pbody"><div id="scr">
+      <video id="rec" class="clip" src="assets/rec/diagnostico.mp4" muted playsinline data-start="9.3" data-duration="4.4" data-track-index="2"></video>
+      <div id="sb"><span>9:41</span><i></i><svg viewBox="0 0 120 32"><g fill="#2F3437"><rect x="0" y="19" width="6" height="11" rx="2"/><rect x="9" y="13" width="6" height="17" rx="2"/><rect x="18" y="7" width="6" height="23" rx="2"/><rect x="27" y="1" width="6" height="29" rx="2"/><rect x="66" y="7" width="38" height="19" rx="5"/><rect x="107" y="12" width="4" height="9" rx="2"/></g><rect x="62.500" y="3.500" width="45" height="26" rx="8" fill="none" stroke="#2F3437" stroke-width="2.400" opacity=".5"/></svg></div>
+      <div id="hi"></div>
+    </div></div></div>
+    <div id="flood"></div><div id="floor"></div>
+    <div id="dots"></div>
+  </div>
+  <div id="ring"><u></u><i></i></div>
+  <div id="peek" class="porty"><svg viewBox="-3 -6 70 70">
+    <path d="M33 7C47 7 57 17 57 32C57 47 47 57 31 57C16 57 7 48 7 34C7 18 18 7 33 7Z" fill="#D98E5D"/>
+    <g id="pe"><ellipse class="e" cx="28" cy="30" rx="3.6" ry="3.6" fill="#2F3437"/><ellipse class="e" cx="40" cy="30" rx="3.6" ry="3.6" fill="#2F3437"/></g>
+    <path d="M29.6 40Q33.6 43 38.6 38.6" fill="none" stroke="#2F3437" stroke-width="3.2" stroke-linecap="round"/></svg></div>
+  <div id="hshadow"></div>
+  <div id="hero" class="porty"><svg viewBox="-3 -6 70 70">
+    <path d="M33 7C47 7 57 17 57 32C57 47 47 57 31 57C16 57 7 48 7 34C7 18 18 7 33 7Z" fill="#D98E5D"/>
+    <g id="face"><ellipse id="hel" cx="28" cy="30" rx="3.6" ry="3.6" fill="#2F3437"/><ellipse id="her" cx="40" cy="30" rx="3.6" ry="3.6" fill="#2F3437"/>
+    <path d="M29.6 40Q33.6 43 38.6 38.6" fill="none" stroke="#2F3437" stroke-width="3.2" stroke-linecap="round"/></g></svg></div>
+  <div id="hl"><u></u><i></i></div>
+  <div id="end">
+    <h2 class="h" id="k4"><span class="w">¿Qué</span> <span class="w">hay</span> <em class="w">adentro</em> <em class="w">de</em> <em class="w">la</em> <em class="w">tuya?</em></h2>
+    <div id="cta" data-var-text="cta">Próximamente en App Store y Google Play. Vas a poder descargarla gratis.</div>
+    <div id="wm">Porty</div>
+  </div>
+</div>
+<script>
+(() => {
+  // 100 puntos = la cartera. Cada tarjeta tiene tantos puntos como su peso en %; "tech" son los que son tecnología.
+  // Acciones: 18 + 12 = 30 (directo). ETFs: 10 de 30 + 12 de 12 = 22 (adentro). Total 52.
+  const T = [
+    {n:"VOO · S&P 500", c:30, t:10, col:"#5E7F8C", etf:1}, {n:"XLK · tecnología", c:12, t:12, col:"#8B6F86", etf:1},
+    {n:"Microsoft", c:18, t:18, col:"#2F3437"}, {n:"NVIDIA", c:12, t:12, col:"#B08A3E"},
+    {n:"BND · bonos", c:15, t:0, col:"#6F8F74"}, {n:"Coca-Cola", c:13, t:0, col:"#A9A29B"}];
+  const $ = (id) => document.getElementById(id), D = [];
+  T.forEach((t, k) => {
+    const x = 60 + (k % 2) * 492, y = 500 + Math.floor(k / 2) * 256;
+    for (const [host, p] of [["lt","l"],["xt","x"]]) {
+      const el = document.createElement("div"); el.className = "tile"; el.id = p + "t" + k;
+      el.style.left = x + "px"; el.style.top = y + "px"; el.innerHTML = "<b>" + t.n + "</b>"; $(host).appendChild(el);
+    }
+    for (let i = 0; i < t.c; i++) {
+      // En el ETF global los puntos tech quedan salpicados entre los demás.
+      const tech = t.t === t.c || (t.t > 0 && i % 3 === 1);
+      D.push({k, tech, etf: !!t.etf, col: t.col, x: x + 44 + (i % 10) * 40, y: y + 104 + Math.floor(i / 10) * 40});
+    }
+  });
+  // Celdas de la grilla 10×10, de abajo hacia arriba: directo, adentro de ETFs, resto.
+  const cell = (i) => [171 + (i % 10) * 82, 1296 - Math.floor(i / 10) * 82];
+  const A = D.filter(d => d.tech && !d.etf), B = D.filter(d => d.tech && d.etf), C = D.filter(d => !d.tech);
+  [...A, ...B, ...C].forEach((d, i) => { [d.gx, d.gy] = cell(i); d.i = i; });
+  D.forEach((d, i) => {
+    const mk = (host, bg) => { const e = document.createElement("div"); e.className = "d"; e.style.background = bg; $(host).appendChild(e); gsap.set(e, {x: d.x, y: d.y}); return e; };
+    d.l = mk("ld", d.col); d.e = mk("dots", d.tech ? "#D98E5D" : "#4A453F");
+  });
+  const rnd = (i) => { const s = Math.sin(i * 127.1 + 11.7) * 43758.5453; return s - Math.floor(s); };
+
+  const tl = gsap.timeline({ paused: true });
+  gsap.set(["#k2 .w","#k3 .w","#k4 .w","#numwrap","#pill","#l2","#cta","#wm","#hero","#hl","#hshadow","#hi"], {opacity:0});
+  gsap.set("#phone", {y:1500}); gsap.set("#flood", {scale:0}); gsap.set("#floor", {y:780}); gsap.set("#ring", {opacity:0});
+
+  // 1 · Gancho (0–2,3): los puntos de cada tarjeta laten en ola; Porty se asoma y mira.
+  D.forEach(d => tl.to(d.l, {scale:1.34, duration:.16, ease:"power2.out", yoyo:true, repeat:1}, .1 + d.k * .22 + (d.x % 492) / 1500));
+  tl.fromTo("#peek", {y:90}, {y:0, duration:.75, ease:"back.out(1.5)"}, 0)
+    .fromTo("#pe", {x:-3, y:-3}, {x:4, y:-3, duration:.5, ease:"power2.inOut"}, .75)
+    .to("#pe", {x:0, y:-4, duration:.35, ease:"power2.inOut"}, 1.5)
+    .to("#peek .e", {attr:{ry:.5}, duration:.06, yoyo:true, repeat:1}, 1.35)
+    .to("#peek", {scaleY:.9, scaleX:1.07, duration:.2, ease:"power2.out"}, 1.95)
+    .to("#peek", {scaleY:1, scaleX:1, duration:.5, ease:"back.out(2.4)"}, 2.15)
+    .to("#peek", {y:-10, duration:.4, ease:"sine.inOut", yoyo:true, repeat:1}, 1.6).to("#peek svg", {y:-8, duration:.45, ease:"sine.inOut", yoyo:true, repeat:3}, 3.9);
+
+  // 2 · Lupa (2,1–4,2): sale de Porty, revisa los dos ETFs y crece hasta ser la pantalla entera.
+  tl.to("#k1", {opacity:0, filter:"blur(8px)", duration:.17, ease:"power2.in"}, 2.05)
+    .fromTo("#k2 .w", {opacity:0, filter:"blur(6px)"}, {opacity:1, filter:"blur(0px)", duration:.13, stagger:.06, ease:"power2.out"}, 2.25);
+  tl.set("#ring", {opacity:1}, 2.1)
+    .fromTo("#root", {"--lr":"0px"}, {"--lr":"168px", duration:.5, ease:"back.out(1.4)"}, 2.1)
+    .fromTo("#root", {"--lx":"540px","--ly":"1560px"}, {"--lx":"190px","--ly":"640px", duration:.72, ease:"power3.inOut"}, 2.1)
+    .to("#root", {"--lx":"410px","--ly":"628px", duration:.55, ease:"sine.inOut"}, 2.82)
+    .to("#root", {"--lx":"760px","--ly":"622px", duration:.5, ease:"power2.inOut"}, 3.37)
+    .to("#pe", {x:-5, y:-4, duration:.6, ease:"power2.inOut"}, 2.2).to("#pe", {x:5, y:-4, duration:.9, ease:"power1.inOut"}, 2.95)
+    .to("#root", {"--lr":"2100px", duration:.75, ease:"power3.in"}, 3.75)
+    .to("#ring", {opacity:0, duration:.2, ease:"none"}, 4.25);
+  // Los puntos repetidos laten bajo la lupa.
+  D.filter(d => d.tech && d.etf).forEach(d => tl.to(d.e, {scale:1.3, duration:.22, ease:"power2.out"}, 2.75 + (d.x - 60) / 900));
+
+  tl.set("#light", {opacity:0}, 4.52); // ya la tapa la capa oscura
+  // 3 · Reordenar (4,5–8,8): directo → 30 %; caen los de los ETFs → 52 %.
+  tl.to("#xt .tile", {opacity:0, scale:.94, duration:.35, stagger:.03, ease:"power2.in"}, 4.5);
+  const fly = (d, x, y, s, at, dur, ease) => tl.to(d.e, {x, duration:dur, ease:"power2.inOut"}, at).to(d.e, {y, scale:s, duration:dur, ease}, at);
+  A.forEach((d, j) => fly(d, d.gx, d.gy, 2.12, 4.62 + j * .014, .72, "power3.inOut"));
+  C.forEach((d, j) => fly(d, d.gx, d.gy, .5, 4.6 + rnd(j) * .3, .8, "power3.inOut"));
+  // Racimo en espiral: lo que estaba adentro de los ETFs, esperando arriba.
+  B.forEach((d, j) => { const r = 27 * Math.sqrt(j + .5), a = j * 2.39996; d.cx = 540 + r * Math.cos(a) * 1.32; d.cy = 690 + r * Math.sin(a) * 1.0;
+    fly(d, d.cx, d.cy, 1.45, 4.66 + j * .012, .85, "power3.inOut");
+    tl.to(d.e, {y: d.cy - 16, duration:.55, ease:"sine.inOut", yoyo:true, repeat:1}, 5.8 + (j % 5) * .03); });
+  tl.fromTo("#numwrap", {opacity:0, filter:"blur(8px)"}, {opacity:1, filter:"blur(0px)", duration:.22, ease:"power2.out"}, 5.2)
+    .fromTo("#pill", {opacity:0, scale:.7}, {opacity:1, scale:1, duration:.35, ease:"back.out(1.8)"}, 5.75)
+    .to("#pill", {opacity:0, scale:.8, duration:.18, ease:"power2.in"}, 6.75);
+  tl.to("#pe", {x:0, y:-4, duration:.4, ease:"power2.inOut"}, 5.1).to("#peek .e", {attr:{rx:4.5, ry:4.8}, duration:.25, ease:"back.out(2)"}, 7.05);
+  B.forEach((d, j) => { const at = 6.86 + j * .034;
+    tl.to(d.e, {x: d.gx, duration:.42, ease:"power1.inOut"}, at).to(d.e, {y: d.gy, scale:2.12, duration:.42, ease:"power3.in"}, at)
+      .to(d.e, {scaleX:2.4, scaleY:1.8, duration:.06}, at + .42).to(d.e, {scaleX:2.12, scaleY:2.12, duration:.3, ease:"back.out(3)"}, at + .48); });
+  tl.fromTo("#n", {textContent:30}, {textContent:52, duration:.95, ease:"power1.inOut", snap:{textContent:1}}, 7.1)
+    .fromTo("#num", {scale:1}, {scale:1.07, duration:.12, ease:"power2.out", transformOrigin:"0% 60%"}, 8.02).to("#num", {scale:1, duration:.4, ease:"back.out(2.5)"}, 8.14)
+    .to("#l1", {opacity:0, filter:"blur(8px)", duration:.15}, 7.0).fromTo("#l2", {opacity:0, filter:"blur(8px)"}, {opacity:1, filter:"blur(0px)", duration:.2}, 7.2);
+  // Ola que recorre los 52 cuando se completa el número.
+  [...A, ...B].forEach(d => tl.to(d.e, {scale:2.45, duration:.16, ease:"power2.out", yoyo:true, repeat:1}, 8.24 + (d.gx - 171 + (1296 - d.gy)) / 1900));
+  C.forEach(d => tl.to(d.e, {scale:1.1, duration:.5, ease:"power2.out"}, 8.1 + (d.gx - 171) / 1800));
+
+  // 4 · Producto (9,2–12,9): los 52 puntos se vuelven la barra de la tarjeta real del diagnóstico.
+  tl.to("#numwrap", {opacity:0, filter:"blur(8px)", duration:.18, ease:"power2.in"}, 9.2)
+    .to("#peek", {y:640, duration:.45, ease:"power3.in"}, 9.05)
+    .to("#phone", {y:0, duration:.95, ease:"expo.out"}, 9.3)
+    .fromTo("#k3 .w", {opacity:0, filter:"blur(6px)"}, {opacity:1, filter:"blur(0px)", duration:.13, stagger:.055, ease:"power2.out"}, 9.6);
+  const ix = 210, iy = 938; // ícono de "Tecnología es el 52%" en la grabación, en coordenadas del cuadro
+  D.forEach(d => { const tech = d.i < 52, at = 9.3 + rnd(d.i) * .3, a = d.i * 2.39996, r = 5 * Math.sqrt(d.i);
+    tl.to(d.e, {x: ix + r * Math.cos(a), y: iy + r * Math.sin(a), scaleX:.6, scaleY:.6, duration:.75, ease:"power3.inOut"}, at);
+    if (!tech) tl.to(d.e, {opacity:0, duration:.25}, at + .2); });
+  D.filter(d => d.i < 52).forEach(d => tl.to(d.e, {x: ix, y: iy, scaleX:.1, scaleY:.1, duration:.28, ease:"power2.in"}, 10.34).to(d.e, {opacity:0, duration:.04}, 10.6));
+  tl.fromTo("#hi", {opacity:0, scale:1.1}, {opacity:1, scale:1, duration:.4, ease:"back.out(1.8)"}, 10.58)
+    .to("#hi", {scale:1.018, duration:.4, ease:"sine.inOut", yoyo:true, repeat:3}, 11.05)
+    .fromTo("#pbody", {rotationY:0, rotationX:0, scale:1}, {rotationY:-5, rotationX:2, scale:1.012, duration:2.7, ease:"sine.inOut"}, 10.3);
+
+  // 5 · Cierre (12,9–16,4): los puntos salen de la barra y arman a Porty.
+  tl.to("#k3", {opacity:0, filter:"blur(8px)", duration:.18, ease:"power2.in"}, 12.9)
+    .to("#phone", {y:1500, duration:.6, ease:"power3.in"}, 12.95)
+    .to("#flood", {scale:1, duration:.75, ease:"power2.inOut"}, 13.0)
+    .to("#floor", {y:0, duration:.7, ease:"expo.out"}, 13.4);
+  D.filter(d => d.i < 52).forEach(d => { const a = d.i * 2.39996, r = 26 * Math.sqrt(d.i + .5), at = 12.9 + rnd(d.i + 7) * .1;
+    tl.to(d.e, {opacity:1, scaleX:.6, scaleY:.6, duration:.06}, at)
+      .to(d.e, {x: 540 + 1.7 * r * Math.cos(a), y: 900 + 1.7 * r * Math.sin(a), scaleX:1.9, scaleY:1.9, duration:.4, ease:"power2.out"}, at)
+      .to(d.e, {x: 540 + .72 * r * Math.cos(a), y: 945 + .72 * r * Math.sin(a), scaleX:3.4, scaleY:3.4, duration:.36, ease:"power2.in"}, at + .4)
+      .to(d.e, {opacity:0, duration:.04}, 13.86); });
+  tl.set("#hero", {opacity:1}, 13.76)
+    .fromTo("#hero", {scaleX:.78, scaleY:.84}, {scaleX:1.1, scaleY:.94, duration:.16, ease:"power2.out"}, 13.76)
+    .to("#hero", {scaleX:1, scaleY:1, duration:.5, ease:"back.out(2.6)"}, 13.92)
+    .to("#hshadow", {opacity:1, duration:.25}, 13.85)
+    .fromTo("#face", {opacity:0}, {opacity:1, duration:.08}, 13.82)
+    .fromTo(["#hel","#her"], {attr:{ry:.4}}, {attr:{ry:3.6}, duration:.14, ease:"power2.out"}, 13.98);
+  tl.fromTo("#k4 .w", {opacity:0, filter:"blur(6px)"}, {opacity:1, filter:"blur(0px)", duration:.13, stagger:.065, ease:"power2.out"}, 13.45)
+    .fromTo("#cta", {opacity:0, filter:"blur(8px)"}, {opacity:1, filter:"blur(0px)", duration:.2}, 13.95)
+    .fromTo("#wm", {opacity:0, y:50}, {opacity:1, y:0, duration:.55, ease:"expo.out"}, 14.0);
+  // Lupa sobre el ojo: el ojo se agranda.
+  tl.fromTo("#hl", {opacity:0, x:420, y:240, rotation:35}, {opacity:1, x:0, y:0, rotation:0, duration:.55, ease:"back.out(1.3)"}, 14.45)
+    .to("#her", {attr:{rx:7.8, ry:7.8, cx:44}, duration:.3, ease:"back.out(2)"}, 14.8)
+    .to("#hero", {rotation:-4, duration:.4, ease:"power2.inOut"}, 14.85)
+    .to("#hel", {attr:{ry:.5}, duration:.07, yoyo:true, repeat:1}, 15.5)
+    .to("#hero svg", {y:-7, duration:.65, ease:"sine.inOut", yoyo:true, repeat:4}, 13.95)
+    .to("#hl", {y:-7, x:5, duration:.65, ease:"sine.inOut", yoyo:true, repeat:2}, 15.1);
+  tl.to({}, {duration:.01}, 17.29);
+  window.__timelines["stage"] = tl;
+})();
+</script>
+</template>

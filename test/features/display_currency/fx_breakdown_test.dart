@@ -84,7 +84,8 @@ void main() {
 
   group('DisplayCurrency', () {
     test('símbolo de Yahoo y formato sin centavos para pesos', () {
-      expect(DisplayCurrency.uyu.yahooSymbol, 'UYU=X');
+      expect(DisplayCurrency.uyu.rateSymbol, 'UYU=X');
+      expect(DisplayCurrency.ars.rateSymbol, 'ARS=MEP');
       expect(DisplayCurrency.uyu.money(1234567.4), '\$U 1,234,567');
       expect(DisplayCurrency.eur.signedMoney(-12.5), '-€12.50');
       expect(DisplayCurrency.fromCode('BRL'), DisplayCurrency.brl);

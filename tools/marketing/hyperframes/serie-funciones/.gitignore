@@ -1,0 +1,6 @@
+.build/
+.hyperframes/
+node_modules/
+*.mp4
+grabaciones/
+imagenes/.build/

@@ -142,15 +142,6 @@ class _PricePerformanceSummaryState
             style: muted,
           ),
         ],
-        if (cov.otherCurrencyTickers.isNotEmpty) ...[
-          const SizedBox(height: AppDimens.sp4),
-          Text(
-            'rr_other_currency'.tr(
-              namedArgs: {'tickers': cov.otherCurrencyTickers.join(', ')},
-            ),
-            style: muted,
-          ),
-        ],
         const SizedBox(height: AppDimens.sp16),
         IntrinsicHeight(
           child: Row(

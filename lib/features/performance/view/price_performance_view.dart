@@ -164,15 +164,6 @@ class _PricePerformanceViewState extends ConsumerState<PricePerformanceView> {
             style: muted,
           ),
         ],
-        if (cov.otherCurrencyTickers.isNotEmpty) ...[
-          gap(AppDimens.sp4),
-          Text(
-            'rr_other_currency'.tr(
-              namedArgs: {'tickers': cov.otherCurrencyTickers.join(', ')},
-            ),
-            style: muted,
-          ),
-        ],
         gap(AppDimens.sp20),
         _annual(context, d.annual, muted),
         gap(AppDimens.sp20),

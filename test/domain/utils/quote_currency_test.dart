@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:portfolio_assistant/features/performance/domain/quote_currency.dart';
+import 'package:portfolio_assistant/domain/utils/quote_currency.dart';
 
 void main() {
   test('US tickers, share classes and dollar crypto pairs are USD', () {
@@ -30,12 +30,5 @@ void main() {
     ]) {
       expect(QuoteCurrency.isUsd(t), isFalse, reason: t);
     }
-  });
-
-  test('nonUsd keeps only the tickers that are not USD, upper-cased', () {
-    expect(QuoteCurrency.nonUsd(['aapl', 'ggal.ba', 'BTC-USD', 'vod.l']), {
-      'GGAL.BA',
-      'VOD.L',
-    });
   });
 }

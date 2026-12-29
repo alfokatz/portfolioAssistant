@@ -48,7 +48,6 @@ PricePerformanceInputs _in(
   bool annual = true,
   Sp500Loader? sp,
   List<ClosedLot> closed = const [],
-  Set<String> nonUsd = const {},
 }) => PricePerformanceInputs(
   lots: lots,
   priceUsd: prices,
@@ -56,7 +55,6 @@ PricePerformanceInputs _in(
   annualAllowed: annual,
   sp500Loader: sp,
   closed: closed,
-  nonUsdTickers: nonUsd,
 );
 
 void main() {
@@ -163,7 +161,7 @@ void main() {
     );
 
     test(
-      'non USD ticker stays out of the totals and lowers coverage (O2.5)',
+      'a ticker from another market counts like any other (prices arrive in USD)',
       () async {
         final r = await PricePerformanceBuilder.build(
           _in(
@@ -171,14 +169,12 @@ void main() {
               _lot('VOO', qty: 10, price: 100, date: _ago(800)),
               _lot('GGAL.BA', qty: 100, price: 10, date: _ago(800)),
             ],
-            prices: {'VOO': 110, 'GGAL.BA': 5000},
-            nonUsd: {'GGAL.BA'},
+            prices: {'VOO': 110, 'GGAL.BA': 12},
           ),
         );
-        expect(r.total.unrealizedUsd, closeTo(100, 1e-9));
-        expect(r.coverage.otherCurrencyTickers, ['GGAL.BA']);
-        expect(r.coverage.pct, lessThan(100));
-        expect(r.positions.map((p) => p.ticker), ['VOO']);
+        expect(r.total.unrealizedUsd, closeTo(300, 1e-9));
+        expect(r.coverage.pct, closeTo(100, 1e-9));
+        expect(r.positions.map((p) => p.ticker), ['GGAL.BA', 'VOO']);
       },
     );
 

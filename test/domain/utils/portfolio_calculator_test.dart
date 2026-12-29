@@ -19,6 +19,10 @@ void main() {
     test('mantiene tickers sin punto', () {
       expect(PortfolioCalculator.toYahooFinanceSymbol('AAPL'), 'AAPL');
       expect(PortfolioCalculator.toYahooFinanceSymbol('^GSPC'), '^GSPC');
+      // El sufijo de otra bolsa no es una clase de acción.
+      expect(PortfolioCalculator.toYahooFinanceSymbol('ggal.ba'), 'GGAL.BA');
+      expect(PortfolioCalculator.toYahooFinanceSymbol('BP.L'), 'BP.L');
+      expect(PortfolioCalculator.toYahooFinanceSymbol('7203.T'), '7203.T');
     });
   });
 
@@ -78,10 +82,7 @@ void main() {
       expect(voo.position.costBasis, 1300);
       expect(voo.pnlAbsolute, 800);
       expect(voo.pnlPercent, closeTo(61.538, 0.01));
-      expect(
-        voo.position.purchasePrice,
-        closeTo(1300 / 3, 0.0001),
-      );
+      expect(voo.position.purchasePrice, closeTo(1300 / 3, 0.0001));
 
       expect(summary.totalValue, 2250);
       expect(summary.totalCostBasis, 1400);

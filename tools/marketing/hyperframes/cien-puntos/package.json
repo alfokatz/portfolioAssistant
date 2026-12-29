@@ -1,0 +1,9 @@
+{
+  "name": "porty-cien-puntos",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "npx --yes hyperframes@0.9.33 check",
+    "snapshot": "npx --yes hyperframes@0.9.33 snapshot --review"
+  }
+}

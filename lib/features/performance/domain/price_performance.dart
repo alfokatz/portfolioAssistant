@@ -54,7 +54,6 @@ class PricePerformanceInputs {
     required this.lots,
     required this.priceUsd,
     required this.now,
-    this.nonUsdTickers = const {},
     this.closed = const [],
     this.annualAllowed = false,
     this.sp500Loader,
@@ -66,9 +65,6 @@ class PricePerformanceInputs {
   /// Precio actual por ticker (mayúsculas). Si falta, se usa el precio que
   /// informó el bróker; si tampoco hay, el ticker queda sin valuar.
   final Map<String, double> priceUsd;
-
-  /// Tickers que cotizan en otra moneda: quedan fuera de todo lo USD.
-  final Set<String> nonUsdTickers;
 
   final List<ClosedLot> closed;
 
@@ -132,16 +128,11 @@ class PerfTotal {
 }
 
 class PerfCoverage {
-  const PerfCoverage({
-    required this.pct,
-    required this.undatedPositions,
-    required this.otherCurrencyTickers,
-  });
+  const PerfCoverage({required this.pct, required this.undatedPositions});
 
   /// 0 a 100.
   final double pct;
   final int undatedPositions;
-  final List<String> otherCurrencyTickers;
 
   bool get isFull => pct >= 99.95;
   bool get isLow => pct < kPerformanceMinCoveragePct;
@@ -225,11 +216,7 @@ class PricePerformance {
           realizedUsd: 0,
           investedUsd: 0,
         ),
-        coverage: const PerfCoverage(
-          pct: 0,
-          undatedPositions: 0,
-          otherCurrencyTickers: [],
-        ),
+        coverage: const PerfCoverage(pct: 0, undatedPositions: 0),
         positions: const [],
         annual: const PerfAnnual(status: PerfAnnualStatus.notShown),
       );
@@ -276,7 +263,6 @@ class PricePerformance {
       'coverage': {
         'pct': _r(coverage.pct, 1),
         'undated_positions': coverage.undatedPositions,
-        'other_currency_tickers': coverage.otherCurrencyTickers,
       },
       'positions': [
         for (final p in positions.take(maxPositions))
@@ -351,9 +337,6 @@ class PricePerformance {
       coverage: PerfCoverage(
         pct: _n(cov['pct']),
         undatedPositions: (cov['undated_positions'] as num).toInt(),
-        otherCurrencyTickers: [
-          for (final t in (cov['other_currency_tickers'] as List)) '$t',
-        ],
       ),
       positions: [
         for (final raw in (json['positions'] as List))
@@ -420,22 +403,16 @@ class PricePerformance {
 abstract final class PricePerformanceBuilder {
   static Future<PricePerformance> build(PricePerformanceInputs input) async {
     final today = _dayOf(input.now);
-    final nonUsd = {for (final t in input.nonUsdTickers) t.toUpperCase()};
 
-    // Lotes en USD con precio. Los demás quedan fuera de los totales.
+    // Lotes con precio (los precios y los costos ya vienen en dólares). Los
+    // demás quedan fuera de los totales.
     final priced = <_Lot>[];
-    final otherTickers = <String>{};
     var totalValue = 0.0;
     var datedValue = 0.0;
     var undated = 0;
     for (final p in input.lots) {
       final t = p.ticker.toUpperCase();
       final price = input.priceUsd[t] ?? p.brokerPrice;
-      if (nonUsd.contains(t)) {
-        otherTickers.add(t);
-        totalValue += p.quantity * (price ?? p.purchasePrice);
-        continue;
-      }
       if (price == null) {
         totalValue += p.costBasis;
         continue;
@@ -455,19 +432,12 @@ abstract final class PricePerformanceBuilder {
       }
     }
 
-    final closedUsd = <ClosedLot>[];
-    for (final c in input.closed) {
-      if (nonUsd.contains(c.ticker.toUpperCase())) {
-        otherTickers.add(c.ticker.toUpperCase());
-      } else {
-        closedUsd.add(c);
-      }
-    }
+    final closed = input.closed;
 
-    if (input.lots.isEmpty && closedUsd.isEmpty) {
+    if (input.lots.isEmpty && closed.isEmpty) {
       return PricePerformance.empty(input.now);
     }
-    if (priced.isEmpty && closedUsd.isEmpty && otherTickers.isEmpty) {
+    if (priced.isEmpty && closed.isEmpty) {
       return PricePerformance.empty(input.now, failed: true);
     }
 
@@ -475,9 +445,9 @@ abstract final class PricePerformanceBuilder {
       0,
       (s, l) => s + l.value - l.invested,
     );
-    final realized = closedUsd.fold<double>(0, (s, c) => s + c.result);
+    final realized = closed.fold<double>(0, (s, c) => s + c.result);
     final invested = priced.fold<double>(0, (s, l) => s + l.invested);
-    final base = invested + closedUsd.fold<double>(0, (s, c) => s + c.cost);
+    final base = invested + closed.fold<double>(0, (s, c) => s + c.cost);
     final result = unrealized + realized;
 
     final coveragePct = totalValue > 0 ? datedValue / totalValue * 100 : 0.0;
@@ -495,7 +465,7 @@ abstract final class PricePerformanceBuilder {
         a.first = l.date;
       }
     }
-    for (final c in closedUsd) {
+    for (final c in closed) {
       final a = byTicker.putIfAbsent(c.ticker.toUpperCase(), _Acc.new);
       a.result += c.result;
       a.base += c.cost;
@@ -532,11 +502,7 @@ abstract final class PricePerformanceBuilder {
         realizedUsd: realized,
         investedUsd: invested,
       ),
-      coverage: PerfCoverage(
-        pct: coveragePct,
-        undatedPositions: undated,
-        otherCurrencyTickers: otherTickers.toList()..sort(),
-      ),
+      coverage: PerfCoverage(pct: coveragePct, undatedPositions: undated),
       positions: positions,
       annual: annual,
     );

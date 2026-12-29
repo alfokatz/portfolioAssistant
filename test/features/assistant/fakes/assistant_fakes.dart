@@ -20,6 +20,7 @@ import 'package:portfolio_assistant/domain/managers/preferences_manager.dart';
 import 'package:portfolio_assistant/domain/repositories/company_fundamentals_repository.dart';
 import 'package:portfolio_assistant/domain/repositories/company_news_repository.dart';
 import 'package:portfolio_assistant/domain/repositories/earnings_calendar_repository.dart';
+import 'package:portfolio_assistant/domain/repositories/fx_rates.dart';
 import 'package:portfolio_assistant/domain/repositories/quote_repository.dart';
 import 'package:portfolio_assistant/domain/repositories/symbol_search_repository.dart';
 import 'package:portfolio_assistant/features/assistant/data/invest/yahoo_company_profile_client.dart';
@@ -275,6 +276,7 @@ Map<String, dynamic> etfQuoteSummary({
 
 AssistantDataSources fakeDataSources({
   QuoteRepository? quotes,
+  FxRates fx = const NoFxRates(),
   FakePreferences? preferences,
   FakeSymbolSearchRepository? symbols,
   FakeCompanyNewsRepository? news,
@@ -287,6 +289,7 @@ AssistantDataSources fakeDataSources({
 }) => AssistantDataSources(
   newsProvider: NewsProvider.legacy,
   quoteRepository: quotes ?? CountingQuoteRepository(),
+  fx: fx,
   preferences: preferences ?? FakePreferences(),
   tickerResolver: CompanyTickerResolver(
     repository: symbols ?? FakeSymbolSearchRepository(),
@@ -299,9 +302,7 @@ AssistantDataSources fakeDataSources({
     repository: fundamentals ?? FakeCompanyFundamentalsRepository(),
   ),
   etfHoldings: EtfHoldingsFetcher(proxy: yahoo ?? FakeYahooProxy()),
-  dividends: DividendFetcher(
-    proxy: dividendYahoo ?? yahoo ?? FakeYahooProxy(),
-  ),
+  dividends: DividendFetcher(proxy: dividendYahoo ?? yahoo ?? FakeYahooProxy()),
   profileClient: profiles ?? FakeProfileClient(),
   webSearch: webSearch ?? FakeWebSearch(),
 );
@@ -432,7 +433,8 @@ class ScriptedOpenAi {
   late final http.Client client = MockClient((req) async {
     final body = jsonDecode(req.body) as Map<String, dynamic>;
     requests.add(body);
-    if (responseDelay > Duration.zero) await Future<void>.delayed(responseDelay);
+    if (responseDelay > Duration.zero)
+      await Future<void>.delayed(responseDelay);
     final index = requests.length - 1;
     if (index >= script.length) {
       return http.Response(
@@ -542,11 +544,8 @@ class ScriptedOpenAi {
 /// Las consultas de mercado gratis como las cuenta el servidor: [limit] por
 /// mes, idempotentes por `turn_id`.
 class FakeMarketTasteRepository implements MarketTasteRepository {
-  FakeMarketTasteRepository({
-    this.enabled = true,
-    this.limit = 3,
-    int used = 0,
-  }) : _used = {for (var i = 0; i < used; i++) 'previous-turn-$i'};
+  FakeMarketTasteRepository({this.enabled = true, this.limit = 3, int used = 0})
+    : _used = {for (var i = 0; i < used; i++) 'previous-turn-$i'};
 
   final bool enabled;
   final int limit;
@@ -579,9 +578,6 @@ class FakeMarketTasteRepository implements MarketTasteRepository {
       if (_used.length >= limit) return MarketTasteConsume.exhausted;
       _used.add(turnId);
     }
-    return MarketTasteConsume(
-      MarketTasteOutcome.granted,
-      limit - _used.length,
-    );
+    return MarketTasteConsume(MarketTasteOutcome.granted, limit - _used.length);
   }
 }

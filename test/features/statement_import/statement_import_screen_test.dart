@@ -30,6 +30,8 @@ import 'package:portfolio_assistant/presentation/base/theme/theme_data.dart';
 import 'package:portfolio_assistant/features/ai_consent/providers/ai_consent_provider.dart';
 import '../../helpers/ai_consent_override.dart';
 
+import '../../helpers/fake_fx_rates.dart';
+
 class _Client implements StatementImportClient {
   @override
   Future<StatementReadResult> readNote(String note) =>
@@ -51,6 +53,13 @@ class _Client implements StatementImportClient {
         'currency': 'USD',
       },
       {'ticker': 'SAN.MC', 'quantity': 100, 'currency': 'EUR'},
+      // Con precio en euros y sin fecha: se ve lo que pagó, y falta la fecha.
+      {
+        'ticker': 'BBVA.MC',
+        'quantity': 5,
+        'purchase_price': 8,
+        'currency': 'EUR',
+      },
       {
         'ticker': 'ZZZZ',
         'quantity': 1,
@@ -256,6 +265,7 @@ void main() {
                   },
               positionLimit: () => limit,
               firstImport: firstImport,
+              fx: FakeFxRates(),
             );
           }),
         ],
@@ -336,7 +346,7 @@ void main() {
     tester,
   ) async {
     // Alto de sobra: la lista arma solo lo que se ve.
-    final notifier = await pump(tester, height: 2400, textScale: 1.6);
+    final notifier = await pump(tester, height: 3000, textScale: 1.6);
     await notifier.pickAndRead();
     await notifier.checkQuotes();
     await tester.pumpAndSettle();
@@ -493,18 +503,23 @@ void main() {
       expect(prefs.getInt(ImportAiNotice.prefsKey), ImportAiNotice.version);
     });
 
-    testWidgets('la captura también pasa por el aviso; ya aceptado, no vuelve',
-        (tester) async {
-      SharedPreferences.setMockInitialValues({
-        ImportAiNotice.prefsKey: ImportAiNotice.version,
-      });
-      await pump(tester, height: 2400);
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('statement_import_way_screenshot_title'));
-      await tester.pumpAndSettle();
-      expect(find.text('import_ai_notice'), findsNothing);
-      expect(find.text('statement_import_preview_porty_screenshot'), findsOneWidget);
-    });
+    testWidgets(
+      'la captura también pasa por el aviso; ya aceptado, no vuelve',
+      (tester) async {
+        SharedPreferences.setMockInitialValues({
+          ImportAiNotice.prefsKey: ImportAiNotice.version,
+        });
+        await pump(tester, height: 2400);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('statement_import_way_screenshot_title'));
+        await tester.pumpAndSettle();
+        expect(find.text('import_ai_notice'), findsNothing);
+        expect(
+          find.text('statement_import_preview_porty_screenshot'),
+          findsOneWidget,
+        );
+      },
+    );
 
     testWidgets('si sube la versión del aviso vuelve a mostrarse', (
       tester,

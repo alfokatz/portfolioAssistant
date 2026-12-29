@@ -1,6 +1,7 @@
 // De lo que devuelve SnapTrade a lo que guarda Porty: qué brókers se
 // importan según el plan, y qué posiciones entran.
 
+import { major, type RateOn } from "../_shared/usd.ts";
 import type { Authorization, RawPosition, RawTaxLot } from "./snaptrade.ts";
 
 /// Qué incluye cada plan pago. Free no conecta (el handler lo corta antes).
@@ -78,6 +79,8 @@ export type Holding = {
   price: number;
   /// Las compras abiertas con fecha que dio el bróker (tax lots), si las dio.
   taxLots: RawTaxLot[];
+  /// Moneda de [cost], [price] y [taxLots] (ISO). Ver [toUsd].
+  currency: string;
 };
 
 export type Skipped = { ticker: string; reason: string };
@@ -121,13 +124,34 @@ export function mapPositions(positions: RawPosition[]): { holdings: Holding[]; s
       skipped.push({ ticker, reason: "short" });
       continue;
     }
-    const cost = p.costBasis !== null && p.costBasis > 0 ? p.costBasis : null;
-    const price = p.price !== null && p.price > 0 ? p.price : cost;
+    // Londres informa peniques (`GBX`): se llevan a la moneda entera.
+    const { currency, divisor } = major(p.currency ?? "USD");
+    const cost = p.costBasis !== null && p.costBasis > 0 ? p.costBasis / divisor : null;
+    const price = p.price !== null && p.price > 0 ? p.price / divisor : cost;
     if (price === null) {
       skipped.push({ ticker, reason: "no_price" });
       continue;
     }
-    holdings.push({ ticker, quantity: p.units, cost, price, taxLots: p.taxLots });
+    const taxLots = divisor === 1 ? p.taxLots : p.taxLots.map((l) => ({ ...l, price: l.price / divisor }));
+    holdings.push({ ticker, quantity: p.units, cost, price, taxLots, currency });
   }
   return { holdings, skipped };
+}
+
+/// [h] en dólares: el precio con el cambio de hoy y cada compra con el de su
+/// día. El costo promedio no tiene fecha: va con el de hoy (solo se usa para
+/// lo que el historial no explica). `null` si no hay cambio para hoy.
+export function toUsd(h: Holding, rateOn: RateOn, now: string): Holding | null {
+  const today = rateOn(now);
+  if (today === null) return null;
+  return {
+    ...h,
+    cost: h.cost === null ? null : h.cost / today,
+    price: h.price / today,
+    taxLots: h.taxLots.flatMap((l) => {
+      const rate = rateOn(l.date);
+      return rate === null ? [] : [{ ...l, price: l.price / rate }];
+    }),
+    currency: "USD",
+  };
 }

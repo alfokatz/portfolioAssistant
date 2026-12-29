@@ -6,6 +6,7 @@ import 'package:portfolio_assistant/features/assistant/tools/assistant_tool_cont
 import 'package:portfolio_assistant/features/daily_brief/data/daily_brief_repository.dart';
 import 'package:portfolio_assistant/features/daily_brief/domain/daily_brief_claim.dart';
 import 'package:portfolio_assistant/features/daily_brief/providers/daily_brief_provider.dart';
+import 'package:portfolio_assistant/infraestructure/data_sources/yahoo_quote_remote_data_source.dart';
 import 'package:portfolio_assistant/infraestructure/managers/preferences_manager_impl.dart';
 import 'package:portfolio_assistant/infraestructure/repositories/quote_repository_impl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -69,6 +70,7 @@ final assistantDepsProvider = Provider<AssistantDeps>(
     createData:
         () => AssistantDataSources(
           quoteRepository: ref.read(quoteRepositoryProvider),
+          fx: ref.read(fxRatesProvider),
           preferences: ref.read(preferenceManagerProvider),
         ),
     streamingEnabled:

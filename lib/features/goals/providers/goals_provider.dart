@@ -278,7 +278,7 @@ final goalsProvider = StateNotifierProvider<GoalsNotifier, GoalsState>(
     loadFxRate: (currency) async {
       final result = await ref
           .read(quoteRepositoryProvider)
-          .getCurrentPrice(currency.yahooSymbol);
+          .getCurrentPrice(currency.rateSymbol);
       return result.fold<double?>((_) => null, (r) => r > 0 ? r : null);
     },
   ),
