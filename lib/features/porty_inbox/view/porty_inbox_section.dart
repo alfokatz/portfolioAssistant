@@ -153,9 +153,9 @@ class _PortyInboxSectionState extends ConsumerState<PortyInboxSection> {
   }
 }
 
-/// Las filas de la bandeja al pie de "Hoy en tu cartera" (superficie
-/// `inverse`), con su título en una línea: Porty ya está arriba en la
-/// tarjeta. Sin nada para marcar, no ocupa lugar.
+/// Las filas de la bandeja al pie de la hoja de "Hoy en tu cartera", con su
+/// título en una línea: Porty ya está arriba. Sin nada para marcar,
+/// no ocupa lugar.
 class PortyInboxEmbedded extends ConsumerWidget {
   const PortyInboxEmbedded({super.key});
 
@@ -169,7 +169,7 @@ class PortyInboxEmbedded extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const SizedBox(height: AppDimens.sp8),
-        Divider(height: 1, thickness: 1, color: colors.inverseLine),
+        Divider(height: 1, thickness: 1, color: colors.border),
         const SizedBox(height: AppDimens.sp16),
         Semantics(
           header: true,
@@ -180,13 +180,13 @@ class PortyInboxEmbedded extends ConsumerWidget {
                   namedArgs: {'count': '${items.total}'},
                 ),
             style: tt.labelMedium?.copyWith(
-              color: colors.onInverseMuted,
+              color: colors.textSecondary,
               fontWeight: FontWeight.w600,
             ),
           ),
         ),
         const SizedBox(height: AppDimens.sp4),
-        _InboxRows(items: items, palette: _RowPalette.inverse(colors)),
+        _InboxRows(items: items, palette: _RowPalette.embedded(colors)),
       ],
     );
   }
@@ -234,8 +234,8 @@ class _InboxItems {
   }
 }
 
-/// Los colores de las filas según dónde van: la card de la sección o la
-/// superficie oscura de "Hoy en tu cartera".
+/// Colores y margen de las filas según dónde van: la card de la sección o la
+/// hoja de "Hoy en tu cartera".
 class _RowPalette {
   const _RowPalette({
     required this.title,
@@ -247,26 +247,22 @@ class _RowPalette {
     required this.horizontalPadding,
   });
 
-  factory _RowPalette.card(CustomColors c) => _RowPalette(
+  factory _RowPalette.card(
+    CustomColors c, {
+    double horizontalPadding = AppDimens.sp16,
+  }) => _RowPalette(
     title: c.textPrimary,
     detail: c.textSecondary,
     iconFill: c.chip,
     neutralIcon: c.onChip,
     divider: c.border,
     swipeFill: c.inset,
-    horizontalPadding: AppDimens.sp16,
+    horizontalPadding: horizontalPadding,
   );
 
-  /// Dentro de la tarjeta ya hay margen: las filas van al ras de su texto.
-  factory _RowPalette.inverse(CustomColors c) => _RowPalette(
-    title: c.onInverse,
-    detail: c.onInverseMuted,
-    iconFill: c.inverseLine,
-    neutralIcon: c.onInverseMuted,
-    divider: c.inverseLine,
-    swipeFill: c.inverseLine,
-    horizontalPadding: 0,
-  );
+  /// Dentro de la hoja ya hay margen: las filas van al ras de su texto.
+  factory _RowPalette.embedded(CustomColors c) =>
+      _RowPalette.card(c, horizontalPadding: 0);
 
   final Color title;
   final Color detail;
