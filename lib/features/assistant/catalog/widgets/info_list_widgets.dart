@@ -21,6 +21,9 @@ abstract final class InfoListWidgets {
 
   static const tones = {'positive', 'negative', 'neutral'};
 
+  static String tickerOf(Map<dynamic, dynamic> row) =>
+      '${row['ticker'] ?? ''}'.trim().toUpperCase();
+
   static Widget qaInfoList(CatalogItemContext ctx) {
     final data = ctx.data as JsonMap;
     final rows = [
@@ -28,6 +31,8 @@ abstract final class InfoListWidgets {
         if (r is Map && '${r['title'] ?? ''}'.trim().isNotEmpty) r,
     ];
     if (rows.isEmpty) return const SizedBox.shrink();
+    // Con logo solo si lo tienen todas: mezcladas, los textos no alinean.
+    final showAvatars = rows.every((r) => tickerOf(r).isNotEmpty);
     final title = '${data['title'] ?? ''}'.trim();
     final footnote = '${data['footnote'] ?? ''}'.trim();
     return QaCardShell(
@@ -41,7 +46,7 @@ abstract final class InfoListWidgets {
           const SizedBox(height: QaSpace.sectionGap),
           for (final (i, r) in rows.take(8).indexed) ...[
             if (i > 0) const SizedBox(height: QaSpace.rowGap),
-            _InfoRow(row: r),
+            _InfoRow(row: r, showAvatar: showAvatars),
           ],
           if (footnote.isNotEmpty) ...[
             const SizedBox(height: QaSpace.sectionGap),
@@ -53,63 +58,75 @@ abstract final class InfoListWidgets {
   }
 }
 
+/// Una fila: el título con su valor al lado y el detalle abajo, a todo el
+/// ancho. El valor nunca le saca ancho al detalle: si es largo ("28,6 % ·
+/// 22,6 % · 17,9 %") baja a su propia línea.
 class _InfoRow extends StatelessWidget {
-  const _InfoRow({required this.row});
+  const _InfoRow({required this.row, required this.showAvatar});
 
   final Map<dynamic, dynamic> row;
+  final bool showAvatar;
+
+  /// Hasta cuántos caracteres va el valor al lado del título.
+  static const _inlineValueChars = 14;
 
   @override
   Widget build(BuildContext context) {
     final title = '${row['title']}'.trim();
     final detail = '${row['detail'] ?? ''}'.trim();
     final value = '${row['value'] ?? ''}'.trim();
-    final ticker = '${row['ticker'] ?? ''}'.trim().toUpperCase();
     final question = '${row['question'] ?? ''}'.trim();
-    final tone = row['tone'];
-    final valueColor = switch (tone) {
-      'positive' => QaColors.profit,
-      'negative' => QaColors.loss,
-      _ => QaColors.textPrimary,
-    };
+    final inline = value.isNotEmpty && value.length <= _inlineValueChars;
+    final valueText = Text(
+      value,
+      textAlign: inline ? TextAlign.end : TextAlign.start,
+      style: QaText.valueSm.copyWith(
+        color: switch (row['tone']) {
+          'positive' => QaColors.profit,
+          'negative' => QaColors.loss,
+          _ => QaColors.textPrimary,
+        },
+      ),
+    );
+    final hasMore = detail.isNotEmpty || (value.isNotEmpty && !inline);
     final content = Row(
+      crossAxisAlignment:
+          hasMore ? CrossAxisAlignment.start : CrossAxisAlignment.center,
       children: [
-        if (ticker.isNotEmpty)
-          QaTickerAvatar(ticker: ticker, size: 32)
-        else
-          Container(
-            width: 8,
-            height: 8,
-            margin: const EdgeInsets.symmetric(horizontal: 4),
-            decoration: BoxDecoration(
-              color: switch (tone) {
-                'positive' => QaColors.profit,
-                'negative' => QaColors.loss,
-                _ => QaColors.accentBlue,
-              },
-              shape: BoxShape.circle,
-            ),
-          ),
-        const SizedBox(width: 12),
+        if (showAvatar) ...[
+          QaTickerAvatar(ticker: InfoListWidgets.tickerOf(row), size: 32),
+          const SizedBox(width: QaSpace.gap),
+        ],
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(title, style: QaText.bodyStrong),
-              if (detail.isNotEmpty) Text(detail, style: QaText.label),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
+                children: [
+                  Expanded(child: Text(title, style: QaText.bodyStrong)),
+                  if (inline) ...[
+                    const SizedBox(width: QaSpace.gap),
+                    // Con letra grande el valor baja de línea, no desborda.
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 140),
+                      child: valueText,
+                    ),
+                  ],
+                ],
+              ),
+              if (value.isNotEmpty && !inline) ...[
+                const SizedBox(height: 2),
+                valueText,
+              ],
+              if (detail.isNotEmpty) ...[
+                const SizedBox(height: 4),
+                Text(detail, style: QaText.label),
+              ],
             ],
           ),
         ),
-        if (value.isNotEmpty) ...[
-          const SizedBox(width: 8),
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 140),
-            child: Text(
-              value,
-              textAlign: TextAlign.end,
-              style: QaText.valueSm.copyWith(color: valueColor),
-            ),
-          ),
-        ],
         if (question.isNotEmpty) ...[
           const SizedBox(width: 4),
           Icon(

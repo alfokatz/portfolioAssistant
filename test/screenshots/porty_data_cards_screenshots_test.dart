@@ -30,12 +30,16 @@ import 'package:portfolio_assistant/features/assistant/view/widgets/porty_avatar
 import 'package:portfolio_assistant/features/dividends/domain/dividend_estimate.dart';
 import 'package:portfolio_assistant/features/dividends/view/widgets/dividend_estimate_view.dart';
 import 'package:portfolio_assistant/features/portfolio_diagnosis/domain/portfolio_diagnosis.dart';
+import 'package:portfolio_assistant/features/assistant/catalog/assistant_catalog.dart';
+import 'package:portfolio_assistant/features/assistant/catalog/kit/qa_tokens.dart';
 import 'package:portfolio_assistant/features/portfolio_diagnosis/domain/portfolio_xray.dart';
 import 'package:portfolio_assistant/features/portfolio_diagnosis/view/widgets/portfolio_xray_view.dart';
 import 'package:portfolio_assistant/presentation/base/theme/app_dimens.dart';
 import 'package:portfolio_assistant/presentation/base/theme/theme_extension.dart';
 import 'package:portfolio_assistant/presentation/base/theme/theme_data.dart';
 import 'package:portfolio_assistant/presentation/shared/widgets/app_background_gradient.dart';
+
+import '../helpers/genui_test_helpers.dart';
 
 final _out = Platform.environment['SCREENSHOTS_OUT'] ?? 'build/screenshots';
 final _enabled = Platform.environment['RUN_SCREENSHOTS'] == '1';
@@ -198,7 +202,81 @@ class _Card extends StatelessWidget {
   );
 }
 
+/// Una card del catálogo con datos de ejemplo.
+Widget _catalogCard(Map<String, Object?> component) {
+  final catalog = AssistantCatalog.build();
+  final item = catalog.items.firstWhere(
+    (i) => i.name == component['component'],
+  );
+  return Scaffold(
+    body: SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(20, 60, 20, 40),
+      child: Builder(
+        builder: (context) {
+          QaColors.resolve(Theme.of(context).brightness);
+          return item.widgetBuilder(
+            catalogContextFor(
+              buildContext: context,
+              component: component,
+              catalog: catalog,
+            ),
+          );
+        },
+      ),
+    ),
+  );
+}
+
 final Map<String, Widget Function()> _scenes = {
+  // Textos largos: el caso que se veía en columnas finitas.
+  'info_list':
+      () => _catalogCard(const {
+        'id': 'l',
+        'component': 'QaInfoList',
+        'title': 'Diversificación de la cartera',
+        'rows': [
+          {
+            'title': 'Exposición a empresas',
+            'detail':
+                'Hay solapamientos entre tus acciones y VOO/VGT, por ejemplo '
+                'NVDA aparece en ambos fondos y también la tenés directamente.',
+            'value': 'NVDA: 8,2 % total',
+            'ticker': 'NVDA',
+          },
+          {
+            'title': 'Sectores principales',
+            'detail':
+                'Tecnología, comunicaciones y consumo cíclico reúnen buena '
+                'parte de la exposición sectorial.',
+            'value': '28,6 % · 22,6 % · 17,9 %',
+          },
+          {
+            'title': 'Costos estimados',
+            'detail': 'Costo anual estimado de los fondos que tenés.',
+            'value': 'US\$ 6,50',
+          },
+        ],
+        'footnote':
+            'La diversificación reduce la dependencia de una sola inversión, '
+            'pero no elimina el riesgo.',
+      }),
+  'info_list_alerts':
+      () => _catalogCard(const {
+        'id': 'l',
+        'component': 'QaInfoList',
+        'title': 'Tus alertas',
+        'icon': 'alert',
+        'rows': [
+          {
+            'title': 'VOO sube a \$750',
+            'detail': 'Una vez',
+            'value': 'Activa',
+            'tone': 'positive',
+            'ticker': 'VOO',
+          },
+          {'title': 'NVDA baja a \$150', 'value': 'Activa', 'ticker': 'NVDA'},
+        ],
+      }),
   'xray_companies': () => _Card(child: PortfolioXrayView(xray: _xray)),
   'xray_sectors':
       () => _Card(

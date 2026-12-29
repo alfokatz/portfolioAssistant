@@ -141,6 +141,11 @@ final _photos = Platform.environment['WEB_PHOTOS'];
 /// El texto del idioma que se está grabando.
 String _t(String es, String en) => _en ? en : es;
 
+/// `WEB_HERO=light|dark`: en vez de grabar, saca la foto de la portada de la web
+/// (`hero_<tema>_*.png`) en ese tema.
+final _hero = Platform.environment['WEB_HERO'];
+final _dark = _hero == 'dark';
+
 /// `STORE_DEVICE=iphone|ipad`: en vez de grabar, saca las fotos de las mismas
 /// escenas (`foto_*.png`) en los tamaños de App Store.
 final _device = Platform.environment['STORE_DEVICE'];
@@ -202,7 +207,8 @@ void _phoneView(WidgetTester tester) {
   tester.view.devicePixelRatio = _dpr;
   tester.view.padding = FakeViewPadding(top: _top * _dpr);
   tester.view.viewPadding = FakeViewPadding(top: _top * _dpr);
-  tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
+  tester.platformDispatcher.platformBrightnessTestValue =
+      _dark ? Brightness.dark : Brightness.light;
   addTearDown(tester.view.reset);
   addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
 }
@@ -211,7 +217,9 @@ void _phoneView(WidgetTester tester) {
 /// que el shell pinta detrás de todas las pantallas.
 Widget _app({required Widget home, ProviderContainer? container}) {
   final themes = ProviderContainer();
-  final theme = themes.read(themeDataLightProvider);
+  final theme = themes.read(
+    _dark ? themeDataDarkProvider : themeDataLightProvider,
+  );
   themes.dispose();
   final app = MaterialApp(
     debugShowCheckedModeBanner: false,
@@ -1194,6 +1202,12 @@ void main() {
     );
     await _warmLogos(tester);
     await _settle(tester, rounds: 3);
+    if (_hero != null) {
+      done.complete(_demoDiagnosis());
+      await _settle(tester, rounds: 60);
+      await _capture(tester, boundary, 'hero_${_hero}_diagnostico');
+      return;
+    }
     final rec = await _Recorder.start(tester, boundary, 'clip_diagnostico');
     await rec.hold(0.7);
     done.complete(_demoDiagnosis());
@@ -1233,7 +1247,10 @@ void main() {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  HomeAppBar(firstName: _t('Martín', 'Martin'), now: _now),
+                  HomeAppBar(
+                    firstName: _t('Martín', 'Martin'),
+                    now: _hero == null ? _now : DateTime(2027, 1, 7, 9),
+                  ),
                   Consumer(
                     builder:
                         (context, ref, _) => PortfolioHeroSection(
@@ -1269,6 +1286,10 @@ void main() {
     );
     await _warmLogos(tester);
     await _settle(tester, rounds: 40);
+    if (_hero != null) {
+      await _capture(tester, boundary, 'hero_${_hero}_inicio');
+      return;
+    }
     final rec = await _Recorder.start(tester, boundary, 'clip_inicio');
     await rec.hold(1.6);
     await rec.still('inicio');

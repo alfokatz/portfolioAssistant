@@ -147,6 +147,110 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('QaInfoList: a long value never narrows the detail', (
+    tester,
+  ) async {
+    await _pump(tester, {
+      'id': 'l',
+      'component': 'QaInfoList',
+      'title': 'Diversificación',
+      'rows': [
+        {
+          'title': 'Sectores principales',
+          'detail': 'Tecnología, comunicaciones y consumo cíclico.',
+          'value': '28,6 % · 22,6 % · 17,9 %',
+        },
+        {
+          'title': 'Costos estimados',
+          'detail': 'Costo anual estimado de los fondos que tenés.',
+          'value': 'US\$ 6,50',
+          'ticker': 'VOO',
+        },
+      ],
+    }, const []);
+    Rect at(String text) => tester.getRect(find.text(text));
+    final title = at('Sectores principales');
+    final value = at('28,6 % · 22,6 % · 17,9 %');
+    final detail = at('Tecnología, comunicaciones y consumo cíclico.');
+    expect(value.top, greaterThanOrEqualTo(title.bottom), reason: 'abajo');
+    expect(detail.top, greaterThanOrEqualTo(value.bottom));
+    // El corto queda al lado del título.
+    expect(at('US\$ 6,50').top, lessThan(at('Costos estimados').bottom));
+    expect(at('US\$ 6,50').right, greaterThan(at('Costos estimados').right));
+    expect(at('US\$ 6,50').right, closeTo(390 - 18, 2), reason: 'a la derecha');
+    // Con logo en una sola fila, los textos igual alinean.
+    expect(at('Costos estimados').left, title.left);
+    expect(detail.left, title.left);
+    expect(tester.takeException(), isNull);
+  });
+
+  group('QaInfoList that repeats the card the app draws', () {
+    const xray = ToolCallRecord(
+      name: 'get_portfolio_xray',
+      args: {},
+      result: {
+        'status': 'ok',
+        'companies': [
+          {'ticker': 'NVDA', 'total_pct': 8.2, 'direct_pct': 5.0},
+        ],
+        'annual_cost_usd': 6.5,
+      },
+    );
+    const alerts = ToolCallRecord(
+      name: 'list_price_alerts',
+      args: {},
+      result: {
+        'status': 'ok',
+        'alerts': [
+          {'symbol': 'VOO', 'target': 750},
+        ],
+      },
+    );
+    String answer(String rows, {String text = 'Esto tenés.'}) =>
+        '{"version":"v0.9","updateComponents":{"surfaceId":"s","components":['
+        '{"id":"root","component":"Column","children":["a","l"]},'
+        '{"id":"a","component":"QaAnswerText","text":"$text"},'
+        '{"id":"l","component":"QaInfoList","title":"T","rows":[$rows]}'
+        ']}}';
+    const fundRows =
+        '{"title":"NVDA","value":"8,2 %"},{"title":"Costos","value":"US\$ 6,50"}';
+
+    test('is dropped and the text stays', () {
+      final out = AssistantAnswerReview.postProcess(
+        answer(fundRows),
+        const TurnEvidence(calls: [xray], turnCalls: [xray]),
+      );
+      expect(out, isNot(contains('QaInfoList')));
+      expect(out, contains('"children":["a"]'));
+      expect(out, contains('Esto tenés.'));
+    });
+
+    test('stays when it shows something from another tool', () {
+      final out = AssistantAnswerReview.postProcess(
+        answer('{"title":"VOO sube a \$750"}'),
+        const TurnEvidence(calls: [xray, alerts], turnCalls: [xray, alerts]),
+      );
+      expect(out, contains('QaInfoList'));
+    });
+
+    test('stays when the card was from an earlier turn, or without text', () {
+      expect(
+        AssistantAnswerReview.postProcess(
+          answer(fundRows),
+          const TurnEvidence(calls: [xray]),
+        ),
+        contains('QaInfoList'),
+      );
+      expect(
+        AssistantAnswerReview.postProcess(
+          answer(fundRows, text: ''),
+          const TurnEvidence(calls: [xray], turnCalls: [xray]),
+        ),
+        contains('QaInfoList'),
+      );
+    });
+  });
+
   group('QaInfoList numbers must come from the tools', () {
     const alerts = ToolCallRecord(
       name: 'list_price_alerts',

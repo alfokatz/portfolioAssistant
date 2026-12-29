@@ -16,6 +16,7 @@ import 'package:portfolio_assistant/features/assistant/utils/news_card_items.dar
 import 'package:portfolio_assistant/features/assistant/data/plan/goal_projection_builder.dart';
 import 'package:portfolio_assistant/features/assistant/tools/action_tools.dart';
 import 'package:portfolio_assistant/features/assistant/tools/advice_tools.dart';
+import 'package:portfolio_assistant/features/assistant/tools/insight_tools.dart';
 import 'package:portfolio_assistant/features/assistant/utils/analysis_prose_check.dart';
 import 'package:portfolio_assistant/features/assistant/utils/assistant_grounding_check.dart';
 import 'package:portfolio_assistant/features/assistant/utils/assistant_layout_guard.dart';
@@ -317,6 +318,57 @@ abstract final class AssistantAnswerReview {
     return out;
   }
 
+  /// La app ya dibuja una tarjeta propia debajo de la respuesta (fondos,
+  /// dividendos, rendimiento, simulación): una `QaInfoList` con esos mismos
+  /// números la repite, peor presentada. La guía de la tool lo pide y el
+  /// modelo a veces la arma igual, así que se saca acá. Queda si trae algún
+  /// número de otra tool (pidió también sus alertas) o si no hay frase.
+  static bool _dropRepeatedInfoList(
+    List<Map<String, dynamic>> components,
+    TurnEvidence evidence,
+  ) {
+    if (!components.any((c) => c['component'] == 'QaInfoList')) return false;
+    final ownCard = [
+      for (final call in evidence.turnCalls)
+        if (InsightTools.names.contains(call.name) && call.status == 'ok')
+          for (final n in AnalysisProseCheck.numbersIn(jsonEncode(call.result)))
+            n.value,
+    ];
+    if (ownCard.isEmpty) return false;
+    final hasText = components.any(
+      (c) =>
+          c['component'] == 'QaAnswerText' && '${c['text'] ?? ''}'.trim() != '',
+    );
+    if (!hasText) return false;
+    final repeated = <Object?>{
+      for (final c in components)
+        if (c['component'] == 'QaInfoList' && _repeats(c, ownCard)) c['id'],
+    };
+    if (repeated.isEmpty) return false;
+    components.removeWhere((c) => repeated.contains(c['id']));
+    for (final c in components) {
+      if (c['children'] case final List children) {
+        c['children'] = [
+          for (final id in children)
+            if (!repeated.contains(id)) id,
+        ];
+      }
+    }
+    return true;
+  }
+
+  static bool _repeats(Map<String, dynamic> list, List<double> backing) {
+    final numbers = [
+      for (final r in (list['rows'] as List? ?? const []))
+        if (r is Map)
+          for (final f in _infoListFields)
+            if (r[f] case final String text)
+              ...AnalysisProseCheck.numbersIn(text),
+    ];
+    return numbers.isNotEmpty &&
+        numbers.every((n) => AnalysisProseCheck.isBacked(n, backing));
+  }
+
   static String postProcess(String normalized, TurnEvidence evidence) {
     final guarded = AssistantLayoutGuard.enforce(normalized);
     return [
@@ -338,7 +390,10 @@ abstract final class AssistantAnswerReview {
     final list = update is Map ? update['components'] : null;
     if (list is! List) return line;
     final components = list.whereType<Map<String, dynamic>>().toList();
-    var changed = false;
+    var changed = _dropRepeatedInfoList(components, evidence);
+    if (changed) {
+      (update as Map)['components'] = components;
+    }
 
     // Cards de datos: el modelo elige qué mostrar y los números se ponen
     // acá desde las tools o el PORTFOLIO_BRIEF (ver `CardNumbers`). Quedan

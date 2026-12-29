@@ -119,7 +119,8 @@ class GetPortfolioXrayTool implements DataTool {
   static const guide =
       'One or two short sentences using only numbers from this result. The '
       'app shows the card with every number, the coverage note and the cost '
-      'note below your answer: do not list rows or repeat the card. Say the '
+      'note below your answer: do not list rows, do not add QaInfoList or any '
+      'other data card, and do not repeat the card. Say the '
       "figures cover each fund's top 10 holdings. Never call anything "
       'expensive, cheap, high, low, excessive, duplicated, redundant or '
       'overexposed, and never say what to do. Compare only funds the user '
