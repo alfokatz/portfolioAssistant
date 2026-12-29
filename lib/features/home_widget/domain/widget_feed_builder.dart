@@ -6,6 +6,7 @@ import 'package:portfolio_assistant/features/home_widget/domain/widget_items_sel
 import 'package:portfolio_assistant/features/home_widget/domain/widget_portfolio_facts.dart';
 import 'package:portfolio_assistant/features/home_widget/domain/widget_questions.dart';
 import 'package:portfolio_assistant/features/home_widget/domain/widget_snapshot.dart';
+import 'package:portfolio_assistant/features/home_widget/domain/widget_tap_resolver.dart';
 import 'package:portfolio_assistant/features/home_widget/domain/widget_texts.dart';
 import 'package:portfolio_assistant/presentation/shared/formatting/app_number_format.dart';
 
@@ -124,7 +125,7 @@ abstract final class WidgetFeedBuilder {
   // --- Helpers ---
 
   static String _id(String kind, String subject) =>
-      WidgetItemsSelector.itemId('$kind|$subject');
+      WidgetTapResolver.feedId(kind, subject);
 
   static WidgetQuestionRef? _ref(WidgetQuestionDraft? d, WidgetTexts t) =>
       d?.toRef(t, hidden: false);

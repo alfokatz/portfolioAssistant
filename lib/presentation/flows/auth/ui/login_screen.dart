@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -40,6 +42,7 @@ class LoginScreen extends StatefulHookConsumerWidget {
 
 class _LoginScreenState extends BaseStatefulWidget<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
+  final _emailFieldKey = GlobalKey();
   final _scrollController = ScrollController();
   final _fullNameController = TextEditingController();
   final _emailController = TextEditingController();
@@ -65,6 +68,26 @@ class _LoginScreenState extends BaseStatefulWidget<LoginScreen> {
   }
 
   PortyHapticsService get _haptics => ref.read(portyHapticsServiceProvider);
+
+  /// Lleva a la vista el campo del email con su error: en el registro, el botón
+  /// puede estar una pantalla más abajo. Espera un frame para contar con el
+  /// alto del mensaje.
+  void _revealEmailError() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final field = _emailFieldKey.currentContext;
+      if (!mounted || field == null) return;
+      final reduceMotion = MediaQuery.disableAnimationsOf(context);
+      unawaited(
+        Scrollable.ensureVisible(
+          field,
+          alignment: 0.3,
+          duration:
+              reduceMotion ? Duration.zero : const Duration(milliseconds: 280),
+          curve: Curves.easeOutCubic,
+        ),
+      );
+    });
+  }
 
   Future<void> _submitForm() async {
     final formState = _formKey.currentState;
@@ -140,6 +163,7 @@ class _LoginScreenState extends BaseStatefulWidget<LoginScreen> {
         final newForm = next.$1 != null && next.$1 != previous?.$1;
         final newEmail = next.$2 != null && next.$2 != previous?.$2;
         if (newForm || newEmail) _haptics.authFailed();
+        if (newEmail) _revealEmailError();
       },
     );
     // Cualquier camino que termine en sesión (email, registro o la vuelta
@@ -247,6 +271,7 @@ class _LoginScreenState extends BaseStatefulWidget<LoginScreen> {
                           const SizedBox(height: AppDimens.sp12),
                         ],
                         AuthTextField(
+                          key: _emailFieldKey,
                           controller: _emailController,
                           focusNode: _emailFocus,
                           keyboardType: TextInputType.emailAddress,

@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:portfolio_assistant/config/networking/error/http_error.dart';
 import 'package:portfolio_assistant/config/supabase/supabase_auth_service.dart';
+import 'package:portfolio_assistant/domain/entities/subscription_tier.dart';
 import 'package:portfolio_assistant/domain/entities/benchmark_point.dart';
 import 'package:portfolio_assistant/domain/entities/closed_position.dart';
 import 'package:portfolio_assistant/domain/entities/portfolio_history_point.dart';
@@ -39,6 +40,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../features/daily_brief/fakes/daily_brief_fakes.dart';
 import '../../../features/weekly_report/weekly_report_ui_test.dart'
     show FixedWeeklyReportController;
+import '../../../helpers/ai_consent_override.dart';
 
 PortfolioSummary sampleSummary(double price) {
   final valuation = PositionValuation(
@@ -112,6 +114,7 @@ class HomeTestHarness {
         weeklyReportControllerProvider.overrideWith(
           (ref) => FixedWeeklyReportController(const WeeklyReportState()),
         ),
+        aiConsentOverride(),
         // Brief diario apagado: la Home queda como siempre.
         dailyBriefControllerProvider.overrideWith(
           (ref) => DailyBriefController(
@@ -119,6 +122,7 @@ class HomeTestHarness {
             numbers: DailyBriefNumbersLoader(quotes: FakeQuotes()),
             writer: FakeDailyBriefWriter(),
             userId: () => null,
+            aiAllowed: () => true,
           ),
         ),
       ],
@@ -371,7 +375,11 @@ class _UnusedDelete extends _Unused implements DeletePositionsByTickerUseCase {}
 
 class _UnusedTracker extends _Unused implements AiUsageTracker {}
 
-class _UnusedRevenueCat extends _Unused implements RevenueCatService {}
+class _UnusedRevenueCat extends _Unused implements RevenueCatService {
+  @override
+  void Function() listenStoreTier(void Function(SubscriptionTier tier) _) =>
+      () {};
+}
 
 class _NoSession extends _Unused implements SupabaseAuthService {
   @override

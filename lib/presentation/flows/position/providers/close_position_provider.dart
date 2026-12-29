@@ -91,7 +91,7 @@ class ClosePositionProvider extends StateNotifier<ClosePositionState> {
   }
 
   /// Lo que dice el campo, en la moneda elegida.
-  double? enteredPrice() => double.tryParse(state.priceText);
+  double? enteredPrice() => PositionDraftMath.positive(state.priceText);
 
   /// El precio de venta en dólares: lo que se guarda.
   double? closePrice() {

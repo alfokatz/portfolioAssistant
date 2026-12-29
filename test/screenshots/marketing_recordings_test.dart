@@ -1307,6 +1307,7 @@ void main() {
     final prefs = await SharedPreferences.getInstance();
     final store = _Store(bundle);
     final controller = DailyBriefController(
+      aiAllowed: () => true,
       store: store,
       numbers: DailyBriefNumbersLoader(quotes: _Quotes()),
       writer: FakeDailyBriefWriter(

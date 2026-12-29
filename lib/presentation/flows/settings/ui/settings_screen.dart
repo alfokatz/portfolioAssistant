@@ -1,4 +1,5 @@
 import 'package:easy_localization/easy_localization.dart';
+import 'package:portfolio_assistant/features/ai_consent/view/ai_consent_tile.dart';
 import 'package:portfolio_assistant/config/legal/legal_links.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -451,6 +452,8 @@ class _SettingsScreenState extends BaseStatefulWidget<SettingsScreen> {
                   label: 'settings_change_password'.tr(),
                   onTap: () => _onChangePassword(email),
                 ),
+                const SettingsDivider(),
+                const AiConsentTile(),
               ],
             ),
             const SizedBox(height: AppDimens.sectionGap),

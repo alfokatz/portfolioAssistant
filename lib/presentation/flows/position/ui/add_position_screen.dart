@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:portfolio_assistant/domain/use_cases/add_position_use_case.dart';
+import 'package:portfolio_assistant/domain/utils/position_draft_math.dart';
 import 'package:portfolio_assistant/features/display_currency/domain/display_currency.dart';
 import 'package:portfolio_assistant/features/display_currency/providers/display_currency_provider.dart';
 import 'package:portfolio_assistant/features/assistant/catalog/kit/qa_identity.dart';
@@ -482,8 +483,8 @@ class _AddPositionScreenState extends BaseStatefulWidget<AddPositionScreen> {
                 decimal: true,
               ),
               validator: (v) {
-                final n = double.tryParse(v ?? '');
-                if (n == null || n <= 0) return 'invalid_number'.tr();
+                final n = PositionDraftMath.positive(v ?? '');
+                if (n == null) return 'invalid_number'.tr();
                 return null;
               },
               onChanged: (value) {
@@ -528,8 +529,8 @@ class _AddPositionScreenState extends BaseStatefulWidget<AddPositionScreen> {
                 decimal: true,
               ),
               validator: (v) {
-                final n = double.tryParse(v ?? '');
-                if (n == null || n <= 0) return 'invalid_number'.tr();
+                final n = PositionDraftMath.positive(v ?? '');
+                if (n == null) return 'invalid_number'.tr();
                 return null;
               },
               onChanged: notifier.setQuantityText,

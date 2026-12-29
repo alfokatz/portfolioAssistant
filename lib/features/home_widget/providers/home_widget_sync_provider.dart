@@ -32,6 +32,7 @@ import 'package:portfolio_assistant/features/allocation/providers/allocation_pro
 import 'package:portfolio_assistant/features/goals/providers/goals_provider.dart';
 import 'package:portfolio_assistant/features/investor_profile/providers/investor_profile_provider.dart';
 import 'package:portfolio_assistant/features/news_feed/data/news_feed_repository.dart';
+import 'package:portfolio_assistant/features/porty_inbox/domain/porty_insight.dart';
 import 'package:portfolio_assistant/features/porty_inbox/providers/porty_inbox_provider.dart';
 import 'package:portfolio_assistant/features/product_events/data/product_events.dart';
 import 'package:portfolio_assistant/features/subscription/config/conversion_flags.dart';
@@ -652,10 +653,11 @@ class HomeWidgetSyncController {
         // como "Cargá tu cartera" teniendo posiciones.
         if (kDebugMode) debugPrint('[home_widget] full build failed: $e\n$st');
         if (epoch != _epoch) return;
-        snapshot = WidgetSnapshotBuilder.ready(
+        final hidden = amountsHidden();
+        final built = WidgetSnapshotBuilder.readyBuild(
           move: known.move,
           chart: known.chart,
-          positionsHidden: amountsHidden(),
+          positionsHidden: hidden,
           lang: lang,
           now: now,
           dataAsOf: known.dataAsOf,
@@ -664,7 +666,24 @@ class HomeWidgetSyncController {
           mover: WidgetPortfolioFacts.mover(known.facts),
           biggest: WidgetPortfolioFacts.biggest(known.facts),
         );
-        afterWrite = null;
+        snapshot = built.snapshot;
+        // Sus preguntas también se tienen que poder tocar.
+        afterWrite = () async {
+          final uid = currentUserId();
+          if (uid == null) return;
+          final feedCache = WidgetFeedCache(prefs);
+          if (feedCache.read(uid: uid) == null) {
+            await feedCache.write(
+              WidgetFeedCacheEntry(uid: uid, writtenAt: now),
+            );
+          }
+          await feedCache.rememberQuestions(
+            uid: uid,
+            drafts: built.questionDrafts,
+            hidden: hidden,
+            now: now,
+          );
+        };
       }
     } else {
       snapshot = WidgetSnapshotBuilder.noPortfolio(
@@ -786,20 +805,24 @@ T? _safeRead<T>(T Function() read) {
   }
 }
 
+/// Los avisos de la Home como los usa el widget.
+List<WidgetInsightInput> widgetInsightInputs(List<PortyInsight> insights) => [
+  for (final i in insights)
+    if (WidgetInsightKind.fromName(i.kind.name) case final kind?)
+      WidgetInsightInput(
+        id: i.id,
+        kind: kind,
+        score: i.score,
+        ticker: i.ticker,
+        goalLabel: i.goalLabel,
+        numbers: i.numbers,
+      ),
+];
+
 WidgetFeedExtras _feedExtras(Ref ref) {
-  final insights = <WidgetInsightInput>[
-    for (final i
-        in _safeRead(() => ref.read(portyInsightsProvider)) ?? const [])
-      if (WidgetInsightKind.fromName(i.kind.name) case final kind?)
-        WidgetInsightInput(
-          id: i.id,
-          kind: kind,
-          score: i.score,
-          ticker: i.ticker,
-          goalLabel: i.goalLabel,
-          numbers: i.numbers,
-        ),
-  ];
+  final insights = widgetInsightInputs(
+    _safeRead(() => ref.read(portyInsightsProvider)) ?? const [],
+  );
   // La meta del primer aviso de meta; si no, la activa con fecha más cercana.
   String? goal;
   for (final i in insights) {

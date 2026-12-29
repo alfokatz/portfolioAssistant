@@ -160,6 +160,28 @@ const FLOWS = [
     ],
   },
   {
+    name: 'registro-email-con-cuenta',
+    steps: [
+      ['abre la app', openLogin],
+      ['toca Registrarse', async (page) => {
+        await text(page, 'Registrarse').click();
+        await page.waitForFunction(() => document.querySelectorAll('input[type="password"]').length === 2);
+      }],
+      ['completa los datos con un email que ya tiene cuenta', async (page) => {
+        const plain = page.locator('input[type="text"], input[type="email"]');
+        await typeInto(page, plain.nth(0), 'Ana Pérez');
+        await typeInto(page, plain.nth(1), EMAIL);
+        await typeInto(page, page.locator('input[type="password"]').nth(0), PASSWORD);
+        await typeInto(page, page.locator('input[type="password"]').nth(1), PASSWORD);
+      }],
+      ['toca Crear cuenta', async (page) => (await scrollTo(page, /^Crear cuenta$/)).click()],
+      ['ve que ya hay una cuenta con ese email', async (page) => seen(page, 'Ya hay una cuenta con este email')],
+      ['no lo manda a "Revisá tu email"', async (page) => {
+        if (await text(page, 'Revisá tu email').count()) throw new Error('mostró "Revisá tu email"');
+      }],
+    ],
+  },
+  {
     name: 'login-onboarding-home',
     steps: [
       ['inicia sesión con el usuario de prueba', signIn],
@@ -186,12 +208,17 @@ const FLOWS = [
       ['completa ticker, precio y cantidad', async (page) => {
         await typeInto(page, role(page, 'textbox', /Ticker/), 'AAPL');
         await typeInto(page, role(page, 'textbox', /Precio de compra/), '150');
-        await typeInto(page, role(page, 'textbox', /Cantidad/), '10');
+        // Con coma, como la escribe el teclado del iPhone en Argentina.
+        await typeInto(page, role(page, 'textbox', /Cantidad/), '2,5');
       }],
       ['toca "Agregar a mi cartera"', async (page) => role(page, 'button', /^Agregar a mi cartera/).click()],
       ['la posición aparece en el inicio', async (page) => {
         await text(page, 'Mis posiciones').waitFor({ timeout: 30_000 });
         await text(page, 'AAPL').waitFor({ timeout: 30_000 });
+      }],
+      ['con una sola posición, el diagnóstico no se abre solo', async (page) => {
+        await page.waitForTimeout(3_000);
+        if (await text(page, 'Ir a mi cartera').count()) throw new Error('se abrió el diagnóstico');
       }],
     ],
   },

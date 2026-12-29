@@ -60,6 +60,7 @@ import 'package:portfolio_assistant/features/porty_memory/data/porty_episodes_re
 import 'package:portfolio_assistant/features/porty_memory/domain/porty_episode.dart';
 import 'package:portfolio_assistant/features/porty_memory/domain/porty_episode_request.dart';
 import 'package:portfolio_assistant/infraestructure/data_sources/porty_edge_client.dart';
+import '../../../helpers/ai_consent_override.dart';
 
 /// Punta a punta de `submitMessage`: cuota → placeholder → turno con tools
 /// (servicio y loop reales) → gating al ejecutar cada tool → A2UI al
@@ -119,7 +120,11 @@ class _Unused {
       throw StateError('unexpected call: ${invocation.memberName}');
 }
 
-class _UnusedRevenueCat extends _Unused implements RevenueCatService {}
+class _UnusedRevenueCat extends _Unused implements RevenueCatService {
+  @override
+  void Function() listenStoreTier(void Function(SubscriptionTier tier) _) =>
+      () {};
+}
 
 class _UnusedSummaryUseCase extends _Unused
     implements GetPortfolioSummaryUseCase {}
@@ -158,8 +163,11 @@ class _LoadedHome extends HomeProvider {
         deletePositionsByTickerUseCase: _UnusedDeleteUseCase(),
         getClosedPositionsUseCase: _NoClosedPositions(),
       ) {
-    state = HomeState(summary: heldSummary);
+    if (startsLoaded) state = HomeState(summary: heldSummary);
   }
+
+  /// `false`: la cartera no llegó (y volver a pedirla falla).
+  static bool startsLoaded = true;
 }
 
 /// `porty_topics` en memoria: lo que registra cada turno vuelve en la
@@ -263,6 +271,7 @@ class _Harness {
     final tracker = AiUsageTracker(repository: subscriptionRepo);
     container = ProviderContainer(
       overrides: [
+        aiConsentOverride(),
         ...extraOverrides,
         if (nudge case final n?) ...[
           sharedPreferencesProvider.overrideWithValue(n.prefs),
@@ -433,6 +442,24 @@ void main() {
     addTearDown(h.dispose);
     return h;
   }
+
+  test('a question from outside is sent when the chat opens, even if the '
+      'portfolio could not load', () async {
+    for (final loaded in [true, false]) {
+      _LoadedHome.startsLoaded = loaded;
+      addTearDown(() => _LoadedHome.startsLoaded = true);
+      final h = harness(SubscriptionTier.free, [_answer('Listo')]);
+      h.notifier.askFromOutside('¿Cómo le fue a AAPL en la última rueda?');
+      await h.notifier.bootstrap();
+
+      expect(h.notifier.state.isServiceReady, isTrue);
+      expect(h.api.requests, hasLength(1));
+      expect(
+        h.notifier.state.messages.map((m) => m.content),
+        contains('¿Cómo le fue a AAPL en la última rueda?'),
+      );
+    }
+  });
 
   test('a portfolio question is answered in one request with the portfolio '
       'brief and every tool offered', () async {

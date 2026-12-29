@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:portfolio_assistant/domain/entities/closed_position.dart';
 import 'package:portfolio_assistant/domain/use_cases/close_position_use_case.dart';
+import 'package:portfolio_assistant/domain/utils/position_draft_math.dart';
 import 'package:portfolio_assistant/features/assistant/services/porty_haptics_service.dart';
 import 'package:portfolio_assistant/features/assistant/view/widgets/porty_avatar.dart';
 import 'package:portfolio_assistant/features/assistant/catalog/kit/qa_identity.dart';
@@ -235,8 +236,8 @@ class _ClosePositionScreenState
     final closePrice = notifier.enteredPrice();
     if (closePrice == null || closePrice <= 0) return 'invalid_number'.tr();
 
-    final raw = double.tryParse(value ?? '');
-    if (raw == null || raw <= 0) return 'invalid_number'.tr();
+    final raw = PositionDraftMath.positive(value ?? '');
+    if (raw == null) return 'invalid_number'.tr();
 
     final shares =
         state.sellMode == SellInputMode.shares ? raw : (raw / closePrice);
@@ -452,8 +453,8 @@ class _ClosePositionScreenState
                       decimal: true,
                     ),
                     validator: (v) {
-                      final n = double.tryParse(v ?? '');
-                      if (n == null || n <= 0) return 'invalid_number'.tr();
+                      final n = PositionDraftMath.positive(v ?? '');
+                      if (n == null) return 'invalid_number'.tr();
                       return null;
                     },
                     onChanged: notifier.setPriceText,

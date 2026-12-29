@@ -66,6 +66,7 @@ import 'package:easy_localization/src/localization.dart';
 import 'package:flutter/services.dart';
 import 'dart:ui' as ui;
 import 'dart:convert';
+import '../../../helpers/ai_consent_override.dart';
 
 /// Reproduce, sobre la pantalla real, una respuesta larga de Porty (texto +
 /// 3 candidatos + disclaimer) entregada como en producción: provider,
@@ -1284,6 +1285,7 @@ class _Screen {
     final tracker = AiUsageTracker(repository: _subscriptions);
     container = ProviderContainer(
       overrides: [
+        aiConsentOverride(),
         homeProvider.overrideWith((ref) => _LoadedHome(ref)),
         getClosedPositionsUseCaseProvider.overrideWithValue(
           _NoClosedPositions(),
@@ -1410,7 +1412,11 @@ class _Unused {
       throw StateError('unexpected call: ${invocation.memberName}');
 }
 
-class _UnusedRevenueCat extends _Unused implements RevenueCatService {}
+class _UnusedRevenueCat extends _Unused implements RevenueCatService {
+  @override
+  void Function() listenStoreTier(void Function(SubscriptionTier tier) _) =>
+      () {};
+}
 
 class _UnusedSummaryUseCase extends _Unused
     implements GetPortfolioSummaryUseCase {}

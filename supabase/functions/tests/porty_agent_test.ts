@@ -43,7 +43,7 @@ class FakeStore implements AgentStore {
     return Promise.resolve(this.g);
   }
   decision(_u: string) {
-    return Promise.resolve(decide(this.g, { spentMonthUsd: 0, capUsd: 0.1, ok: this.budgetOk, tier: "premium" }, "followups"));
+    return Promise.resolve(decide(this.g, { spentMonthUsd: 0, capUsd: 0.1, ok: this.budgetOk, tier: "premium", aiConsent: true }, "followups"));
   }
   claim() {
     const x = this.items;

@@ -4,12 +4,9 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 abstract final class RevenueCatInitializer {
   static Future<RevenueCatService> initialize() async {
     final service = RevenueCatService();
-    await service.configure();
-
+    // Sin sesión no se arranca: lo hace `revenueCatAuthSyncProvider` al entrar.
     final userId = Supabase.instance.client.auth.currentUser?.id;
-    if (userId != null && service.isConfigured) {
-      await service.logIn(userId);
-    }
+    if (userId != null) await service.identify(userId);
 
     return service;
   }

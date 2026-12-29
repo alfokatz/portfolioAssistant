@@ -9,12 +9,14 @@ import 'package:portfolio_assistant/domain/subscription/subscription_policy.dart
 import 'package:portfolio_assistant/features/daily_brief/providers/daily_brief_provider.dart';
 import 'package:portfolio_assistant/features/etoro/view/widgets/etoro_auto_sync.dart';
 import 'package:portfolio_assistant/features/news_feed/providers/news_seen_provider.dart';
+import 'package:portfolio_assistant/features/news_feed/view/news_preloader.dart';
 import 'package:portfolio_assistant/features/home_widget/providers/home_widget_sync_provider.dart';
 import 'package:portfolio_assistant/features/home_widget/providers/widget_prompt_provider.dart';
 import 'package:portfolio_assistant/features/home_widget/view/widget_launch_listener.dart';
 import 'package:portfolio_assistant/features/home_widget/view/widget_prompt_watcher.dart';
 import 'package:portfolio_assistant/features/notifications/view/push_open_listener.dart';
 import 'package:portfolio_assistant/features/portfolio_diagnosis/view/first_portfolio_watcher.dart';
+import 'package:portfolio_assistant/features/porty_agent/providers/app_language_sync_provider.dart';
 import 'package:portfolio_assistant/features/porty_agent/providers/porty_agent_settings_provider.dart';
 import 'package:portfolio_assistant/features/portfolio_diagnosis/view/plans_after_diagnosis_watcher.dart';
 import 'package:portfolio_assistant/features/product_events/view/app_open_tracker.dart';
@@ -70,6 +72,8 @@ class AppShell extends ConsumerWidget with BaseScreen {
     // El widget de la pantalla de inicio: mantiene su snapshot al día
     // mientras el shell está montado, en el idioma de la app.
     ref.watch(homeWidgetSyncProvider).onLanguage(context.locale.languageCode);
+    // Y el servidor, para que lo que Porty manda solo también salga así.
+    ref.watch(appLanguageSyncProvider).onLanguage(context.locale.languageCode);
     final colors = context.customColors;
     final current = AppNavDestination.values[navigationShell.currentIndex];
     final isHome = current == AppNavDestination.home;
@@ -148,7 +152,14 @@ class AppShell extends ConsumerWidget with BaseScreen {
                     isHome: isHome,
                     child: EtoroAutoSync(
                       child: BinanceAutoSync(
-                        child: SnaptradeAutoSync(child: navigationShell),
+                        child: SnaptradeAutoSync(
+                          // Las noticias se cargan antes de entrar a su
+                          // pestaña y se actualizan solas.
+                          child: NewsPreloader(
+                            language: context.locale.languageCode,
+                            child: navigationShell,
+                          ),
+                        ),
                       ),
                     ),
                   ),

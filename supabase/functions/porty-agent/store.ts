@@ -132,6 +132,28 @@ function fail(what: string, error: { message: string } | null) {
   if (error) throw new Error(`${what}: ${error.message}`);
 }
 
+/// El idioma de la app (`porty_agent_settings.language`) le gana al del registro
+/// de notificaciones, que no existe si el usuario no las activó. Si no se puede
+/// leer, queda el que trajo la RPC.
+export async function withAppLanguage<T extends { user_id: string; locale: "es" | "en" }>(
+  db: Pick<SupabaseClient, "from">,
+  items: T[],
+): Promise<T[]> {
+  if (items.length === 0) return items;
+  try {
+    const { data, error } = await db.from("porty_agent_settings").select("user_id, language")
+      .in("user_id", [...new Set(items.map((i) => i.user_id))]);
+    if (error) return items;
+    const byUser = new Map((data ?? []).map((r) => [r.user_id as string, r.language as unknown]));
+    return items.map((i) => {
+      const language = byUser.get(i.user_id);
+      return language === "es" || language === "en" ? { ...i, locale: language } : i;
+    });
+  } catch {
+    return items;
+  }
+}
+
 export function supabaseStore(db: SupabaseClient): AgentStore {
   return {
     guard: () => readGuard(db),
@@ -139,7 +161,7 @@ export function supabaseStore(db: SupabaseClient): AgentStore {
     async claimDream(limit, leaseSeconds) {
       const { data, error } = await db.rpc("agent_claim_dream", { p_limit: limit, p_lease_seconds: leaseSeconds });
       fail("claimDream", error);
-      return (data ?? []) as DreamItem[];
+      return withAppLanguage(db, (data ?? []) as DreamItem[]);
     },
     async dreamApply(userId, runId, ops, style) {
       const { data, error } = await db.rpc("dream_apply", { p_user_id: userId, p_run_id: runId, p_ops: ops, p_style: style });
@@ -153,7 +175,7 @@ export function supabaseStore(db: SupabaseClient): AgentStore {
     async claim(limit, leaseSeconds) {
       const { data, error } = await db.rpc("agent_claim_due", { p_limit: limit, p_lease_seconds: leaseSeconds });
       fail("claim", error);
-      return (data ?? []) as ClaimedItem[];
+      return withAppLanguage(db, (data ?? []) as ClaimedItem[]);
     },
     async eventSchedules() {
       const { data, error } = await db.rpc("agent_event_schedules", { p_limit: 500 });
@@ -167,7 +189,7 @@ export function supabaseStore(db: SupabaseClient): AgentStore {
         p_lease_seconds: leaseSeconds,
       });
       fail("claimEvent", error);
-      return (data ?? null) as ClaimedItem | null;
+      return data ? (await withAppLanguage(db, [data as ClaimedItem]))[0] : null;
     },
     async userFacts(userId, scope) {
       const { data, error } = await db.rpc("agent_user_facts", { p_user_id: userId, p_scope: scope });
@@ -186,7 +208,7 @@ export function supabaseStore(db: SupabaseClient): AgentStore {
     async claimHeartbeat(limit, leaseSeconds) {
       const { data, error } = await db.rpc("agent_claim_heartbeat", { p_limit: limit, p_lease_seconds: leaseSeconds });
       fail("claimHeartbeat", error);
-      return (data ?? []) as HeartbeatItem[];
+      return withAppLanguage(db, (data ?? []) as HeartbeatItem[]);
     },
     async heartbeatContext(userId) {
       const { data, error } = await db.rpc("agent_heartbeat_context", { p_user_id: userId });

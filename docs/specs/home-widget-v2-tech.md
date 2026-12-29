@@ -173,7 +173,7 @@ Dart borra las dos en el signOut (junto con lo de v1).
 |---|---|
 | Pregunta | `porty-widget://open?homeWidget&target=question&q=<plantilla>&ref=<8 hex>&src=<fuente>&size=small\|medium\|large&age=<min>` |
 | Ítem news / earnings | `…&target=news\|earnings&id=<8 hex>&rank=<1-3>&kind=<kind>&prio=<1-3>&size=…&age=…` (igual que la ampliación + `kind`/`prio`) |
-| Ítem insight / mover / biggest, línea oculta, gráfico, lado izquierdo del mediano, encabezado del grande | `…&target=home&kind=<kind>&prio=<1-3>&size=…&age=…` (`kind`/`prio` solo si viene de un ítem) |
+| Ítem insight / mover / biggest, línea oculta, gráfico, lado izquierdo del mediano, encabezado del grande | `…&target=home&id=<8 hex>&kind=<kind>&prio=<1-3>&size=…&age=…` (`id`/`kind`/`prio` solo si viene de un ítem) |
 | Teaser | igual que la ampliación (`teaser_news` / `teaser_earnings`) |
 | Chico | `widgetURL` = el `open` del ítem de su línea; con gráfico o línea oculta, `target=home` |
 
@@ -184,7 +184,7 @@ Dart borra las dos en el signOut (junto con lo de v1).
 
 Resolución de la pregunta en `WidgetLaunchListener`: busca `ref` en la caché privada `widget_feed_cache_v1` del uid actual (§3.6). Si no está, o su plantilla no coincide con `q` → chat vacío. Si está → texto = `WidgetQuestionText.resolve(template, args, hidden, t)` en el **idioma activo** de la app → `GotoAssistant(initialQuestion: texto, origin: AssistantQuestionOrigin.widget(template.wire))`. Cuota y paywall: el camino normal de `askFromOutside` (sin cambios). Antes del login: la regla de v1 (chat vacío) sigue.
 
-`target=home` → `context.goNamed(HomeRouter.routeName)`.
+`target=home` → `context.goNamed(HomeRouter.routeName)`. Con `id` y `kind`, además abre el detalle: mover → su noticia vigente o el detalle de la acción; biggest → el detalle; insight → la meta, el plan o la acción. El `id` se reconoce recalculándolo con los datos del usuario (`WidgetTapResolver`), igual que el `ref` de una pregunta que no está en la caché.
 
 ### 3.5 Qué dibuja cada tamaño (reglas del nativo, idénticas en Swift y Kotlin)
 

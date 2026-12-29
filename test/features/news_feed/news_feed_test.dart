@@ -18,6 +18,7 @@ import 'package:portfolio_assistant/features/daily_brief/providers/daily_brief_p
 import 'package:portfolio_assistant/features/news_feed/domain/news_bundle.dart';
 import 'package:portfolio_assistant/features/news_feed/domain/news_story.dart';
 import 'package:portfolio_assistant/features/news_feed/providers/news_feed_provider.dart';
+import 'package:portfolio_assistant/features/news_feed/providers/news_seen_provider.dart';
 import 'package:portfolio_assistant/features/news_feed/view/market_today_screen.dart';
 import 'package:portfolio_assistant/features/news_feed/view/news_feed_screen.dart';
 import 'package:portfolio_assistant/features/news_feed/view/news_topic_screen.dart';
@@ -113,6 +114,7 @@ Future<PaywallHarness> _pump(
             numbers: DailyBriefNumbersLoader(quotes: FakeQuotes()),
             writer: FakeDailyBriefWriter(),
             userId: () => 'u',
+            aiAllowed: () => true,
             clock: briefNow,
             language: () => 'es',
           ),
@@ -620,6 +622,19 @@ void main() {
       expect(find.text('news_feed_unavailable_mine'), findsOneWidget);
       expect(find.text('news_story_intro_empty'), findsNothing);
       expect(find.text('retry'), findsOneWidget);
+
+      // El servidor contesta en el acto lo mismo: igual se ve que buscó, y
+      // el texto cambia (antes tocar el botón no mostraba nada).
+      final calls = store.bundleCalls.length;
+      await tester.tap(find.text('retry'));
+      await tester.pump();
+      expect(store.bundleCalls.length, calls + 1);
+      expect(find.text('news_feed_searching_generic'), findsOneWidget);
+      expect(find.text('retry'), findsNothing);
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('news_feed_unavailable_again'), findsOneWidget);
+      expect(find.text('retry'), findsOneWidget);
     });
 
     testWidgets('searching shows Porty thinking and then gives up to empty', (
@@ -639,10 +654,67 @@ void main() {
       expect(find.text('news_feed_searching'), findsNothing);
     });
 
-    testWidgets('leaving the screen stops asking', (tester) async {
+    testWidgets('new stories wait while reading and open on a tap', (
+      tester,
+    ) async {
+      Map<String, Object?> feed(List<Map<String, Object?>> mine) => {
+        ...bundleFixture('bundle_feed_premium'),
+        'mine': mine,
+        'topics': <Object>[],
+        'videos': <Object>[],
+      };
+      final store = _ScopedStore({
+        'feed': feed([_article('a', 'NVDA')]),
+        'market': bundleFixture('bundle_market'),
+      });
+      await _pump(tester, store, const NewsFeedScreen());
+      final c = ProviderScope.containerOf(
+        tester.element(find.byType(NewsFeedScreen)),
+      );
+      expect(find.byKey(const Key('news-new-stories')), findsNothing);
+      await _goToPage(tester, 1);
+      expect(find.text('Nota a'), findsOneWidget);
+
+      store.bodies['feed'] = feed([_article('b', 'AAPL'), _article('a', 'NVDA')]);
+      await c.read(newsFeedProvider.notifier).load();
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('Nota a'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('news-new-stories')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byKey(const Key('news-new-stories')), findsNothing);
+      expect(find.textContaining('news_story_intro_new_one'), findsOneWidget);
+      await _goToPage(tester, 1);
+      expect(find.text('Nota b'), findsOneWidget);
+      expect(find.text('news_story_new'), findsOneWidget);
+    });
+
+    testWidgets('a hidden tab neither marks as seen nor asks for summaries', (
+      tester,
+    ) async {
+      final store = _ScopedStore(_bodies('bundle_feed_premium'));
+      final client = _FakeExplainClient(null);
+      await _pump(
+        tester,
+        store,
+        const TickerMode(enabled: false, child: NewsFeedScreen()),
+        explainClient: client,
+      );
+      final c = ProviderScope.containerOf(
+        tester.element(find.byType(NewsFeedScreen)),
+      );
+      expect(c.read(newsSeenUrlsProvider), isEmpty);
+      expect(client.asked, isEmpty);
+    });
+
+    testWidgets('closing the session stops asking', (tester) async {
       final store = _ScopedStore(_bodies('bundle_feed_searching'));
       await _pump(tester, store, const NewsFeedScreen());
       final before = store.bundleCalls.length;
+      // Se libera el provider (no alcanza con salir de la pestaña: la
+      // búsqueda sigue para que las notas estén al volver).
       await tester.pumpWidget(const SizedBox());
       await tester.pump(const Duration(minutes: 1));
       expect(store.bundleCalls.length, before);

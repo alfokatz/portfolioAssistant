@@ -141,7 +141,7 @@ export async function warmHeadlines(deps: WarmDeps): Promise<HeadlinesSummary> {
     if (symbols.length === 0) continue;
     summary.symbols += symbols.length;
     const res = await headlinesByTicker(deps, symbols, day, {
-      maxBatches: batches, fallbackCap: warmConfig.headlineFallbackCap,
+      maxBatches: batches, fallbackCap: warmConfig.headlineFallbackCap, background: true,
     });
     summary.fetched += res.fetched;
     summary.fallback += res.fallback;

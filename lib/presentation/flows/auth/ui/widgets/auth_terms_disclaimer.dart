@@ -9,8 +9,8 @@ import 'package:url_launcher/url_launcher.dart';
 class AuthTermsDisclaimer extends StatelessWidget {
   const AuthTermsDisclaimer({super.key});
 
-  static const _termsUrl = LegalLinks.terms;
-  static const _privacyUrl = LegalLinks.privacy;
+  static String get _termsUrl => LegalLinks.terms;
+  static String get _privacyUrl => LegalLinks.privacy;
 
   Future<void> _openUrl(String url) async {
     final uri = Uri.parse(url);

@@ -37,6 +37,12 @@ import 'package:portfolio_assistant/presentation/flows/home/states/home_state.da
 import 'package:portfolio_assistant/features/portfolio_diagnosis/providers/portfolio_diagnosis_provider.dart';
 import 'package:portfolio_assistant/presentation/base/theme/theme_data.dart';
 import 'package:portfolio_assistant/presentation/shared/widgets/app_background_gradient.dart';
+import 'package:portfolio_assistant/features/ai_consent/providers/ai_consent_provider.dart';
+import 'package:portfolio_assistant/features/ai_consent/view/ai_consent_home_card.dart';
+import 'package:portfolio_assistant/features/ai_consent/view/ai_consent_sheet.dart';
+import 'package:portfolio_assistant/features/ai_consent/view/ai_consent_tile.dart';
+import 'package:portfolio_assistant/presentation/flows/settings/ui/widgets/settings_section_card.dart';
+import '../helpers/ai_consent_override.dart';
 
 final _out = Platform.environment['SCREENSHOTS_OUT'] ?? 'build/screenshots';
 final _enabled = Platform.environment['RUN_SCREENSHOTS'] == '1';
@@ -157,6 +163,32 @@ Widget _screen(String scenario) => switch (scenario) {
   'welcome' => const _SheetFrame(
     child: PushPermissionSheet(reason: PushPromptReason.welcome),
   ),
+  'ai_consent_card' => const Scaffold(
+    backgroundColor: Colors.transparent,
+    body: SafeArea(
+      child: Column(children: [SizedBox(height: 24), AiConsentHomeCard()]),
+    ),
+  ),
+  'ai_consent_sheet' => Scaffold(
+    backgroundColor: Colors.transparent,
+    body: Consumer(
+      builder: (context, ref, _) {
+        WidgetsBinding.instance.addPostFrameCallback(
+          (_) => AiConsentSheet.ensure(context, ref),
+        );
+        return const SizedBox.expand();
+      },
+    ),
+  ),
+  'ai_consent_setting' => const Scaffold(
+    backgroundColor: Colors.transparent,
+    body: SafeArea(
+      child: SettingsSectionCard(
+        title: 'Seguridad',
+        children: [AiConsentTile()],
+      ),
+    ),
+  ),
   'error' => const ErrorScreen(),
   'report' => const _SheetFrame(child: ReportAnswerSheet()),
   _ => const _SheetFrame(child: PushSettingsSheet()),
@@ -172,6 +204,7 @@ Widget _app(Brightness brightness, String scenario) {
   container.dispose();
   return ProviderScope(
     overrides: [
+      aiConsentOverride(AiConsent.undecided),
       homeProvider.overrideWith((ref) => _Home(_home)),
       diagnosisSeenProvider.overrideWith((ref) => _Seen()),
     ],
@@ -211,6 +244,9 @@ void main() {
         'revisit',
         'welcome',
         'settings',
+        'ai_consent_card',
+        'ai_consent_sheet',
+        'ai_consent_setting',
         'error',
         'report',
       ]) {

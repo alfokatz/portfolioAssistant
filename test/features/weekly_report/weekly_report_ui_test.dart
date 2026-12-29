@@ -78,6 +78,7 @@ class FixedWeeklyReportController extends WeeklyReportController {
         ),
         tier: () => SubscriptionTier.gold,
         userId: () => 'user-a',
+        aiAllowed: () => true,
       ) {
     state = initial;
   }

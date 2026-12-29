@@ -23,11 +23,13 @@ DailyBriefController _controller(
   SharedPreferences? prefs,
   List<(ProductEvent, Map<String, Object?>)>? events,
   DateTime Function()? clock,
+  bool Function()? aiAllowed,
 }) => DailyBriefController(
   store: store,
   numbers: DailyBriefNumbersLoader(quotes: FakeQuotes()),
   writer: writer,
   userId: () => _user,
+  aiAllowed: aiAllowed ?? () => true,
   preferences: prefs,
   clock: clock ?? briefNow,
   language: () => 'es',
@@ -37,6 +39,28 @@ DailyBriefController _controller(
 
 void main() {
   setUp(() => _user = 'user-a');
+
+  test('without the OpenAI permission: numbers only, nothing is claimed or '
+      'written; granting it writes the brief', () async {
+    var allowed = false;
+    final store = FakeDailyBriefStore(
+      claims: const [BriefClaimGranted(courtesy: false, attempt: 1)],
+      bundleBody: bundleFixture('bundle_brief_full'),
+    );
+    final writer = FakeDailyBriefWriter();
+    final c = _controller(store, writer, aiAllowed: () => allowed);
+    await c.ensureFor(history(), lots);
+    expect(store.claimCalls, 0);
+    expect(writer.requests, isEmpty);
+    expect(c.state.phase, DailyBriefPhase.ready);
+    expect(c.state.brief!.variant, DailyBriefVariant.numbers);
+
+    allowed = true;
+    await c.aiConsentChanged();
+    expect(store.claimCalls, 1);
+    expect(writer.requests, hasLength(1));
+    expect(c.state.brief!.variant, DailyBriefVariant.full);
+  });
 
   group('with the switch off', () {
     test('hidden, and nothing else is asked of the server', () async {

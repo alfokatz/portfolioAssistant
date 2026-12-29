@@ -208,7 +208,7 @@ class Store {
   finished: FinishResult[] = [];
   spent = 0;
   decision(_u: string, feature: "followups" | "heartbeat" = "followups") {
-    return Promise.resolve(decide(this.g, { spentMonthUsd: 0, capUsd: 0.1, ok: true, tier: "gold" }, feature));
+    return Promise.resolve(decide(this.g, { spentMonthUsd: 0, capUsd: 0.1, ok: true, tier: "gold", aiConsent: true }, feature));
   }
   heartbeatContext() {
     return Promise.resolve(this.ctx);

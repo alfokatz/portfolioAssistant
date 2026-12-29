@@ -13,13 +13,11 @@ final revenueCatServiceProvider = Provider<RevenueCatService>(
 final revenueCatAuthSyncProvider = Provider<void>((ref) {
   ref.listen<AsyncValue<Session?>>(authSessionProvider, (previous, next) {
     final service = ref.read(revenueCatServiceProvider);
-    if (!service.isConfigured) return;
-
     final previousId = previous?.value?.user.id;
     final nextId = next.value?.user.id;
 
     if (nextId != null && nextId != previousId) {
-      unawaited(service.logIn(nextId));
+      unawaited(service.identify(nextId));
       return;
     }
 

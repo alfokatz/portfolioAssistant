@@ -55,6 +55,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../subscription/paywall_test_harness.dart';
 import '../fakes/assistant_fakes.dart';
+import 'package:portfolio_assistant/features/ai_consent/providers/ai_consent_provider.dart';
+import '../../../helpers/ai_consent_override.dart';
 
 // Pantalla real del chat con el plan Free: el contador en 0 abre el paywall
 // de cuota (`quota_zero_header`) y la línea de cuota baja abre el de
@@ -75,6 +77,7 @@ void main() {
     MarketTasteRepository? taste,
     AssistantQuestionRequest? question,
     List<Override> extra = const [],
+    bool consentGranted = true,
   }) async {
     SharedPreferences.setMockInitialValues({});
     final world = _World(
@@ -83,6 +86,7 @@ void main() {
       script,
       taste: taste,
       extra: extra,
+      consentGranted: consentGranted,
     );
     addTearDown(world.container.dispose);
     // Teléfono de 390 x 844; el sheet del paywall necesita alto.
@@ -103,6 +107,75 @@ void main() {
     await tester.pump();
     return world;
   }
+
+  // App Store 5.1.2(i): nada sale hacia OpenAI sin el permiso del usuario.
+  group('OpenAI permission', () {
+    Future<void> settle(WidgetTester tester) async {
+      for (var i = 0; i < 12; i++) {
+        await tester.runAsync(() async {});
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+    }
+
+    Future<_World> ask(WidgetTester tester) async {
+      final world = await pumpScreen(
+        tester,
+        used: 0,
+        script: [(body) => _answer(body, 'Hola')],
+        consentGranted: false,
+      );
+      await settle(tester);
+      await tester.enterText(find.byType(TextField), '¿Cómo vengo?');
+      await tester.pump();
+      await tester.tap(find.byType(AssistantSendButton));
+      await settle(tester);
+      return world;
+    }
+
+    testWidgets('the first question waits for it; allowing sends that same '
+        'question', (tester) async {
+      final world = await ask(tester);
+      expect(find.text('Necesito tu permiso'), findsOneWidget);
+      expect(world.api.requests, isEmpty);
+
+      await tester.tap(find.text('Dar permiso'));
+      await settle(tester);
+      expect(world.api.requests, hasLength(1));
+      expect(find.text('Necesito tu permiso'), findsNothing);
+      expect(world.container.read(aiConsentProvider), AiConsent.granted);
+    });
+
+    testWidgets('"Not now" sends nothing and keeps what was typed; asking '
+        'again offers it again', (tester) async {
+      final world = await ask(tester);
+      await tester.tap(find.text('Ahora no'));
+      await settle(tester);
+      expect(world.api.requests, isEmpty);
+      expect(find.text('¿Cómo vengo?'), findsOneWidget);
+      expect(world.container.read(aiConsentProvider), AiConsent.declined);
+
+      await tester.pump();
+      await tester.tap(find.byType(AssistantSendButton));
+      await settle(tester);
+      expect(find.text('Necesito tu permiso'), findsOneWidget);
+      expect(world.api.requests, isEmpty);
+    });
+
+    testWidgets('a question that opened the chat waits for it too', (
+      tester,
+    ) async {
+      final world = await pumpScreen(
+        tester,
+        used: 0,
+        script: [(body) => _answer(body, 'Hola')],
+        consentGranted: false,
+        question: AssistantQuestionRequest('¿Por qué bajó?'),
+      );
+      await settle(tester);
+      expect(find.text('Necesito tu permiso'), findsOneWidget);
+      expect(world.api.requests, isEmpty);
+    });
+  });
 
   // F1 (S7) y F3: la tarjeta de primer uso arriba del chat y la apertura en
   // el chat vacío (reemplaza a "retomar la última charla").
@@ -403,12 +476,14 @@ class _World {
     List<Map<String, Object?> Function(Map<String, dynamic>)> script, {
     MarketTasteRepository? taste,
     List<Override> extra = const [],
+    bool consentGranted = true,
   }) : repo = _Repo(used),
       api = ScriptedOpenAi(script) {
     final tracker = AiUsageTracker(repository: repo);
     final revenueCat = FakeRevenueCat(offer: PaywallOffer.empty);
     container = ProviderContainer(
       overrides: [
+        if (consentGranted) aiConsentOverride(),
         sharedPreferencesProvider.overrideWithValue(prefs),
         supabaseAuthServiceProvider.overrideWithValue(_Session()),
         quotaNudgeEnabledProvider.overrideWith((_) async => true),

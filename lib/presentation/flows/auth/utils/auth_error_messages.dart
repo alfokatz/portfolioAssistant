@@ -12,6 +12,7 @@ enum AuthFailure {
   weakPassword('auth_error_weak_password'),
   samePassword('auth_error_same_password'),
   signUpFailed('auth_error_sign_up_failed'),
+  emailAlreadyRegistered('auth_error_email_already_registered'),
   signUpDisabled('auth_error_sign_up_disabled'),
   providerDisabled('auth_error_provider_disabled'),
   linkExpired('auth_error_link_expired'),
@@ -28,9 +29,8 @@ enum AuthFailure {
 
   /// Traduce cualquier error de Supabase / red a un caso conocido.
   ///
-  /// Nunca se muestra el mensaje crudo del servidor: viene en inglés, puede
-  /// filtrar detalles internos y, en algunos casos (ej. "User already
-  /// registered"), permite averiguar qué emails tienen cuenta.
+  /// Nunca se muestra el mensaje crudo del servidor: viene en inglés y puede
+  /// filtrar detalles internos.
   static AuthFailure from(Object error) {
     if (error is AuthRetryableFetchException ||
         error is SocketException ||
@@ -60,6 +60,7 @@ enum AuthFailure {
         return samePassword;
       case 'user_already_exists':
       case 'email_exists':
+        return emailAlreadyRegistered;
       case 'email_address_invalid':
       case 'email_address_not_authorized':
         return signUpFailed;

@@ -76,6 +76,7 @@ import 'package:portfolio_assistant/features/porty_agent/providers/porty_watch_p
 
 import '../../porty_agent/fakes/porty_agent_fakes.dart';
 import '../fakes/assistant_fakes.dart';
+import '../../../helpers/ai_consent_override.dart';
 
 class _Unused {
   @override
@@ -83,7 +84,11 @@ class _Unused {
       throw StateError('unexpected call: ${invocation.memberName}');
 }
 
-class _UnusedRevenueCat extends _Unused implements RevenueCatService {}
+class _UnusedRevenueCat extends _Unused implements RevenueCatService {
+  @override
+  void Function() listenStoreTier(void Function(SubscriptionTier tier) _) =>
+      () {};
+}
 
 class _UnusedSummary extends _Unused implements GetPortfolioSummaryUseCase {}
 
@@ -471,6 +476,7 @@ class _Harness {
     final tracker = AiUsageTracker(repository: subscriptions);
     container = ProviderContainer(
       overrides: [
+        aiConsentOverride(),
         homeProvider.overrideWith(
           (ref) => home = _Home(ref, summary ?? heldSummary),
         ),
