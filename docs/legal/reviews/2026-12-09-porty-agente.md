@@ -197,6 +197,9 @@ Aparece solo después de tocar "No era eso" (y el motivo opcional). Un enlace: "
 | `sample_consent_send` | Mandar | Send |
 | `sample_consent_skip` | No mandar | Don't send |
 
+> **Cambio del 29/12/2026 (pedido por el usuario del producto, reemplaza H5.1 y esta tabla).** Se saca la hoja. Tocar un motivo de "No era eso" manda la pregunta y la respuesta. El consentimiento pasa a ser ese toque, con el aviso `answer_feedback_notice` a la vista **antes** y arriba de los motivos (qué se manda y para qué). Se guarda como `consent_version = 2`. Siguen iguales: datos personales tapados, 90 días, tope de 10 por día, "Respuestas que mandaste" y la exclusión de los turnos de importación. Se suma "Deshacer" debajo de la respuesta. "Útil" y "No era eso" sin motivo no mandan texto.
+> **Queda más débil que antes:** el aviso, con el texto que eligió el usuario del producto, no dice que puede incluir datos de la cartera ni que lo revisa un modelo de OpenAI; eso está en Ajustes > Respuestas que mandaste (`sent_samples_says`) y en la política, no antes del toque. Además, no hay vista previa ni un "No mandar" al lado (la alternativa es no elegir motivo). **Revisión humana: sí** (Ley 25.326 art. 5 y 6; Apple 5.1.1(ii) y 5.1.2(i)). La política de privacidad tiene que decir "al elegir un motivo" en lugar de "si elegís mandarla" antes de publicar la versión de la app que lo trae.
+
 Los dos botones del mismo peso visual, ninguno preseleccionado. La frase "no las usamos para entrenar modelos propios" solo se puede publicar si es cierta: se mantiene mientras las muestras no se usen para fine-tuning.
 
 ### 4.3 Aviso de primer uso de avisos proactivos (ola 2; texto adelantado)

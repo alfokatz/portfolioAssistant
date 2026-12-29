@@ -461,6 +461,10 @@ class GetNewsTool implements SlowDataTool {
       result = AnswerGuide.attach(result, monthlyLimitGuide);
     } else if (context['status'] == 'failed' && headlines['status'] == 'ok') {
       result = AnswerGuide.attach(result, contextFailedGuide);
+    } else if (!ok &&
+        result['status'] == 'empty' &&
+        (context['status'] == 'failed' || headlines['status'] == 'failed')) {
+      result = AnswerGuide.attach(result, partialEmptyGuide);
     }
     if (lockedTickers.isNotEmpty) {
       ctx.lockedFeatures.add(PlanFeature.news);
@@ -532,6 +536,14 @@ class GetNewsTool implements SlowDataTool {
       'only, no invented details) and say in one short clause that you only '
       'saw the headlines. Only if they do not cover it, say you could not '
       'find it right now.';
+
+  /// Una fuente no trajo nada y la otra no contestó: no se puede afirmar que
+  /// no haya noticias (META, 2026-12-29: había, y Porty dijo que no).
+  static const partialEmptyGuide =
+      'One of the news sources did not respond, so do NOT say there is no '
+      'news. Say in one sentence that you could not find any right now '
+      'because a source did not respond, and to try again in a few minutes. '
+      'Do not answer with a price chart instead.';
 
   /// `reason` del `locked` de un ticker que Premium no tiene en cartera.
   static const notHeldReason = 'not_held';

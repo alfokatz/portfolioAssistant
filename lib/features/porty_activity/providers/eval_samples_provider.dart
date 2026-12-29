@@ -37,9 +37,12 @@ class EvalSamplesNotifier extends StateNotifier<EvalSamplesState> {
     }
   }
 
-  /// Sube la muestra. Quien llama ya obtuvo el consentimiento (la hoja de
-  /// vista previa). Tira si no se pudo subir.
+  /// Sube la muestra. Quien llama ya mostró el aviso (arriba de los motivos
+  /// de "No era eso"). Tira si no se pudo subir.
   Future<void> submit(PortyEvalSampleDraft draft) => _repo.submit(draft);
+
+  /// Borra la que se mandó en ese turno ("Deshacer"). Tira si no se pudo.
+  Future<void> removeTurn(String turnId) => _repo.deleteTurn(turnId);
 
   /// Tira si no se pudo borrar (la pantalla avisa).
   Future<void> remove(String id) async {

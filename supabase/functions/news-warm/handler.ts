@@ -317,6 +317,8 @@ export async function warmVideos(deps: WarmDeps): Promise<VideosSummary> {
 
   let quota = false;
   const rows: ReturnType<typeof videoRows> = [];
+  // Un video repetido en dos canales haría fallar el upsert entero.
+  const seen = new Set<string>();
   let next = 0;
   const worker = async () => {
     while (next < channels.length && !quota) {
@@ -326,7 +328,11 @@ export async function warmVideos(deps: WarmDeps): Promise<VideosSummary> {
         if (res.quota) quota = true;
         continue;
       }
-      rows.push(...videoRows(channel, res.videos, topics, deps.now(), companies));
+      for (const row of videoRows(channel, res.videos, topics, deps.now(), companies)) {
+        if (seen.has(row.video_id)) continue;
+        seen.add(row.video_id);
+        rows.push(row);
+      }
     }
   };
   await Promise.all(Array.from({ length: Math.min(youtubeConfig.concurrency, channels.length) }, worker));

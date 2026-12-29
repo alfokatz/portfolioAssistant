@@ -14,7 +14,6 @@ import 'package:portfolio_assistant/features/porty_activity/domain/porty_activit
 import 'package:portfolio_assistant/features/porty_activity/domain/porty_eval_sample.dart';
 import 'package:portfolio_assistant/features/porty_activity/providers/porty_activity_provider.dart';
 import 'package:portfolio_assistant/features/porty_activity/view/porty_activity_screen.dart';
-import 'package:portfolio_assistant/features/porty_activity/view/sample_consent_sheet.dart';
 import 'package:portfolio_assistant/features/porty_activity/view/sent_samples_screen.dart';
 import 'package:portfolio_assistant/presentation/base/theme/theme_data.dart';
 
@@ -128,7 +127,6 @@ class _FakeSamplesRepo extends EvalSamplesRepository {
   bool fail;
   final deleted = <String>[];
   var cleared = false;
-  final submitted = <PortyEvalSampleDraft>[];
 
   @override
   Future<List<PortyEvalSample>> list() async {
@@ -143,9 +141,6 @@ class _FakeSamplesRepo extends EvalSamplesRepository {
 
   @override
   Future<void> deleteAll() async => cleared = true;
-
-  @override
-  Future<void> submit(PortyEvalSampleDraft draft) async => submitted.add(draft);
 }
 
 PortyEvalSample _sample(String id, {String question = 'Pregunta'}) =>
@@ -436,149 +431,6 @@ void main() {
         expect(find.textContaining('nada para avisarte'), findsOneWidget);
       });
     }
-  });
-
-  group('SampleConsentSheet', () {
-    Future<void> open(
-      WidgetTester tester,
-      void Function(bool?) onResult, {
-      bool dark = false,
-    }) async {
-      await _pumpApp(
-        tester,
-        dark: dark,
-        overrides: const [],
-        home: Builder(
-          builder:
-              (context) => Scaffold(
-                body: Center(
-                  child: TextButton(
-                    onPressed:
-                        () async => onResult(
-                          await SampleConsentSheet.show(
-                            context,
-                            question: '¿Qué es un ETF?',
-                            answer: 'Un fondo que cotiza en bolsa.',
-                          ),
-                        ),
-                    child: const Text('abrir'),
-                  ),
-                ),
-              ),
-        ),
-      );
-      await tester.tap(find.text('abrir'));
-      await tester.pumpAndSettle();
-    }
-
-    testWidgets('buttons stay pinned on screen at 375x667 with large text', (
-      tester,
-    ) async {
-      tester.platformDispatcher.textScaleFactorTestValue = 1.6;
-      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-      await open(tester, (_) {});
-      await tester.binding.setSurfaceSize(const Size(375, 667));
-      await tester.pumpAndSettle();
-      final send = tester.getRect(find.byKey(const Key('sample_consent_send')));
-      expect(send.bottom, lessThanOrEqualTo(667));
-      expect(send.top, greaterThan(0));
-      expect(find.text('Mandar'), findsOneWidget);
-    });
-
-    testWidgets('shows exactly what is sent and two equal buttons', (
-      tester,
-    ) async {
-      await open(tester, (_) {});
-      expect(
-        find.text('¿Mandar esta respuesta al equipo de Porty?'),
-        findsOneWidget,
-      );
-      expect(find.text('Esto es lo que se manda'), findsOneWidget);
-      expect(find.text('¿Qué es un ETF?'), findsOneWidget);
-      expect(find.text('Un fondo que cotiza en bolsa.'), findsOneWidget);
-      final send = tester.getSize(find.byKey(const Key('sample_consent_send')));
-      final skip = tester.getSize(find.byKey(const Key('sample_consent_skip')));
-      expect(send, skip);
-    });
-
-    testWidgets('Mandar returns true', (tester) async {
-      bool? result;
-      await open(tester, (r) => result = r);
-      await tester.ensureVisible(find.byKey(const Key('sample_consent_send')));
-      await tester.tap(find.byKey(const Key('sample_consent_send')));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const Key('sample_consent_send')), findsNothing);
-      expect(result, isTrue);
-    });
-
-    testWidgets('No mandar returns false', (tester) async {
-      bool? result;
-      await open(tester, (r) => result = r);
-      await tester.ensureVisible(find.byKey(const Key('sample_consent_skip')));
-      await tester.tap(find.byKey(const Key('sample_consent_skip')));
-      await tester.pumpAndSettle();
-      expect(result, isFalse);
-    });
-
-    testWidgets('closing without choosing is the same as not sending', (
-      tester,
-    ) async {
-      bool? result;
-      await open(tester, (r) => result = r, dark: true);
-      await tester.binding.handlePopRoute(); // atrás, sin elegir
-      await tester.pumpAndSettle();
-      expect(result, isFalse);
-    });
-
-    testWidgets('offerSampleToTeam uploads only after Mandar', (tester) async {
-      final repo = _FakeSamplesRepo([]);
-      late WidgetRef widgetRef;
-      await _pumpApp(
-        tester,
-        overrides: [evalSamplesRepositoryProvider.overrideWithValue(repo)],
-        home: Consumer(
-          builder: (context, ref, _) {
-            widgetRef = ref;
-            return Scaffold(
-              body: Builder(
-                builder:
-                    (context) => TextButton(
-                      onPressed:
-                          () => offerSampleToTeam(
-                            context,
-                            widgetRef,
-                            question: 'q',
-                            answer: 'a',
-                            language: 'es',
-                            clock: () => _now,
-                          ),
-                      child: const Text('mandar'),
-                    ),
-              ),
-            );
-          },
-        ),
-      );
-      await tester.tap(find.text('mandar'));
-      await tester.pumpAndSettle();
-      await tester.ensureVisible(find.byKey(const Key('sample_consent_skip')));
-      await tester.tap(find.byKey(const Key('sample_consent_skip')));
-      await tester.pumpAndSettle();
-      expect(repo.submitted, isEmpty);
-
-      await tester.tap(find.text('mandar'));
-      await tester.pumpAndSettle();
-      await tester.ensureVisible(find.byKey(const Key('sample_consent_send')));
-      await tester.tap(find.byKey(const Key('sample_consent_send')));
-      await tester.pumpAndSettle();
-      expect(repo.submitted, hasLength(1));
-      expect(
-        repo.submitted.single.consentVersion,
-        EvalSampleConsent.currentVersion,
-      );
-      expect(repo.submitted.single.consentedAt, _now);
-      await tester.pump(const Duration(seconds: 10));
-    });
   });
 
   group('SentSamplesScreen', () {

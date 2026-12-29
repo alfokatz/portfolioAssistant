@@ -181,6 +181,26 @@ Deno.test("news-context: sin novedades → empty (y no inventa viñetas)", async
   assertEquals(body.summary, []);
   // Sin resumen no viajan fuentes (la app las mostraría bajo "no hay noticias").
   assertEquals(body.citations, []);
+  // Se intentó dos veces, no más.
+  assertEquals(f.calls.length, 2);
+});
+
+Deno.test("news-context: la primera búsqueda vuelve vacía → segundo intento con otras palabras; el costo suma los dos", async () => {
+  const u = await createUser("gold");
+  const turnId = await turnRow(u.id);
+  let n = 0;
+  const f = fakeFetch(() => responsesAnswer(n++ === 0 ? "SIN_NOVEDADES" : answer));
+  const ticker = `R${crypto.randomUUID().slice(0, 4).toUpperCase()}`;
+  const r = await handle(req(u.jwt, { tickers: [ticker], names: { [ticker]: "Meta Platforms, Inc." } }, turnId), deps(f.fetch, env));
+  const body = await r.json();
+  assertEquals(body.status, "ok");
+  assertEquals(body.summary.length, 3);
+  assertEquals(f.calls.length, 2);
+  const inputs = f.calls.map((c) => JSON.parse(String(c.init?.body)).input as string);
+  assert(!inputs[0].includes("Meta Platforms stock"));
+  assert(inputs[1].includes('"Meta Platforms stock"'));
+  const { data } = await db.from("ai_turn_usage").select("web_search_calls").eq("turn_id", turnId).single();
+  assertEquals(data!.web_search_calls, 2);
 });
 
 Deno.test("partsOf: sin pregunta, una parte por empresa (con su nombre); con pregunta, todo junto", () => {

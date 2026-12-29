@@ -264,6 +264,27 @@ void main() {
       },
     );
 
+    test('undo deletes by turn; sending the same turn twice is not an error',
+        () async {
+      await repo.deleteTurn('turn-0001');
+      final query = http.requests.last.url.queryParameters;
+      expect(http.requests.last.method, 'DELETE');
+      expect(query['turn_id'], 'eq.turn-0001');
+      expect(query['source'], 'eq.chat_consented');
+      final draft = PortyEvalSampleDraft(
+        question: 'q',
+        answer: 'a',
+        consentedAt: _now,
+      );
+      http.respond = (_) => SupabaseHttpFake.error('23505', status: 409);
+      await repo.submit(draft);
+      http.respond = (_) => SupabaseHttpFake.error('P0001', status: 400);
+      await expectLater(
+        repo.submit(draft),
+        throwsA(isA<EvalSamplesRequestFailed>()),
+      );
+    });
+
     test('failures and no session are typed', () async {
       http.respond = (_) => SupabaseHttpFake.error('XX000', status: 500);
       expect(repo.list(), throwsA(isA<EvalSamplesRequestFailed>()));

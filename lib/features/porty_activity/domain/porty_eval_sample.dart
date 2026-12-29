@@ -1,8 +1,9 @@
 /// Consentimiento por muestra (S12 de la revisión de compliance): la
-/// versión del texto de `sample_consent_body` que el usuario vio al tocar
-/// "Mandar". Si el texto cambia de fondo, se sube.
+/// versión del aviso que el usuario vio al mandarla. Si el texto cambia de
+/// fondo, se sube. 1 = hoja con "Mandar" / "No mandar"; 2 = la línea
+/// `answer_feedback_notice` arriba de los motivos (tocar uno la manda).
 abstract final class EvalSampleConsent {
-  static const currentVersion = 1;
+  static const currentVersion = 2;
 
   /// Retención de la base (`porty_eval_samples`): 90 días.
   static const retention = Duration(days: 90);
@@ -80,9 +81,8 @@ class PortyEvalSample {
   };
 }
 
-/// Lo que se sube cuando el usuario toca "Mandar". Los textos ya tienen que
-/// venir con los datos personales tapados (es lo que se le muestra en la
-/// vista previa: se manda exactamente eso).
+/// Lo que se sube cuando el usuario elige un motivo de "No era eso". Los
+/// textos ya tienen que venir con los datos personales tapados.
 ///
 /// El consentimiento es parte del tipo: no se puede armar un borrador sin
 /// versión y fecha (la base también lo exige para `chat_consented`).

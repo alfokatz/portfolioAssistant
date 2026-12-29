@@ -6,17 +6,17 @@ import 'package:portfolio_assistant/presentation/base/theme/app_dimens.dart';
 import 'package:portfolio_assistant/presentation/base/theme/theme_extension.dart';
 
 /// Debajo de cada respuesta final: "Útil" / "No era eso". Con "No era eso",
-/// un motivo opcional (lista cerrada) y el enlace "Mandar esta respuesta
-/// para mejorar a Porty", que abre la hoja de consentimiento: nada se manda
-/// sin ese toque. Fuera del catálogo; lo que se contestó vive en
-/// `AssistantState.feedback`.
+/// un motivo opcional (lista cerrada): tocarlo manda la pregunta y la
+/// respuesta al equipo, sin otro paso. Una línea arriba de los motivos lo
+/// avisa antes del toque, y después se puede deshacer. Fuera del catálogo; lo
+/// que se contestó vive en `AssistantState.feedback`.
 class AnswerFeedbackBar extends StatelessWidget {
   const AnswerFeedbackBar({
     super.key,
     required this.choice,
     required this.onRate,
     required this.onReason,
-    required this.onSendSample,
+    required this.onUndoSample,
     this.allowSample = true,
   });
 
@@ -24,11 +24,11 @@ class AnswerFeedbackBar extends StatelessWidget {
   final ValueChanged<AnswerFeedbackRating> onRate;
   final ValueChanged<AnswerFeedbackReason> onReason;
 
-  /// Abre la hoja de consentimiento (no sube nada por sí mismo).
-  final VoidCallback onSendSample;
+  /// "Deshacer" después de mandada: la borra.
+  final VoidCallback onUndoSample;
 
-  /// `false` en el turno de `offer_statement_import`: ahí no se ofrece
-  /// mandar la respuesta como muestra (O4).
+  /// `false` en el turno de `offer_statement_import`: ahí el motivo se
+  /// registra pero la respuesta no se manda (O4).
   final bool allowSample;
 
   @override
@@ -96,6 +96,23 @@ class AnswerFeedbackBar extends StatelessWidget {
               ),
               child: Text('answer_feedback_reason_title'.tr(), style: small),
             ),
+            if (allowSample && !c.sampleSent)
+              Padding(
+                padding: const EdgeInsets.only(
+                  top: AppDimens.sp4,
+                  left: inset,
+                  right: inset,
+                ),
+                child: Text(
+                  'answer_feedback_notice'.tr(),
+                  key: const Key('feedback_notice'),
+                  style: tt.labelSmall?.copyWith(
+                    color: colors.textSecondary,
+                    fontWeight: FontWeight.w400,
+                    height: 1.4,
+                  ),
+                ),
+              ),
             Wrap(
               spacing: AppDimens.sp4,
               // Cada botón ya mide 44 px: sin aire extra entre renglones.
@@ -112,44 +129,27 @@ class AnswerFeedbackBar extends StatelessWidget {
             ),
             if (c.sampleSent)
               Padding(
+                padding: const EdgeInsets.only(left: inset),
+                child: Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text('sample_sent_done'.tr(), style: small),
+                    text(
+                      'sample_sent_undo',
+                      k: const Key('feedback_undo_sample'),
+                      selected: true,
+                      onTap: onUndoSample,
+                    ),
+                  ],
+                ),
+              )
+            else if (c.reason != null)
+              Padding(
                 padding: const EdgeInsets.symmetric(
                   vertical: AppDimens.sp8,
                   horizontal: inset,
                 ),
-                child: Text('sample_sent_done'.tr(), style: small),
-              )
-            else if (allowSample)
-              TextButton(
-                key: const Key('feedback_send_sample'),
-                onPressed: onSendSample,
-                style: TextButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: inset),
-                  minimumSize: const Size(AppDimens.touchTarget, 44),
-                  alignment: Alignment.centerLeft,
-                  foregroundColor: colors.textPrimary,
-                  iconColor: colors.accentBlue,
-                ),
-                // Texto en tinta (AA en claro); el acento va en el ícono.
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Flexible(
-                      child: Text(
-                        'sample_consent_link'.tr(),
-                        style: tt.labelLarge?.copyWith(
-                          color: colors.textPrimary,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: AppDimens.sp4),
-                    Icon(
-                      Icons.arrow_forward_rounded,
-                      size: 16,
-                      color: colors.accentBlue,
-                    ),
-                  ],
-                ),
+                child: Text('answer_feedback_thanks'.tr(), style: small),
               ),
           ],
         ],
