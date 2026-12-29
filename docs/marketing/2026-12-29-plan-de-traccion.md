@@ -1,13 +1,13 @@
 # Plan de tracción de Porty: primeros usuarios con US$100 por mes
 
-Fecha: 2026-12-29 · Estado: propuesta para aprobar.
+Fecha: 2026-12-29 · Estado: propuesta para aprobar. Actualizado el mismo día: se arreglaron las monedas (§3) y se sumó el público de habla inglesa (§5 bis).
 Reemplaza la estrategia de `2026-11-11-campana-lanzamiento.md` (público, canales, fases y presupuesto). De ese documento siguen vigentes los mensajes permitidos y prohibidos (§5) y los riesgos (§10).
 
 > Nada se publica, se manda ni se paga sin OK del usuario. Los textos del §7 pasaron una primera revisión con la guía de compliance, no la de un abogado.
 
 ## 1. La estrategia en cinco líneas
 
-1. **Un solo público al principio:** gente que habla español e invierte **en dólares** (acciones y ETFs de EE. UU., cripto) desde eToro, Interactive Brokers, Binance o similares.
+1. **Un mismo público en dos idiomas:** gente que tiene varios ETFs y acciones y no sabe bien qué tiene. En español, por conocidos y charlas uno a uno. En inglés, por comunidades y Product Hunt, donde hay más gente y más costumbre de pagar apps.
 2. **Un solo gancho:** *"¿Tenés 6 inversiones distintas o 6 veces la misma?"* Es una pregunta sobre su cartera, no una lista de funciones.
 3. **Un solo motor:** conversaciones uno a uno y en comunidades, hechas por el fundador con su nombre. Los primeros 100 usuarios se consiguen a mano.
 4. **Los lanzamientos son picos, no el motor:** Product Hunt, Reddit y la nominación a Apple se concentran en dos semanas, con la app ya probada.
@@ -17,7 +17,7 @@ Reemplaza la estrategia de `2026-11-11-campana-lanzamiento.md` (público, canale
 
 | Decía | Problema | Ahora |
 |---|---|---|
-| Público: Argentina y Uruguay, con CEDEARs | La app valúa todo en dólares y no guarda la moneda (§3). Es el público con peor primera experiencia | Quien invierte en dólares, en cualquier país de habla hispana (puede ver el total en su moneda: eso sí funciona) |
+| Público: solo Argentina y Uruguay, con CEDEARs | La app sumaba pesos como dólares. Se arregló (§3), pero ahí ya compiten Vesty y Rendi | Hispanos que invierten en acciones y ETFs, con Argentina incluida desde la versión con el arreglo, más el público de habla inglesa |
 | Juntar 1.000 inscriptos en la lista de espera | La lista de espera **ya no existe**: se sacó (`20261113000100_landing_store_clicks.sql`) y el alta responde 410 | Prueba beta directa |
 | 10 canales, 7 piezas por semana, 30 creadores y 15 periodistas | Es trabajo para un equipo. Una persona hace todo a medias | 2 canales fijos y una ventana de lanzamiento |
 | "Porty está atento y te avisa" como mensaje principal | Depende de que los avisos funcionen en producción; hoy no se puede prometer | El gancho del diagnóstico, que es gratis y funciona sin avisos |
@@ -27,8 +27,7 @@ Reemplaza la estrategia de `2026-11-11-campana-lanzamiento.md` (público, canale
 ## 3. Antes de difundir: tres condiciones
 
 1. **Que se pueda bajar.** El release 1 tiene bloqueantes abiertos en `docs/ops/2026-11-05-release-1-checklist.md` (puede estar desactualizado). Mandar tráfico a "Próximamente" es quemar la única primera impresión en cada comunidad.
-2. **No hablarle todavía al que tiene CEDEARs o ETFs europeos en euros.** `PortfolioCalculator.summarize` suma los valores sin mirar la moneda, y la importación solo avisa "Yo muestro todo en dólares: revisá esos precios". Con `GGAL.BA` en pesos, el total sale mal. Con un CEDEAR cargado como `AAPL`, se cuenta como acción entera aunque represente una fracción. El cambio de moneda de la app **no lo corrige**: convierte para mostrar un total que ya se tomó como dólares (`DisplayMoney`). Probado con el cálculo real: 10 AAPL a US$200 más 100 `GGAL.BA` a AR$7.000 da "US$702.000", y al pasarlo a pesos se multiplica otra vez por el dólar. El caso del CEDEAR cargado como `AAPL` se leyó en el código y falta probarlo importando un extracto.
-   Arreglarlo **abre Argentina**, donde ya compiten Vesty y Rendi. Es una decisión de producto, no de marketing.
+2. **Que la versión publicada incluya el arreglo de monedas.** Hasta diciembre de 2026 la app sumaba precios en pesos, euros o peniques como si fueran dólares, y contaba un CEDEAR como una acción entera. Ya está corregido en el código: todo se valúa en dólares, el peso al dólar MEP, y un CEDEAR se carga como `AAPL.BA`. **No se le habla a quien tiene CEDEARs o ETFs europeos hasta que esa versión se pueda bajar.** Antes de difundirlo en Argentina, probarlo con 5 carteras reales de brókers locales.
 3. **Saber de dónde vino cada uno.** La landing ya guarda el UTM y el clic a la tienda. Falta usar links de campaña de App Store Connect y Play Console, y conviene sumar una pregunta opcional al registrarse: "¿Cómo conociste Porty?".
 
 ## 4. El motor: "Radiografía de tu cartera"
@@ -70,6 +69,32 @@ Las reglas de Reddit salen de guías de terceros de fines de 2026, no de cada su
 
 **Creadores chicos.** Cinco, no treinta: de 2 mil a 30 mil seguidores, que enseñen a invertir a largo plazo y no vendan señales. Primero acceso y charla. Si hay pago o beneficio, se declara como publicidad.
 
+## 5 bis. Público de habla inglesa
+
+**Vale la pena, con dos avisos.** Es un público más grande y más acostumbrado a pagar apps. Pero también es donde hay más competencia: [Snowball](https://snowball-analytics.com/etf-overlap), [Sharesight](https://www.sharesight.com/blog/exposure-report/) y otros ya muestran el solapamiento entre ETFs, algunos sin costo. **"Vemos tu solapamiento" no alcanza para distinguirse.** Lo que sí distingue a Porty es que explica la cartera en palabras simples y se le puede preguntar. El segundo aviso: que paguen más es una hipótesis. Se mide comparando los dos idiomas desde el primer mes.
+
+**A quién:** persona de EE. UU., Reino Unido, Canadá o Australia, con 3 a 10 ETFs y acciones, que invierte a largo plazo y no quiere una planilla. **A quién no:** traders, ni quien ya disfruta su planilla.
+
+**El gancho en inglés:** *"Do you own six funds, or the same fund six times?"*
+
+| Dónde | ¿Se puede mostrar? | Cómo | Cuándo |
+|---|---|---|---|
+| r/iosapps, r/SideProject | Sí, diciendo que es tuya (ver la tabla del §5) | Texto del §7 | Lanzamiento |
+| Product Hunt | Sí | En inglés, una sola vez | Lanzamiento |
+| [Hacker News, "Show HN"](https://news.ycombinator.com/showhn.html) | Solo si se puede probar; una página de registro no vale y piden evitar el alta | **Hoy no califica bien**, porque Porty pide cuenta. Solo si existe una demo sin registro | Más adelante |
+| Indie Hackers | Sí, contando cómo se hizo | Una nota honesta por mes con números reales. Trae colegas, no inversores | Desde la beta |
+| r/ETFs, r/Bogleheads, r/portfolios, r/dividends, r/eupersonalfinance | **No confirmado**: no pude leer las reglas actuales. r/portfolios borra lo que se va de tema | Leer la barra lateral y pedir permiso a los moderadores. Mientras tanto, contestar dudas sin nombrar Porty | 2 semanas antes |
+| [r/investing](https://rankhog.com/subreddits/investing), [r/stocks](https://rankhog.com/subreddits/stocks) | **No** | Nunca promocionar | Nunca |
+| [MoneySavingExpert](https://www.moneysavingexpert.com/site/forum-introduction-guide/) (Reino Unido) | **No**: se presenta como un foro libre de gente vendiendo | Leer qué se pregunta | Nunca promocionar |
+| Foro de Bogleheads | No confirmado; tiene cultura sin publicidad | Tratarlo como un no hasta leer su política | — |
+| Boletines y YouTubers chicos de ETFs | Sí, si les interesa | Mensaje a creadores del §7 | Con beta |
+
+**La rutina que más rinde: contestar, no publicar.** En esos foros se repite "review my portfolio". 20 minutos, 3 veces por semana, contestando cómo está compuesta la cartera que muestran, sin link y sin decir qué comprar. El perfil dice quién sos y qué hacés. Si preguntan con qué lo miraste, ahí se cuenta, y se aclara que la app es tuya.
+
+**Reparto del esfuerzo:** las 6 horas semanales no se duplican. En la beta, 4 horas en español y 2 en inglés. A las 6 semanas del lanzamiento, más tiempo al idioma que traiga más carteras cargadas y más gente que vuelva.
+
+**Requisitos:** ficha de la tienda, capturas y videos en inglés, y la app entera revisada en inglés con una persona nativa. Las piezas en inglés tienen texto propio, no traducido.
+
 ## 6. Calendario y plata
 
 **L** es el día en que la app se puede descargar.
@@ -108,14 +133,22 @@ El tope de US$2,50 es un supuesto de partida: se recalcula con las primeras vent
 **r/iosapps (EN)**
 > **I made Porty, an app that shows what you actually own inside your ETFs**
 > I'm the developer. I own a few ETFs and couldn't tell how much they overlapped, so I built this. You add your portfolio with a screenshot, a file or by hand, and it shows how it's split and which companies repeat across your funds. You can also ask it questions about your portfolio.
-> What it doesn't do: it doesn't trade and it doesn't tell you what to buy. It values everything in US dollars, so it isn't a good fit yet if you hold assets priced in other currencies. It uses AI and can make mistakes. Free to download, some features need a paid plan.
+> What it doesn't do: it doesn't trade and it doesn't tell you what to buy. Everything is converted to US dollars, including holdings priced in pounds or euros. It uses AI and can make mistakes. Free to download, some features need a paid plan.
 > What was confusing the first time you opened it?
 
 La frase "I own a few ETFs and couldn't tell how much they overlapped" se usa **solo si es cierta**; si no, va la historia real.
 
 **Product Hunt**
-> Tagline: *See what you really own across your investments*
+> Tagline: *Ask your portfolio anything, in plain English*
 > First comment: Hi, I'm the maker. Most portfolio apps show you more charts. I wanted the opposite: open it, understand how your money is split, get on with your day. Porty shows which companies repeat inside your funds and answers questions about your own portfolio. It uses AI and can make mistakes; it never trades and it isn't financial advice. Tell me where it falls short.
+
+**Answering a "review my portfolio" thread (EN), sin link**
+> Not advice, just what's inside: your S&P 500 fund and your growth fund share most of their largest companies, so those two move together more than the tickers suggest. Your international fund is the one holding something different.
+
+Se escribe **mirando los fondos reales** de esa persona; si no se comprobó, no se dice.
+
+**Creator (EN)**
+> Hi [name], I liked [specific video]. I make Porty, an app that explains what's in your portfolio and answers questions about it. Could I show it to you for 15 minutes and hear what's missing? You don't have to post anything.
 
 **Creador**
 > Hola, [nombre]. Me gustó [video concreto]. Hago Porty, una app para entender cómo está repartida tu cartera. ¿Te la muestro 15 minutos y me decís qué le falta? No te pido que publiques nada.
@@ -144,8 +177,8 @@ Todos los viernes, 20 minutos: de dónde vino cada cartera, qué se repite y qu�
 
 ## 10. Próximos cinco pasos
 
-1. Decidir el público: hispanos que invierten en dólares, o arreglar primero pesos y CEDEARs.
-2. Anotar 20 personas conocidas que inviertan en dólares y escribirles a las primeras 5.
+1. Publicar la versión con el arreglo de monedas y probarla con 5 carteras reales de Argentina.
+2. Anotar 20 personas conocidas que inviertan y escribirles a las primeras 5. Sumar 5 que hablen inglés.
 3. Poner al día el checklist del release y fijar una fecha tentativa de L.
-4. Crear las cuentas de Reddit y Product Hunt con nombre real y participar sin promocionar.
+4. Crear las cuentas de Reddit y Product Hunt con nombre real y participar sin promocionar, también en los foros en inglés.
 5. Preparar la nominación a Apple cuando haya fecha.
