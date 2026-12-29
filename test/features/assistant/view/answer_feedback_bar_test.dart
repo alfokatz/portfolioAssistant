@@ -1,6 +1,6 @@
 // "Útil" / "No era eso" debajo de cada respuesta (F5a), con tema real y los
-// textos en español. La muestra solo se ofrece detrás del enlace; la barra
-// nunca sube nada por sí sola.
+// textos en español. Elegir un motivo es lo que manda la respuesta: el aviso
+// está antes del toque y después se puede deshacer.
 // Correr: flutter test test/features/assistant/view/answer_feedback_bar_test.dart
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -9,7 +9,6 @@ import 'package:portfolio_assistant/features/assistant/models/answer_feedback_ch
 import 'package:portfolio_assistant/features/assistant/view/widgets/answer_feedback_bar.dart';
 import 'package:portfolio_assistant/features/porty_activity/domain/answer_feedback.dart';
 import 'package:portfolio_assistant/presentation/base/theme/theme_data.dart';
-import 'package:portfolio_assistant/presentation/base/theme/theme_extension.dart';
 
 
 void main() {
@@ -18,7 +17,8 @@ void main() {
     AnswerFeedbackChoice? choice,
     List<AnswerFeedbackRating>? rated,
     List<AnswerFeedbackReason>? reasons,
-    VoidCallback? onSend,
+    VoidCallback? onUndo,
+    bool allowSample = true,
     bool dark = false,
   }) async {
     tester.view.physicalSize = const Size(375, 667);
@@ -34,7 +34,8 @@ void main() {
             choice: choice,
             onRate: (r) => rated?.add(r),
             onReason: (r) => reasons?.add(r),
-            onSendSample: onSend ?? () {},
+            onUndoSample: onUndo ?? () {},
+            allowSample: allowSample,
           ),
         ),
       ),
@@ -42,14 +43,14 @@ void main() {
   }
 
   for (final dark in [false, true]) {
-    testWidgets('unanswered: two options, no sample link (dark: $dark)', (
+    testWidgets('unanswered: two options, no notice (dark: $dark)', (
       tester,
     ) async {
       final rated = <AnswerFeedbackRating>[];
       await pump(tester, rated: rated, dark: dark);
       expect(find.text('Útil'), findsOneWidget);
       expect(find.text('No era eso'), findsOneWidget);
-      expect(find.text('Mandar esta respuesta para mejorar a Porty'), findsNothing);
+      expect(find.byKey(const Key('feedback_notice')), findsNothing);
       await tester.tap(find.byKey(const Key('feedback_useful')));
       await tester.tap(find.byKey(const Key('feedback_not_it')));
       expect(rated, [AnswerFeedbackRating.useful, AnswerFeedbackRating.notIt]);
@@ -62,60 +63,66 @@ void main() {
       choice: const AnswerFeedbackChoice(AnswerFeedbackRating.useful),
     );
     expect(find.text('Gracias, lo tengo en cuenta.'), findsOneWidget);
-    expect(find.byKey(const Key('feedback_send_sample')), findsNothing);
+    expect(find.byKey(const Key('feedback_notice')), findsNothing);
   });
 
-  testWidgets('not it: optional reasons and the link to the consent sheet',
-      (tester) async {
+  testWidgets('not it: says what a reason sends, before the tap', (
+    tester,
+  ) async {
     final reasons = <AnswerFeedbackReason>[];
-    var sendTaps = 0;
     await pump(
       tester,
       choice: const AnswerFeedbackChoice(AnswerFeedbackRating.notIt),
       reasons: reasons,
-      onSend: () => sendTaps++,
     );
-    expect(find.text('¿Qué pasó?'), findsOneWidget);
-    expect(find.text('Muy larga'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('feedback_reason_wrong_data')));
-    expect(reasons, [AnswerFeedbackReason.wrongData]);
-    // El enlace solo abre la hoja (callback); no sube nada.
-    await tester.tap(find.byKey(const Key('feedback_send_sample')));
-    expect(sendTaps, 1);
-  });
-
-  testWidgets('not it: the title, the reasons and the link start on the same '
-      'line, and the link text is ink, not the accent', (tester) async {
-    await pump(
-      tester,
-      choice: const AnswerFeedbackChoice(AnswerFeedbackRating.notIt),
+    final notice = find.byKey(const Key('feedback_notice'));
+    expect(
+      find.text(
+        'Al tocar un motivo nos llegan tu pregunta y esta respuesta. Esto '
+        'nos ayuda a seguir mejorando a Porty.',
+      ),
+      findsOneWidget,
+    );
+    expect(
+      tester.getBottomLeft(notice).dy,
+      lessThan(tester.getTopLeft(find.text('Muy larga')).dy),
     );
     final title = tester.getTopLeft(find.text('¿Qué pasó?')).dx;
     expect(tester.getTopLeft(find.text('Muy larga')).dx, title);
-    expect(
-      tester.getTopLeft(find.text('Mandar esta respuesta para mejorar a Porty')).dx,
-      title,
-    );
-    final link = tester.widget<Text>(
-      find.text('Mandar esta respuesta para mejorar a Porty'),
-    );
-    final colors =
-        tester.element(find.byType(AnswerFeedbackBar)).customColors;
-    expect(link.style?.color, colors.textPrimary);
-    // Los motivos son un Wrap sin aire extra entre renglones.
-    expect(tester.widget<Wrap>(find.byType(Wrap)).runSpacing, 0);
+    expect(tester.getTopLeft(notice).dx, title);
+    await tester.tap(find.byKey(const Key('feedback_reason_wrong_data')));
+    expect(reasons, [AnswerFeedbackReason.wrongData]);
   });
 
-  testWidgets('once sent, the link is replaced by the confirmation',
+  testWidgets('import turn: the reason counts but nothing is announced as sent',
       (tester) async {
     await pump(
       tester,
       choice: const AnswerFeedbackChoice(
         AnswerFeedbackRating.notIt,
+        reason: AnswerFeedbackReason.tooLong,
+      ),
+      allowSample: false,
+    );
+    expect(find.byKey(const Key('feedback_notice')), findsNothing);
+    expect(find.text('Gracias, lo tengo en cuenta.'), findsOneWidget);
+    expect(find.text('Listo, la mandé al equipo.'), findsNothing);
+  });
+
+  testWidgets('once sent: confirmation and undo, no notice', (tester) async {
+    var undone = 0;
+    await pump(
+      tester,
+      choice: const AnswerFeedbackChoice(
+        AnswerFeedbackRating.notIt,
+        reason: AnswerFeedbackReason.notWhatIAsked,
         sampleSent: true,
       ),
+      onUndo: () => undone++,
     );
-    expect(find.byKey(const Key('feedback_send_sample')), findsNothing);
     expect(find.text('Listo, la mandé al equipo.'), findsOneWidget);
+    expect(find.byKey(const Key('feedback_notice')), findsNothing);
+    await tester.tap(find.byKey(const Key('feedback_undo_sample')));
+    expect(undone, 1);
   });
 }

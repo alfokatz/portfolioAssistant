@@ -15,7 +15,7 @@ class AnswerFeedbackChoice {
   /// Solo con [AnswerFeedbackRating.notIt], y si lo eligió.
   final AnswerFeedbackReason? reason;
 
-  /// Mandó esta respuesta al equipo (después de la hoja de consentimiento).
+  /// Esta respuesta ya se mandó al equipo (al elegir el motivo).
   final bool sampleSent;
 
   AnswerFeedbackChoice copyWith({

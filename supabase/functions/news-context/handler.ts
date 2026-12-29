@@ -51,6 +51,9 @@ export const config = {
   /// con 900 la respuesta quedaba cortada o vacía.
   maxOutputTokens: 2_500,
   timeoutMs: 25_000,
+  /// Una búsqueda vacía se repite una vez con otras palabras si queda al menos
+  /// esto del tope (entre las dos no pasan de [timeoutMs]).
+  retryMinMs: 8_000,
   /// US$ por búsqueda y por millón de tokens: ver `citationConfig`.
   searchCallUsd: citationConfig.searchCallUsd,
   tokenPrices: citationConfig.tokenPrices,
@@ -217,11 +220,42 @@ export function mergeParts(results: NewsContext[], tickers: string[], asOf: stri
 
 type Search = { result: NewsContext | null; calls: number; cost: number };
 
+/// Segundo intento: otras palabras. El modelo a veces busca una sola vez con el
+/// nombre legal ("Meta Platforms, Inc.") y contesta SIN_NOVEDADES de una
+/// empresa que sale en los diarios todos los días (META, 2026-12-29).
+export function retryInput(b: Body, today: string): string {
+  const { input } = prompts(b, today);
+  const plain = b.tickers.map((t) => (b.names[t] ? pressName(b.names[t]) : t));
+  const queries = plain.length > 0
+    ? ` Run separate searches with short everyday queries: ${plain.map((n) => `"${n}", "${n} stock", "${n} news this week"`).join(", ")}, and its best-known brands or products.`
+    : "";
+  return `${input}\n\nA first search returned nothing, which is unusual.${queries} Reply SIN_NOVEDADES only if these also return nothing about it.`;
+}
+
+/// [search] y, si volvió vacía, un segundo intento. El costo de los dos se
+/// suma; el cupo del usuario cuenta uno.
+async function searchWithRetry(deps: Deps, b: Body, ctx: SearchCtx): Promise<Search> {
+  const started = Date.now();
+  const first = await search(deps, b, ctx);
+  if (first.result?.status !== "empty") return first;
+  const left = config.timeoutMs - (Date.now() - started);
+  if (left < config.retryMinMs) return first;
+  const second = await search(deps, b, ctx, { input: retryInput(b, ctx.today), timeoutMs: left });
+  return {
+    result: second.result ?? first.result,
+    calls: first.calls + second.calls,
+    cost: first.cost + second.cost,
+  };
+}
+
+type SearchCtx = { apiKey: string; model: string; allow: Map<string, string>; today: string };
+
 /// Una búsqueda web para [b]. `result` null = falló o se cortó (no se cachea).
 async function search(
   deps: Deps,
   b: Body,
-  ctx: { apiKey: string; model: string; allow: Map<string, string>; today: string },
+  ctx: SearchCtx,
+  over: { input?: string; timeoutMs?: number } = {},
 ): Promise<Search> {
   const { instructions, input } = prompts(b, ctx.today);
   let upstream: Response;
@@ -229,11 +263,11 @@ async function search(
     upstream = await deps.fetch(config.openAiUrl, {
       method: "POST",
       headers: { Authorization: `Bearer ${ctx.apiKey}`, "Content-Type": "application/json" },
-      signal: AbortSignal.timeout(config.timeoutMs),
+      signal: AbortSignal.timeout(over.timeoutMs ?? config.timeoutMs),
       body: JSON.stringify({
         model: ctx.model,
         instructions,
-        input,
+        input: over.input ?? input,
         tools: [{
           type: "web_search",
           // "low" traía pocas notas y casi todas viejas o de Bloomberg; "medium"
@@ -393,7 +427,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     model: deps.env("NEWS_CONTEXT_MODEL") ?? config.defaultModel,
     today: new Date(deps.now()).toISOString().slice(0, 10),
   };
-  const searches = await Promise.all(missing.map((i) => search(deps, parts[i], ctx)));
+  const searches = await Promise.all(missing.map((i) => searchWithRetry(deps, parts[i], ctx)));
 
   const calls = searches.reduce((n, s) => n + s.calls, 0);
   const cost = Number(searches.reduce((n, s) => n + s.cost, 0).toFixed(6));

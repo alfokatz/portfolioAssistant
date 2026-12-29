@@ -61,7 +61,7 @@ proyecto remoto de desarrollo, la misma limpieza con `psql "$DB_URL"` en lugar d
 
 ## Canales de YouTube
 
-`video_channel_allowlist` arranca vacía: ningún `channel_id` se carga de memoria. La lista de candidatos sale de la revisión de compliance (`docs/legal/reviews/2026-11-21-brief-diario-medios-y-youtube.md` §2.3) y vive en `supabase/functions/scripts/youtube_channels.ts`.
+Los 15 canales de prioridad 1 se cargan con la migración `20261229150000_video_channels.sql` (ids verificados en YouTube el 29/12/2026; hasta ese día la lista estaba vacía y no aparecía ningún video). Los pasos de abajo son para sumar otros: ningún `channel_id` se carga de memoria. La lista de candidatos sale de la revisión de compliance (`docs/legal/reviews/2026-11-21-brief-diario-medios-y-youtube.md` §2.3) y vive en `supabase/functions/scripts/youtube_channels.ts`.
 
 1. Con la clave de YouTube (la misma del secreto `YOUTUBE_API_KEY`), desde `supabase/functions`:
    ```bash

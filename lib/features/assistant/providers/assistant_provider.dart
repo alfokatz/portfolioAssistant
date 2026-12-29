@@ -1973,13 +1973,12 @@ class AssistantProvider extends StateNotifier<AssistantState> {
         );
   }
 
-  /// El usuario mandó esta respuesta al equipo (tocó "Mandar" en la hoja de
-  /// consentimiento).
-  void markSampleSent(String turnId) {
+  /// La respuesta se mandó al equipo o ([sent] en false) se deshizo.
+  void markSampleSent(String turnId, {bool sent = true}) {
     final choice = state.feedback[turnId];
     if (!mounted || choice == null) return;
     state = state.copyWith(
-      feedback: {...state.feedback, turnId: choice.copyWith(sampleSent: true)},
+      feedback: {...state.feedback, turnId: choice.copyWith(sampleSent: sent)},
     );
   }
 

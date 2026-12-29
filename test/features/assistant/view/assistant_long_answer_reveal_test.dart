@@ -40,6 +40,8 @@ import 'package:portfolio_assistant/features/assistant/view/widgets/porty_avatar
 import 'package:portfolio_assistant/features/assistant/view/widgets/porty_header.dart';
 import 'package:portfolio_assistant/features/assistant/view/widgets/assistant_starter_suggestions.dart';
 import 'package:portfolio_assistant/features/investor_profile/providers/investor_profile_provider.dart';
+import 'package:portfolio_assistant/features/porty_activity/data/eval_samples_repository.dart';
+import 'package:portfolio_assistant/features/porty_activity/domain/porty_eval_sample.dart';
 import 'package:portfolio_assistant/features/subscription/config/conversion_flags.dart';
 import 'package:portfolio_assistant/features/subscription/providers/revenue_cat_provider.dart';
 import 'package:portfolio_assistant/features/subscription/providers/subscription_provider.dart';
@@ -177,6 +179,63 @@ void main() {
       'fallback=${last.isFallback} texts=${_paragraphsInList(tester).map((p) => '${p.text.toPlainText().length > 20 ? p.text.toPlainText().substring(0, 20) : p.text.toPlainText()}@${_effectiveOpacity(p).toStringAsFixed(2)}').toList()}',
     );
   }
+
+  testWidgets('feedback: rating sends nothing; the reason sends the masked '
+      'question and answer once, without a dialog; undo deletes it', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(genuiTestViewportSize);
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final repo = _SamplesRepo();
+    final screen = _Screen(
+      [_answer('Tu cartera vale 600 dólares hoy.')],
+      extra: [
+        evalSamplesRepositoryProvider.overrideWithValue(repo),
+        portyAnswerFeedbackEnabledProvider.overrideWith((ref) async => true),
+      ],
+    );
+    addTearDown(screen.dispose);
+    await tester.pumpWidget(app(screen));
+    await tester.pump();
+    await tester.pump();
+    await send(tester, '¿Cómo está mi cartera? Soy ana@mail.com');
+    await runTurn(tester, screen);
+
+    Future<void> tap(String key) async {
+      await tester.ensureVisible(find.byKey(Key(key)));
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.tap(find.byKey(Key(key)));
+      await tester.runAsync(() async {});
+      await tester.pump(const Duration(milliseconds: 400));
+    }
+
+    await tap('feedback_not_it');
+    expect(find.byKey(const Key('feedback_notice')), findsOneWidget);
+    expect(repo.sent, isEmpty);
+
+    // Sin red: no se dice que se mandó.
+    repo.fail = true;
+    await tap('feedback_reason_wrong_data');
+    expect(find.byKey(const Key('feedback_undo_sample')), findsNothing);
+    repo.fail = false;
+
+    await tap('feedback_reason_not_what_i_asked');
+    expect(find.byType(BottomSheet), findsNothing);
+    final sent = repo.sent.single;
+    expect(sent.question, startsWith('¿Cómo está mi cartera?'));
+    expect(sent.question, isNot(contains('ana@mail.com')));
+    expect(sent.answer, contains('600'));
+    expect(sent.reason, 'not_what_i_asked');
+    expect(sent.consentVersion, 2);
+
+    // Cambiar de motivo no la manda de nuevo.
+    await tap('feedback_reason_too_long');
+    expect(repo.sent, hasLength(1));
+
+    await tap('feedback_undo_sample');
+    expect(repo.removed, [sent.turnId]);
+    expect(find.byKey(const Key('feedback_undo_sample')), findsNothing);
+  });
 
   testWidgets('sending while scrolled far up travels down smoothly: it starts '
       'and ends slow, and no frame jumps', (tester) async {
@@ -1363,6 +1422,26 @@ class _Screen {
   AssistantState get state => _element.readSelf() as AssistantState;
 
   void dispose() => container.dispose();
+}
+
+class _SamplesRepo extends EvalSamplesRepository {
+  _SamplesRepo() : super(client: () => null);
+
+  bool fail = false;
+  final sent = <PortyEvalSampleDraft>[];
+  final removed = <String>[];
+
+  @override
+  Future<void> submit(PortyEvalSampleDraft draft) async {
+    if (fail) throw const EvalSamplesRequestFailed();
+    sent.add(draft);
+  }
+
+  @override
+  Future<void> deleteTurn(String turnId) async => removed.add(turnId);
+
+  @override
+  Future<List<PortyEvalSample>> list() async => const [];
 }
 
 class _FakeSubscriptionRepository implements SubscriptionRepository {

@@ -233,7 +233,7 @@ void main() {
         });
       }
 
-      testWidgets('feedback bar hides "send sample" when not allowed (O4)', (
+      testWidgets('feedback bar hides the sample notice when not allowed (O4)', (
         tester,
       ) async {
         for (final allow in [true, false]) {
@@ -243,12 +243,12 @@ void main() {
               choice: const AnswerFeedbackChoice(AnswerFeedbackRating.notIt),
               onRate: (_) {},
               onReason: (_) {},
-              onSendSample: () {},
+              onUndoSample: () {},
               allowSample: allow,
             ),
           );
           expect(
-            find.byKey(const Key('feedback_send_sample')),
+            find.byKey(const Key('feedback_notice')),
             allow ? findsOneWidget : findsNothing,
           );
         }

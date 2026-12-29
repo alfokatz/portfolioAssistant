@@ -3,7 +3,8 @@
 // documentada (articles: url, title, seendate, domain, language).
 
 import { assert, assertEquals } from "jsr:@std/assert@1";
-import { countBody, handle } from "../headlines/handler.ts";
+import { config, countBody, handle } from "../headlines/handler.ts";
+import { writeCache } from "../_shared/data_cache.ts";
 import { isRecommendation } from "../_shared/recommendation.ts";
 import { assignByName, gdeltUrl, parseArticles } from "../_shared/gdelt.ts";
 import { addPosition, createUser, db, deps, fakeFetch, withNewsProvider } from "./helpers.ts";
@@ -85,6 +86,84 @@ Deno.test("headlines: GDELT limitado (429) → error controlado, o el dato viejo
   const r = await handle(req(gold.jwt, `tickers=Z${crypto.randomUUID().slice(0, 4).toUpperCase()}`), deps(f.fetch));
   assertEquals(r.status, 502);
   assertEquals((await r.json()).error.type, "upstream_unavailable");
+});
+
+/// Lo que la pestaña Noticias dejó guardado para [t] (búsqueda web de hoy).
+async function storeSearch(d: ReturnType<typeof deps>, t: string) {
+  const at = new Date(d.now());
+  const item = (n: number, title: string, domain: string) => ({
+    url: `https://${domain}/${t}-${n}`, title, domain, source: domain, language: null,
+    published_at: new Date(at.getTime() - n * 3600_000).toISOString(),
+  });
+  await writeCache(d, `tsearch:${t}:${at.toISOString().slice(0, 10)}`, {
+    status: "ok",
+    items: [
+      item(5, "Vieja del día", "reuters.com"), item(1, "Meta presenta un producto", "cnbc.com"),
+      item(2, "Blog", "spam.example"), item(3, "3 stocks to buy now", "reuters.com"),
+    ],
+  });
+}
+
+Deno.test("headlines: GDELT caído → sirve lo guardado para Noticias (sin medios ajenos ni recomendaciones)", async () => {
+  await db.from("upstream_rate_gate").delete().eq("source", "gdelt");
+  const gold = await createUser("gold");
+  const f = fakeFetch((url) => url.includes("gdeltproject") ? new Response("x", { status: 500 }) : new Response("{}", { status: 404 }));
+  const d = deps(f.fetch);
+  const t = `S${crypto.randomUUID().slice(0, 4).toUpperCase()}`;
+  await storeSearch(d, t);
+  const r = await handle(req(gold.jwt, `tickers=${t}`), d);
+  assertEquals(r.status, 200);
+  const body = await r.json();
+  assertEquals(body.status, "ok");
+  assertEquals(body.by_ticker[t].map((h: { title: string }) => h.title), ["Meta presenta un producto", "Vieja del día"]);
+  // Una ventana cerrada (informe semanal) no se completa con lo de hoy.
+  await db.from("upstream_rate_gate").delete().eq("source", "gdelt");
+  const week = await handle(req(gold.jwt, `tickers=${t}&from=2026-10-01&to=2026-10-05`), d);
+  assertEquals(week.status, 502);
+  await week.body?.cancel();
+});
+
+Deno.test("headlines: GDELT responde sin nada del ticker → se completa con lo guardado", async () => {
+  await db.from("upstream_rate_gate").delete().eq("source", "gdelt");
+  const gold = await createUser("gold");
+  const d = deps(fakeFetch(() => Response.json({})).fetch);
+  const t = `V${crypto.randomUUID().slice(0, 4).toUpperCase()}`;
+  await storeSearch(d, t);
+  for (const cache of ["miss", "hit"]) {
+    const r = await handle(req(gold.jwt, `tickers=${t}`), d);
+    assertEquals(r.headers.get("x-cache"), cache);
+    assertEquals((await r.json()).by_ticker[t].length, 2);
+  }
+});
+
+Deno.test("headlines: GDELT lento → responde ya con lo guardado y la consulta termina por atrás", async () => {
+  await db.from("upstream_rate_gate").delete().eq("source", "gdelt");
+  const gold = await createUser("gold");
+  let release = () => {};
+  const gate = new Promise<void>((r) => release = r);
+  const f = fakeFetch(async (url) => {
+    if (url.includes("gdeltproject")) await gate;
+    return Response.json(artList);
+  });
+  const background: Promise<unknown>[] = [];
+  const d = { ...deps(f.fetch), background: (t: Promise<unknown>) => void background.push(t) };
+  const t = `L${crypto.randomUUID().slice(0, 4).toUpperCase()}`;
+  await storeSearch(d, t);
+  const wait = config.liveWaitMs;
+  config.liveWaitMs = 50;
+  try {
+    const r = await handle(req(gold.jwt, `tickers=${t}&names=Nvidia`), d);
+    assertEquals(r.headers.get("x-cache"), "stale");
+    assertEquals((await r.json()).by_ticker[t][0].title, "Meta presenta un producto");
+  } finally {
+    config.liveWaitMs = wait;
+    release();
+  }
+  assertEquals(background.length, 1);
+  await Promise.all(background);
+  const again = await handle(req(gold.jwt, `tickers=${t}&names=Nvidia`), d);
+  assertEquals(again.headers.get("x-cache"), "hit");
+  assertEquals((await again.json()).by_ticker[t][0].title, "Nvidia unveils new AI chip");
 });
 
 Deno.test("headlines Premium: 200 con tickers en cartera (v2), 403 plan_required con uno ajeno", async () => {

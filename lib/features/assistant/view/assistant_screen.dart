@@ -88,7 +88,8 @@ import 'package:portfolio_assistant/features/assistant/view/widgets/action_batch
 import 'package:portfolio_assistant/features/assistant/view/widgets/action_receipt.dart';
 import 'package:portfolio_assistant/features/assistant/view/widgets/answer_feedback_bar.dart';
 import 'package:portfolio_assistant/features/porty_activity/domain/answer_feedback.dart';
-import 'package:portfolio_assistant/features/porty_activity/view/sample_consent_sheet.dart';
+import 'package:portfolio_assistant/features/porty_activity/domain/porty_eval_sample.dart';
+import 'package:portfolio_assistant/features/porty_activity/providers/eval_samples_provider.dart';
 import 'package:portfolio_assistant/features/subscription/config/conversion_flags.dart';
 import 'package:portfolio_assistant/features/assistant/services/episode_recorder.dart';
 import 'package:portfolio_assistant/features/assistant/view/widgets/goal_contribution_ask_card.dart';
@@ -820,9 +821,13 @@ class _AssistantScreenState extends BaseStatefulWidget<AssistantScreen>
 
   // ------------------------------------------- feedback por respuesta (F5a)
 
-  /// "Mandar esta respuesta para mejorar a Porty": la hoja de consentimiento
-  /// con la pregunta y la prosa de la respuesta, ya sin datos personales.
-  /// Solo si el usuario toca "Mandar" se sube.
+  /// Turnos con una muestra en camino: dos toques seguidos mandan una.
+  final _sendingSamples = <String>{};
+
+  /// Al elegir el motivo de "No era eso", la pregunta y la prosa de la
+  /// respuesta van al equipo, ya sin datos personales. El aviso está arriba
+  /// de los motivos y "Deshacer" la borra. Si no se puede subir no se
+  /// interrumpe al usuario: la calificación y el motivo ya se registraron.
   Future<void> _sendSample(
     AssistantProvider notifier,
     PortfolioQaMessage message,
@@ -832,7 +837,10 @@ class _AssistantScreenState extends BaseStatefulWidget<AssistantScreen>
     final turnId = message.turnId;
     final service = notifier.service;
     if (surfaceId == null || turnId == null || service == null) return;
-    final messages = ref.read(assistantProvider(_args)).messages;
+    final state = ref.read(assistantProvider(_args));
+    final choice = state.feedback[turnId];
+    if (choice == null || choice.sampleSent) return;
+    final messages = state.messages;
     final asked =
         index > 0 && messages[index - 1].role == PortfolioQaRole.user
             ? messages[index - 1].content
@@ -840,22 +848,42 @@ class _AssistantScreenState extends BaseStatefulWidget<AssistantScreen>
     final answer = PortyPiiScrubber.clean(
       AnswerProse.of(service.controller.contextFor(surfaceId).definition.value),
     );
-    if (answer.isEmpty) return;
-    final choice = ref.read(assistantProvider(_args)).feedback[turnId];
-    final sent = await offerSampleToTeam(
-      context,
-      ref,
-      question: PortyPiiScrubber.clean(asked),
-      answer: answer,
-      turnId: turnId,
-      language: AppLanguage.detect(answer),
-      reason: choice?.reason?.wire,
-      tools: [
-        for (final c in service.evidenceListenable(surfaceId).value.turnCalls)
-          {'name': c.name, 'status': c.status},
-      ],
-    );
-    if (sent) notifier.markSampleSent(turnId);
+    if (answer.isEmpty || !_sendingSamples.add(turnId)) return;
+    try {
+      await ref
+          .read(evalSamplesProvider.notifier)
+          .submit(
+            PortyEvalSampleDraft(
+              question: PortyPiiScrubber.clean(asked),
+              answer: answer,
+              turnId: turnId,
+              language: AppLanguage.detect(answer),
+              reason: choice.reason?.wire,
+              tools: [
+                for (final c
+                    in service.evidenceListenable(surfaceId).value.turnCalls)
+                  {'name': c.name, 'status': c.status},
+              ],
+              consentedAt: DateTime.now(),
+            ),
+          );
+      notifier.markSampleSent(turnId);
+    } catch (_) {
+      // Sin red o con el tope del día: queda solo el motivo.
+    } finally {
+      _sendingSamples.remove(turnId);
+    }
+  }
+
+  Future<void> _undoSample(AssistantProvider notifier, String turnId) async {
+    final samples = ref.read(evalSamplesProvider.notifier);
+    final alerts = ref.read(alertProvider.notifier);
+    try {
+      await samples.removeTurn(turnId);
+      notifier.markSampleSent(turnId, sent: false);
+    } catch (_) {
+      alerts.showError(message: 'sent_samples_error'.tr());
+    }
   }
 
   /// Lo que va debajo de una respuesta final y no es del catálogo: la barra
@@ -870,6 +898,7 @@ class _AssistantScreenState extends BaseStatefulWidget<AssistantScreen>
     final state = ref.watch(assistantProvider(_args));
     final batch = state.batchOf(surfaceId);
     final turnId = message.turnId;
+    final allowSample = !message.dataCards.any((c) => c is ImportOfferCard);
     return [
       for (final card in message.dataCards)
         PortyDataCardView(
@@ -897,14 +926,16 @@ class _AssistantScreenState extends BaseStatefulWidget<AssistantScreen>
         AnswerFeedbackBar(
           choice: state.feedback[turnId],
           onRate: (r) => notifier.rateAnswer(turnId, r),
-          onReason:
-              (reason) => notifier.rateAnswer(
-                turnId,
-                AnswerFeedbackRating.notIt,
-                reason: reason,
-              ),
-          onSendSample: () => _sendSample(notifier, message, index),
-          allowSample: !message.dataCards.any((c) => c is ImportOfferCard),
+          onReason: (reason) {
+            notifier.rateAnswer(
+              turnId,
+              AnswerFeedbackRating.notIt,
+              reason: reason,
+            );
+            if (allowSample) unawaited(_sendSample(notifier, message, index));
+          },
+          onUndoSample: () => _undoSample(notifier, turnId),
+          allowSample: allowSample,
         ),
     ];
   }

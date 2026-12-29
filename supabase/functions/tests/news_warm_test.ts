@@ -217,8 +217,14 @@ Deno.test("videos: playlistItems por canal (nunca search), guarda temas y purga 
         ],
       });
     }
+    // Los canales reales (migración 20261229150000) vienen sin nada, salvo uno
+    // que repite un video: se guarda una vez, no rompe la corrida.
+    if (!url.includes(playlistId)) {
+      return Response.json({ items: url.includes("UUhqUTb7kYRX8-EiaN3XFrSQ") ? [it("warmvid0007", "La Fed, repetido", iso(2))] : [] });
+    }
     return Response.json({
       items: [
+        it("warmvid0007", "La Fed, repetido", iso(2)),
         it("warmvid0001", "La Fed mantiene las tasas", iso(2)),
         it("warmvid0002", "Resumen de la jornada en el estudio", iso(3)),
         it("warmvid0003", "Private video", iso(3)),

@@ -52,7 +52,7 @@ Todo queda detrás de `app_config.news_provider` (`legacy` | `v2`). El valor arr
   - búsqueda sin caché: 1-5 búsquedas por consulta, US$0,013-0,058 (típico US$0,025), 3-15 s (típico 6-10 s);
   - SEC sin caché: 0,7-2,5 s;
   - turno completo de noticias: 9-21 s.
-- **GDELT:** desde una IP compartida puede quedar limitado. Pide "un pedido cada 5 s" y desde la Mac de desarrollo respondió 429, "query too long" o cortó la conexión. Si `{"fn":"headlines","cache":"error"}` es frecuente, la card de noticias queda sin titulares (el contexto con citas llega igual). En ese caso, hay que evaluar el acceso con el equipo de GDELT o mostrar los titulares desde las citas de la búsqueda web.
+- **GDELT:** desde una IP compartida puede quedar limitado. Pide "un pedido cada 5 s" y desde la Mac de desarrollo respondió 429, "query too long" o cortó la conexión. Si no contesta en 6 s o falla, `headlines` responde con lo que ya guardó la pestaña Noticias (`cache` `slow` o `stale`) y la consulta sigue por atrás. Si `{"fn":"headlines","cache":"error"}` es frecuente, tampoco había nada guardado y la card de noticias queda sin titulares (el contexto con citas llega igual). En ese caso, hay que evaluar el acceso con el equipo de GDELT o mostrar los titulares desde las citas de la búsqueda web.
 
 ## Pendiente antes de lanzar (no técnico)
 
