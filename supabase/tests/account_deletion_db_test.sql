@@ -25,7 +25,7 @@ begin;
 create temp table inventory (table_name text primary key, how text not null) on commit drop;
 insert into inventory values
   ('ai_turn_usage', 'cascade'), ('ai_usage_monthly', 'cascade'), ('allocation_plans', 'cascade'),
-  ('api_rate_limits', 'cascade'), ('binance_connections', 'cascade'), ('binance_keys', 'cascade'),
+  ('api_rate_limits', 'cascade'), ('beta_gold_grants', 'cascade'), ('binance_connections', 'cascade'), ('binance_keys', 'cascade'),
   ('closed_positions', 'cascade'), ('daily_briefs', 'cascade'), ('etoro_connections', 'cascade'), ('etoro_oauth_states', 'cascade'),
   ('etoro_tokens', 'cascade'), ('first_full_imports', 'cascade'), ('goal_contribution_asks', 'cascade'), ('goal_contributions', 'cascade'), ('investor_profiles', 'cascade'), ('market_tastes', 'cascade'), ('news_context_usage', 'cascade'),
   ('notification_log', 'cascade'), ('notification_outbox', 'cascade'), ('notification_preferences', 'cascade'),
@@ -110,6 +110,7 @@ begin
     on conflict do nothing;
   insert into public.allocation_plans (user_id) values (u);
   insert into public.api_rate_limits (user_id, bucket, window_start) values (u, 'test', date_trunc('minute', now()));
+  insert into public.beta_gold_grants (user_id, expires_at) values (u, now() + interval '30 days');
   insert into public.binance_connections (user_id) values (u);
   perform public.binance_keys_save(u, '{"api_key":"k-' || tag || '","api_secret":"s"}');
   insert into public.etoro_connections (user_id) values (u);
