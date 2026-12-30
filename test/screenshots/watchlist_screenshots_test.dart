@@ -1,4 +1,4 @@
-// Screenshots de la lista de seguimiento (vacía, con tickers, las acciones
+// Screenshots de la lista de seguimiento (vacía, con tickers, el detalle
 // de uno y la búsqueda para agregar), en claro y oscuro, con fuentes y
 // textos reales. No corre en la suite normal (escribe PNGs):
 //
@@ -6,6 +6,7 @@
 //     flutter test test/screenshots/watchlist_screenshots_test.dart
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' show Random;
 import 'dart:ui' as ui;
 
 import 'package:dartz/dartz.dart';
@@ -20,6 +21,7 @@ import 'package:flutter/services.dart';
 // ignore: depend_on_referenced_packages
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -38,13 +40,19 @@ import 'package:portfolio_assistant/features/goals/providers/goals_provider.dart
 import 'package:portfolio_assistant/features/subscription/providers/subscription_provider.dart';
 import 'package:portfolio_assistant/features/watchlist/data/watchlist_repository.dart';
 import 'package:portfolio_assistant/features/watchlist/domain/watchlist_item.dart';
-import 'package:portfolio_assistant/features/watchlist/view/watchlist_screen.dart';
+import 'package:portfolio_assistant/features/watchlist/nav/watchlist_router.dart';
+import 'package:portfolio_assistant/features/assistant/services/price_chart_data_loader.dart';
+import 'package:portfolio_assistant/features/notifications/data/price_alerts_repository.dart';
+import 'package:portfolio_assistant/features/notifications/domain/price_alert.dart';
 import 'package:portfolio_assistant/infraestructure/repositories/quote_repository_impl.dart';
 import 'package:portfolio_assistant/presentation/base/theme/theme_data.dart';
 import 'package:portfolio_assistant/presentation/shared/widgets/app_background_gradient.dart';
 import 'package:portfolio_assistant/presentation/shared/widgets/ticker_search_sheet.dart';
 
 final _out = Platform.environment['SCREENSHOTS_OUT'] ?? 'build/screenshots';
+final _lang =
+    Platform.environment['SCREENSHOTS_LANG'] == 'en' ? 'en-US' : 'es-ES';
+final _locale = Locale(_lang.split('-').first, _lang.split('-').last);
 final _enabled = Platform.environment['RUN_SCREENSHOTS'] == '1';
 
 const _size = Size(402, 874);
@@ -99,7 +107,18 @@ class _Quotes implements QuoteRepository {
   ) async {
     final p = _prices[ticker];
     final yesterday = DateTime.now().subtract(const Duration(days: 1));
-    return Right([if (p != null) PriceCandle(date: yesterday, close: p.$2)]);
+    if (p == null) return const Right([]);
+    // Un año de subas y bajas que termina en el cierre de ayer.
+    final random = Random(ticker.hashCode);
+    var close = p.$2;
+    final candles = <PriceCandle>[];
+    for (var i = 0; i < 260; i++) {
+      candles.add(
+        PriceCandle(date: yesterday.subtract(Duration(days: i)), close: close),
+      );
+      close *= 1 - 0.001 + (random.nextDouble() - 0.5) * 0.035;
+    }
+    return Right(candles.reversed.toList());
   }
 }
 
@@ -113,6 +132,22 @@ class _Repo implements WatchlistRepository {
 
   @override
   Future<List<WatchlistItem>> list() async => items;
+}
+
+class _Alerts extends PriceAlertsRepository {
+  _Alerts() : super(client: () => null);
+
+  @override
+  Future<List<PriceAlert>> list() async => [
+    PriceAlert(
+      id: 'a',
+      symbol: 'NVDA',
+      condition: PriceAlertCondition.below,
+      target: 150,
+      status: PriceAlertStatus.active,
+      createdAt: DateTime(2026, 10, 1),
+    ),
+  ];
 }
 
 class _Search implements SymbolSearchRepository {
@@ -195,6 +230,10 @@ Widget _app(Brightness brightness, List<WatchlistItem> items) {
     overrides: [
       watchlistRepositoryProvider.overrideWithValue(_Repo(items)),
       quoteRepositoryProvider.overrideWithValue(_Quotes()),
+      priceChartDataLoaderProvider.overrideWithValue(
+        PriceChartDataLoader(_Quotes()),
+      ),
+      priceAlertsRepositoryProvider.overrideWithValue(_Alerts()),
       subscriptionProvider.overrideWith((ref) => _Subscription()),
       goalHoldingsProvider.overrideWithValue(const {'MSFT': 3000}),
       symbolSearchRepositoryProvider.overrideWithValue(_Search()),
@@ -202,12 +241,12 @@ Widget _app(Brightness brightness, List<WatchlistItem> items) {
         CompanyBrandLoader(_Brands()),
       ),
     ],
-    child: MaterialApp(
+    child: MaterialApp.router(
       debugShowCheckedModeBanner: false,
       theme: theme,
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      supportedLocales: const [Locale('es', 'ES')],
-      locale: const Locale('es', 'ES'),
+      supportedLocales: [_locale],
+      locale: _locale,
       builder:
           (context, child) => Stack(
             children: [
@@ -215,7 +254,10 @@ Widget _app(Brightness brightness, List<WatchlistItem> items) {
               child!,
             ],
           ),
-      home: const WatchlistScreen(),
+      routerConfig: GoRouter(
+        initialLocation: WatchlistRouter.path,
+        routes: [WatchlistRouter.getRoute(), WatchlistRouter.getDetailRoute()],
+      ),
     ),
   );
 }
@@ -244,11 +286,11 @@ void main() {
     PortyAvatar.ambientMotion = false;
     GoogleFonts.config.allowRuntimeFetching = false;
     final es =
-        jsonDecode(File('assets/translations/es-ES.json').readAsStringSync())
+        jsonDecode(File('assets/translations/$_lang.json').readAsStringSync())
             as Map<String, dynamic>;
-    Localization.load(const Locale('es', 'ES'), translations: Translations(es));
-    await initializeDateFormatting('es_ES');
-    Intl.defaultLocale = 'es_ES';
+    Localization.load(_locale, translations: Translations(es));
+    await initializeDateFormatting(_lang.replaceAll('-', '_'));
+    Intl.defaultLocale = _lang.replaceAll('-', '_');
     await _loadFonts();
   });
 
@@ -277,10 +319,19 @@ void main() {
   >{
     'empty': (() => [], null),
     'list': (_items, null),
-    'actions': (
+    'detail': (
       _items,
       (t) async {
         await t.tap(find.textContaining('NVIDIA', findRichText: true).first);
+      },
+    ),
+    'detail_bottom': (
+      _items,
+      (t) async {
+        await t.tap(find.textContaining('Coca-Cola', findRichText: true).first);
+        await t.pump(const Duration(seconds: 1));
+        await t.pump(const Duration(seconds: 1));
+        await t.drag(find.byType(ListView).last, const Offset(0, -700));
       },
     ),
     'search': (
