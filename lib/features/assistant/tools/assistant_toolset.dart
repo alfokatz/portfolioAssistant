@@ -13,6 +13,7 @@ import 'package:portfolio_assistant/features/assistant/tools/market_tools.dart';
 import 'package:portfolio_assistant/features/assistant/tools/memory_tools.dart';
 import 'package:portfolio_assistant/features/assistant/tools/plan_tools.dart';
 import 'package:portfolio_assistant/features/assistant/tools/portfolio_tools.dart';
+import 'package:portfolio_assistant/features/assistant/tools/practice_tools.dart';
 import 'package:portfolio_assistant/features/assistant/tools/report_tools.dart';
 import 'package:portfolio_assistant/features/assistant/tools/web_tools.dart';
 import 'package:portfolio_assistant/features/assistant/utils/answer_sources.dart';
@@ -91,6 +92,8 @@ abstract final class AssistantToolset {
     // `porty_dividends`) leído al abrir la conversación. Apagados, la lista
     // es la de antes. Tanda 3b: `get_price_performance` (`porty_price_performance`).
     ...InsightTools.build(ctx),
+    // Operar en práctica: solo en develop y con `practice_trading` prendido.
+    ...PracticeTools.build(ctx),
   ];
 }
 
@@ -124,7 +127,10 @@ abstract final class AssistantTurnPolicy {
   static Map<String, Object?>? pendingRequest(TurnOutcome outcome) {
     Map<String, Object?>? pending;
     for (final call in outcome.toolCalls) {
-      if (!ActionTools.proposalTools.contains(call.name)) continue;
+      if (!ActionTools.proposalTools.contains(call.name) &&
+          call.name != PracticeTools.proposeOrder) {
+        continue;
+      }
       if (call.status == 'needs_input') {
         pending = {
           'tool': call.name,
@@ -152,6 +158,7 @@ abstract final class AssistantTurnPolicy {
     final dividends = ctx.dividendResult;
     final sim = ctx.simulationResult;
     final performance = ctx.pricePerformanceResult;
+    final practice = ctx.practiceDraft;
     return [
       if (xray != null && last(InsightTools.xray) == 'ok') XrayCard(xray),
       if (sim != null && last(InsightTools.simulate) == 'ok')
@@ -161,6 +168,11 @@ abstract final class AssistantTurnPolicy {
         DividendCard(dividends),
       if (performance != null && last(InsightTools.pricePerformance) == 'ok')
         PerformanceCard(performance),
+      // Con una simulación en el turno no se ofrece operar (O3).
+      if (practice != null &&
+          last(PracticeTools.proposeOrder) == 'ok' &&
+          !InsightTools.hasSimulation(outcome.toolCalls))
+        PracticeOrderCard(practice),
     ];
   }
 
