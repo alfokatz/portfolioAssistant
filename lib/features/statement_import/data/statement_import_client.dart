@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:portfolio_assistant/config/translate/app_language.dart';
 import 'package:portfolio_assistant/features/statement_import/domain/import_row.dart';
 import 'package:portfolio_assistant/infraestructure/data_sources/porty_edge_client.dart';
 
@@ -52,6 +53,8 @@ class StatementImportClient {
     final response = await _client.post('statement-import', {
       'filename': filename,
       'content_base64': base64Encode(bytes),
+      'locale': AppLanguage.code,
+      'today': _today(),
     });
     if (response.statusCode == 0) {
       throw const StatementImportException('network');
@@ -62,12 +65,20 @@ class StatementImportClient {
     return StatementReadResult.fromJson(response.body!);
   }
 
+  /// El día del teléfono: "hoy" y "ayer" son los del usuario.
+  static String _today() => DateTime.now().toIso8601String().substring(0, 10);
+
   /// Lo que escribe el usuario en vez de un archivo (lo lee la IA).
   Future<StatementReadResult> readNote(String note) async {
     if (note.length > maxNoteChars) {
       throw const StatementImportException('note_too_long');
     }
-    final response = await _client.post('statement-import', {'note': note});
+    final response = await _client.post('statement-import', {
+      'note': note,
+      // "3/4/24" es 3 de abril en español y 4 de marzo en inglés.
+      'locale': AppLanguage.code,
+      'today': _today(),
+    });
     if (response.statusCode == 0) {
       throw const StatementImportException('network');
     }

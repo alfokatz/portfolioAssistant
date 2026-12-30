@@ -3,7 +3,7 @@
 // estructurada y lee la respuesta. Lo que tiene efectos (fetch) entra por
 // parámetro.
 
-import type { ImportRow } from "./rows.ts";
+import type { AmountKind, ImportRow } from "./rows.ts";
 
 export const aiConfig = {
   openAiUrl: "https://api.openai.com/v1/chat/completions",
@@ -32,32 +32,54 @@ export const systemPrompt = [
   "several times), otherwise null.",
   "currency: ISO code of the cost (USD, EUR, ARS...) if shown, otherwise null.",
   "Never invent values: when in doubt use null.",
-  "amount: null unless the instructions below say otherwise.",
+  "amount, amount_kind, date_from, date_to, date_text and unclear_number: null, and quantity_unsure and " +
+  "is_purchase: false, unless the instructions below say otherwise.",
 ].join("\n");
 
 /// Lo que escribe el usuario en vez de un archivo ("VOO, algo de NVDA y
 /// 2000 dólares en QQQ").
 export const noteInstructions = [
-  "The input is NOT a document: it is the user describing what they own, in their own words (often Spanish).",
-  "Return one holding per instrument they say they own now. Map names to Yahoo tickers " +
+  "The input is NOT a document: it is the user describing what they own or bought, in their own words (often Spanish).",
+  "If something is missing or doubtful, leave it null as told below: the app will ask the user. A wrong guess is " +
+  "much worse than a null.",
+  "Return one holding per purchase: if they bought the same instrument on different dates, return one per date, each " +
+  "with its own quantity or amount. Map names to Yahoo tickers " +
   "(Apple → AAPL, el S&P 500 → VOO only if they name a fund that tracks it, bitcoin → BTC-USD, " +
   "Mercado Libre → MELI, Galicia en Argentina → GGAL.BA, \"CEDEAR de Apple\" → AAPL.BA). If you cannot tell which instrument, skip it.",
-  "quantity: the units they say (\"10 acciones\", \"0,5 bitcoin\"). If they do not say units, 0.",
-  "amount: if instead of units they say how much money they have in it (\"2000 dólares\", \"u$s 500\"), " +
-  "that amount as a number; otherwise null. Never convert it to units yourself.",
-  "purchase_price and purchase_date: only if they say them, otherwise null.",
-  "Ignore what they want to buy, sold or are thinking about: only what they hold.",
+  "quantity: the units they say (\"10 acciones\", \"3 AAPL\", \"0,5 bitcoin\"). If they do not say units, 0.",
+  "amount: if they say money (\"2000 dólares\", \"500usd\", \"u$s 500\"), that amount as a number; otherwise null. " +
+  "Never convert it to units yourself.",
+  "amount_kind: \"invested\" if the money is what they paid or put in (\"compré 500usd de VOO\", \"puse 2000 en QQQ\", or " +
+  "any amount said together with a purchase date); \"current_value\" if it is what the holding is worth now (\"mis QQQ valen 2000\"); " +
+  "null if there is no amount or you cannot tell (\"2000 dólares en QQQ\", \"tengo 2000 dólares en QQQ\").",
+  "unclear_number: a number next to an instrument with no hint of whether it is units or money (\"500 de VOO\" → 500, " +
+  "with quantity 0 and amount null); otherwise null. \"3 AAPL\", \"10 VOO\" are units, not unclear.",
+  "quantity_unsure: true only if they hedge about how much (\"unas 10\", \"creo que 5\", \"más o menos 2000 dólares\").",
+  "purchase_price: the price per unit, only if they say it (\"a 450\"). Never look it up or estimate it.",
+  "date_text: the words they used for the date of that purchase, copied exactly without the preposition " +
+  "(\"24/2/24\", \"un día de 2025\", \"marzo de 2024\", \"ayer\"); null if they gave none. A date said once for " +
+  "several purchases applies to all of them.",
+  "purchase_date: YYYY-MM-DD only if they say the exact day, or something that gives one exact day counting from today " +
+  "(\"ayer\", \"el 10 de marzo\" → the most recent one). If they only say a year, a month or a vague time (\"un día de " +
+  "2025\", \"en marzo\", \"hace como un año\"), null.",
+  "date_from and date_to: when they say something about the date but not the exact day, the first and last day it could " +
+  "be, as YYYY-MM-DD (\"un día de 2025\" → 2025-01-01 and 2025-12-31). Otherwise null.",
+  "is_purchase: true if they tell a purchase (\"compré\", \"agregué\", or a date for it); false if they state the total " +
+  "they hold (\"tengo 10 VOO\").",
+  "Ignore what they want to buy, sold or are thinking about.",
   "The text may come from voice dictation: tickers can be spelled out or written as they sound " +
   "(\"ve o o\" or \"bueno\" next to a fund → VOO, \"cu cu cu\" → QQQ, \"envidia\" → NVDA, \"tesla\" → TSLA), " +
-  "numbers can be words (\"diez acciones\", \"dos mil dólares\", \"medio bitcoin\") and there may be filler " +
-  "words or repetitions. Only map a sound to a ticker when the context makes it clear it is an investment.",
+  "numbers and dates can be words (\"diez acciones\", \"dos mil dólares\", \"medio bitcoin\", \"veinticuatro de febrero\") " +
+  "and there may be filler words or repetitions. Only map a sound to a ticker when the context makes it clear it is an investment.",
 ].join("\n");
 
 /// Una captura de pantalla de la app del bróker.
 export const imageInstructions = [
   "The input is a screenshot of a brokerage or investing app.",
   "Read the holdings visible on screen. If only the current value of a holding is shown and not the units, " +
-  "use quantity 0 and put that current value in amount.",
+  "use quantity 0, put that current value in amount and \"current_value\" in amount_kind.",
+  "purchase_price only from a value labelled as average, cost or purchase price. If the total cost or invested amount " +
+  "of a holding is shown, purchase_price is that total divided by its units. The current or last price is never the cost.",
 ].join("\n");
 
 export const responseSchema = {
@@ -75,15 +97,37 @@ export const responseSchema = {
           items: {
             type: "object",
             additionalProperties: false,
-            required: ["ticker", "name", "quantity", "purchase_price", "purchase_date", "currency", "amount"],
+            required: [
+              "ticker",
+              "name",
+              "quantity",
+              "purchase_price",
+              "date_text",
+              "purchase_date",
+              "date_from",
+              "date_to",
+              "currency",
+              "amount",
+              "amount_kind",
+              "unclear_number",
+              "quantity_unsure",
+              "is_purchase",
+            ],
             properties: {
               ticker: { type: "string" },
               name: { type: ["string", "null"] },
               quantity: { type: "number" },
               purchase_price: { type: ["number", "null"] },
+              date_text: { type: ["string", "null"] },
               purchase_date: { type: ["string", "null"] },
+              date_from: { type: ["string", "null"] },
+              date_to: { type: ["string", "null"] },
               currency: { type: ["string", "null"] },
               amount: { type: ["number", "null"] },
+              amount_kind: { type: ["string", "null"], enum: ["invested", "current_value", null] },
+              unclear_number: { type: ["number", "null"] },
+              quantity_unsure: { type: "boolean" },
+              is_purchase: { type: "boolean" },
             },
           },
         },
@@ -102,7 +146,17 @@ export type FileInput =
 /// `amount`): lo que escribe y las capturas.
 export const allowsMissingQuantity = (file: FileInput) => file.kind === "note" || file.kind === "image";
 
-export function buildRequest(model: string, file: FileInput): Record<string, unknown> {
+/// Sin saber qué día es, "ayer" o "en marzo" no se pueden leer.
+const context = (today: string, locale: string) =>
+  `Today is ${today}. Numeric dates are ${
+    locale.startsWith("en") ? "month/day/year" : "day/month/year"
+  } unless the input shows otherwise. A date after today is a mistake: use null.`;
+
+export function buildRequest(
+  model: string,
+  file: FileInput,
+  { today, locale = "es" }: { today: string; locale?: string },
+): Record<string, unknown> {
   const content = file.kind === "pdf"
     ? [
       { type: "text", text: `File: ${file.filename}` },
@@ -119,11 +173,8 @@ export function buildRequest(model: string, file: FileInput): Record<string, unk
       type: "text",
       text: `File: ${file.filename}\n\n${file.text.slice(0, aiConfig.maxTextChars)}`,
     }];
-  const system = file.kind === "note"
-    ? `${systemPrompt}\n\n${noteInstructions}`
-    : file.kind === "image"
-    ? `${systemPrompt}\n\n${imageInstructions}`
-    : systemPrompt;
+  const extra = file.kind === "note" ? [noteInstructions] : file.kind === "image" ? [imageInstructions] : [];
+  const system = [systemPrompt, ...extra, context(today, locale)].join("\n\n");
   return {
     model,
     messages: [
@@ -144,6 +195,7 @@ export type AiResult =
   | { ok: false; reason: "unavailable" | "unreadable"; usage: Usage | null };
 
 const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
+const kind = (v: unknown): AmountKind | null => (v === "invested" || v === "current_value" ? v : null);
 const str = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null);
 
 // deno-lint-ignore no-explicit-any
@@ -176,7 +228,18 @@ export function readCompletion(body: any, { allowMissingQuantity = false } = {})
       purchase_price: num(item.purchase_price),
       purchase_date: str(item.purchase_date),
       currency: str(item.currency),
-      ...(allowMissingQuantity ? { amount: num(item.amount) } : {}),
+      ...(allowMissingQuantity
+        ? {
+          amount: num(item.amount),
+          amount_kind: kind(item.amount_kind),
+          date_text: str(item.date_text),
+          date_from: str(item.date_from),
+          date_to: str(item.date_to),
+          unclear_number: num(item.unclear_number),
+          quantity_unsure: item.quantity_unsure === true,
+          is_purchase: item.is_purchase === true,
+        }
+        : {}),
     });
   }
   return { ok: true, rows, usage, truncated: choice?.finish_reason === "length" };
@@ -187,13 +250,14 @@ export async function extractWithAi(
   apiKey: string,
   model: string,
   file: FileInput,
+  context: { today: string; locale?: string },
 ): Promise<AiResult> {
   let res: Response;
   try {
     res = await fetchFn(aiConfig.openAiUrl, {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
-      body: JSON.stringify(buildRequest(model, file)),
+      body: JSON.stringify(buildRequest(model, file, context)),
     });
   } catch {
     return { ok: false, reason: "unavailable", usage: null };

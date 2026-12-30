@@ -13,6 +13,7 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:dartz/dartz.dart';
+import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 // ignore: implementation_imports
 import 'package:easy_localization/src/localization.dart';
 // ignore: implementation_imports
@@ -33,6 +34,7 @@ import 'package:portfolio_assistant/domain/entities/closed_position.dart';
 import 'package:portfolio_assistant/domain/entities/company_brand.dart';
 import 'package:portfolio_assistant/domain/entities/position.dart';
 import 'package:portfolio_assistant/domain/entities/price_candle.dart';
+import 'package:portfolio_assistant/features/statement_import/domain/import_pricing.dart';
 import 'package:portfolio_assistant/domain/repositories/closed_position_repository.dart';
 import 'package:portfolio_assistant/domain/repositories/company_brand_repository.dart';
 import 'package:portfolio_assistant/domain/repositories/position_repository.dart';
@@ -51,10 +53,15 @@ import 'package:portfolio_assistant/presentation/base/theme/theme_data.dart';
 import 'package:portfolio_assistant/presentation/shared/widgets/app_background_gradient.dart';
 
 final _out = Platform.environment['SCREENSHOTS_OUT'] ?? 'build/screenshots';
+final _lang =
+    Platform.environment['SCREENSHOTS_LANG'] == 'en' ? 'en-US' : 'es-ES';
+final _locale = Locale(_lang.split('-').first, _lang.split('-').last);
 final _enabled = Platform.environment['RUN_SCREENSHOTS'] == '1';
 
 const _size = Size(402, 874);
 const _dpr = 3.0;
+
+String _t(String es, String en) => _lang == 'en-US' ? en : es;
 
 Future<void> _loadFonts() async {
   Future<void> load(String family, List<String> files) async {
@@ -171,6 +178,51 @@ class _Quotes implements QuoteRepository {
   Future<List<PriceCandle>> getIntradayCandles(String ticker) async => const [];
 }
 
+PriceCandle _day(int y, int m, int d, double close) =>
+    PriceCandle(date: DateTime.utc(y, m, d), close: close);
+
+/// Cierres reales (ajustados por splits) de los días que se usan.
+final _closes = <String, List<PriceCandle>>{
+  'VOO': [_day(2024, 2, 23, 466.78), _day(2024, 3, 15, 469.38)],
+  'QQQ': [_day(2025, 3, 10, 472.73)],
+  'AAPL': [_day(2024, 3, 15, 172.62), _day(2025, 3, 10, 227.48)],
+};
+
+/// "Compré 500usd de VOO el 24/2/24, 3 AAPL un día de 2025…".
+class _NoteClient extends _Client {
+  @override
+  Future<StatementReadResult> readNote(String note) async =>
+      StatementReadResult.fromJson({
+        'source': 'ai',
+        'rows': [
+          {
+            'ticker': 'VOO',
+            'name': 'Vanguard S&P 500 ETF',
+            'quantity': 0,
+            'amount': 500,
+            'amount_kind': 'invested',
+            'purchase_date': '2024-02-24',
+            'is_purchase': true,
+          },
+          {
+            'ticker': 'GOOGL',
+            'name': 'Alphabet',
+            'quantity': 3,
+            'date_from': '2025-01-01',
+            'date_to': '2025-12-31',
+            'is_purchase': true,
+          },
+          {
+            'ticker': 'QQQ',
+            'name': 'Invesco QQQ',
+            'quantity': 0,
+            'unclear_number': 20,
+            'purchase_date': '2025-03-10',
+          },
+        ],
+      });
+}
+
 class _NoBrandRepo implements CompanyBrandRepository {
   @override
   Future<CompanyBrand?> getBrand(String ticker) async =>
@@ -277,6 +329,7 @@ Widget _app(
                 ),
               },
           positionLimit: () => 10,
+          history: (t) async => TickerHistory(candles: _closes[t] ?? const []),
         );
         onNotifier(n);
         return n;
@@ -286,8 +339,8 @@ Widget _app(
       debugShowCheckedModeBanner: false,
       theme: theme,
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      supportedLocales: const [Locale('es', 'ES')],
-      locale: const Locale('es', 'ES'),
+      supportedLocales: [_locale],
+      locale: _locale,
       builder:
           (context, child) => Stack(
             children: [
@@ -324,16 +377,16 @@ void main() {
     PortyAvatar.ambientMotion = false;
     GoogleFonts.config.allowRuntimeFetching = false;
     final es =
-        jsonDecode(File('assets/translations/es-ES.json').readAsStringSync())
+        jsonDecode(File('assets/translations/$_lang.json').readAsStringSync())
             as Map<String, dynamic>;
     final extra = Platform.environment['EXTRA_TRANSLATIONS'];
     if (extra != null) {
       final json = jsonDecode(File(extra).readAsStringSync()) as Map;
-      es.addAll((json['es-ES'] as Map).cast<String, dynamic>());
+      es.addAll((json[_lang] as Map).cast<String, dynamic>());
     }
-    Localization.load(const Locale('es', 'ES'), translations: Translations(es));
-    await initializeDateFormatting('es_ES');
-    Intl.defaultLocale = 'es_ES';
+    Localization.load(_locale, translations: Translations(es));
+    await initializeDateFormatting(_lang.replaceAll('-', '_'));
+    Intl.defaultLocale = _lang.replaceAll('-', '_');
     await _loadFonts();
   });
 
@@ -380,19 +433,42 @@ void main() {
     'note_sheet': (
       client: _Client(),
       act: (n, t) async {
-        await t.tap(find.text('Escribilo o decilo'));
+        await t.tap(find.text('statement_import_way_write_title'.tr()));
         await t.pump(const Duration(milliseconds: 400));
         await t.enterText(
           find.byType(TextField),
-          '10 VOO, 2000 dólares en QQQ y algo de NVDA',
+          _t(
+            '500 dólares de VOO el 24/2/2024 y 3 acciones de Google en 2025',
+            '500 dollars of VOO on 2/24/2024 and 3 Google shares in 2025',
+          ),
         );
       },
     ),
     'note_preview': (
-      client: _Client(),
+      client: _NoteClient(),
       act: (n, t) async {
-        await n.readNote('10 VOO, 2000 dólares en QQQ y algo de NVDA');
+        await n.readNote('…');
         await n.checkQuotes();
+      },
+    ),
+    // Contestó la fecha: pregunta lo siguiente (¿acciones o dólares?).
+    'note_next': (
+      client: _NoteClient(),
+      act: (n, t) async {
+        await n.readNote('…');
+        await n.checkQuotes();
+        await n.forgotDate([1]);
+      },
+    ),
+    // La fila de VOO: el monto, la fecha dicha y el precio de ese día.
+    'note_edit': (
+      client: _NoteClient(),
+      act: (n, t) async {
+        await n.readNote('…');
+        await n.checkQuotes();
+        await t.pump();
+        await t.tap(find.text('VOO').first);
+        await t.pump();
       },
     ),
     'preview_bottom': (
@@ -423,8 +499,7 @@ void main() {
       client: _Client(),
       act: (n, t) async {
         await read(n, t);
-        n.fillMissingDatesWithToday();
-        n.fillMissingPricesWithCurrent();
+        await n.setMissingDates(DateTime(2024, 2, 23));
         n.toggle(4);
         n.toggleMissing('TSLA');
         await n.importReady();

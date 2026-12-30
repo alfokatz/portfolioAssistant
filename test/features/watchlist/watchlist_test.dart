@@ -1,6 +1,7 @@
 import 'package:dartz/dartz.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:portfolio_assistant/config/networking/error/http_error.dart';
 import 'package:portfolio_assistant/domain/entities/price_candle.dart';
@@ -9,8 +10,12 @@ import 'package:portfolio_assistant/domain/repositories/quote_repository.dart';
 import 'package:portfolio_assistant/features/subscription/providers/subscription_provider.dart';
 import 'package:portfolio_assistant/features/watchlist/data/watchlist_repository.dart';
 import 'package:portfolio_assistant/features/watchlist/domain/watchlist_item.dart';
+import 'package:portfolio_assistant/features/watchlist/nav/watchlist_router.dart';
 import 'package:portfolio_assistant/features/watchlist/providers/watchlist_provider.dart';
-import 'package:portfolio_assistant/features/watchlist/view/watchlist_screen.dart';
+import 'package:portfolio_assistant/features/assistant/services/price_chart_data_loader.dart';
+import 'package:portfolio_assistant/features/notifications/data/price_alerts_repository.dart';
+import 'package:portfolio_assistant/presentation/flows/position/ui/widgets/ticker_price_card.dart';
+import 'package:portfolio_assistant/features/watchlist/view/watchlist_detail_screen.dart';
 import 'package:portfolio_assistant/infraestructure/repositories/quote_repository_impl.dart';
 import 'package:portfolio_assistant/presentation/base/theme/theme_data.dart';
 import 'package:portfolio_assistant/domain/entities/company_brand.dart';
@@ -177,8 +182,11 @@ void main() {
       required SubscriptionTier tier,
       List<WatchlistItem> items = const [],
       Map<String, double> held = const {},
+      // La letra de los tests es más ancha que la real: el gráfico del
+      // detalle no entra en 320 con ella (con la real, sí).
+      double width = 320,
     }) async {
-      tester.view.physicalSize = const Size(320, 1600);
+      tester.view.physicalSize = Size(width, 1600);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       repo = _Repo(List.of(items));
@@ -190,6 +198,12 @@ void main() {
             productEventsProvider.overrideWithValue(events),
             watchlistRepositoryProvider.overrideWithValue(repo),
             quoteRepositoryProvider.overrideWithValue(_Quotes()),
+            priceChartDataLoaderProvider.overrideWithValue(
+              PriceChartDataLoader(_Quotes()),
+            ),
+            priceAlertsRepositoryProvider.overrideWithValue(
+              PriceAlertsRepository(client: () => null),
+            ),
             subscriptionProvider.overrideWith((ref) => _Subscription(tier)),
             goalHoldingsProvider.overrideWithValue(held),
             symbolSearchRepositoryProvider.overrideWithValue(_Search()),
@@ -200,15 +214,23 @@ void main() {
               CompanyBrandLoader(_NoBrandRepo()),
             ),
           ],
-          child: MaterialApp(
+          child: MaterialApp.router(
             theme: theme,
             // Alguien escucha las alertas (si no, el provider se descarta
             // antes de que se cierre el aviso).
-            home: Consumer(
-              builder: (context, ref, _) {
-                ref.watch(alertProvider);
-                return const WatchlistScreen();
-              },
+            builder:
+                (context, child) => Consumer(
+                  builder: (context, ref, _) {
+                    ref.watch(alertProvider);
+                    return child!;
+                  },
+                ),
+            routerConfig: GoRouter(
+              initialLocation: WatchlistRouter.path,
+              routes: [
+                WatchlistRouter.getRoute(),
+                WatchlistRouter.getDetailRoute(),
+              ],
             ),
           ),
         ),
@@ -283,6 +305,7 @@ void main() {
       await pump(
         tester,
         tier: SubscriptionTier.premium,
+        width: 500,
         items: [
           WatchlistItem(
             id: '1',
@@ -300,20 +323,30 @@ void main() {
       expect(find.text('watchlist_count'), findsOneWidget);
       await tester.tap(find.text('AMZN').first);
       await settle(tester);
-      // La hoja: Porty cuenta cómo le fue (110 vs. 100 al agregarla), la
-      // acción principal es preguntarle y quitar queda abajo.
+      // El detalle: Porty cuenta cómo le fue (110 vs. 100 al agregarla), el
+      // gráfico, los avisos, la pregunta lista y quitar al final.
+      expect(find.byType(WatchlistDetailScreen), findsOneWidget);
       expect(find.text('watchlist_sheet_up'), findsOneWidget);
-      expect(find.text('watchlist_sheet_ask'), findsOneWidget);
+      expect(find.byType(TickerPriceCard), findsOneWidget);
       expect(find.text('watchlist_action_alert'), findsOneWidget);
-      expect(find.text('watchlist_sheet_remove'), findsOneWidget);
+      expect(find.text('watchlist_ask_question'), findsOneWidget);
       expect(tester.takeException(), isNull);
+
+      // Quitarla vuelve a la lista, ya sin ella.
+      await tester.tap(find.text('watchlist_sheet_remove'));
+      await settle(tester);
+      expect(find.byType(WatchlistDetailScreen), findsNothing);
+      expect(repo.items, isEmpty);
+      expect(find.text('watchlist_add_first'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 6));
     });
 
-    testWidgets('hoja: el aviso de movimientos fuertes es un switch con su '
-        'estado, que se cambia sin cerrar la hoja', (tester) async {
+    testWidgets('detalle: el aviso de movimientos fuertes es un switch con su '
+        'estado', (tester) async {
       await pump(
         tester,
         tier: SubscriptionTier.premium,
+        width: 500,
         items: [
           WatchlistItem(
             id: '1',
@@ -329,8 +362,6 @@ void main() {
       expect(notifySwitch().value, isTrue);
       await tester.tap(find.byType(Switch));
       await settle(tester);
-      // Sigue abierta y el switch refleja el cambio.
-      expect(find.text('watchlist_sheet_ask'), findsOneWidget);
       expect(notifySwitch().value, isFalse);
       expect(tester.takeException(), isNull);
     });
