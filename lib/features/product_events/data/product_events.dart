@@ -262,7 +262,19 @@ enum ProductEvent {
 
   /// Terminó la presentación de Noticias. Props: `exit` (`topics` | `skip`),
   /// `changed` (cuántos temas tocó).
-  newsIntroDone('news_intro_done');
+  newsIntroDone('news_intro_done'),
+
+  /// Operar en práctica (cuenta demo, solo develop). Sin ticker ni montos.
+  /// Vio la tarjeta con el precio. Props: `side` (`buy` | `sell`), `origin`
+  /// (`screen` | `chat`).
+  practiceOrderPreviewed('practice_order_previewed'),
+
+  /// La confirmó. Props: las de arriba y `seconds_to_confirm`.
+  practiceOrderConfirmed('practice_order_confirmed'),
+
+  /// Terminó. Props: `side`, `status` (`filled` | `rejected` |
+  /// `unresolved`), `reject_reason`.
+  practiceOrderResolved('practice_order_resolved');
 
   const ProductEvent(this.wire, {this.once = false});
 

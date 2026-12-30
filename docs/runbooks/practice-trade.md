@@ -61,3 +61,8 @@ select status, reject_reason, count(*) from public.practice_orders
 ```
 
 Los logs de la función dicen la operación y el resultado, sin tokens, usuarios, tickers ni montos.
+
+## 5. Face ID, huella y código
+
+- La app usa `local_auth`. Cambió `MainActivity` a `FlutterFragmentActivity` (lo exige en Android): en el primer build de develop hay que probar en un Android real que abran bien el login, los widgets y los pagos.
+- En Android 8 o anterior el diálogo de huella pide un tema AppCompat; Porty no lo usa, así que ahí puede fallar. Falla cerrado: no se manda la orden.

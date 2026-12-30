@@ -1,6 +1,20 @@
 # Operar desde Porty, fase 1: órdenes de práctica en eToro
 
-**Fecha:** 2026-12-30 · **Estado:** propuesta, sin implementar · **Pedido:** comprar y vender desde la app, al estilo de Astor · **Alcance de este documento:** solo la cuenta demo de eToro (dinero virtual)
+**Fecha:** 2026-12-30 · **Estado:** implementada y apagada; falta la tarea 0 (probarla contra eToro) · **Pedido:** comprar y vender desde la app, al estilo de Astor · **Alcance de este documento:** solo la cuenta demo de eToro (dinero virtual)
+
+## 0. Qué quedó distinto al implementarla
+
+La tarea 0 sigue pendiente: se escribió el código sin haber llamado nunca a la API de órdenes de eToro. Lo que falta confirmar está aislado en `practice-trade/etoro_demo.ts` y sale apagado.
+
+- **Cómo se resuelve una duda:** por el id de la orden (va como referencia a eToro), no comparando la cartera. Solo una venta sin id de cierre se compara contra las acciones que quedaban en esa compra.
+- **`unresolved` no es definitivo:** si eToro contesta más tarde, pasa a ejecutada o rechazada.
+- **Tope de pedidos:** 40 por minuto y no 12, porque la app pregunta el estado seguido.
+- **Monto mínimo:** US$10 fijos hasta conocer el de eToro.
+- **Costo:** la tarjeta dice "No informado" hasta confirmar la ruta.
+- **Datos del preview:** se guardan en `practice_orders.preview`, para poder mostrar la misma orden después.
+- **Teléfono sin bloqueo:** se confirma con una hoja y no deslizando, porque deslizar no funciona con lector de pantalla.
+- **Chat:** en práctica se compra en dólares y se vende en acciones. Si el usuario da lo otro, Porty pregunta y no convierte. El monto tiene que estar escrito en números.
+- **`assistant_turn_policy.dart` no existe:** esa lógica vive en `assistant_toolset.dart`.
 
 ## 1. Objetivo
 
