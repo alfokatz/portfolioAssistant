@@ -63,7 +63,13 @@ enum ImportAction {
 
 /// El movimiento que sale de una fila.
 class ImportPlan {
-  const ImportPlan(this.action, {this.quantity = 0, this.price, this.held = 0});
+  const ImportPlan(
+    this.action, {
+    this.quantity = 0,
+    this.price,
+    this.held = 0,
+    this.listed,
+  });
 
   final ImportAction action;
 
@@ -77,6 +83,10 @@ class ImportPlan {
 
   /// Unidades manuales que tenía antes.
   final double held;
+
+  /// Unidades que dice el archivo en total (varias filas del mismo ticker se
+  /// comparan juntas). `null` en una compra nueva.
+  final double? listed;
 }
 
 abstract final class HoldingDiff {
@@ -94,17 +104,23 @@ abstract final class HoldingDiff {
     double? currentPrice,
   ) {
     final have = held?.quantity ?? 0;
-    if (have <= 1e-9) {
+    // Una compra puntual se suma a lo que ya tenía.
+    if (have <= 1e-9 || row.isPurchase) {
       return ImportPlan(
         ImportAction.add,
         quantity: row.quantity,
         price: row.purchasePrice,
+        held: have <= 1e-9 ? 0 : have,
       );
     }
     final diff = row.quantity - have;
     final tol = row.quantityFromAmount ? amountTolerance : tolerance;
     if (diff.abs() <= have * tol || diff.abs() < 1e-8) {
-      return ImportPlan(ImportAction.unchanged, held: have);
+      return ImportPlan(
+        ImportAction.unchanged,
+        held: have,
+        listed: row.quantity,
+      );
     }
     if (diff < 0) {
       return ImportPlan(
@@ -112,6 +128,7 @@ abstract final class HoldingDiff {
         quantity: _round(-diff),
         price: currentPrice,
         held: have,
+        listed: row.quantity,
       );
     }
     return ImportPlan(
@@ -119,7 +136,42 @@ abstract final class HoldingDiff {
       quantity: _round(diff),
       price: _impliedPrice(row, held!, diff, currentPrice) ?? currentPrice,
       held: have,
+      listed: row.quantity,
     );
+  }
+
+  /// Un archivo puede traer un ticker en varias filas (una por compra): lo
+  /// que se compara con la cartera es la suma. El movimiento va en la
+  /// primera; las demás no hacen nada.
+  static ImportPlan planInGroup(
+    ImportRow row,
+    List<ImportRow> group,
+    HeldHolding? held,
+    double? currentPrice,
+  ) {
+    final have = held?.quantity ?? 0;
+    if (group.length < 2 || have <= 1e-9 || row.isPurchase) {
+      return plan(row, held, currentPrice);
+    }
+    final total = group.fold(0.0, (sum, r) => sum + r.quantity);
+    final priced = group.every(
+      (r) => r.purchasePrice != null && !r.priceFromDate,
+    );
+    final whole = plan(
+      row.copyWith(
+        quantity: total,
+        purchasePrice:
+            priced && total > 0
+                ? group.fold(0.0, (s, r) => s + r.quantity * r.purchasePrice!) /
+                    total
+                : null,
+      ),
+      held,
+      currentPrice,
+    );
+    return row.id == group.first.id
+        ? whole
+        : ImportPlan(ImportAction.unchanged, held: have, listed: total);
   }
 
   /// Si el archivo trae el costo promedio, lo que pagó por las unidades de
@@ -132,7 +184,8 @@ abstract final class HoldingDiff {
     double? currentPrice,
   ) {
     final avg = row.purchasePrice;
-    if (avg == null || held.costBasis <= 0) return null;
+    // Un precio que puso Porty (el cierre de la fecha) no dice el promedio.
+    if (avg == null || row.priceFromDate || held.costBasis <= 0) return null;
     final implied = (row.quantity * avg - held.costBasis) / diff;
     if (!(implied > 0)) return null;
     final reference = currentPrice ?? avg;

@@ -5,9 +5,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:portfolio_assistant/features/display_currency/view/display_money_scope.dart';
 import 'package:portfolio_assistant/domain/entities/position_valuation.dart';
 import 'package:portfolio_assistant/features/assistant/catalog/kit/qa_tokens.dart';
-import 'package:portfolio_assistant/features/assistant/catalog/widgets/qa_price_chart.dart';
 import 'package:portfolio_assistant/features/assistant/view/widgets/porty_avatar.dart';
-import 'package:portfolio_assistant/features/assistant/services/price_chart_data_loader.dart';
 import 'package:portfolio_assistant/features/binance/view/widgets/binance_source_badge.dart';
 import 'package:portfolio_assistant/features/broker_links/view/open_in_broker_links.dart';
 import 'package:portfolio_assistant/features/etoro/view/widgets/etoro_sync_note.dart';
@@ -20,9 +18,10 @@ import 'package:portfolio_assistant/presentation/base/theme/theme_extension.dart
 import 'package:portfolio_assistant/presentation/flows/position/nav/position_router.dart';
 import 'package:portfolio_assistant/presentation/flows/position/providers/position_detail_provider.dart';
 import 'package:portfolio_assistant/presentation/flows/position/states/position_detail_state.dart';
+import 'package:portfolio_assistant/presentation/flows/position/ui/widgets/position_section_card.dart';
 import 'package:portfolio_assistant/presentation/flows/position/ui/widgets/position_ticker_header.dart';
+import 'package:portfolio_assistant/presentation/flows/position/ui/widgets/ticker_price_card.dart';
 import 'package:portfolio_assistant/presentation/shared/formatting/app_number_format.dart';
-import 'package:portfolio_assistant/presentation/shared/loading/skeleton.dart';
 import 'package:portfolio_assistant/presentation/shared/widgets/fade_slide_in.dart';
 import 'package:portfolio_assistant/presentation/shared/widgets/motion_aware_size.dart';
 import 'package:portfolio_assistant/presentation/shared/widgets/porty_status_message.dart';
@@ -340,7 +339,7 @@ class _DetailList extends StatelessWidget {
         const SizedBox(height: AppDimens.sp16),
         // Después de lo tuyo, el mercado. Va abajo también porque su alto
         // depende de los datos: arriba movería las compras al cargar.
-        enter(_PriceCard(ticker: ticker, skeleton: skeleton)),
+        enter(TickerPriceCard(ticker: ticker, skeleton: skeleton)),
         if (!skeleton) ...[
           const SizedBox(height: AppDimens.sp24),
           enter(
@@ -383,54 +382,6 @@ class _DetailList extends StatelessWidget {
   }
 }
 
-/// Card con título fuerte (como las de Insights) y su contenido.
-class _Card extends StatelessWidget {
-  const _Card({required this.title, this.subtitle, required this.child});
-
-  final String title;
-  final String? subtitle;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.customColors;
-    final tt = Theme.of(context).textTheme;
-    return Container(
-      decoration: BoxDecoration(
-        color: colors.surfaceCard,
-        borderRadius: BorderRadius.circular(AppDimens.radiusLg),
-        border: Border.all(color: colors.border),
-      ),
-      padding: const EdgeInsets.all(AppDimens.cardPadding),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Semantics(
-            header: true,
-            child: Text(
-              title,
-              style: tt.titleMedium?.copyWith(
-                color: colors.textPrimary,
-                fontWeight: FontWeight.w700,
-                letterSpacing: -0.2,
-              ),
-            ),
-          ),
-          if (subtitle != null) ...[
-            const SizedBox(height: 2),
-            Text(
-              subtitle!,
-              style: tt.bodySmall?.copyWith(color: colors.textSecondary),
-            ),
-          ],
-          const SizedBox(height: AppDimens.sp16),
-          child,
-        ],
-      ),
-    );
-  }
-}
-
 /// Tu posición: lo que vale hoy (el número protagonista) y lo que ganaste o
 /// perdiste desde la compra; abajo, las métricas que lo explican.
 class _PositionCard extends StatelessWidget {
@@ -448,7 +399,7 @@ class _PositionCard extends StatelessWidget {
     final invested = s?.position.costBasis;
     final display = DisplayMoneyScope.of(context);
 
-    return _Card(
+    return PositionSectionCard(
       title: 'position_detail_summary'.tr(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -571,41 +522,6 @@ class _Stat extends StatelessWidget {
   }
 }
 
-/// El precio de la acción con el gráfico de Porty (datos reales, rangos y
-/// scrub). En el skeleton, un bloque del mismo alto.
-class _PriceCard extends StatelessWidget {
-  const _PriceCard({required this.ticker, required this.skeleton});
-
-  final String ticker;
-  final bool skeleton;
-
-  static const skeletonHeight = 290.0;
-
-  @override
-  Widget build(BuildContext context) {
-    return _Card(
-      title: 'position_detail_price'.tr(),
-      child:
-          skeleton
-              ? const SkeletonBlock(height: skeletonHeight, radius: 12)
-              : QaPriceChart(
-                ticker: ticker,
-                initialRange: PriceChartRange.month,
-                // El ticker ya está en el título de la pantalla.
-                showHeader: false,
-                // Sin datos de precio, la card queda con un aviso corto en
-                // vez de un gráfico vacío.
-                fallback: Text(
-                  'position_detail_price_unavailable'.tr(),
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: context.customColors.textSecondary,
-                  ),
-                ),
-              ),
-    );
-  }
-}
-
 /// Tus compras: una fila por compra (fecha, cuántas acciones y a cuánto;
 /// lo que ganó cada una), separadas solo por espacio.
 class _PurchasesCard extends StatelessWidget {
@@ -618,7 +534,7 @@ class _PurchasesCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final skeleton = lots.any((l) => l == null);
     final count = lots.length;
-    return _Card(
+    return PositionSectionCard(
       title: 'position_detail_purchases'.tr(),
       subtitle:
           skeleton

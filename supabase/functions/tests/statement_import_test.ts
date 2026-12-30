@@ -11,9 +11,9 @@ import {
   parseNumber,
   splitLine,
 } from "../statement-import/parse_csv.ts";
-import { finalizeRows, normalizeTicker } from "../statement-import/rows.ts";
+import { finalizeRows, type ImportRow, normalizeTicker, vaguePeriod } from "../statement-import/rows.ts";
 import { buildRequest, readCompletion } from "../statement-import/ai.ts";
-import { fileKind, handle, type ImportDeps, type ImportQuota, type Verdict } from "../statement-import/handler.ts";
+import { fileKind, handle, localToday, type ImportDeps, type ImportQuota, type Verdict } from "../statement-import/handler.ts";
 
 const today = "2026-10-16";
 
@@ -196,13 +196,13 @@ Deno.test("finalizeRows: descarta lo inválido, limpia fechas futuras y avisa mo
 });
 
 Deno.test("buildRequest: PDF como archivo, texto recortado, salida estructurada", () => {
-  const pdf = buildRequest("m", { kind: "pdf", filename: "a.pdf", base64: "QUJD" });
+  const pdf = buildRequest("m", { kind: "pdf", filename: "a.pdf", base64: "QUJD" }, { today });
   // deno-lint-ignore no-explicit-any
   const content = (pdf.messages as any[])[1].content;
   assertEquals(content[1].file.file_data, "data:application/pdf;base64,QUJD");
   // deno-lint-ignore no-explicit-any
   assertEquals((pdf.response_format as any).json_schema.strict, true);
-  const text = buildRequest("m", { kind: "text", filename: "a.csv", text: "x".repeat(100_000) });
+  const text = buildRequest("m", { kind: "text", filename: "a.csv", text: "x".repeat(100_000) }, { today });
   // deno-lint-ignore no-explicit-any
   assertEquals(((text.messages as any[])[1].content[0].text as string).length < 61_000, true);
 });
@@ -540,4 +540,153 @@ Deno.test("parseCsv + finalizeRows: peniques (GBp, GBX) pasan a libras; GBP qued
     ["VOD.L", 0.7, "GBP"],
     ["HSBA.L", 7, "GBP"],
   ]);
+});
+
+// ── Fechas, montos y dudas ──
+
+const said = (over: Partial<ImportRow>): ImportRow => ({
+  ticker: "VOO",
+  name: null,
+  quantity: 0,
+  purchase_price: null,
+  purchase_date: null,
+  currency: null,
+  ...over,
+});
+const note = (over: Partial<ImportRow>, locale = "es") =>
+  finalizeRows([said(over)], today, { allowMissingQuantity: true, locale }).rows[0];
+
+Deno.test("nota: 500usd de VOO el 24/2/24 → la fecha escrita, el monto invertido", () => {
+  // Aunque la IA lea mal la fecha, la escrita en números la lee el código.
+  const r = note({
+    amount: 500,
+    amount_kind: "invested",
+    date_text: "24/2/24",
+    purchase_date: "2026-02-24",
+    is_purchase: true,
+  });
+  assertEquals([r.purchase_date, r.amount, r.amount_kind, r.is_purchase], ["2024-02-24", 500, "invested", true]);
+  assertEquals("date_text" in r, false);
+});
+
+Deno.test("nota: 'un día de 2025' no es un día: queda el período aunque la IA invente uno", () => {
+  const r = note({ quantity: 3, date_text: "un día de 2025", purchase_date: "2025-01-01" });
+  assertEquals([r.purchase_date, r.date_from, r.date_to], [null, "2025-01-01", "2025-12-31"]);
+  // El período no pasa de hoy.
+  assertEquals(note({ quantity: 3, date_text: "2026" }).date_to, today);
+  // Un período de un solo día es una fecha.
+  assertEquals(note({ date_from: "2025-03-10", date_to: "2025-03-10" }).purchase_date, "2025-03-10");
+});
+
+Deno.test("vaguePeriod: meses y años en los dos idiomas; con día, no", () => {
+  assertEquals(vaguePeriod("marzo de 2024"), { from: "2024-03-01", to: "2024-03-31" });
+  assertEquals(vaguePeriod("February 2024"), { from: "2024-02-01", to: "2024-02-29" });
+  assertEquals(vaguePeriod("some day in 2025"), { from: "2025-01-01", to: "2025-12-31" });
+  for (const t of ["10 de marzo de 2024", "ayer", "marzo", "", "veinticuatro de febrero de 2024"]) {
+    assertEquals(vaguePeriod(t), null, t);
+  }
+});
+
+Deno.test("fechas en números: día/mes en español; en inglés mes/día y se pregunta", () => {
+  assertEquals(note({ date_text: "3/4/24" }).purchase_date, "2024-04-03");
+  assertEquals(note({ date_text: "3/4/24" }).alt_date, undefined);
+  const en = note({ date_text: "3/4/24" }, "en");
+  assertEquals([en.purchase_date, en.alt_date], ["2024-03-04", "2024-04-03"]);
+  assertEquals(note({ date_text: "24/2/24" }, "en").alt_date, undefined);
+  // Futura o imposible: se pregunta.
+  assertEquals(note({ date_text: "24/12/26" }).purchase_date, null);
+  assertEquals(note({ date_text: "31/2/24" }).purchase_date, null);
+});
+
+Deno.test("nota: dudas de cantidad llegan a la app; con total pagado sale el precio", () => {
+  assertEquals(note({ unclear_number: 500 }).unclear_number, 500);
+  assertEquals(note({ quantity: 10, unclear_number: 500 }).unclear_number, undefined);
+  assertEquals(note({ quantity: 10, quantity_unsure: true }).quantity_unsure, true);
+  assertEquals(note({ amount: 2000 }).amount_kind, null);
+  const paid = note({ quantity: 3, amount: 600, amount_kind: "invested" });
+  assertEquals([paid.quantity, paid.purchase_price, paid.amount], [3, 200, null]);
+});
+
+Deno.test("localToday: el día del teléfono, si es creíble", () => {
+  const now = Date.parse("2026-10-17T01:00:00Z");
+  assertEquals(localToday("2026-10-16", now), "2026-10-16");
+  assertEquals(localToday("2020-01-01", now), "2026-10-17");
+  assertEquals(localToday(undefined, now), "2026-10-17");
+});
+
+Deno.test("handler: la IA sabe qué día es y cómo se leen las fechas", async () => {
+  let sent = "";
+  const { deps: d } = deps({
+    openai: (body) => {
+      sent = String((body.messages as { content: unknown }[])[0].content);
+      return aiHoldings([{
+        ticker: "AAPL",
+        name: null,
+        quantity: 3,
+        purchase_price: null,
+        date_text: "un día de 2025",
+        purchase_date: null,
+        date_from: "2025-01-01",
+        date_to: "2025-12-31",
+        currency: null,
+        amount: null,
+        amount_kind: null,
+        unclear_number: null,
+        quantity_unsure: false,
+        is_purchase: true,
+      }]);
+    },
+  });
+  const res = await handle(noteRequest("3 acciones de AAPL un día de 2025"), d);
+  assertEquals((await res.json()).rows[0].date_to, "2025-12-31");
+  assertEquals(sent.includes(`Today is ${today}`), true);
+  assertEquals(sent.includes("day/month/year"), true);
+});
+
+Deno.test("parseCsv: fechas que se pueden leer de dos formas llevan la otra lectura", () => {
+  const r = parseCsv("Symbol,Quantity,Date\nAAPL,1,01/02/2024\nMSFT,1,05/05/2024\n")!;
+  assertEquals(r.rows.map((x) => [x.purchase_date, x.alt_date]), [
+    ["2024-02-01", "2024-01-02"],
+    ["2024-05-05", undefined],
+  ]);
+  // Una fecha del archivo que solo se lee de una forma resuelve las demás.
+  const clear = parseCsv("Symbol,Quantity,Date\nAAPL,1,01/02/2024\nMSFT,1,03/15/2024\n")!;
+  assertEquals(clear.rows.map((x) => [x.purchase_date, x.alt_date]), [["2024-01-02", undefined], [
+    "2024-03-15",
+    undefined,
+  ]]);
+  // La otra lectura es la buena si esta es futura.
+  const future = finalizeRows(parseCsv("Symbol,Quantity,Date\nAAPL,1,03/12/2026\n")!.rows, today).rows[0];
+  assertEquals([future.purchase_date, future.alt_date], ["2026-03-12", undefined]);
+});
+
+Deno.test("parseDate: meses con nombre", () => {
+  for (const t of ["15-Mar-2024", "15 mar 2024", "Mar 15, 2024", "15 de marzo de 2024", "15-mar-24"]) {
+    assertEquals(parseDate(t, "dmy"), "2024-03-15", t);
+  }
+});
+
+Deno.test("parseCsv: un historial descuenta las ventas y conserva cada compra", () => {
+  const csv = [
+    "Date,Action,Symbol,Quantity,Price",
+    "2024-06-01,Sell,AAPL,6,190",
+    "2024-01-10,Buy,AAPL,4,150",
+    "2024-02-10,Buy,AAPL,5,170",
+    "2024-03-01,Dividend,AAPL,1,0.24",
+    "2024-01-05,Buy,MSFT,2,370",
+    "2024-05-05,Sell,MSFT,2,400",
+    "2024-05-06,Sell,TSLA,1,170",
+  ].join("\n");
+  const r = parseCsv(csv)!;
+  assertEquals(r.rows.map((x) => [x.ticker, x.quantity, x.purchase_price, x.purchase_date]), [
+    ["AAPL", 3, 170, "2024-02-10"],
+  ]);
+  assertEquals(r.warnings, [{ type: "skipped_rows", count: 1 }, { type: "oversold", tickers: ["TSLA"] }]);
+});
+
+Deno.test("parseCsv: historial con ventas en negativo; 'Type' de activo no es un historial", () => {
+  const r = parseCsv("Fecha;Especie;Cantidad;Precio\n15/01/2024;GGAL;10;12,5\n20/02/2024;GGAL;-4;15\n")!;
+  assertEquals(r.rows.map((x) => [x.quantity, x.purchase_date]), [[6, "2024-01-15"]]);
+  const holdings = parseCsv("Symbol,Type,Quantity,Avg Cost\nAAPL,Stock,3,150\nVOO,ETF,2,400\n")!;
+  assertEquals(holdings.rows.length, 2);
 });

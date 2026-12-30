@@ -6,6 +6,7 @@ import 'package:portfolio_assistant/domain/data_sources/quote_remote_data_source
 import 'package:portfolio_assistant/domain/entities/price_candle.dart';
 import 'package:portfolio_assistant/domain/repositories/fx_rates.dart';
 import 'package:portfolio_assistant/domain/utils/portfolio_calculator.dart';
+import 'package:portfolio_assistant/domain/utils/price_on_date.dart';
 import 'package:portfolio_assistant/domain/utils/usd_conversion.dart';
 import 'package:portfolio_assistant/domain/utils/quote_currency.dart';
 import 'package:yahoo_finance_data_reader/yahoo_finance_data_reader.dart';
@@ -24,7 +25,8 @@ class _CachedQuote {
 /// precio: mejor "sin cotización" que pesos contados como dólares.
 ///
 /// Los índices (`^GSPC`) y los tipos de cambio (`EUR=X`) van tal cual.
-class YahooQuoteRemoteDataSource implements QuoteRemoteDataSource, FxRates {
+class YahooQuoteRemoteDataSource 
+    implements QuoteRemoteDataSource, FxRates, StockSplits {
   final YahooFinanceDailyReader _reader;
   final Dio _dio;
   final Map<String, _CachedQuote> _priceCache = {};
@@ -154,6 +156,44 @@ class YahooQuoteRemoteDataSource implements QuoteRemoteDataSource, FxRates {
     return UsdConversion.mep(pairs, await official);
   }
 
+  /// Splits de cada símbolo ya bajado (vienen con las velas).
+  final Map<String, List<StockSplit>> _splits = {};
+
+  @override
+  Future<List<StockSplit>> splitsOf(String ticker) async {
+    final symbol = _symbol(ticker);
+    try {
+      if (!_splits.containsKey(symbol)) await getHistoricalDaily(symbol);
+    } catch (_) {
+      // Sin datos no hay splits que contar.
+    }
+    return _splits[symbol] ?? const [];
+  }
+
+  /// `events.splits` de la respuesta de Yahoo. Lo que no se entiende se
+  /// ignora.
+  @visibleForTesting
+  static List<StockSplit> parseSplits(Map<String, dynamic> json) {
+    final events = json['events'];
+    final splits = events is Map ? events['splits'] : null;
+    if (splits is! Map) return const [];
+    return [
+      for (final s in splits.values)
+        if (s case {
+          'date': final num date,
+          'numerator': final num up,
+          'denominator': final num down,
+        } when up > 0 && down > 0)
+          StockSplit(
+            date: DateTime.fromMillisecondsSinceEpoch(
+              date.toInt() * 1000,
+              isUtc: true,
+            ),
+            ratio: up / down,
+          ),
+    ];
+  }
+
   /// Velas en la moneda en la que cotiza.
   Future<List<PriceCandle>> _nativeHistory(String symbol) async {
     final json = await _reader.getDailyData(symbol);
@@ -162,6 +202,7 @@ class YahooQuoteRemoteDataSource implements QuoteRemoteDataSource, FxRates {
     if (currency is String && currency.trim().isNotEmpty) {
       _currencies[symbol] = currency.trim();
     }
+    _splits[symbol] = parseSplits(json);
     return YahooFinanceResponse.fromJson(json).candlesData
         .map((c) => PriceCandle(date: c.date, close: c.close))
         .toList()
@@ -301,4 +342,10 @@ final quoteRemoteDataSourceProvider = Provider<QuoteRemoteDataSource>(
 final fxRatesProvider = Provider<FxRates>((ref) {
   final source = ref.watch(quoteRemoteDataSourceProvider);
   return source is FxRates ? source as FxRates : const NoFxRates();
+});
+
+/// Los splits, de la misma respuesta que los precios.
+final stockSplitsProvider = Provider<StockSplits?>((ref) {
+  final source = ref.watch(quoteRemoteDataSourceProvider);
+  return source is StockSplits ? source as StockSplits : null;
 });

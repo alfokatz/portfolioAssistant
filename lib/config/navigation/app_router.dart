@@ -182,6 +182,7 @@ class AppRouter {
         PortfolioSetupRouter.getRoute(),
         AllocationRouter.getRoute(),
         WatchlistRouter.getRoute(),
+        WatchlistRouter.getDetailRoute(),
         BinanceRouter.getRoute(),
         SnaptradeRouter.getRoute(),
         ConnectBrokerRouter.getRoute(),

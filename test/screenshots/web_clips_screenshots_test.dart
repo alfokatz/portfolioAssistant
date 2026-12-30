@@ -94,6 +94,8 @@ import 'package:portfolio_assistant/features/news_feed/providers/news_explain_pr
 import 'package:portfolio_assistant/features/news_feed/providers/news_holdings_provider.dart';
 import 'package:portfolio_assistant/features/news_feed/view/news_feed_screen.dart';
 import 'package:portfolio_assistant/features/news_preferences/data/news_preferences_repository.dart';
+import 'package:portfolio_assistant/features/notifications/data/price_alerts_repository.dart';
+import 'package:portfolio_assistant/features/notifications/domain/price_alert.dart';
 import 'package:portfolio_assistant/features/portfolio_diagnosis/domain/portfolio_diagnosis.dart';
 import 'package:portfolio_assistant/features/portfolio_diagnosis/providers/portfolio_diagnosis_provider.dart';
 import 'package:portfolio_assistant/features/portfolio_diagnosis/view/portfolio_diagnosis_screen.dart';
@@ -601,25 +603,25 @@ final _chats = <String, _Chat>{
       'noticia',
       // La que manda la pantalla Noticias con "¿Cómo me afecta?".
       _t(
-        '¿Cómo me afecta esta noticia de NVDA: $_nvdaTitle?',
-        'How does this NVDA news affect me: $_nvdaTitle?',
+        '¿Cómo me afecta esta noticia de MSFT: $_msftTitle?',
+        'How does this MSFT news affect me: $_msftTitle?',
       ),
       _t(
-        'NVDA es una de las que más pesan en tu cartera: la tenés directa y '
-            'también adentro de VOO. Cuando presenta resultados, tu total se '
-            'mueve más que otros días.',
-        'NVDA is one of the heaviest in your portfolio: you own it directly '
-            'and also inside VOO. When it reports earnings, your total moves '
-            'more than usual.',
+        'A MSFT la tenés por dos lados: directa y adentro de VOO. Es una '
+            'inversión a varios años, así que en tu cartera lo que se nota '
+            'ahora es cómo reacciona la acción.',
+        'You own MSFT in two ways: directly and inside VOO. It is an '
+            'investment over several years, so what you notice in your '
+            'portfolio right now is how the stock reacts.',
       ),
       const [
-        {'component': 'QaPriceChart', 'ticker': 'NVDA', 'initialRange': '1M'},
+        {'component': 'QaPriceChart', 'ticker': 'MSFT', 'initialRange': '1M'},
       ],
       calls: const [
         (
           'get_quote',
           {
-            'tickers': ['NVDA'],
+            'tickers': ['MSFT'],
           },
         ),
       ],
@@ -704,6 +706,11 @@ const _concentration = <String, Object?>{
     {'ticker': 'KO', 'weightPct': 8.0, 'isHighlighted': false},
   ],
 };
+
+final _msftTitle = _t(
+  'Microsoft va a construir más centros de datos',
+  'Microsoft will build more data centers',
+);
 
 final _nvdaTitle = _t(
   'Nvidia presentó sus resultados del trimestre',
@@ -860,6 +867,7 @@ ProviderContainer _chatContainer(ScriptedOpenAi api) {
       companyBrandLoaderProvider.overrideWithValue(
         CompanyBrandLoader(_Brands()),
       ),
+      priceAlertsRepositoryProvider.overrideWithValue(_Alerts()),
       assistantDepsProvider.overrideWithValue(
         AssistantDeps(
           createService:
@@ -1114,14 +1122,24 @@ void main() {
       }
       await rec.hold(answer);
       await then(tester, rec);
-      await rec.still(id);
+      if (id != 'avisos') await rec.still(id);
       await rec.stop();
       await _capture(tester, boundary, 'clip_$id');
       await _settle(tester, rounds: 20);
     }, skip: !_enabled);
   }
 
-  chatClip('avisos', (tester, rec) => rec.hold(1.5));
+  chatClip('avisos', (tester, rec) async {
+    await rec.still('avisos');
+    await rec.hold(1.2);
+    // La confirma y queda creada.
+    final press = await tester.startGesture(
+      tester.getCenter(find.text(_t('Crear alerta', 'Create alert')).last),
+    );
+    await rec.hold(0.25);
+    await press.up();
+    await rec.hold(3.4);
+  });
   chatClip('concentrado', (tester, rec) => rec.hold(1.5));
 
   chatClip('fondos', (tester, rec) async {
@@ -1360,10 +1378,12 @@ void main() {
         newsHoldingWeightsProvider.overrideWithValue(const {
           'NVDA': 25.2,
           'AAPL': 16.4,
+          'MSFT': 12.8,
         }),
         newsHoldingDayMovesProvider.overrideWithValue(const {
           'NVDA': 3.4,
           'AAPL': -0.5,
+          'MSFT': 0.3,
         }),
         newsPreferencesStoreProvider.overrideWithValue(
           FakeNewsPreferencesStore(),
@@ -1389,23 +1409,40 @@ void main() {
       );
       await tester.pump(const Duration(seconds: 1));
     }
-    tester
-        .widget<PageView>(find.byKey(const Key('news-feed-pager')))
-        .controller!
-        .jumpToPage(1);
-    for (var i = 0; i < 3; i++) {
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 200)),
-      );
-      await tester.pump(const Duration(seconds: 1));
+    final pager =
+        tester
+            .widget<PageView>(find.byKey(const Key('news-feed-pager')))
+            .controller!;
+    // Todas las notas ya cargadas, para que no aparezcan de a pedazos.
+    for (final page in [1, 2, 3, 0]) {
+      pager.jumpToPage(page);
+      for (var i = 0; i < 2; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 200)),
+        );
+        await tester.pump(const Duration(seconds: 1));
+      }
     }
+    // La portada, tres notas para abajo y "¿Cómo me afecta?" en la última.
     final rec = await _Recorder.start(tester, boundary, 'clip_feed');
-    await rec.hold(3.4);
-    await rec.still('noticias');
+    await rec.hold(2.4);
+    for (final (page, seconds) in [(1, 2.6), (2, 1.8), (3, 2.4)]) {
+      unawaited(
+        pager.animateToPage(
+          page,
+          duration: const Duration(milliseconds: 550),
+          curve: Curves.easeInOutCubic,
+        ),
+      );
+      await rec.hold(seconds + 0.55);
+      if (page == 1) await rec.still('noticias');
+    }
     // El dedo sobre el botón, justo antes de pasar al chat.
     await tester.startGesture(
       tester.getCenter(
-        find.text(_t('¿Cómo me afecta?', 'How does it affect me?')),
+        find
+            .text(_t('¿Cómo me afecta?', 'How does it affect me?'))
+            .hitTestable(),
       ),
     );
     await rec.hold(0.3);
@@ -1506,6 +1543,26 @@ class _DemoQuotes implements QuoteRepository {
 
   @override
   Future<List<PriceCandle>> getIntradayCandles(String ticker) async => const [];
+}
+
+class _Alerts extends PriceAlertsRepository {
+  _Alerts() : super(client: () => null);
+
+  @override
+  Future<List<PriceAlert>> list() async => const [];
+
+  @override
+  Future<PriceAlert> create(PriceAlertDraft draft) async => PriceAlert(
+    id: 'a',
+    symbol: draft.symbol,
+    condition: draft.condition,
+    target: draft.target,
+    referencePrice: draft.referencePrice,
+    repeatDaily: draft.repeatDaily,
+    status: PriceAlertStatus.active,
+    createdAt: _now,
+    lastPrice: draft.referencePrice,
+  );
 }
 
 class _Brands implements CompanyBrandRepository {
@@ -1732,6 +1789,19 @@ const _outletEn = 'Market Daily';
 Map<String, Object?> _news(Map<String, Object?> source) {
   final body = (jsonDecode(jsonEncode(source)) as Map).cast<String, Object?>();
   final outlet = _t(_outletEs, _outletEn);
+  final mine = (body['mine'] as List? ?? const []).cast<Map>();
+  final apple = mine.where((a) => a['ticker'] == 'AAPL').firstOrNull;
+  if (apple != null) {
+    body['mine'] = [
+      ...mine,
+      {
+        ...apple,
+        'id': 'msft',
+        'ticker': 'MSFT',
+        'url': 'https://example.com/microsoft-centros-de-datos',
+      },
+    ];
+  }
   for (final a in (body['mine'] as List? ?? const []).cast<Map>()) {
     a['source'] = outlet;
     a['domain'] = 'example.com';
@@ -1740,6 +1810,8 @@ Map<String, Object?> _news(Map<String, Object?> source) {
     a['title'] =
         a['ticker'] == 'NVDA'
             ? _nvdaTitle
+            : a['ticker'] == 'MSFT'
+            ? _msftTitle
             : _t(
               'Apple mostró una nueva línea de productos',
               'Apple shows a new line of products',
@@ -1783,6 +1855,15 @@ class _Explain extends NewsExplainClient {
                       'outlook for the year. The stock tends to move more on '
                       'days like this, because it changes what the market '
                       'expects.',
+                )
+                : request.ticker == 'MSFT'
+                ? _t(
+                  'La empresa va a invertir más en los edificios donde '
+                      'funciona su nube. Gasta más ahora para poder vender '
+                      'más servicios en los próximos años.',
+                  'The company will invest more in the buildings that run its '
+                      'cloud. It spends more now so it can sell more services '
+                      'in the coming years.',
                 )
                 : _t(
                   'La empresa presentó los productos que va a vender el año '
