@@ -466,7 +466,7 @@ verify_jwt = false
 [functions.etoro-sync]
 verify_jwt = false
 
-[functions.practice-trade]
+[functions.trading]
 verify_jwt = false
 
 # Valida el JWT del usuario ella misma, como finnhub.

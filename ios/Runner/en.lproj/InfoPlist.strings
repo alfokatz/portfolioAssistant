@@ -2,4 +2,4 @@
 "NSMicrophoneUsageDescription" = "Porty uses the microphone so you can dictate your questions in the chat.";
 "NSSpeechRecognitionUsageDescription" = "Porty transcribes what you dictate to write your question in the chat.";
 "NSPhotoLibraryUsageDescription" = "Porty reads the screenshot of your broker statement that you choose, to import your positions.";
-"NSFaceIDUsageDescription" = "Porty uses Face ID to confirm it's you before sending a practice order.";
+"NSFaceIDUsageDescription" = "Porty uses Face ID to confirm it's you before sending a trading order.";

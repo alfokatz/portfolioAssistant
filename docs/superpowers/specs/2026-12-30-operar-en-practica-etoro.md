@@ -1,10 +1,21 @@
 # Operar desde Porty, fase 1: órdenes de práctica en eToro
 
-**Fecha:** 2026-12-30 · **Estado:** implementada y apagada; falta la tarea 0 (probarla contra eToro) · **Pedido:** comprar y vender desde la app, al estilo de Astor · **Alcance de este documento:** solo la cuenta demo de eToro (dinero virtual)
+**Fecha:** 2026-12-30 · **Estado:** implementada y apagada; falta la tarea 0 (probarla contra eToro) · **Pedido:** comprar y vender desde la app, al estilo de Astor · **Alcance original:** solo la cuenta demo. **Desde el mismo día opera la cuenta real**, por pedido del usuario: ver la sección 0
 
 ## 0. Qué quedó distinto al implementarla
 
-La tarea 0 sigue pendiente: se escribió el código sin haber llamado nunca a la API de órdenes de eToro. Lo que falta confirmar está aislado en `practice-trade/etoro_demo.ts` y sale apagado.
+**Cambio de alcance (2026-12-30): cuenta real.** El usuario pidió desarrollarlo para operar acciones reales y hacerlo desde el chat. Donde el resto del documento diga otra cosa, manda esto:
+
+- **Nombres:** `practice-trade` pasó a ser `trading`, y las tablas `practice_*` son `trading_*`. La demo quedó como modo de prueba (`TRADING_ENVIRONMENT=demo`).
+- **D2 y "fuera de alcance: plata real" ya no valen.** Sigue siendo otro cliente OAuth y `etoro-sync` sigue siendo de solo lectura (D1).
+- **D3 cambia:** la función sigue sin escribir en `positions`. Después de una orden real, la app pide una sincronización de eToro para que Inicio la muestre.
+- **Real y demo no se cruzan:** cada conexión y cada orden guardan de qué cuenta son, y el servidor rechaza las de la otra.
+- **Chat:** alcanza con "comprá 100 de Apple". Si el usuario habla de practicar y la cuenta es la real, no se le ofrece la orden. Se puede conectar eToro desde la misma tarjeta. Un "sí" escrito sigue sin mandar nada.
+- **Teléfono sin bloqueo:** con plata real no se puede operar.
+- **Costo:** se consulta para las compras; si falta o no se entiende, "No informado".
+- **Sigue apagado en producción** hasta cumplir la sección 2b de `docs/runbooks/trading.md`.
+
+La tarea 0 sigue pendiente: se escribió el código sin haber llamado nunca a la API de órdenes de eToro. Lo que falta confirmar está aislado en `trading/etoro_orders.ts` y sale apagado.
 
 - **Cómo se resuelve una duda:** por el id de la orden (va como referencia a eToro), no comparando la cartera. Solo una venta sin id de cierre se compara contra las acciones que quedaban en esa compra.
 - **`unresolved` no es definitivo:** si eToro contesta más tarde, pasa a ejecutada o rechazada.

@@ -1,4 +1,4 @@
-import 'package:portfolio_assistant/features/assistant/tools/practice_tools.dart';
+import 'package:portfolio_assistant/features/assistant/tools/trading_tools.dart';
 import 'package:portfolio_assistant/features/dividends/domain/dividend_estimate.dart';
 import 'package:portfolio_assistant/features/performance/domain/price_performance.dart';
 import 'package:portfolio_assistant/features/portfolio_diagnosis/domain/portfolio_xray.dart';
@@ -57,15 +57,15 @@ class ImportOfferCard extends PortyDataCard {
   String get kind => 'import_offer';
 }
 
-/// Una orden de práctica para confirmar (dinero virtual). Lleva solo lo que
+/// Una orden de compra o venta para confirmar. Lleva solo lo que
 /// pidió el usuario: el precio lo pide la tarjeta.
-class PracticeOrderCard extends PortyDataCard {
-  const PracticeOrderCard(this.draft);
+class TradingOrderCard extends PortyDataCard {
+  const TradingOrderCard(this.draft);
 
-  final PracticeOrderDraft draft;
+  final TradingOrderDraft draft;
 
   @override
-  String get kind => 'practice_order';
+  String get kind => 'trading_order';
 }
 
 /// B2 (tanda 3b): "Tu rendimiento (por precio)". El cuerpo es

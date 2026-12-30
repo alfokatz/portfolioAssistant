@@ -9,7 +9,7 @@ import 'package:portfolio_assistant/domain/repositories/fx_rates.dart';
 import 'package:portfolio_assistant/domain/repositories/quote_repository.dart';
 import 'package:portfolio_assistant/domain/subscription/plan_matrix.dart';
 import 'package:portfolio_assistant/domain/subscription/subscription_policy.dart';
-import 'package:portfolio_assistant/features/assistant/tools/practice_tools.dart';
+import 'package:portfolio_assistant/features/assistant/tools/trading_tools.dart';
 import 'package:portfolio_assistant/features/allocation/domain/allocation_plan.dart';
 import 'package:portfolio_assistant/features/assistant/data/invest/yahoo_company_profile_client.dart';
 import 'package:portfolio_assistant/features/assistant/data/market/company_ticker_resolver.dart';
@@ -173,7 +173,7 @@ class AssistantToolContext {
     this.simulateEnabled = false,
     this.chatImportEnabled = false,
     this.pricePerformanceEnabled = false,
-    this.practiceEnabled = false,
+    this.tradingEnabled = false,
     this.goalContributionsEnabled = false,
     this.goalPace = const {},
     this.loadPricePerformance,
@@ -347,9 +347,9 @@ class AssistantToolContext {
   /// lista de tools es la de antes.
   final bool pricePerformanceEnabled;
 
-  /// Operar en práctica (cuenta demo) estaba prendido al abrir la
-  /// conversación: recién ahí existe `propose_practice_order`.
-  final bool practiceEnabled;
+  /// Comprar y vender en eToro estaba prendido al abrir la
+  /// conversación: recién ahí existe `propose_trade_order`.
+  final bool tradingEnabled;
 
   /// El flag `porty_goal_contributions` estaba prendido al abrir la
   /// conversación: recién ahí `propose_goal_change` acepta `add_contribution`
@@ -402,7 +402,7 @@ class AssistantToolContext {
   DividendEstimate? dividendResult;
   SimResult? simulationResult;
   PricePerformance? pricePerformanceResult;
-  PracticeOrderDraft? practiceDraft;
+  TradingOrderDraft? tradingDraft;
 
   /// El id del turno en curso (`x-porty-turn-id` de las funciones que cuentan
   /// búsquedas por turno); `null` fuera de la app.

@@ -158,7 +158,7 @@ export class EtoroClient {
     return etoroConfig.fallback;
   }
 
-  /// [scopes]: solo lo usa `practice-trade`, que tiene su propio cliente OAuth
+  /// [scopes]: solo lo usa `trading`, que tiene su propio cliente OAuth
   /// (cuenta demo). Sin él, los de solo lectura de siempre.
   async authorizeUrl(params: {
     state: string;

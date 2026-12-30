@@ -16,7 +16,7 @@ import 'package:portfolio_assistant/features/assistant/services/assistant_openai
 import 'package:portfolio_assistant/features/assistant/tools/agenda_tools.dart';
 import 'package:portfolio_assistant/features/assistant/tools/assistant_tool_context.dart';
 import 'package:portfolio_assistant/features/assistant/tools/insight_tools.dart';
-import 'package:portfolio_assistant/features/assistant/tools/practice_tools.dart';
+import 'package:portfolio_assistant/features/assistant/tools/trading_tools.dart';
 import 'package:portfolio_assistant/features/assistant/tools/assistant_toolset.dart';
 import 'package:portfolio_assistant/features/daily_brief/domain/daily_brief_claim.dart';
 import 'package:portfolio_assistant/features/genui_core/tool_calling/data_tool.dart';
@@ -45,7 +45,7 @@ void main() {
       chatImportEnabled: true,
       pricePerformanceEnabled: true,
       goalContributionsEnabled: true,
-      practiceEnabled: true,
+      tradingEnabled: true,
     ),
   );
   final toolNames = [for (final t in tools) t.name];
@@ -274,7 +274,7 @@ void main() {
           if (!PortyAreas.dailyBriefTools.contains(t.name) &&
               !AgendaTools.names.contains(t.name) &&
               !InsightTools.names.contains(t.name) &&
-              t.name != PracticeTools.proposeOrder)
+              t.name != TradingTools.proposeOrder)
             t.name,
       });
       expect(toolNames, containsAll(PortyAreas.dailyBriefTools));

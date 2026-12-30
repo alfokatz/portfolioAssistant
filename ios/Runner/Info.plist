@@ -69,7 +69,7 @@
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Porty reads the screenshot of your broker statement that you choose, to import your positions.</string>
 	<key>NSFaceIDUsageDescription</key>
-	<string>Porty uses Face ID to confirm it's you before sending a practice order.</string>
+	<string>Porty uses Face ID to confirm it's you before sending a trading order.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
