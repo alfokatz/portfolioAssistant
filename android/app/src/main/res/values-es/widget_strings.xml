@@ -14,17 +14,13 @@
 
     <string name="widget_sample_pct">+0,5 %</string>
     <string name="widget_sample_period">Hoy</string>
-    <string name="widget_sample_age">tu cartera · hace 5 min</string>
     <string name="widget_sample_a11y">Tu cartera de ejemplo sube 0,5 % hoy</string>
-    <string name="widget_sample_line">ACME · resultados mañana (estimado)</string>
-    <string name="widget_sample_header">Hoy te marco 3 cosas</string>
-    <string name="widget_sample_list_title">Lo de hoy</string>
-    <string name="widget_sample_item_earnings">ACME · fecha estimada de resultados: mañana</string>
-    <string name="widget_sample_meta_earnings">Resultados · fecha estimada</string>
-    <string name="widget_sample_item_news_2">ZYNT anuncia un acuerdo con un proveedor</string>
-    <string name="widget_sample_meta_news">Noticia · hace 3 h</string>
-    <string name="widget_sample_item_insight">Viaje a Japón viene atrasada</string>
-    <string name="widget_sample_meta_insight">Porty te marca</string>
-    <string name="widget_sample_q_earnings">¿Qué presentó ACME la última vez?</string>
-    <string name="widget_sample_q_goal">¿Cómo voy con Viaje a Japón?</string>
+    <string name="widget_sample_age">Hoy · hace 5 min</string>
+    <string name="widget_sample_lead">Tu cartera va apenas arriba hoy.</string>
+    <string name="widget_sample_phrase">Tu cartera va apenas arriba hoy. Acme es la que más sube.</string>
+    <string name="widget_sample_mover_value">+1,8 %</string>
+    <string name="widget_sample_mover_note">La que más se movió</string>
+    <string name="widget_sample_news_age">hace 3 h</string>
+    <string name="widget_sample_news_note">Anunció un acuerdo con un proveedor</string>
+    <string name="widget_sample_q_mover">¿Por qué sube Acme hoy?</string>
 </resources>

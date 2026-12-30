@@ -1,16 +1,19 @@
 // Disparadores del sync del widget (§3.3 de la spec) con store, scheduler y
 // eventos falsos. Correr: flutter test test/features/home_widget/providers
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:portfolio_assistant/config/supabase/supabase_auth_service.dart';
+import 'package:portfolio_assistant/domain/entities/company_brand.dart';
 import 'package:portfolio_assistant/domain/entities/portfolio_history_point.dart';
 import 'package:portfolio_assistant/domain/entities/portfolio_summary.dart';
 import 'package:portfolio_assistant/domain/entities/position.dart';
 import 'package:portfolio_assistant/domain/entities/price_candle.dart';
 import 'package:portfolio_assistant/domain/utils/portfolio_calculator.dart';
 import 'package:portfolio_assistant/features/home_widget/data/home_widget_store.dart';
+import 'package:portfolio_assistant/features/home_widget/data/widget_brand_cache.dart';
 import 'package:portfolio_assistant/features/home_widget/providers/home_widget_sync_provider.dart';
 import 'package:portfolio_assistant/features/home_widget/providers/widget_settings_provider.dart';
 import 'package:portfolio_assistant/features/product_events/data/product_events.dart';
@@ -137,7 +140,8 @@ void main() {
       },
     );
 
-    test('every question the widget draws can be resolved when tapped', () async {
+    test('company names and logos arrive after the first write', () async {
+      final asked = <String>[];
       final sync = HomeWidgetSyncController(
         store: store,
         prefs: prefs,
@@ -149,6 +153,18 @@ void main() {
         amountsHidden: () => hidden,
         initialLang: 'es',
         now: () => _now,
+        brandLoader: WidgetBrandLoader(
+          loadBrand: (t) async {
+            asked.add(t);
+            return CompanyBrand(
+              ticker: t,
+              name: 'Apple Inc',
+              logoUrl: 'https://e.com/a.png',
+            );
+          },
+          loadBytes: (_) async => Uint8List.fromList([1, 2, 3]),
+          shrink: (b) async => b,
+        ),
         feedExtras:
             () => const WidgetFeedExtras(
               insights: [
@@ -158,32 +174,79 @@ void main() {
                   score: 90,
                   ticker: 'AAPL',
                 ),
-                WidgetInsightInput(
-                  id: 'deepLoss:TSLA',
-                  kind: WidgetInsightKind.deepLoss,
-                  score: 80,
-                  ticker: 'TSLA',
-                ),
               ],
             ),
       );
       addTearDown(sync.dispose);
       sync.onHome(null, _good());
       await sync.flush();
+      await pumpEventQueue();
+      await sync.flush();
 
-      final feed = (store.last['v2']! as Map)['feed'] as List;
-      final refs = [
-        for (final i in feed)
-          if ((i as Map)['q'] case final Map q) q['ref'] as String,
-      ];
-      expect(refs, hasLength(3));
-      for (final ref in refs) {
-        expect(
-          WidgetFeedCache(prefs).question(uid: 'uid-1', ref: ref),
-          isNotNull,
-        );
-      }
+      Map item() => ((store.last['v2']! as Map)['feed'] as List).first as Map;
+      expect(asked, ['AAPL']);
+      expect(item()['name'], 'Apple');
+      expect(item()['logo'], isNotNull);
+
+      // Con posiciones ocultas no queda ni el nombre ni el logo.
+      hidden = true;
+      sync.onHome(null, _good());
+      await sync.flush();
+      final text = store.last.toString();
+      expect(text, isNot(contains('Apple')));
+      expect(text, isNot(contains('logo')));
     });
+
+    test(
+      'every question the widget draws can be resolved when tapped',
+      () async {
+        final sync = HomeWidgetSyncController(
+          store: store,
+          prefs: prefs,
+          events: events,
+          scheduler: scheduler,
+          loadTexts: loadRealTexts,
+          loadCandles: _candles,
+          currentUserId: () => 'uid-1',
+          amountsHidden: () => hidden,
+          initialLang: 'es',
+          now: () => _now,
+          feedExtras:
+              () => const WidgetFeedExtras(
+                insights: [
+                  WidgetInsightInput(
+                    id: 'alertNear:AAPL',
+                    kind: WidgetInsightKind.alertNear,
+                    score: 90,
+                    ticker: 'AAPL',
+                  ),
+                  WidgetInsightInput(
+                    id: 'deepLoss:TSLA',
+                    kind: WidgetInsightKind.deepLoss,
+                    score: 80,
+                    ticker: 'TSLA',
+                  ),
+                ],
+              ),
+        );
+        addTearDown(sync.dispose);
+        sync.onHome(null, _good());
+        await sync.flush();
+
+        final feed = (store.last['v2']! as Map)['feed'] as List;
+        final refs = [
+          for (final i in feed)
+            if ((i as Map)['q'] case final Map q) q['ref'] as String,
+        ];
+        expect(refs, hasLength(2));
+        for (final ref in refs) {
+          expect(
+            WidgetFeedCache(prefs).question(uid: 'uid-1', ref: ref),
+            isNotNull,
+          );
+        }
+      },
+    );
 
     test('debounces bursts into one write', () async {
       c.onHome(null, _good());
@@ -287,9 +350,8 @@ void main() {
         failing.onHome(null, _good());
         await failing.flush();
         expect(store.last['state'], 'ready');
-        // Y no queda vacío: sigue mostrando lo que más se movió.
-        final feed = (store.last['v2']! as Map)['feed']! as List;
-        expect([for (final i in feed) (i as Map)['kind']], contains('mover'));
+        // Y no queda vacío: Porty igual dice cómo viene la cartera.
+        expect((store.last['v2']! as Map)['lead'], startsWith('Tu cartera'));
       },
     );
 

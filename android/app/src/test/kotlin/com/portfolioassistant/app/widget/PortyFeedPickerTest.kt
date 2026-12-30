@@ -287,6 +287,8 @@ class PortyFeedPickerTest {
             if (lmode == "rows") {
                 val want = el.getJSONArray("rows")
                 assertEquals("$name large rows", (0 until want.length()).map { want.getInt(it) }, l.rows.map { it.index })
+                val wantTiles = el.getJSONArray("tiles")
+                assertEquals("$name large tiles", (0 until wantTiles.length()).map { wantTiles.getInt(it) }, l.tiles.map { it.index })
             }
             if (lmode == "hidden_count") assertEquals("$name large n", el.getInt("n"), l.hiddenCount)
             val wantQ = el.getJSONArray("questions")

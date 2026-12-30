@@ -1,8 +1,10 @@
 // Candidatos, prioridades y orden base del feed v2 (spec §4.1–4.2).
 // Correr: flutter test test/features/home_widget/domain/widget_feed_builder_test.dart
 import 'package:flutter_test/flutter_test.dart';
+import 'package:portfolio_assistant/domain/entities/company_news_item.dart';
 import 'package:portfolio_assistant/domain/entities/subscription_tier.dart';
 import 'package:portfolio_assistant/domain/utils/portfolio_day_move.dart';
+import 'package:portfolio_assistant/features/home_widget/domain/widget_brand.dart';
 import 'package:portfolio_assistant/features/home_widget/domain/widget_feed_builder.dart';
 import 'package:portfolio_assistant/features/home_widget/domain/widget_insight_copy.dart';
 import 'package:portfolio_assistant/features/home_widget/domain/widget_items_selector.dart';
@@ -18,7 +20,8 @@ WidgetFeedInputs _inputs({
   WidgetItemsSelection? selection,
   List<WidgetInsightInput> insights = const [],
   WidgetMoverFact? mover,
-  WidgetBiggestFact? biggest,
+  Map<String, WidgetBrand> brands = const {},
+  Map<String, String> newsNotes = const {},
 }) => WidgetFeedInputs(
   tier: SubscriptionTier.gold,
   now: _now,
@@ -28,7 +31,8 @@ WidgetFeedInputs _inputs({
   selection: selection,
   insights: insights,
   mover: mover,
-  biggest: biggest,
+  brands: brands,
+  newsNotes: newsNotes,
 );
 
 WidgetItemsSelection _earnings(String ticker, DateTime date) =>
@@ -64,20 +68,14 @@ void main() {
         selection: _earnings('NVDA', DateTime(2026, 11, 7)),
         insights: const [_drift],
         mover: const WidgetMoverFact(ticker: 'MSFT', pct: -2.1),
-        biggest: const WidgetBiggestFact(ticker: 'VOO', weightPct: 50),
       ),
       t,
     );
     expect(
       [for (final i in build.items) i.kind],
-      [
-        WidgetFeedKind.earnings,
-        WidgetFeedKind.insight,
-        WidgetFeedKind.mover,
-        WidgetFeedKind.biggest,
-      ],
+      [WidgetFeedKind.earnings, WidgetFeedKind.insight, WidgetFeedKind.mover],
     );
-    expect([for (final i in build.items) i.prioAt(_now)], [1, 2, 3, 3]);
+    expect([for (final i in build.items) i.prioAt(_now)], [1, 2, 3]);
     // Cada ítem con pregunta la tiene en drafts, por id.
     for (final item in build.items) {
       expect(item.id, isNotNull);
@@ -96,29 +94,66 @@ void main() {
     expect(item.prioAt(DateTime(2026, 11, 12, 9)), 1);
   });
 
-  test('biggest is skipped when a concentration insight already says it', () {
+  test('how much a position weighs is not news of the day', () {
     final build = WidgetFeedBuilder.build(
-      _inputs(
-        insights: const [_concentration],
-        biggest: const WidgetBiggestFact(ticker: 'VOO', weightPct: 50),
-      ),
+      _inputs(insights: const [_concentration]),
       t,
     );
-    expect(
-      build.items.where((i) => i.kind == WidgetFeedKind.biggest),
-      isEmpty,
-    );
+    expect(build.items, isEmpty);
   });
 
-  test('biggest is skipped when it is the same ticker as the mover', () {
+  test('tiles: name, logo, what happened and the value on the right', () {
     final build = WidgetFeedBuilder.build(
       _inputs(
-        mover: const WidgetMoverFact(ticker: 'voo', pct: 1.5),
-        biggest: const WidgetBiggestFact(ticker: 'VOO', weightPct: 50),
+        selection: WidgetItemsSelection(
+          items: [
+            SelectedEarnings('NVDA', DateTime(2026, 11, 7)),
+            SelectedNews(
+              'GOOGL',
+              CompanyNewsItem(
+                ticker: 'GOOGL',
+                headline: 'Titular',
+                summary: '',
+                source: 'Fuente',
+                url: 'https://e.com/1',
+                publishedAt: _now.subtract(const Duration(hours: 2)),
+              ),
+            ),
+          ],
+          teaser: null,
+          itemsSection: true,
+        ),
+        mover: const WidgetMoverFact(ticker: 'NFLX', pct: -2.4),
+        brands: const {
+          'NFLX': WidgetBrand(name: 'Netflix', logo: 'cG5n'),
+          'GOOGL': WidgetBrand(name: 'Alphabet'),
+        },
+        newsNotes: const {'https://e.com/1': 'Contó que sufrió un ciberataque'},
       ),
       t,
     );
-    expect([for (final i in build.items) i.kind], [WidgetFeedKind.mover]);
+    final json = {for (final i in build.items) i.kind: i.toJson()};
+    final mover = json[WidgetFeedKind.mover]!;
+    expect(mover['name'], 'Netflix');
+    expect(mover['logo'], 'cG5n');
+    expect(mover['dir'], 'down');
+    final moverText = (mover['segments']! as List).first as Map;
+    expect(moverText['line'], 'Netflix es la que más baja.');
+    expect(moverText['value'], contains('2'));
+    final news = json[WidgetFeedKind.news]!;
+    expect(news['name'], 'Alphabet');
+    expect(news.containsKey('logo'), isFalse);
+    final newsText = (news['segments']! as List).first as Map;
+    expect(newsText['line'], 'Hay una noticia de hoy sobre Alphabet.');
+    expect(newsText['note'], 'Contó que sufrió un ciberataque');
+    expect(newsText['value'], '{age}');
+    // Sin nombre conocido, el ticker.
+    final earnings = json[WidgetFeedKind.earnings]!;
+    expect(earnings['name'], 'NVDA');
+    expect(
+      ((earnings['segments']! as List).first as Map)['line'],
+      contains('fecha estimada'),
+    );
   });
 
   test('nothing to say: empty feed (the widget falls back to the chart)', () {

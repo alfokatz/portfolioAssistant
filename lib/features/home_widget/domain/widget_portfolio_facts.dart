@@ -46,8 +46,13 @@ abstract final class WidgetPortfolioFacts {
     return (last - prev) / prev * 100;
   }
 
-  /// La tenencia con mayor |% del último día|; empate → más peso.
+  /// Menos que esto no es una novedad: no se nombra a nadie.
+  static const moverMinPct = 0.5;
+
+  /// La tenencia con mayor |% del último día|; empate → más peso. `null` con
+  /// una sola posición (su % ya es el de la cartera) o si casi no se movió.
   static WidgetMoverFact? mover(List<WidgetPositionFact> positions) {
+    if (positions.where((p) => p.dayPct != null).length < 2) return null;
     WidgetPositionFact? best;
     for (final p in positions) {
       final pct = p.dayPct;
@@ -62,7 +67,7 @@ abstract final class WidgetPortfolioFacts {
         best = p;
       }
     }
-    if (best == null) return null;
+    if (best == null || best.dayPct!.abs() < moverMinPct) return null;
     return WidgetMoverFact(ticker: best.ticker, pct: best.dayPct!);
   }
 

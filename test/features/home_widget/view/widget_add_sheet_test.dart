@@ -31,7 +31,10 @@ Map<String, Object?> _ready() => {
   'period': 'today',
   'labels': {'period_today': 'Hoy'},
   'v2': {
-    'labels': {'your_portfolio': 'tu cartera'},
+    'lead': 'Tu cartera va apenas arriba hoy.',
+    'questions': {
+      'fallback': {'text': '¿Cómo voy con mis metas?'},
+    },
   },
 };
 
@@ -96,8 +99,9 @@ void main() {
     testWidgets('preview uses the real snapshot ($mode)', (tester) async {
       await open(tester, platform: 'ios', dark: dark, snapshot: _ready());
       expect(find.text('home_widget_add_title'), findsOneWidget);
-      expect(find.text('tu cartera'), findsOneWidget);
-      expect(find.text('Tu cartera sube hoy.'), findsOneWidget);
+      expect(find.text('Tu cartera va apenas arriba hoy.'), findsOneWidget);
+      expect(find.text('+1,0%'), findsOneWidget);
+      expect(find.text('¿Cómo voy con mis metas?'), findsOneWidget);
       expect(find.text('home_widget_add_confirm'), findsOneWidget);
       expect(find.text('home_widget_add_later'), findsOneWidget);
       expect(events.names, [ProductEvent.widgetPromptShown]);
@@ -137,7 +141,7 @@ void main() {
   ) async {
     await open(tester, platform: 'ios');
     expect(find.text('home_widget_add_preview_sample'), findsOneWidget);
-    expect(find.text('home_widget_your_portfolio'), findsOneWidget);
+    expect(find.textContaining('%'), findsNothing);
     expect(find.textContaining(r'$'), findsNothing);
   });
 

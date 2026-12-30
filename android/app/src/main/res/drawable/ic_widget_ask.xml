@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Flecha de "preguntar" en un círculo terracota. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="22dp"
+    android:height="22dp"
+    android:viewportWidth="22"
+    android:viewportHeight="22">
+    <path
+        android:fillColor="@color/porty_widget_accent"
+        android:pathData="M11,0A11,11 0,1 1,11 22A11,11 0,1 1,11 0Z" />
+    <path
+        android:pathData="M11,15.5L11,6.8M7.2,10.4L11,6.6L14.8,10.4"
+        android:strokeColor="@color/porty_widget_on_accent"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="1.8" />
+</vector>

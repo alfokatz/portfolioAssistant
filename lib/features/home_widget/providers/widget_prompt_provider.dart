@@ -138,21 +138,25 @@ final widgetInstalledSizesProvider =
 class WidgetPreviewData {
   const WidgetPreviewData({
     required this.period,
-    this.title,
     this.changePct,
     this.direction,
     this.phrase,
+    this.question,
+    this.chart = const [],
   });
 
-  /// "tu cartera" (del bloque v2); `null` con un snapshot de la versión
-  /// anterior: la vista usa su propio texto.
-  final String? title;
   final String? period;
   final String? changePct;
 
   /// 'up' | 'down' | 'flat'.
   final String? direction;
   final String? phrase;
+
+  /// La pregunta del botón. `null` con un snapshot de la versión anterior.
+  final String? question;
+
+  /// El gráfico del día, ya normalizado a 0..1.
+  final List<double> chart;
 
   /// `null` si el snapshot no es un `ready` con datos. Nunca lee montos ni
   /// tickers: el widget no los guarda (los de una versión anterior, si
@@ -163,17 +167,28 @@ class WidgetPreviewData {
     final l = labels is Map ? labels : const {};
     final pct = json['change_pct_text'];
     if (pct is! String) return null;
-    final v2 = json['v2'];
-    final v2Labels = v2 is Map ? v2['labels'] : null;
-    final title = v2Labels is Map ? v2Labels['your_portfolio'] : null;
+    final v2 = json['v2'] is Map ? json['v2']! as Map : const {};
+    String? text(Object? map, String key) {
+      final value = map is Map ? map[key] : null;
+      return value is String && value.isNotEmpty ? value : null;
+    }
+
+    final lead = text(v2, 'lead');
+    final questions = v2['questions'];
+    final points = v2['chart'] is Map ? (v2['chart'] as Map)['points'] : null;
     final period = l['period_${json['period']}'];
     return WidgetPreviewData(
-      title: title is String ? title : null,
       period: period is String ? period : null,
       changePct: pct,
       direction:
           json['direction'] is String ? json['direction'] as String : null,
-      phrase: json['phrase'] is String ? json['phrase'] as String : null,
+      phrase: lead ?? text(json, 'phrase'),
+      question: questions is Map ? text(questions['fallback'], 'text') : null,
+      chart: [
+        if (points is List)
+          for (final p in points)
+            if (p is num) p.toDouble().clamp(0.0, 1.0),
+      ],
     );
   }
 }

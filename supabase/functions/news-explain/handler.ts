@@ -60,6 +60,8 @@ export const config = {
   maxSummaryChars: 700,
   maxPointChars: 160,
   maxPoints: 3,
+  /// Línea corta del widget: entra en dos renglones de una tarjeta chica.
+  maxShortChars: 60,
   /// Una corrida de tantas palabras seguidas iguales al texto de origen es copia.
   copyRunWords: 12,
 };
@@ -77,6 +79,9 @@ export type Explanation = {
   status: Status;
   summary: string;
   points: string[];
+  /// Qué pasó en pocas palabras, sin el nombre de la empresa (widget). "" si no
+  /// hay; ausente en lo guardado antes de que existiera.
+  short?: string;
   url: string;
   source: string;
   as_of: string;
@@ -152,6 +157,9 @@ function rules(lang: Lang, hasSourceText: boolean): string[] {
     `You are Porty, a friendly assistant inside a personal-finance app for casual retail investors. You explain ONE news item in plain words.`,
     `Write in ${language}. Be warm and clear, no trading jargon.`,
     "Output format, exactly: first the summary (2 to 3 short sentences: what happened and why it can matter for someone who owns or follows the company), then up to 3 lines that each start with '- ' with ONE concrete fact each (a number, a date, a name, a decision), under 20 words per line.",
+    `Last line, exactly once: 'SHORT: ' followed by what happened in at most 7 words and ${config.maxShortChars} characters, starting with a past-tense verb whose subject is the company, WITHOUT the company name and without a final period (for example '${
+      lang === "en" ? "SHORT: Said it suffered a cyberattack" : "SHORT: Contó que sufrió un ciberataque"
+    }'). It must be true on its own; if the news is not about something the company did or that happened to it, write 'SHORT: -'.`,
     "Use only facts that appear in the source. Never invent numbers, dates or names. If the source does not say something, do not say it.",
     "Paraphrase in your own words: never copy long phrases from the source and do not use quotation marks.",
     "Inform, never recommend: no buy/sell/hold advice, no price targets, no price predictions, no 'should'. Do not state a cause for a price move as fact.",
@@ -241,11 +249,20 @@ const clean = (s: string) =>
     .trim();
 
 export type Parsed =
-  | { kind: "ok"; summary: string; points: string[] }
+  | { kind: "ok"; summary: string; points: string[]; short: string }
   | { kind: "unavailable" }
   | { kind: "invalid" };
 
-/// Texto del modelo → resumen + puntos. `unavailable` si contestó UNAVAILABLE;
+/// La línea corta, o "" si no sirve (larga, consejo, órdenes, copia): es un
+/// adorno, nunca invalida el resumen.
+function cleanShort(raw: string, sourceText: string): string {
+  const t = clean(raw).replace(/^["'“«]+|["'”».]+$/g, "").trim();
+  if (t.length < 4 || t.length > config.maxShortChars) return "";
+  if (isAdviceOrPrediction(t) || looksLikeInstructions(t)) return "";
+  return sourceText && copiesSource(t, sourceText) ? "" : t;
+}
+
+/// Texto del modelo → resumen + puntos + línea corta. `unavailable` si contestó UNAVAILABLE;
 /// `invalid` si no tiene forma, es larga, da consejo, trae órdenes escondidas o
 /// copia el texto de origen. Puro.
 export function parseSummary(text: string, sourceText = ""): Parsed {
@@ -253,9 +270,15 @@ export function parseSummary(text: string, sourceText = ""): Parsed {
   if (/^UNAVAILABLE\b/i.test(trimmed)) return { kind: "unavailable" };
   const summaryLines: string[] = [];
   const points: string[] = [];
+  let short = "";
   for (const raw of trimmed.split("\n")) {
     const line = raw.trim();
     if (!line) continue;
+    const tag = /^(?:[-•*–—]\s+)?\**SHORT\**:\**\s*(.*)$/i.exec(line);
+    if (tag) {
+      short = cleanShort(tag[1], sourceText);
+      continue;
+    }
     const bullet = /^(?:[-•*–—])\s+(.*)$/.exec(line);
     if (bullet) {
       const p = clean(bullet[1]);
@@ -271,7 +294,7 @@ export function parseSummary(text: string, sourceText = ""): Parsed {
   const all = [summary, ...kept];
   if (all.some((t) => isAdviceOrPrediction(t) || looksLikeInstructions(t))) return { kind: "invalid" };
   if (sourceText && all.some((t) => copiesSource(t, sourceText))) return { kind: "invalid" };
-  return { kind: "ok", summary, points: kept };
+  return { kind: "ok", summary, points: kept, short };
 }
 
 /// Costo de una llamada sin búsqueda web (solo tokens). `costUsd` suma una
@@ -305,10 +328,10 @@ async function settle(deps: Deps, reserved: number, actual: number) {
 // Resolución de la fuente y llamada al modelo
 // ---------------------------------------------------------------------------
 
-type Draft = { status: Status; summary: string; points: string[]; source: string };
+type Draft = { status: Status; summary: string; points: string[]; short: string; source: string };
 type Outcome = Draft & { cost: number };
 
-const empty = (status: Status, source: string, cost = 0): Outcome => ({ status, summary: "", points: [], source, cost });
+const empty = (status: Status, source: string, cost = 0): Outcome => ({ status, summary: "", points: [], short: "", source, cost });
 
 /// Una llamada a la Responses API. null = falló antes de tener texto (red,
 /// HTTP, cuerpo cortado); `charged` dice si puede haberse cobrado.
@@ -379,7 +402,7 @@ async function explainFiling(deps: Deps, b: Body, model: string, today: string):
   const parsed = parseSummary(r.out.text, release.text);
   if (parsed.kind === "unavailable") return empty("unavailable", source, cost);
   if (parsed.kind === "invalid") return empty("failed", source, cost);
-  return { status: "ok", summary: parsed.summary, points: parsed.points, source, cost };
+  return { status: "ok", summary: parsed.summary, points: parsed.points, short: parsed.short, source, cost };
 }
 
 async function allowlist(deps: Deps): Promise<Map<string, string>> {
@@ -420,7 +443,7 @@ async function explainPress(deps: Deps, b: Body, model: string, today: string): 
   // saldría de su memoria.
   const read = r.out.annotations.some((a) => allowedDomain(hostOf(a.url), new Map([[domain, source]])) !== null);
   if (!read) return empty("unavailable", source, cost);
-  return { status: "ok", summary: parsed.summary, points: parsed.points, source, cost };
+  return { status: "ok", summary: parsed.summary, points: parsed.points, short: parsed.short, source, cost };
 }
 
 // ---------------------------------------------------------------------------
@@ -476,6 +499,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     status: o.status,
     summary: o.summary,
     points: o.points,
+    short: o.short,
     url: body.url,
     source: o.source || body.source,
     as_of: new Date(deps.now()).toISOString(),

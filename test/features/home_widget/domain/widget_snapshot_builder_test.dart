@@ -103,10 +103,18 @@ void main() {
       expect(RegExp(r'[$€]|US\$|USD\s?\d').hasMatch(text), isFalse);
     });
 
-    test('mood follows the direction', () {
+    test('mood: happy from +1%, concerned only from -3%', () {
       expect((_build(pct: 1.2)['v2']! as Map)['mood'], 'happy');
-      expect((_build(pct: -1.2)['v2']! as Map)['mood'], 'concerned');
-      expect((_build(pct: 0.1)['v2']! as Map)['mood'], 'neutral');
+      expect((_build(pct: 0.9)['v2']! as Map)['mood'], 'neutral');
+      expect((_build(pct: -1.2)['v2']! as Map)['mood'], 'neutral');
+      expect((_build(pct: -3)['v2']! as Map)['mood'], 'concerned');
+    });
+
+    test('lead: about the portfolio, also with positions hidden', () {
+      for (final hidden in [false, true]) {
+        final v2 = _build(hidden: hidden)['v2']! as Map;
+        expect(v2['lead'], startsWith('Tu cartera'));
+      }
     });
 
     test('positions hidden: no ticker, headline, source or goal anywhere', () {

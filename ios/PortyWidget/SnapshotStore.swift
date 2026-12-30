@@ -157,56 +157,36 @@ struct WidgetSnapshot: Decodable {
             yourPortfolio: tr("sample_your_portfolio"),
             ageNow: nil, ageMin: tr("sample_age_min"), ageH: tr("sample_age_h"),
             ageYesterday: nil, ageD: nil,
-            headerOne: tr("sample_header_one"), headerOther: tr("sample_header_other"),
-            headerNone: nil, listTitle: tr("sample_list_title"),
-            next: nil, nextA11y: tr("sample_next_a11y"),
-            hiddenCountOne: nil, hiddenCountOther: nil, noNews: nil,
             redacted: tr("sample_redacted"),
             chartA11yIntraday: nil, chartA11yDays: nil)
         let far = nowMs + 24 * 3_600_000
         let feed: [FeedItem] = [
             FeedItem(
-                id: "00000001", kind: "earnings", icon: "calendar", tag: "ACME",
-                expiresAt: far,
+                id: "00000001", kind: "mover", icon: "chart", tag: "ACME", name: "Acme",
+                dir: "up", expiresAt: far,
                 segments: [FeedSegment(
-                    from: nowMs - 1000, prio: 1, short: tr("sample_earn_short"),
-                    title: tr("sample_earn_title"), meta: tr("sample_earn_meta"))],
-                a11y: tr("sample_earn_title"),
+                    from: nowMs - 1000, prio: 3, line: tr("sample_mover_line"),
+                    note: tr("sample_mover_note"), value: tr("sample_mover_value"))],
+                a11y: tr("sample_mover_line"),
                 open: FeedOpen(target: "home", id: nil),
-                q: FeedQuestion(ref: "00000011", t: "earnings_last", src: "novelty",
-                                text: tr("sample_q_earnings"))),
+                q: FeedQuestion(ref: "00000011", t: "mover_today", src: "novelty",
+                                text: tr("sample_q_mover"))),
             FeedItem(
-                id: "00000002", kind: "news", icon: "news", tag: "ZYNT",
+                id: "00000002", kind: "news", icon: "news", tag: "ZYNT", name: "Zynt",
                 publishedAt: nowMs - 3 * 3_600_000, expiresAt: far,
                 segments: [FeedSegment(
-                    from: nowMs - 1000, prio: 1, short: tr("sample_news_short"),
-                    title: tr("sample_news_title"), meta: tr("sample_news_meta"))],
-                a11y: tr("sample_news_title"),
-                open: FeedOpen(target: "home", id: nil), q: nil),
-            FeedItem(
-                id: "00000003", kind: "insight", icon: "pie",
-                expiresAt: far,
-                segments: [FeedSegment(
-                    from: nowMs - 1000, prio: 2, short: tr("sample_insight_title"),
-                    title: tr("sample_insight_title"), meta: tr("sample_insight_meta"))],
-                a11y: tr("sample_insight_title"),
+                    from: nowMs - 1000, prio: 3, line: tr("sample_news_line"),
+                    note: tr("sample_news_note"), value: "{age}")],
+                a11y: tr("sample_news_line"),
                 open: FeedOpen(target: "home", id: nil), q: nil),
         ]
         let block = V2Block(
-            positionsHidden: false, mood: "happy", planUntil: nil,
+            positionsHidden: false, mood: "neutral", lead: tr("sample_lead"), planUntil: nil,
             chart: FeedChart(
                 kind: "intraday",
                 points: [0.15, 0.1, 0.25, 0.4, 0.35, 0.7, 0.6, 0.85, 1.0], baseline: 0.2),
             feedRev: "00000000", feed: feed,
-            questions: FeedQuestions(
-                fallback: FeedQuestion(ref: "00000012", t: "goal_progress", src: "goal",
-                                       text: tr("sample_q_goal")),
-                large: [
-                    FeedQuestion(ref: "00000011", t: "earnings_last", src: "novelty",
-                                 text: tr("sample_q_earnings")),
-                    FeedQuestion(ref: "00000012", t: "goal_progress", src: "goal",
-                                 text: tr("sample_q_goal")),
-                ]),
+            questions: FeedQuestions(fallback: nil, large: []),
             labels: labels)
         return WidgetSnapshot(
             v: 1, state: "ready", lang: nil, writtenAt: asOf, dataAsOf: asOf,
