@@ -577,6 +577,7 @@ void main() {
         List<Map<String, Object?>> rows, {
         Map<String, HeldHolding> held = const {},
       }) async {
+        positions = _FakePositions();
         final n = StatementImportNotifier(
           client: _FakeClient(() async => _result(rows)),
           pick: () async => file,
