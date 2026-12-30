@@ -20,6 +20,7 @@ import 'package:portfolio_assistant/features/statement_import/domain/import_row.
 import 'package:portfolio_assistant/features/statement_import/domain/statement_import_result.dart';
 import 'package:portfolio_assistant/features/statement_import/providers/statement_import_provider.dart';
 import 'package:portfolio_assistant/features/statement_import/view/import_ai_notice.dart';
+import 'package:portfolio_assistant/features/statement_import/view/import_question_card.dart';
 import 'package:portfolio_assistant/features/statement_import/view/import_row_edit_sheet.dart';
 import 'package:portfolio_assistant/features/subscription/config/paywall_source.dart';
 import 'package:portfolio_assistant/features/subscription/providers/subscription_provider.dart';
@@ -490,6 +491,7 @@ class _NoteSheetState extends ConsumerState<_NoteSheet> {
                   ? 'statement_import_note_listening'.tr()
                   : 'statement_import_note_porty'.tr(),
             ),
+            footnote: Text('statement_import_note_tip'.tr()),
           ),
           const SizedBox(height: AppDimens.sp16),
           TextField(
@@ -668,6 +670,9 @@ class _Preview extends ConsumerWidget {
     'non_usd_currency' => 'import_warning_currency'.tr(
       namedArgs: {'currencies': w.currencies.join(', ')},
     ),
+    'oversold' => 'import_warning_oversold'.tr(
+      namedArgs: {'tickers': w.tickers.join(', ')},
+    ),
     _ => '',
   };
 
@@ -687,6 +692,13 @@ class _Preview extends ConsumerWidget {
         state.needsAttention == 0 && !state.exceedsLimit
             ? PortyAvatarState.answered
             : PortyAvatarState.serious;
+
+    void edit(ImportRow row) => ImportRowEditSheet.show(
+      context,
+      row: row,
+      quote: notifier.preview,
+      onSave: notifier.saveRow,
+    );
 
     return _Layout(
       content: [
@@ -728,32 +740,7 @@ class _Preview extends ConsumerWidget {
           const SizedBox(height: AppDimens.sp12),
           _Note(icon: Icons.info_outline_rounded, text: w),
         ],
-        if (state.missingDates > 0 || state.missingPricesFillable > 0)
-          Padding(
-            padding: const EdgeInsets.only(top: AppDimens.sp16),
-            child: Wrap(
-              spacing: AppDimens.sp8,
-              runSpacing: AppDimens.sp8,
-              children: [
-                if (state.missingDates > 0)
-                  _QuickFix(
-                    icon: Icons.today_rounded,
-                    label: 'import_fill_dates'.tr(),
-                    onTap:
-                        importing ? null : notifier.fillMissingDatesWithToday,
-                  ),
-                if (state.missingPricesFillable > 0)
-                  _QuickFix(
-                    icon: Icons.sell_outlined,
-                    label: 'import_fill_prices'.tr(),
-                    onTap:
-                        importing
-                            ? null
-                            : notifier.fillMissingPricesWithCurrent,
-                  ),
-              ],
-            ),
-          ),
+        ImportQuestionCard(state: state, onEdit: edit),
         const SizedBox(height: AppDimens.sp24),
         Row(
           crossAxisAlignment: CrossAxisAlignment.end,
@@ -794,23 +781,13 @@ class _Preview extends ConsumerWidget {
                   Divider(height: 1, indent: 100, color: colors.border),
                 _RowTile(
                   row: row,
+                  origin: state.origin,
+                  issues: state.issuesOf(row),
                   plan: state.planFor(row),
                   broker: state.held[row.ticker]?.broker,
                   enabled: !importing,
                   onToggle: () => notifier.toggle(row.id),
-                  onEdit:
-                      () => ImportRowEditSheet.show(
-                        context,
-                        row: row,
-                        onSave:
-                            (edit) => notifier.updateRow(
-                              row.id,
-                              ticker: edit.ticker,
-                              quantity: edit.quantity,
-                              purchasePrice: edit.purchasePrice,
-                              purchaseDate: edit.purchaseDate,
-                            ),
-                      ),
+                  onEdit: () => edit(row),
                 ),
               ],
             ],
@@ -891,9 +868,11 @@ class _Preview extends ConsumerWidget {
               ),
             ),
             const SizedBox(height: AppDimens.sp12),
-          ] else if (state.needsAttention > 0) ...[
+          ] else if (state.needsAttention > 0 && !state.checkingQuotes) ...[
             Text(
-              (state.needsAttention == 1
+              (ready == 0
+                      ? 'import_needs_attention_all'
+                      : state.needsAttention == 1
                       ? 'import_needs_attention_one'
                       : 'import_needs_attention')
                   .tr(namedArgs: {'count': '${state.needsAttention}'}),
@@ -927,71 +906,14 @@ class _Preview extends ConsumerWidget {
   }
 }
 
-/// Un atajo para completar lo que falta en todas a la vez: pastilla
-/// tranquila, como las de la app (borde y texto con contraste).
-class _QuickFix extends StatelessWidget {
-  const _QuickFix({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String label;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.customColors;
-    final shape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(AppDimens.radiusPill),
-      side: BorderSide(color: colors.border),
-    );
-    return Semantics(
-      button: true,
-      child: Material(
-        color: colors.surfaceCard,
-        shape: shape,
-        child: InkWell(
-          onTap: onTap,
-          customBorder: shape,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: AppDimens.touchTarget),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppDimens.sp16,
-                vertical: AppDimens.sp8,
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(icon, size: AppDimens.iconSm, color: colors.accentBlue),
-                  const SizedBox(width: AppDimens.sp8),
-                  Flexible(
-                    child: Text(
-                      label,
-                      style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                        color: colors.textPrimary,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 /// Una posición del archivo: el check para dejarla afuera, el logo, el
 /// ticker con su nombre, los datos en una línea y, solo si hace falta,
 /// etiquetas chicas con lo que falta. Tocarla abre la corrección.
 class _RowTile extends StatelessWidget {
   const _RowTile({
     required this.row,
+    required this.origin,
+    required this.issues,
     required this.plan,
     required this.broker,
     required this.enabled,
@@ -1000,6 +922,10 @@ class _RowTile extends StatelessWidget {
   });
 
   final ImportRow row;
+  final ImportOrigin origin;
+
+  /// Lo que falta o hay que confirmar.
+  final Set<ImportIssue> issues;
 
   /// Qué se hace con ella comparada con la cartera.
   final ImportPlan plan;
@@ -1023,19 +949,40 @@ class _RowTile extends StatelessWidget {
     _ => 'statement_import_tag_broker_etoro'.tr(),
   };
 
+  List<_Tag> _issueTags() => [
+    if (issues.contains(ImportIssue.unknownTicker))
+      _Tag('statement_import_tag_ticker'.tr(), warn: true),
+    if (issues.contains(ImportIssue.unit))
+      _Tag('statement_import_tag_unit'.tr(), warn: true)
+    // Sin fecha tampoco hay precio ni cantidad: alcanza con decir la fecha.
+    else if (issues.contains(ImportIssue.quantity) &&
+        !(row.usesAmount && issues.contains(ImportIssue.date)))
+      _Tag('statement_import_tag_quantity'.tr(), warn: true),
+    if (issues.contains(ImportIssue.date))
+      _Tag('statement_import_tag_date'.tr(), warn: true)
+    else if (issues.contains(ImportIssue.price))
+      _Tag('statement_import_tag_price'.tr(), warn: true),
+    if (issues.any(
+      const {
+        ImportIssue.amountKind,
+        ImportIssue.quantityUnsure,
+        ImportIssue.dateOrder,
+        ImportIssue.split,
+        ImportIssue.priceOdd,
+      }.contains,
+    ))
+      _Tag('statement_import_tag_confirm'.tr(), warn: true),
+  ];
+
   List<_Tag> _tags() {
     if (!row.included) {
       return [_Tag(_brokerTag ?? 'statement_import_tag_excluded'.tr())];
     }
-    final issues = row.issues;
     if (!_isNew) {
       // Ya la tiene: importa la diferencia, no el precio ni la fecha del
       // archivo.
       return [
-        if (issues.contains(ImportIssue.unknownTicker))
-          _Tag('statement_import_tag_ticker'.tr(), warn: true),
-        if (issues.contains(ImportIssue.quantity))
-          _Tag('statement_import_tag_quantity'.tr(), warn: true),
+        ..._issueTags(),
         switch (plan.action) {
           ImportAction.buyMore => _Tag(
             plan.price == null
@@ -1062,14 +1009,7 @@ class _RowTile extends StatelessWidget {
       ];
     }
     return [
-      if (issues.contains(ImportIssue.unknownTicker))
-        _Tag('statement_import_tag_ticker'.tr(), warn: true),
-      if (issues.contains(ImportIssue.quantity))
-        _Tag('statement_import_tag_quantity'.tr(), warn: true),
-      if (issues.contains(ImportIssue.price))
-        _Tag('statement_import_tag_price'.tr(), warn: true),
-      if (issues.contains(ImportIssue.date))
-        _Tag('statement_import_tag_date'.tr(), warn: true),
+      ..._issueTags(),
       if (row.filePrice != null && row.hasForeignCurrency)
         _Tag(
           'statement_import_tag_currency'.tr(
@@ -1079,15 +1019,25 @@ class _RowTile extends StatelessWidget {
             },
           ),
         ),
-      if (row.quantityFromAmount && row.amount != null)
+      if (row.usesAmount && row.amountKind != null)
         _Tag(
-          'statement_import_tag_from_amount'.tr(
-            namedArgs: {
-              'amount':
-                  row.hasForeignCurrency
-                      ? '${AppNumberFormat.shares(row.amount!)} ${row.currency}'
-                      : AppNumberFormat.wholeMoney(row.amount!),
-            },
+          (row.amountKind == AmountKind.invested
+                  ? 'statement_import_tag_from_invested'
+                  : 'statement_import_tag_from_amount')
+              .tr(namedArgs: {'amount': importAmount(row, row.amount!)}),
+        ),
+      // De dónde salió el precio, si no lo dijo.
+      if (row.priceFromDate && row.purchasePrice != null)
+        _Tag(
+          DateUtils.isSameDay(row.purchaseDate, DateTime.now())
+              ? 'statement_import_tag_today_price'.tr()
+              : 'statement_import_tag_close'.tr(),
+        ),
+      if (row.dateApprox) _Tag('statement_import_tag_approx'.tr()),
+      if (plan.held > 0)
+        _Tag(
+          'statement_import_tag_adds'.tr(
+            namedArgs: {'held': AppNumberFormat.shares(plan.held)},
           ),
         ),
       if (_brokerTag != null) _Tag(_brokerTag!),
@@ -1102,16 +1052,21 @@ class _RowTile extends StatelessWidget {
     final details =
         _isNew
             ? [
-              AppNumberFormat.shares(row.quantity),
+              if (row.quantity > 0)
+                AppNumberFormat.shares(row.quantity)
+              else if (row.unclearNumber ?? row.amount case final n?)
+                row.amount == null
+                    ? AppNumberFormat.shares(n)
+                    : importAmount(row, n),
               if (row.purchasePrice != null)
                 AppNumberFormat.money(row.purchasePrice!),
               if (row.purchaseDate != null)
                 DateFormat.yMMMd().format(row.purchaseDate!),
             ].join(' · ')
-            : 'statement_import_held_line'.tr(
+            : 'statement_import_held_line${_originSuffix(origin)}'.tr(
               namedArgs: {
                 'held': AppNumberFormat.shares(plan.held),
-                'file': AppNumberFormat.shares(row.quantity),
+                'file': AppNumberFormat.shares(plan.listed ?? row.quantity),
               },
             );
     final muted = !row.included || plan.action == ImportAction.unchanged;

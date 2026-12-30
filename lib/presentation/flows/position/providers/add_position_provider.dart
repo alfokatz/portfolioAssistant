@@ -53,17 +53,27 @@ class AddPositionProvider extends StateNotifier<AddPositionState> {
     final entry = await _loadEntry(ticker);
     if (!mounted) return;
     result.fold(
-      (_) => state = state.copyWith(loadingPrice: false, entry: entry),
-      (price) {
-        state = state.copyWith(
-          loadingPrice: false,
-          entry: entry,
-          priceText: price > 0 ? entry.textFromUsd(price) : state.priceText,
-        );
-      },
+      (_) => _setPriceOfDate(null, entry),
+      (price) => _setPriceOfDate(price > 0 ? price : null, entry),
     );
 
     await fetchCurrentPrice();
+  }
+
+  /// El precio de la fecha elegida. Lo que escribió el usuario no se pisa; si
+  /// no se sabe el de ese día, el campo queda vacío (dejar el de hoy sería
+  /// inventar la ganancia).
+  void _setPriceOfDate(double? usd, PriceEntry entry) {
+    state = state.copyWith(
+      loadingPrice: false,
+      entry: entry,
+      priceText:
+          _priceEditedByUser
+              ? null
+              : usd == null
+              ? ''
+              : entry.textFromUsd(usd),
+    );
   }
 
   Future<void> fetchCurrentPrice() async {

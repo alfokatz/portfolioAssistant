@@ -13,9 +13,12 @@ import 'package:portfolio_assistant/domain/repositories/quote_repository.dart';
 import 'package:portfolio_assistant/domain/use_cases/add_position_use_case.dart';
 import 'package:portfolio_assistant/domain/use_cases/close_position_use_case.dart';
 import 'package:portfolio_assistant/domain/use_cases/get_current_price_use_case.dart';
+import 'package:portfolio_assistant/domain/utils/price_on_date.dart';
 import 'package:portfolio_assistant/features/statement_import/data/first_import_repository.dart';
 import 'package:portfolio_assistant/features/statement_import/data/statement_import_client.dart';
 import 'package:portfolio_assistant/features/statement_import/domain/holding_change.dart';
+import 'package:portfolio_assistant/features/statement_import/domain/import_pricing.dart';
+import 'package:portfolio_assistant/features/statement_import/domain/import_question.dart';
 import 'package:portfolio_assistant/features/statement_import/domain/import_row.dart';
 import 'package:portfolio_assistant/features/statement_import/providers/statement_import_provider.dart';
 import 'package:portfolio_assistant/shared/utils/user_number.dart';
@@ -274,11 +277,11 @@ void main() {
       await n.checkQuotes();
       await pumpEventQueue();
       expect(n.state.rows.single.purchasePrice, 3);
-      n.updateRow(0, purchaseDate: DateTime(2024));
+      await n.updateRow(0, (r) => r.withDate(DateTime(2024)));
       await pumpEventQueue();
       expect(n.state.rows.single.purchasePrice, 6);
-      n.updateRow(0, purchasePrice: 4);
-      n.updateRow(0, purchaseDate: DateTime(2026, 3));
+      await n.updateRow(0, (r) => r.withPrice(4));
+      await n.updateRow(0, (r) => r.withDate(DateTime(2026, 3)));
       await pumpEventQueue();
       expect(n.state.rows.single.purchasePrice, 4);
     });
@@ -301,8 +304,7 @@ void main() {
       await n.checkQuotes();
       await pumpEventQueue();
       expect(n.state.rows.single.ticker, 'AAPL.BA');
-      n.updateRow(n.state.rows.single.id, ticker: 'AAPL');
-      await pumpEventQueue();
+      await n.saveRow(n.state.rows.single.withTicker('AAPL'));
       expect(n.state.rows.single.ticker, 'AAPL');
     });
 
@@ -336,6 +338,7 @@ void main() {
                 'ticker': 'GGAL.BA',
                 'quantity': 0,
                 'amount': 100000,
+                'amount_kind': 'current_value',
                 'currency': 'ARS',
               },
             ]),
@@ -445,7 +448,12 @@ void main() {
         result:
             () => _result([
               {'ticker': 'VOO', 'quantity': 10},
-              {'ticker': 'AAPL', 'quantity': 0, 'amount': 1000},
+              {
+                'ticker': 'AAPL',
+                'quantity': 0,
+                'amount': 1000,
+                'amount_kind': 'current_value',
+              },
               {'ticker': 'MSFT', 'quantity': 0, 'amount': null},
             ]),
       );
@@ -461,7 +469,7 @@ void main() {
       expect(rows['AAPL']!.issues.contains(ImportIssue.quantity), isFalse);
       expect(rows['MSFT']!.issues, contains(ImportIssue.quantity));
       // Corregirla a mano le saca la marca de "calculada".
-      n.updateRow(rows['AAPL']!.id, quantity: 4);
+      await n.updateRow(rows['AAPL']!.id, (r) => r.withQuantity(4));
       expect(
         n.state.rows.firstWhere((r) => r.ticker == 'AAPL').quantityFromAmount,
         isFalse,
@@ -515,7 +523,7 @@ void main() {
       expect(n.state.errorType, 'nothing_found');
     });
 
-    test('completa fechas con hoy y precios con el de hoy', () async {
+    test('sin fecha pregunta: no pone la de hoy ni el precio de hoy', () async {
       final n = build(
         result:
             () => _result([
@@ -524,14 +532,302 @@ void main() {
       );
       await n.read(file);
       await n.checkQuotes();
-      expect(n.state.missingDates, 1);
-      expect(n.state.missingPricesFillable, 1);
-      n.fillMissingDatesWithToday();
-      n.fillMissingPricesWithCurrent();
+      expect(n.state.rows.single.purchaseDate, isNull);
+      expect(n.state.rows.single.purchasePrice, isNull);
+      expect(n.state.canImport, isFalse);
+      expect(n.state.questions.single.kind, ImportQuestionKind.date);
+      // "No me acuerdo: desde hoy" sí la pone, y queda dicho que es aproximada.
+      await n.forgotDate([n.state.rows.single.id]);
       final row = n.state.rows.single;
       expect(row.purchaseDate, DateTime(2026, 10, 16));
       expect(row.purchasePrice, 400);
+      expect(row.dateApprox, isTrue);
       expect(row.isReady, isTrue);
+      expect(n.state.questions, isEmpty);
+    });
+
+    group('fechas dichas por el usuario', () {
+      PriceCandle day(int y, int m, int d, double close) =>
+          PriceCandle(date: DateTime.utc(y, m, d), close: close);
+
+      final candles = {
+        'VOO': [
+          day(2024, 2, 22, 465.1),
+          day(2024, 2, 23, 466.78),
+          day(2024, 2, 26, 465.0),
+          day(2025, 7, 2, 571),
+          day(2026, 10, 15, 680),
+        ],
+        'AAPL': [
+          day(2025, 3, 10, 227.48),
+          day(2025, 7, 2, 212.44),
+          day(2026, 10, 15, 200),
+        ],
+        'NVDA': [
+          day(2024, 3, 1, 82.28),
+          day(2024, 6, 10, 121.79),
+          day(2026, 10, 15, 175),
+        ],
+      };
+      final splits = {
+        'NVDA': [StockSplit(date: DateTime.utc(2024, 6, 10), ratio: 10)],
+      };
+
+      Future<StatementImportNotifier> note(
+        List<Map<String, Object?>> rows, {
+        Map<String, HeldHolding> held = const {},
+      }) async {
+        final n = StatementImportNotifier(
+          client: _FakeClient(() async => _result(rows)),
+          pick: () async => file,
+          getCurrentPrice: GetCurrentPriceUseCase(
+            quoteRepository: _FakeQuotes(const {
+              'VOO': 680,
+              'AAPL': 200,
+              'NVDA': 175,
+            }),
+          ),
+          addPosition: AddPositionUseCase(repository: positions),
+          closePosition: ClosePositionUseCase(repository: _FakeClosed()),
+          held: () => held,
+          positionLimit: () => null,
+          history:
+              (t) async => TickerHistory(
+                candles: candles[t] ?? const [],
+                splits: splits[t] ?? const [],
+              ),
+          now: () => today,
+        );
+        addTearDown(n.dispose);
+        await n.readNote('…');
+        await n.checkQuotes();
+        return n;
+      }
+
+      const voo = {
+        'ticker': 'VOO',
+        'quantity': 0,
+        'amount': 500,
+        'amount_kind': 'invested',
+        'purchase_date': '2024-02-24',
+        'is_purchase': true,
+      };
+
+      test('500usd de VOO el 24/2/24: precio y cantidad de ese día', () async {
+        final n = await note([voo]);
+        final r = n.state.rows.single;
+        // El 24 fue sábado: el cierre del viernes 23.
+        expect(r.purchasePrice, 466.78);
+        expect(r.quantity, closeTo(1.07117, 0.00001));
+        expect(n.state.questions, isEmpty);
+        await n.importReady();
+        final saved = positions.addedParams.single;
+        expect(saved.purchaseDate, DateTime(2024, 2, 24));
+        expect(saved.purchasePrice, 466.78);
+      });
+
+      test('"un día de 2025": pregunta el día y ahí pone el precio', () async {
+        final n = await note([
+          voo,
+          {
+            'ticker': 'AAPL',
+            'quantity': 3,
+            'date_from': '2025-01-01',
+            'date_to': '2025-12-31',
+            'is_purchase': true,
+          },
+        ]);
+        expect(n.state.ready.map((r) => r.ticker), ['VOO']);
+        final q = n.state.questions.single;
+        expect(q.kind, ImportQuestionKind.date);
+        expect(q.row.dateHint!.isWholeYear, isTrue);
+        await n.updateRow(q.row.id, (r) => r.withDate(DateTime(2025, 3, 10)));
+        final r = n.state.rows.last;
+        expect(r.purchasePrice, 227.48);
+        expect(r.quantity, 3);
+        expect(n.state.questions, isEmpty);
+      });
+
+      test('no se acuerda del día: la mitad del período, aproximada', () async {
+        final n = await note([
+          {
+            'ticker': 'AAPL',
+            'quantity': 3,
+            'date_from': '2025-01-01',
+            'date_to': '2025-12-31',
+          },
+        ]);
+        await n.forgotDate([0]);
+        final r = n.state.rows.single;
+        expect(r.purchaseDate, DateTime(2025, 7, 2));
+        expect(r.purchasePrice, 212.44);
+        expect(r.dateApprox, isTrue);
+      });
+
+      test('cambiar la fecha cambia el precio y la cantidad; un precio '
+          'escrito se queda', () async {
+        final n = await note([voo]);
+        final moved = await n.preview(
+          n.state.rows.single.withDate(DateTime(2024, 2, 26)),
+        );
+        expect(moved.purchasePrice, 465);
+        expect(moved.quantity, closeTo(500 / 465, 1e-6));
+        // La vista previa de la hoja no guarda nada.
+        expect(n.state.rows.single.purchasePrice, 466.78);
+
+        await n.saveRow(n.state.rows.single.withPrice(470));
+        await n.saveRow(n.state.rows.single.withDate(DateTime(2024, 2, 26)));
+        final r = n.state.rows.single;
+        expect(r.purchasePrice, 470);
+        expect(r.closeOnDate, 465);
+        expect(r.quantity, closeTo(500 / 470, 1e-6));
+      });
+
+      test('"500 de VOO": pregunta si son acciones o dólares', () async {
+        final n = await note([
+          {
+            'ticker': 'VOO',
+            'quantity': 0,
+            'unclear_number': 500,
+            'purchase_date': '2024-02-23',
+          },
+        ]);
+        expect(n.state.questions.single.kind, ImportQuestionKind.unit);
+        await n.updateRow(0, (r) => r.withQuantity(500));
+        expect(n.state.rows.single.quantity, 500);
+        expect(n.state.questions, isEmpty);
+      });
+
+      test('dudas de monto y de cantidad aproximada se preguntan', () async {
+        final n = await note([
+          {
+            'ticker': 'VOO',
+            'quantity': 0,
+            'amount': 680,
+            'purchase_date': '2024-02-23',
+          },
+          {
+            'ticker': 'AAPL',
+            'quantity': 10,
+            'quantity_unsure': true,
+            'purchase_date': '2025-03-10',
+          },
+        ]);
+        expect(n.state.questions.map((q) => q.kind), [
+          ImportQuestionKind.amountKind,
+          ImportQuestionKind.quantityUnsure,
+        ]);
+        expect(n.state.canImport, isFalse);
+        await n.updateRow(
+          0,
+          (r) => r.copyWith(amountKind: AmountKind.currentValue),
+        );
+        // Lo que vale hoy, al precio de hoy; el costo, el de la fecha.
+        expect(n.state.rows.first.quantity, 1);
+        expect(n.state.rows.first.purchasePrice, 466.78);
+      });
+
+      test('acciones de antes de un split: pregunta y convierte', () async {
+        final n = await note([
+          {
+            'ticker': 'NVDA',
+            'quantity': 2,
+            'purchase_date': '2024-03-01',
+            'is_purchase': true,
+          },
+        ]);
+        expect(n.state.questions.single.kind, ImportQuestionKind.split);
+        await n.updateRow(0, ImportPricing.applySplit);
+        final r = n.state.rows.single;
+        expect(r.quantity, 20);
+        expect(r.purchasePrice, 82.28);
+        expect(n.state.questions, isEmpty);
+        // Una segunda pasada no lo vuelve a multiplicar.
+        await n.checkQuotes();
+        expect(n.state.rows.single.quantity, 20);
+      });
+
+      test('un precio imposible para esa fecha se pregunta', () async {
+        final n = await note([
+          {
+            'ticker': 'AAPL',
+            'quantity': 1,
+            'purchase_price': 20,
+            'purchase_date': '2025-03-10',
+          },
+        ]);
+        expect(n.state.questions.single.kind, ImportQuestionKind.priceOdd);
+        await n.updateRow(0, (r) => r.withPriceOfDate());
+        expect(n.state.rows.single.purchasePrice, 227.48);
+        expect(n.state.questions, isEmpty);
+      });
+
+      test('varias sin fecha: una pregunta para todas', () async {
+        final n = await note([
+          {'ticker': 'VOO', 'quantity': 1},
+          {'ticker': 'AAPL', 'quantity': 1},
+        ]);
+        expect(n.state.questions.single.kind, ImportQuestionKind.dates);
+        n.askDatesOneByOne();
+        expect(n.state.questions.map((q) => q.kind), [
+          ImportQuestionKind.date,
+          ImportQuestionKind.date,
+        ]);
+        await n.setMissingDates(DateTime(2025, 7, 2));
+        expect(n.state.rows.last.purchasePrice, 212.44);
+        expect(n.state.questions, isEmpty);
+      });
+
+      test('01/02/2024 en un archivo: una respuesta vale para todas', () async {
+        final n = await note([
+          {
+            'ticker': 'VOO',
+            'quantity': 1,
+            'purchase_price': 460,
+            'purchase_date': '2024-02-22',
+            'alt_date': '2024-02-23',
+          },
+          {
+            'ticker': 'AAPL',
+            'quantity': 1,
+            'purchase_date': '2025-03-10',
+            'alt_date': '2025-07-02',
+          },
+        ]);
+        expect(n.state.questions.single.kind, ImportQuestionKind.dateOrder);
+        await n.answerDateOrder(swap: true);
+        expect(n.state.rows.map((r) => r.purchaseDate), [
+          DateTime(2024, 2, 23),
+          DateTime(2025, 7, 2),
+        ]);
+        expect(n.state.rows.last.purchasePrice, 212.44);
+        expect(n.state.questions, isEmpty);
+      });
+
+      test('una compra se suma a lo que ya tenía; varias filas del mismo '
+          'ticker en un archivo se comparan juntas', () async {
+        final n = await note([voo], held: {'VOO': _held(2, 680)});
+        final plan = n.state.planFor(n.state.rows.single);
+        expect(plan.action, ImportAction.add);
+        expect(plan.held, 2);
+
+        final lots = await note(
+          [
+            for (final q in [1, 2])
+              {
+                'ticker': 'AAPL',
+                'quantity': q,
+                'purchase_price': 210,
+                'purchase_date': '2025-03-10',
+              },
+          ],
+          held: {'AAPL': _held(3, 200)},
+        );
+        expect(lots.state.rows.map((r) => lots.state.planFor(r).action), [
+          ImportAction.unchanged,
+          ImportAction.unchanged,
+        ]);
+      });
     });
 
     test('editar el ticker vuelve a buscar su cotización', () async {
@@ -549,8 +845,7 @@ void main() {
       await n.read(file);
       await n.checkQuotes();
       expect(n.state.rows.single.quote, QuoteCheck.notFound);
-      n.updateRow(n.state.rows.single.id, ticker: 'aapl');
-      await n.checkQuotes();
+      await n.saveRow(n.state.rows.single.withTicker('AAPL'));
       expect(n.state.rows.single.ticker, 'AAPL');
       expect(n.state.rows.single.quote, QuoteCheck.found);
     });

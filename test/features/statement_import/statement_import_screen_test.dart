@@ -337,7 +337,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('statement_import_preview_porty_note'), findsOneWidget);
     expect(find.text('statement_import_list_title_note'), findsOneWidget);
-    // Fecha y precio de hoy donde no los dijo.
     expect(find.text('statement_import_preview_note_filled'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
@@ -358,10 +357,17 @@ void main() {
     expect(find.text('statement_import_compare_note'), findsOneWidget);
     expect(find.text('statement_import_held_line'), findsOneWidget);
     expect(find.text('statement_import_tag_buy_more_at'), findsOneWidget);
-    expect(find.text('statement_import_tag_price'), findsOneWidget);
+    expect(find.text('statement_import_tag_date'), findsWidgets);
     expect(find.text('statement_import_tag_currency'), findsOneWidget);
     expect(find.text('statement_import_tag_ticker'), findsOneWidget);
-    expect(find.text('import_fill_dates'), findsOneWidget);
+    // Lo que falta se pregunta, con las respuestas para tocar.
+    expect(find.text('import_ask_title_many'), findsOneWidget);
+    expect(find.text('import_ask_dates'), findsOneWidget);
+    await tester.tap(find.text('import_ask_forgot'));
+    await tester.pumpAndSettle();
+    expect(find.text('statement_import_tag_approx'), findsWidgets);
+    // La siguiente: el ticker que no existe.
+    expect(find.text('import_ask_ticker'), findsOneWidget);
     // Lo que tiene y no vino en el archivo, sin marcar.
     expect(find.text('statement_import_missing_title'), findsOneWidget);
     await tester.scrollUntilVisible(
@@ -370,8 +376,8 @@ void main() {
       scrollable: find.byType(Scrollable).first,
     );
     expect(find.text('statement_import_missing_keep'), findsOneWidget);
-    // Comprar la diferencia de AAPL es el único cambio.
-    expect(find.text('import_cta_changes_one'), findsOneWidget);
+    // Comprar la diferencia de AAPL y sumar BBVA, ya con fecha.
+    expect(find.text('import_cta_changes'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
     await tester.tap(find.text('TSLA'));

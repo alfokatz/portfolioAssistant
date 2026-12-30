@@ -52,7 +52,8 @@ class ClosePositionProvider extends StateNotifier<ClosePositionState> {
         state = state.copyWith(
           loadingPrice: false,
           entry: entry,
-          priceText: price > 0 ? entry.textFromUsd(price) : state.priceText,
+          // Sin precio de ese día, vacío: nunca el de otra fecha.
+          priceText: price > 0 ? entry.textFromUsd(price) : '',
         );
       },
     );

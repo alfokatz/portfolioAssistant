@@ -16,9 +16,12 @@ import 'package:portfolio_assistant/features/statement_import/data/first_import_
 import 'package:portfolio_assistant/features/statement_import/data/screenshot_shrinker.dart';
 import 'package:portfolio_assistant/features/statement_import/data/statement_import_client.dart';
 import 'package:portfolio_assistant/features/statement_import/domain/holding_change.dart';
+import 'package:portfolio_assistant/features/statement_import/domain/import_pricing.dart';
+import 'package:portfolio_assistant/features/statement_import/domain/import_question.dart';
 import 'package:portfolio_assistant/features/statement_import/domain/import_row.dart';
 import 'package:portfolio_assistant/features/subscription/providers/subscription_provider.dart';
 import 'package:portfolio_assistant/infraestructure/data_sources/yahoo_quote_remote_data_source.dart';
+import 'package:portfolio_assistant/infraestructure/repositories/quote_repository_impl.dart';
 import 'package:portfolio_assistant/presentation/flows/home/providers/home_provider.dart';
 import 'package:uuid/uuid.dart';
 
@@ -114,6 +117,8 @@ class StatementImportState {
     this.importedCount = 0,
     this.failedTickers = const [],
     this.origin = ImportOrigin.file,
+    this.pricing = false,
+    this.datesOneByOne = false,
   });
 
   final ImportPhase phase;
@@ -155,26 +160,63 @@ class StatementImportState {
   final List<String> failedTickers;
   final ImportOrigin origin;
 
+  /// Buscando el precio de cada fecha.
+  final bool pricing;
+
+  /// El usuario prefirió contestar las fechas de a una.
+  final bool datesOneByOne;
+
   List<ImportRow> get included => [
     for (final r in rows)
       if (r.included) r,
   ];
 
   /// Qué hace la importación con [row], comparada con la cartera.
-  ImportPlan planFor(ImportRow row) =>
-      HoldingDiff.plan(row, held[row.ticker], currentPrices[row.ticker]);
+  ImportPlan planFor(ImportRow row) => HoldingDiff.planInGroup(
+    row,
+    [
+      for (final r in rows)
+        if (r.ticker == row.ticker && !r.isPurchase && r.included) r,
+    ],
+    held[row.ticker],
+    currentPrices[row.ticker],
+  );
 
   /// Lista para aplicar: una nueva con todos sus datos, o una diferencia
   /// con ticker conocido y precio.
   bool isRowReady(ImportRow row) {
     final plan = planFor(row);
-    return switch (plan.action) {
-      ImportAction.add => row.isReady,
-      ImportAction.unchanged => false,
-      ImportAction.buyMore || ImportAction.sell =>
-        row.quote == QuoteCheck.found && row.quantity > 0 && plan.price != null,
-    };
+    return plan.action != ImportAction.unchanged &&
+        issuesOf(row).isEmpty &&
+        (plan.action == ImportAction.add ||
+            (row.quote == QuoteCheck.found && plan.price != null));
   }
+
+  /// Lo que falta o hay que confirmar de [row] según lo que se va a hacer con
+  /// ella: en una diferencia con la cartera no cuentan la fecha ni el precio
+  /// del archivo.
+  Set<ImportIssue> issuesOf(ImportRow row) {
+    final issues = row.issues;
+    if (planFor(row).action == ImportAction.add) return issues;
+    return issues.intersection(const {
+      ImportIssue.unknownTicker,
+      ImportIssue.unit,
+      ImportIssue.amountKind,
+      ImportIssue.quantity,
+      ImportIssue.quantityUnsure,
+    });
+  }
+
+  /// Lo que Porty tiene que preguntar antes de importar. Vacío mientras
+  /// todavía busca precios.
+  List<ImportQuestion> get questions =>
+      checkingQuotes
+          ? const []
+          : ImportQuestion.of([
+            for (final r in included)
+              if (issuesOf(r) case final issues when issues.isNotEmpty)
+                (r, issues),
+          ], oneByOne: datesOneByOne);
 
   /// Las que se pueden importar ya.
   List<ImportRow> get ready => [
@@ -187,7 +229,8 @@ class StatementImportState {
       included
           .where(
             (r) =>
-                planFor(r).action != ImportAction.unchanged && !isRowReady(r),
+                issuesOf(r).isNotEmpty ||
+                (planFor(r).action != ImportAction.unchanged && !isRowReady(r)),
           )
           .length;
 
@@ -227,7 +270,7 @@ class StatementImportState {
   int get changesToApply => ready.length + sellMissing.length;
 
   bool get checkingQuotes =>
-      rows.any((r) => r.included && r.quote == QuoteCheck.pending);
+      pricing || rows.any((r) => r.included && r.quote == QuoteCheck.pending);
 
   /// Tickers nuevos (que no tiene) entre las que se van a importar.
   Set<String> get newTickers => {
@@ -257,17 +300,6 @@ class StatementImportState {
       !checkingQuotes &&
       !exceedsLimit;
 
-  int get missingDates => included.where((r) => r.purchaseDate == null).length;
-
-  /// Sin precio de compra pero con precio de hoy conocido.
-  int get missingPricesFillable =>
-      included
-          .where(
-            (r) =>
-                r.purchasePrice == null && currentPrices.containsKey(r.ticker),
-          )
-          .length;
-
   StatementImportState copyWith({
     ImportPhase? phase,
     List<ImportRow>? rows,
@@ -284,6 +316,8 @@ class StatementImportState {
     int? importedCount,
     List<String>? failedTickers,
     ImportOrigin? origin,
+    bool? pricing,
+    bool? datesOneByOne,
   }) {
     return StatementImportState(
       phase: phase ?? this.phase,
@@ -301,9 +335,16 @@ class StatementImportState {
       importedCount: importedCount ?? this.importedCount,
       failedTickers: failedTickers ?? this.failedTickers,
       origin: origin ?? this.origin,
+      pricing: pricing ?? this.pricing,
+      datesOneByOne: datesOneByOne ?? this.datesOneByOne,
     );
   }
 }
+
+/// Los cierres y splits de un ticker. Lo que no se consigue queda vacío.
+typedef TickerHistoryLoader = Future<TickerHistory> Function(String ticker);
+
+Future<TickerHistory> _noHistory(String ticker) async => const TickerHistory();
 
 /// Importar posiciones desde un CSV o PDF: elegir el archivo, leerlo en el
 /// servidor, compararlo con la cartera, corregir la vista previa y aplicar
@@ -324,6 +365,7 @@ class StatementImportNotifier extends StateNotifier<StatementImportState> {
     Future<void> Function(ImportOrigin origin)? onImported,
     DateTime Function()? now,
     FxRates fx = const NoFxRates(),
+    TickerHistoryLoader history = _noHistory,
   }) : _client = client,
        _pick = pick,
        _pickScreenshot = pickScreenshot,
@@ -337,6 +379,7 @@ class StatementImportNotifier extends StateNotifier<StatementImportState> {
        _onImported = onImported,
        _now = now ?? DateTime.now,
        _fx = fx,
+       _history = history,
        super(const StatementImportState());
 
   final StatementImportClient _client;
@@ -352,6 +395,7 @@ class StatementImportNotifier extends StateNotifier<StatementImportState> {
   final Future<void> Function(ImportOrigin origin)? _onImported;
   final DateTime Function() _now;
   final FxRates _fx;
+  final TickerHistoryLoader _history;
 
   /// Elige un archivo y lo lee. Si el usuario cancela, no cambia nada.
   Future<void> pickAndRead() => _pickAndRead(_pick, ImportOrigin.file);
@@ -410,7 +454,14 @@ class StatementImportNotifier extends StateNotifier<StatementImportState> {
         // suele ser de ese mismo bróker y se duplicaría.
         rows: [
           for (final r in result.rows)
-            held[r.ticker]?.broker != null ? r.copyWith(included: false) : r,
+            r.copyWith(
+              included: held[r.ticker]?.broker == null,
+              // La plata que se ve en una captura es lo que vale hoy.
+              amountKind:
+                  origin == ImportOrigin.screenshot && r.amount != null
+                      ? r.amountKind ?? AmountKind.currentValue
+                      : r.amountKind,
+            ),
         ],
         source: result.source,
         warnings: result.warnings,
@@ -420,7 +471,7 @@ class StatementImportNotifier extends StateNotifier<StatementImportState> {
         importId: _newImportId(),
         origin: origin,
       );
-      unawaited(_checkQuotesAndFill(origin));
+      unawaited(checkQuotes());
     } on StatementImportException catch (e) {
       if (!mounted) return;
       state = state.copyWith(phase: ImportPhase.intro, errorType: e.type);
@@ -437,18 +488,6 @@ class StatementImportNotifier extends StateNotifier<StatementImportState> {
     } on FirstImportUnavailable {
       return false;
     }
-  }
-
-  /// Lo que escribe o una captura casi nunca traen fecha ni precio de
-  /// compra: se completan con los de hoy (la vista previa lo dice y se
-  /// corrigen tocando la fila). Un archivo, no: ahí faltar es raro y se
-  /// pregunta.
-  Future<void> _checkQuotesAndFill(ImportOrigin origin) async {
-    await checkQuotes();
-    if (!mounted || origin == ImportOrigin.file) return;
-    if (state.phase != ImportPhase.preview) return;
-    fillMissingDatesWithToday();
-    fillMissingPricesWithCurrent();
   }
 
   /// Filas que el usuario pasó a mano de `AAPL.BA` a `AAPL`: es lo que él
@@ -495,34 +534,12 @@ class StatementImportNotifier extends StateNotifier<StatementImportState> {
   /// cambio del día de la compra (sin fecha, el de hoy: se rehace cuando la
   /// ponga). Sin tipo de cambio, el precio queda por completar.
   Future<void> _convertPrices() async {
-    final out = <int, ({double? price, String? currency})>{};
+    final out = <int, (ImportRow, ImportRow)>{};
     await Future.wait([
       for (final r in state.rows)
         if (r.filePrice != null)
           () async {
-            final currency = r.currency ?? await _fx.currencyOf(r.ticker);
-            if (currency == null) return;
-            var paid = r.filePrice!;
-            final rate = await _fx.unitsPerUsd(
-              currency,
-              on: r.purchaseDate ?? _now(),
-            );
-            // En Londres cotizan en peniques y el archivo no dijo si el
-            // precio está en peniques o en libras: vale lo que se parezca al
-            // precio de hoy.
-            if (r.currency == null &&
-                rate != null &&
-                const {'GBP', 'ZAR', 'ILS'}.contains(currency)) {
-              final today = await _priceOf(r.ticker);
-              if (today != null && paid / rate > today * 10) paid /= 100;
-            }
-            out[r.id] = (
-              price:
-                  rate == null || rate <= 0
-                      ? null
-                      : (paid / rate * 1e8).roundToDouble() / 1e8,
-              currency: currency,
-            );
+            out[r.id] = (r, await _converted(r));
           }(),
     ]);
     if (!mounted || out.isEmpty) return;
@@ -530,35 +547,60 @@ class StatementImportNotifier extends StateNotifier<StatementImportState> {
       rows: [
         for (final r in state.rows)
           // Si mientras tanto la corrigió a mano, manda lo suyo.
-          if (out[r.id] case final c? when r.filePrice != null)
-            r.copyWith(
-              purchasePrice: c.price,
-              currency: c.currency,
-              filePrice: r.filePrice,
-            )
+          if (out[r.id] case (
+            final before,
+            final after,
+          ) when _sameFacts(before, r))
+            after.copyWith(included: r.included)
           else
             r,
       ],
     );
   }
 
+  Future<ImportRow> _converted(ImportRow r) async {
+    final currency = r.currency ?? await _fx.currencyOf(r.ticker);
+    if (currency == null || r.filePrice == null) return r;
+    var paid = r.filePrice!;
+    final rate = await _fx.unitsPerUsd(currency, on: r.purchaseDate ?? _now());
+    // En Londres cotizan en peniques y el archivo no dijo si el precio está en
+    // peniques o en libras: vale lo que se parezca al precio de hoy.
+    if (r.currency == null &&
+        rate != null &&
+        const {'GBP', 'ZAR', 'ILS'}.contains(currency)) {
+      final today = await _priceOf(r.ticker);
+      if (today != null && paid / rate > today * 10) paid /= 100;
+    }
+    return r.copyWith(
+      purchasePrice:
+          rate == null || rate <= 0
+              ? null
+              : (paid / rate * 1e8).roundToDouble() / 1e8,
+      currency: currency,
+    );
+  }
+
   /// Busca la cotización de cada ticker pendiente (de a pocos a la vez) y
   /// pasa a dólares lo que haga falta.
   Future<void> checkQuotes() async {
+    final run = ++_run;
+    state = state.copyWith(pricing: true);
+    try {
+      await _checkQuotes();
+      if (mounted) await _settle();
+    } finally {
+      // Si mientras tanto empezó otra búsqueda, termina ella.
+      if (mounted && run == _run) state = state.copyWith(pricing: false);
+    }
+  }
+
+  int _run = 0;
+
+  Future<void> _checkQuotes() async {
     await _resolveCedears();
     if (!mounted) return;
     await _convertPrices();
     if (!mounted) return;
-    // Lo que dijo en plata se divide por el precio en dólares.
-    final amountRates = <String, double>{};
-    for (final c in {
-      for (final r in state.rows)
-        if (r.amount != null && r.hasForeignCurrency) r.currency!,
-    }) {
-      final rate = await _fx.unitsPerUsd(c);
-      if (!mounted) return;
-      if (rate != null && rate > 0) amountRates[c] = rate;
-    }
     final pending =
         {
           for (final r in state.rows)
@@ -586,11 +628,7 @@ class StatementImportNotifier extends StateNotifier<StatementImportState> {
             if (r.quote != QuoteCheck.pending)
               r
             else if (found.containsKey(r.ticker))
-              _withQuote(
-                r,
-                found[r.ticker]!,
-                r.hasForeignCurrency ? amountRates[r.currency] : 1,
-              )
+              r.copyWith(quote: QuoteCheck.found)
             else if (missing.contains(r.ticker))
               r.copyWith(quote: QuoteCheck.notFound)
             else
@@ -600,18 +638,81 @@ class StatementImportNotifier extends StateNotifier<StatementImportState> {
     }
   }
 
-  /// Con cotización. Si dijo cuánta plata tiene y no cuántas unidades, la
-  /// cantidad sale de dividir por el precio de hoy. [unitsPerUsd]: el cambio
-  /// de la moneda del monto; `null` si no se sabe (queda por completar).
-  static ImportRow _withQuote(ImportRow r, double price, double? unitsPerUsd) {
-    final amount = r.amount;
-    if (r.quantity > 0 || amount == null || unitsPerUsd == null || price <= 0) {
-      return r.copyWith(quote: QuoteCheck.found);
+  /// Pone a cada fila lo que sale de su fecha (ver [ImportPricing]).
+  Future<void> _settle() async {
+    final rows = [
+      for (final r in state.rows)
+        if (r.quote == QuoteCheck.found) r,
+    ];
+    final done = <int, (ImportRow, ImportRow)>{};
+    await Future.wait([
+      for (final r in rows)
+        () async {
+          done[r.id] = (r, await _settled(r));
+        }(),
+    ]);
+    if (!mounted) return;
+    state = state.copyWith(
+      rows: [
+        for (final r in state.rows)
+          // Si mientras tanto la corrigió, la búsqueda que arrancó con esa
+          // corrección pone lo suyo.
+          if (done[r.id] case (
+            final before,
+            final after,
+          ) when _sameFacts(before, r))
+            after.copyWith(included: r.included)
+          else
+            r,
+      ],
+    );
+  }
+
+  /// La fila no cambió en nada de lo que se usó para calcular (tildarla o
+  /// destildarla no cuenta).
+  static bool _sameFacts(ImportRow a, ImportRow b) =>
+      identical(a, b) ||
+      (a.ticker == b.ticker &&
+          a.quantity == b.quantity &&
+          a.purchasePrice == b.purchasePrice &&
+          a.purchaseDate == b.purchaseDate &&
+          a.currency == b.currency &&
+          a.filePrice == b.filePrice &&
+          a.amount == b.amount &&
+          a.amountKind == b.amountKind &&
+          a.priceFromDate == b.priceFromDate &&
+          a.priceConfirmed == b.priceConfirmed &&
+          a.splitConfirmed == b.splitConfirmed &&
+          a.dateApprox == b.dateApprox &&
+          a.altDate == b.altDate &&
+          a.unclearNumber == b.unclearNumber &&
+          a.quantityUnsure == b.quantityUnsure &&
+          a.quote == b.quote);
+
+  Future<ImportRow> _settled(ImportRow r) async {
+    TickerHistory history;
+    try {
+      history = await _history(r.ticker);
+    } catch (_) {
+      history = const TickerHistory();
     }
-    return r.copyWith(
-      quote: QuoteCheck.found,
-      quantity: (amount / unitsPerUsd / price * 1e6).roundToDouble() / 1e6,
-      quantityFromAmount: true,
+    double? rate = 1;
+    if (r.usesAmount && r.hasForeignCurrency) {
+      rate = await _fx.unitsPerUsd(
+        r.currency!,
+        on: r.amountKind == AmountKind.invested ? r.purchaseDate : null,
+      );
+    }
+    return ImportPricing.settle(
+      r,
+      TickerHistory(
+        candles: history.candles,
+        splits: history.splits,
+        today: state.currentPrices[r.ticker] ?? await _priceOf(r.ticker),
+      ),
+      today: _now(),
+      amountRate: rate,
+      asksSplits: state.origin == ImportOrigin.note,
     );
   }
 
@@ -630,61 +731,81 @@ class StatementImportNotifier extends StateNotifier<StatementImportState> {
     _replace(id, (r) => r.copyWith(included: !r.included));
   }
 
-  void updateRow(
-    int id, {
-    String? ticker,
-    double? quantity,
-    double? purchasePrice,
-    DateTime? purchaseDate,
-  }) {
-    if (ticker != null) {
-      final next = PortfolioCalculator.normalizeTicker(ticker);
-      if (state.rows.any((r) => r.id == id && r.ticker == '$next.BA')) {
-        _notCedears.add(id);
-      }
-    }
-    _replace(
-      id,
-      (r) => r.copyWith(
-        ticker:
-            ticker == null ? null : PortfolioCalculator.normalizeTicker(ticker),
-        quantity: quantity,
-        purchasePrice: purchasePrice,
-        purchaseDate: purchaseDate,
-      ),
-    );
-    if (state.rows.any((r) => r.quote == QuoteCheck.pending)) {
-      unawaited(checkQuotes());
-    } else if (purchaseDate != null) {
-      // Otro día de compra, otro tipo de cambio.
-      unawaited(_convertPrices());
-    }
+  /// Cambia una fila (una corrección o la respuesta a una pregunta) y vuelve
+  /// a calcular lo que dependía de lo que cambió: el precio de esa fecha, el
+  /// tipo de cambio, la cantidad de un monto.
+  Future<void> updateRow(int id, ImportRow Function(ImportRow row) change) {
+    _replace(id, change);
+    return checkQuotes();
   }
 
-  /// Las que no tienen fecha pasan a tener la de hoy.
-  void fillMissingDatesWithToday() {
-    final today = _now();
-    final date = DateTime(today.year, today.month, today.day);
+  /// Guarda lo corregido en la hoja de una fila.
+  Future<void> saveRow(ImportRow row) {
+    final before = state.rows.where((r) => r.id == row.id).firstOrNull;
+    if (before != null && before.ticker == '${row.ticker}.BA') {
+      _notCedears.add(row.id);
+    }
+    return updateRow(row.id, (_) => row);
+  }
+
+  /// Cómo quedaría [draft] con su fecha y su ticker, sin guardarla: la hoja
+  /// de corrección muestra el precio de la fecha apenas la elige.
+  Future<ImportRow> preview(ImportRow draft) async {
+    var r = draft;
+    if (r.quote != QuoteCheck.found) {
+      final known =
+          state.currentPrices.containsKey(r.ticker) ||
+          await _priceOf(r.ticker) != null;
+      r = r.copyWith(quote: known ? QuoteCheck.found : QuoteCheck.notFound);
+      if (!known) return r;
+    }
+    if (r.filePrice != null) r = await _converted(r);
+    return _settled(r);
+  }
+
+  // --- Respuestas a las preguntas ------------------------------------------
+
+  /// [swap]: la otra lectura (mes/día) es la correcta, en todas.
+  Future<void> answerDateOrder({required bool swap}) {
     state = state.copyWith(
       rows: [
         for (final r in state.rows)
-          r.purchaseDate == null ? r.copyWith(purchaseDate: date) : r,
+          if (r.altDate case final alt?)
+            swap ? r.withDate(alt) : r.copyWith(altDate: null)
+          else
+            r,
       ],
     );
-    // Sin fecha ya se había usado el cambio de hoy: no hay nada que rehacer.
+    return checkQuotes();
   }
 
-  /// Las que no tienen precio de compra pasan a tener el de hoy (la
-  /// ganancia arranca en cero).
-  void fillMissingPricesWithCurrent() {
+  /// La misma fecha para todas las que no la tienen.
+  Future<void> setMissingDates(DateTime date) {
     state = state.copyWith(
       rows: [
         for (final r in state.rows)
-          r.purchasePrice == null && state.currentPrices[r.ticker] != null
-              ? r.copyWith(purchasePrice: state.currentPrices[r.ticker])
+          r.purchaseDate == null && r.dateHint == null ? r.withDate(date) : r,
+      ],
+    );
+    return checkQuotes();
+  }
+
+  void askDatesOneByOne() => state = state.copyWith(datesOneByOne: true);
+
+  /// No se acuerda: se cuentan desde hoy (o desde el medio del período que
+  /// dijo). Lo eligió el usuario; la fila lo aclara.
+  Future<void> forgotDate(Iterable<int> ids) {
+    final now = _now();
+    final today = DateTime(now.year, now.month, now.day);
+    state = state.copyWith(
+      rows: [
+        for (final r in state.rows)
+          ids.contains(r.id) && r.purchaseDate == null
+              ? r.withDate(r.dateHint?.middle ?? today, approx: true)
               : r,
       ],
     );
+    return checkQuotes();
   }
 
   /// Marca o desmarca un ticker que no está en el archivo para
@@ -828,6 +949,16 @@ final statementImportProvider = StateNotifierProvider.autoDispose<
         ),
     firstImport: ref.watch(firstImportRepositoryProvider),
     fx: ref.watch(fxRatesProvider),
+    history: (ticker) async {
+      final candles = await ref
+          .read(quoteRepositoryProvider)
+          .getHistoricalDaily(ticker);
+      return TickerHistory(
+        candles: candles.getOrElse(() => const []),
+        splits:
+            await ref.read(stockSplitsProvider)?.splitsOf(ticker) ?? const [],
+      );
+    },
     onImported: (origin) {
       // Si era la primera carga, la Home la registra con el camino (archivo,
       // captura o escrita).

@@ -5,6 +5,8 @@
 // POST /functions/v1/statement-import  JWT
 //   { filename, mime_type?, content_base64 }   un archivo o una captura
 //   { note }                                    lo que escribe el usuario
+//   locale?: "es" | "en"                        idioma de la app (fechas)
+//   today?: "YYYY-MM-DD"                        qué día es en el teléfono
 //   → 200 { source: "csv" | "ai", rows: ImportRow[], warnings: ImportWarning[] }
 //
 // 1. CSV (o una hoja de un .xlsx) con encabezados reconocibles: sin IA y
@@ -147,7 +149,10 @@ export async function handle(req: Request, deps: ImportDeps): Promise<Response> 
   } catch {
     return typedError(400, "invalid_json", "Body must be JSON");
   }
-  if (typeof body.note === "string") return await readNote(body.note, userId, deps);
+  // El idioma de la app: cómo se leen las fechas en números. Las versiones
+  // viejas no lo mandan.
+  const locale = body.locale === "en" ? "en" : "es";
+  if (typeof body.note === "string") return await readNote(body.note, userId, deps, locale, localToday(body.today, deps.now()));
   const filename = typeof body.filename === "string" && body.filename.trim()
     ? body.filename.trim().slice(0, 200)
     : "statement";
@@ -167,7 +172,7 @@ export async function handle(req: Request, deps: ImportDeps): Promise<Response> 
 
   if (!(await deps.quota.rateOk(userId))) return typedError(429, "rate_limited", "Too many requests");
 
-  const today = new Date(deps.now()).toISOString().slice(0, 10);
+  const today = localToday(body.today, deps.now());
 
   // 1. CSV (o las hojas de un Excel) sin IA.
   let text: string | null = null;
@@ -230,11 +235,26 @@ export async function handle(req: Request, deps: ImportDeps): Promise<Response> 
     : kind === "image"
     ? { kind: "image", filename, mime: imageMime(bytes)!, base64 }
     : { kind: "text", filename, text: text ?? decodeText(bytes) };
-  return await readWithAi(input, userId, deps, today, apiKey, model, turnId, meta);
+  return await readWithAi(input, userId, deps, today, apiKey, model, turnId, locale, meta);
+}
+
+/// Qué día es para el usuario ("hoy", "ayer"): a la noche en América, en UTC
+/// ya es mañana. Lo manda la app; si no, o si no es de estos días, el UTC.
+export function localToday(sent: unknown, now: number): string {
+  const utc = new Date(now).toISOString().slice(0, 10);
+  if (typeof sent !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(sent)) return utc;
+  const days = Math.abs(Date.parse(sent) - Date.parse(utc)) / 86400000;
+  return days <= 1 ? sent : utc;
 }
 
 /// Lo que escribe el usuario: siempre con IA (una consulta).
-async function readNote(note: string, userId: string, deps: ImportDeps): Promise<Response> {
+async function readNote(
+  note: string,
+  userId: string,
+  deps: ImportDeps,
+  locale: string,
+  today: string,
+): Promise<Response> {
   const text = note.trim();
   if (text.length < 2) return typedError(400, "invalid_note", "note is empty");
   if (text.length > aiConfig.maxNoteChars) {
@@ -257,8 +277,7 @@ async function readNote(note: string, userId: string, deps: ImportDeps): Promise
     const { ok: _ok, reason: _r, ...extra } = verdict;
     return typedError(limitStatus[reason] ?? 403, reason, "Import rejected", extra);
   }
-  const today = new Date(deps.now()).toISOString().slice(0, 10);
-  return await readWithAi({ kind: "note", text }, userId, deps, today, apiKey, model, turnId);
+  return await readWithAi({ kind: "note", text }, userId, deps, today, apiKey, model, turnId, locale);
 }
 
 async function readWithAi(
@@ -269,9 +288,10 @@ async function readWithAi(
   apiKey: string,
   model: string,
   turnId: string,
+  locale: string,
   meta: Record<string, unknown> = { kind: input.kind },
 ): Promise<Response> {
-  const result = await extractWithAi(deps.fetch, apiKey, model, input);
+  const result = await extractWithAi(deps.fetch, apiKey, model, input, { today, locale });
   if (!result.ok) {
     log({ ...meta, source: "ai", error: result.reason });
     // Lo que se consumió se registra igual (sin cerrar el turno, no cobra).
@@ -283,7 +303,7 @@ async function readWithAi(
     console.error("statement-import record failed", String(e))
   );
 
-  const done = finalizeRows(result.rows, today, { allowMissingQuantity: allowsMissingQuantity(input) });
+  const done = finalizeRows(result.rows, today, { allowMissingQuantity: allowsMissingQuantity(input), locale });
   if (done.rows.length === 0) {
     log({ ...meta, source: "ai", rows: 0 });
     return typedError(422, "nothing_found", "No holdings found in the file");
