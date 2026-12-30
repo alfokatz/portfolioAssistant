@@ -181,6 +181,23 @@ Deno.test("parseSecUrl: CIK y accession de la url de sec.gov; sin archivo o de o
   assertEquals(parseSecUrl("https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany"), null);
 });
 
+Deno.test("parseSummary: la línea SHORT va aparte y una mala nunca invalida el resumen", () => {
+  const short = (line: string) => {
+    const r = parseSummary(`${GOOD}\n${line}`);
+    assertEquals(r.kind, "ok");
+    if (r.kind !== "ok") return "";
+    assertEquals(r.points.length, 2);
+    assert(!r.summary.includes("SHORT"));
+    return r.short;
+  };
+  assertEquals(short("SHORT: Contó que sufrió un ciberataque."), "Contó que sufrió un ciberataque");
+  assertEquals(short("- **SHORT:** Said it suffered a cyberattack"), "Said it suffered a cyberattack");
+  assertEquals(short("SHORT: -"), "");
+  assertEquals(short("SHORT: Deberías comprar la acción ahora"), "");
+  assertEquals(short(`SHORT: ${"x".repeat(config.maxShortChars + 1)}`), "");
+  assertEquals(short(""), "");
+});
+
 Deno.test("parseSummary: resumen + hasta 3 puntos; UNAVAILABLE; rechaza consejo, órdenes y copias", () => {
   const ok = parseSummary(GOOD);
   assertEquals(ok.kind, "ok");

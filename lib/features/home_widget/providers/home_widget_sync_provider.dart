@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart' show AppLifecycleListener;
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -15,7 +16,10 @@ import 'package:portfolio_assistant/features/home_widget/data/home_widget_store.
 import 'package:portfolio_assistant/features/home_widget/data/widget_background_refresh.dart';
 import 'package:portfolio_assistant/features/home_widget/data/widget_chart_loader.dart';
 import 'package:portfolio_assistant/features/home_widget/data/widget_counts_client.dart';
+import 'package:portfolio_assistant/features/assistant/services/company_brand_loader.dart';
+import 'package:portfolio_assistant/features/home_widget/data/widget_brand_cache.dart';
 import 'package:portfolio_assistant/features/home_widget/data/widget_feed_cache.dart';
+import 'package:portfolio_assistant/features/home_widget/data/widget_news_notes.dart';
 import 'package:portfolio_assistant/features/home_widget/data/widget_feed_news_repository.dart';
 import 'package:portfolio_assistant/features/home_widget/data/widget_items_cache.dart';
 import 'package:portfolio_assistant/features/home_widget/data/widget_items_repository.dart';
@@ -123,6 +127,7 @@ class HomeWidgetSyncController {
     this.currentTier,
     this.teasersEnabled,
     this.feedExtras,
+    this.brandLoader,
     DateTime Function()? now,
     this.debounce = const Duration(milliseconds: 500),
   }) : _lang = AppLanguage.normalize(initialLang),
@@ -154,6 +159,9 @@ class HomeWidgetSyncController {
 
   /// Avisos, meta, desvío y perfil de la app abierta (opcional).
   final WidgetFeedExtras Function()? feedExtras;
+
+  /// Nombres y logos de lo que nombra el widget (opcional: sin esto, tickers).
+  final WidgetBrandLoader? brandLoader;
   final Duration debounce;
   final DateTime Function() _now;
 
@@ -175,6 +183,9 @@ class HomeWidgetSyncController {
   /// (red, búsqueda del servidor) y no puede demorar la escritura del widget.
   Future<void>? _refreshing;
   bool _refreshAgain = false;
+
+  /// Lo que decían las noticias del último widget escrito.
+  Map<String, String> _writtenNotes = const {};
 
   // Disparadores ------------------------------------------------------------
 
@@ -379,8 +390,20 @@ class HomeWidgetSyncController {
   /// La app se va a segundo plano: lo que esperaba el debounce se escribe
   /// ya. Si no, iOS suspende la app antes de los 500 ms y el widget queda
   /// con lo anterior (p. ej. "cargá tu cartera" después de cargarla).
+  ///
+  /// Y si mientras estuvo abierta llegaron resúmenes de las noticias que
+  /// muestra el widget, también.
   void onAppBackground() {
-    if (_pendingHome == null) return;
+    if (_pendingHome == null) {
+      final uid = currentUserId();
+      final entry = _storedItems();
+      if (_known is _KnownReady && uid != null && entry != null) {
+        if (!mapEquals(_newsNotes(uid, entry), _writtenNotes)) {
+          _enqueue(_write);
+        }
+      }
+      return;
+    }
     _timer?.cancel();
     _fireHome();
   }
@@ -535,7 +558,7 @@ class HomeWidgetSyncController {
   }
 
   void _startItemsRefresh() {
-    if (_disposed || items == null) return;
+    if (_disposed || (items == null && brandLoader == null)) return;
     if (_refreshing != null) {
       _refreshAgain = true;
       return;
@@ -552,8 +575,9 @@ class HomeWidgetSyncController {
   Future<void> _refreshItems() async {
     final known = _known;
     final repo = items;
-    if (known is! _KnownReady || repo == null) return;
+    if (known is! _KnownReady) return;
     final epoch = _epoch;
+    if (repo == null) return _refreshBrands(known, epoch);
     try {
       final before = prefs.getString(WidgetItemsCache.key);
       await _fetchItems(known, _now());
@@ -566,7 +590,41 @@ class HomeWidgetSyncController {
     } catch (e, st) {
       if (kDebugMode) debugPrint('[home_widget] items failed: $e\n$st');
     }
+    await _refreshBrands(known, epoch);
   }
+
+  /// Los nombres y logos que faltan de lo que el widget puede nombrar.
+  Future<void> _refreshBrands(_KnownReady known, int epoch) async {
+    final loader = brandLoader;
+    if (loader == null || epoch != _epoch) return;
+    try {
+      final cache = WidgetBrandCache(prefs);
+      final missing = cache.missing([
+        if (WidgetPortfolioFacts.mover(known.facts) case final m?) m.ticker,
+        for (final i in _storedItems()?.items ?? const <WidgetCachedItem>[])
+          i.ticker,
+        for (final i in feedExtras?.call().insights ?? const [])
+          if (i.ticker case final String ticker?) ticker,
+      ], _now());
+      if (missing.isEmpty) return;
+      final found = await loader.load(missing);
+      if (epoch != _epoch || found.isEmpty) return;
+      await cache.write(found, _now());
+      _enqueue(_write);
+    } catch (e, st) {
+      if (kDebugMode) debugPrint('[home_widget] brands failed: $e\n$st');
+    }
+  }
+
+  /// Qué pasó en cada noticia guardada, en el idioma del widget.
+  Map<String, String> _newsNotes(String uid, WidgetItemsCacheEntry? entry) =>
+      widgetNewsNotes(
+        prefs: prefs,
+        uid: uid,
+        lang: _lang,
+        entry: entry,
+        now: _now,
+      );
 
   Future<void> _write() async {
     final known = _known;
@@ -587,10 +645,15 @@ class HomeWidgetSyncController {
         final hidden = amountsHidden();
         final feedCache = WidgetFeedCache(prefs);
         final biggest = WidgetPortfolioFacts.biggest(known.facts);
+        final notes =
+            uid == null ? const <String, String>{} : _newsNotes(uid, entry);
+        _writtenNotes = notes;
         final built = WidgetSnapshotBuilder.readyBuild(
           move: known.move,
           chart: known.chart,
           positionsHidden: hidden,
+          brands: WidgetBrandCache(prefs).read(),
+          newsNotes: notes,
           lang: lang,
           now: now,
           dataAsOf: known.dataAsOf,
@@ -789,6 +852,25 @@ final widgetItemsRepositoryProvider = Provider<WidgetItemsRepository>((ref) {
   );
 });
 
+final widgetBrandLoaderProvider = Provider<WidgetBrandLoader>((ref) {
+  final dio = Dio(
+    BaseOptions(
+      connectTimeout: const Duration(seconds: 6),
+      receiveTimeout: const Duration(seconds: 6),
+      responseType: ResponseType.bytes,
+    ),
+  );
+  ref.onDispose(dio.close);
+  return WidgetBrandLoader(
+    loadBrand: (ticker) => ref.read(companyBrandLoaderProvider).load(ticker),
+    loadBytes: (url) async {
+      final response = await dio.get<List<int>>(url);
+      final data = response.data;
+      return data == null ? null : Uint8List.fromList(data);
+    },
+  );
+});
+
 final widgetBackgroundSchedulerProvider = Provider<WidgetBackgroundScheduler>(
   (ref) => const WorkmanagerWidgetScheduler(),
 );
@@ -861,6 +943,7 @@ final homeWidgetSyncProvider = Provider<HomeWidgetSyncController>((ref) {
     amountsHidden: () => ref.read(widgetPositionsHiddenProvider),
     initialLang: AppLanguage.code,
     items: ref.watch(widgetItemsRepositoryProvider),
+    brandLoader: ref.watch(widgetBrandLoaderProvider),
     newsV2Enabled:
         () async => await NewsProviderConfig.instance.load() == NewsProvider.v2,
     currentTier: () {

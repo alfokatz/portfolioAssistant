@@ -27,6 +27,12 @@ struct FeedSegment: Decodable {
     var short: String? = nil
     var title: String? = nil
     var meta: String? = nil
+    /// Oración que se suma a `lead` en la frase de Porty (nil = nada que sumar).
+    var line: String? = nil
+    /// Qué pasó, en la tarjeta del grande.
+    var note: String? = nil
+    /// A la derecha del nombre en la tarjeta: "-2,4 %", "mañana" o `{age}`.
+    var value: String? = nil
 }
 
 struct FeedOpen: Decodable {
@@ -46,6 +52,12 @@ struct FeedItem: Decodable {
     var kind: String
     var icon: String? = nil
     var tag: String? = nil
+    /// Nombre de la empresa, o "Tu meta" / "Tu plan".
+    var name: String? = nil
+    /// PNG chico en base64 (nil = inicial).
+    var logo: String? = nil
+    /// "up" | "down": color de `value`.
+    var dir: String? = nil
     var paid: Bool? = nil
     var publishedAt: Double? = nil
     var expiresAt: Double
@@ -96,6 +108,7 @@ struct FeedLabels: Decodable {
     var hiddenCountOther: String? = nil
     var noNews: String? = nil
     var redacted: String? = nil
+    var stale: String? = nil
     var chartA11yIntraday: String? = nil
     var chartA11yDays: String? = nil
 }
@@ -103,6 +116,8 @@ struct FeedLabels: Decodable {
 struct V2Block {
     var positionsHidden: Bool = false
     var mood: String = "neutral"
+    /// Primera oración de Porty, sobre la cartera entera (nunca nombra posiciones).
+    var lead: String? = nil
     var planUntil: Double? = nil
     var chart: FeedChart? = nil
     var feedRev: String? = nil
@@ -113,7 +128,7 @@ struct V2Block {
 
 extension V2Block: Decodable {
     private enum Keys: String, CodingKey {
-        case positionsHidden, mood, planUntil, chart, feedRev, feed, questions, labels
+        case positionsHidden, mood, lead, planUntil, chart, feedRev, feed, questions, labels
     }
 
     /// Cada campo por separado: uno roto no tira abajo el resto. Si `v2` ni
@@ -122,6 +137,7 @@ extension V2Block: Decodable {
         let c = try decoder.container(keyedBy: Keys.self)
         positionsHidden = (try? c.decodeIfPresent(Bool.self, forKey: .positionsHidden)) ?? false
         mood = (try? c.decodeIfPresent(String.self, forKey: .mood)) ?? "neutral"
+        lead = try? c.decodeIfPresent(String.self, forKey: .lead)
         planUntil = try? c.decodeIfPresent(Double.self, forKey: .planUntil)
         chart = try? c.decodeIfPresent(FeedChart.self, forKey: .chart)
         feedRev = try? c.decodeIfPresent(String.self, forKey: .feedRev)
@@ -201,6 +217,8 @@ struct MediumPick {
 struct LargePick {
     var headerN: Int = 0
     var rows: [FeedItem] = []
+    /// Las (hasta) dos tarjetas que se dibujan.
+    var tiles: [FeedItem] = []
     var hiddenCount: Int? = nil
     var questions: [FeedQuestion] = []
 }
@@ -294,7 +312,15 @@ enum FeedPicker {
             }
         }
         for item in skipped where rows.count < 3 { rows.append(item) }
-        return LargePick(headerN: n, rows: rows, questions: block.questions.large)
+        return LargePick(
+            headerN: n, rows: rows, tiles: tiles(rows), questions: block.questions.large)
+    }
+
+    /// La primera fila y la siguiente de otra clase (si no hay, la segunda).
+    static func tiles(_ rows: [FeedItem]) -> [FeedItem] {
+        guard rows.count >= 2 else { return rows }
+        let other = rows.dropFirst().first { $0.kind != rows[0].kind } ?? rows[1]
+        return [rows[0], other]
     }
 
     /// Cursor que deja "siguiente" (nil si no hay nada que avanzar).

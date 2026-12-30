@@ -1,96 +1,95 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Chico 2x2: cara + período, % grande (sin montos) y una línea con ícono.
+<!-- Chico 2x2: cara de Porty + gráfico hasta el borde, % grande (sin montos) y una frase.
      Las vistas previas (_preview) llevan datos ficticios, nunca la cartera real. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/porty_widget_bg"
-    android:padding="14dp">
+    android:background="@drawable/porty_widget_bg">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent"
+        android:paddingTop="14dp"
+        android:paddingBottom="14dp"
         android:orientation="vertical">
 
         <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
+            android:layout_height="0dp"
+            android:layout_weight="1"
             android:importantForAccessibility="yes"
-            android:orientation="vertical"
-        android:contentDescription="@string/widget_sample_a11y">
+            android:contentDescription="@string/widget_sample_a11y"
+            android:orientation="vertical">
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:gravity="center_vertical"
+                android:paddingStart="14dp"
                 android:orientation="horizontal">
 
                 <ImageView
-                    android:layout_width="24dp"
-                    android:layout_height="24dp"
+                    android:layout_width="34dp"
+                    android:layout_height="34dp"
                     android:importantForAccessibility="no"
                     android:scaleType="fitCenter"
                     android:src="@drawable/porty_widget_avatar" />
 
-                <TextView
-                    style="@style/PortyWidget.Period"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="6dp"
+                <ImageView
+                    android:layout_width="0dp"
+                    android:layout_height="30dp"
+                    android:scaleType="fitXY"
+                    android:layout_weight="1"
+                    android:layout_marginStart="10dp"
                     android:importantForAccessibility="no"
-                    android:maxLines="1"
-        android:text="@string/widget_sample_period"/>
+                    android:src="@drawable/porty_widget_chart_preview" />
             </LinearLayout>
+
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1" />
 
             <TextView
                 style="@style/PortyWidget.Total"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
-                android:importantForAccessibility="no"
+                android:textSize="28sp"
                 android:maxLines="1"
-                android:textSize="30sp"
-        android:text="@string/widget_sample_pct"
-        android:textColor="@color/porty_widget_profit"/>
-        </LinearLayout>
-
-        <View
-            android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="1" />
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
-
-            <ImageView
-                android:layout_width="16dp"
-                android:layout_height="16dp"
+                android:textColor="@color/porty_widget_profit"
+                android:layout_marginStart="14dp"
+                android:layout_marginEnd="14dp"
                 android:importantForAccessibility="no"
-                android:scaleType="fitCenter"
-                android:src="@drawable/ic_widget_calendar" />
+                android:text="@string/widget_sample_pct" />
 
             <TextView
-                style="@style/PortyWidget.Item"
-                android:layout_width="0dp"
+                style="@style/PortyWidget.Period"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="6dp"
-                android:layout_weight="1"
+                android:maxLines="1"
                 android:ellipsize="end"
+                android:layout_marginStart="14dp"
+                android:layout_marginEnd="14dp"
+                android:layout_marginTop="2dp"
                 android:importantForAccessibility="no"
-                android:maxLines="2"
-        android:text="@string/widget_sample_line"/>
+                android:text="@string/widget_sample_period" />
 
-            <ImageView
-                android:layout_width="0dp"
-                android:layout_height="28dp"
-                android:layout_marginStart="6dp"
-                android:layout_weight="1"
-                android:scaleType="fitXY"
-                android:visibility="gone" />
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1" />
         </LinearLayout>
-    </LinearLayout>
 
+        <TextView
+            style="@style/PortyWidget.Phrase"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textSize="12sp"
+            android:maxLines="2"
+            android:ellipsize="end"
+            android:layout_marginStart="14dp"
+            android:layout_marginEnd="14dp"
+            android:importantForAccessibility="no"
+            android:text="@string/widget_sample_lead" />
+    </LinearLayout>
 </FrameLayout>

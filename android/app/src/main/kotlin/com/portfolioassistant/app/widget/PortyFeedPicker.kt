@@ -21,6 +21,12 @@ object PortyFeedPicker {
         val short: String?,
         val title: String?,
         val meta: String?,
+        /** Oración que se suma a `lead` (null = nada que sumar). */
+        val line: String?,
+        /** Qué pasó, en la tarjeta del grande. */
+        val note: String?,
+        /** A la derecha del nombre: "-2,4 %", "mañana" o `{age}`. */
+        val value: String?,
     )
 
     class Question(val ref: String, val t: String, val src: String, val text: String)
@@ -32,6 +38,12 @@ object PortyFeedPicker {
         val kind: String,
         val icon: String?,
         val tag: String?,
+        /** Nombre de la empresa, o "Tu meta" / "Tu plan". */
+        val name: String?,
+        /** PNG chico en base64 (null = inicial). */
+        val logo: String?,
+        /** "up" | "down": color de `value`. */
+        val dir: String?,
         val paid: Boolean,
         val publishedAt: Long?,
         val expiresAt: Long,
@@ -50,6 +62,8 @@ object PortyFeedPicker {
     class Block(
         val positionsHidden: Boolean,
         val mood: String,
+        /** Primera oración de Porty, sobre la cartera entera (nunca nombra posiciones). */
+        val lead: String?,
         val planUntil: Long?,
         val chart: Chart?,
         val feedRev: String?,
@@ -86,6 +100,8 @@ object PortyFeedPicker {
     class LargePick(
         val headerN: Int,
         val rows: List<Item>,
+        /** Las (hasta) dos tarjetas que se dibujan. */
+        val tiles: List<Item>,
         val hiddenCount: Int?,
         val questions: List<Question>,
     )
@@ -127,6 +143,9 @@ object PortyFeedPicker {
                     short = str(s, "short"),
                     title = str(s, "title"),
                     meta = str(s, "meta"),
+                    line = str(s, "line"),
+                    note = str(s, "note"),
+                    value = str(s, "value"),
                 ),
             )
         }
@@ -138,6 +157,9 @@ object PortyFeedPicker {
             kind = kind,
             icon = str(o, "icon"),
             tag = str(o, "tag")?.takeIf { it.isNotEmpty() },
+            name = str(o, "name")?.takeIf { it.isNotEmpty() },
+            logo = str(o, "logo"),
+            dir = str(o, "dir"),
             paid = bool(o, "paid") ?: false,
             publishedAt = lng(o, "published_at"),
             expiresAt = expiresAt,
@@ -188,6 +210,7 @@ object PortyFeedPicker {
             Block(
                 positionsHidden = bool(v2, "positions_hidden") ?: false,
                 mood = str(v2, "mood") ?: "neutral",
+                lead = str(v2, "lead")?.takeIf { it.isNotEmpty() },
                 planUntil = lng(v2, "plan_until"),
                 chart = chart(obj(v2, "chart")),
                 feedRev = str(v2, "feed_rev"),
@@ -267,7 +290,7 @@ object PortyFeedPicker {
         val live = live(block, now)
         val n = nearCount(live, now)
         if (block.positionsHidden) {
-            return LargePick(n, emptyList(), if (n > 0) n else null, block.large)
+            return LargePick(n, emptyList(), emptyList(), if (n > 0) n else null, block.large)
         }
         val rows = ArrayList<Item>()
         val skipped = ArrayList<Item>()
@@ -285,7 +308,14 @@ object PortyFeedPicker {
             if (rows.size >= 3) break
             rows.add(item)
         }
-        return LargePick(n, rows, null, block.large)
+        return LargePick(n, rows, tiles(rows), null, block.large)
+    }
+
+    /** La primera fila y la siguiente de otra clase (si no hay, la segunda). */
+    fun tiles(rows: List<Item>): List<Item> {
+        if (rows.size < 2) return rows
+        val other = rows.drop(1).firstOrNull { it.kind != rows[0].kind } ?: rows[1]
+        return listOf(rows[0], other)
     }
 
     /** Cursor que deja "siguiente"; `null` si no hay nada que avanzar. */

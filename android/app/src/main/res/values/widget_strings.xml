@@ -19,17 +19,13 @@
     <!-- Vista previa (datos ficticios) -->
     <string name="widget_sample_pct">+0.5%</string>
     <string name="widget_sample_period">Today</string>
-    <string name="widget_sample_age">your portfolio · 5 min ago</string>
     <string name="widget_sample_a11y">Sample portfolio is up 0.5% today</string>
-    <string name="widget_sample_line">ACME · earnings tomorrow (estimated)</string>
-    <string name="widget_sample_header">Today I\'m flagging 3 things</string>
-    <string name="widget_sample_list_title">Today</string>
-    <string name="widget_sample_item_earnings">ACME · estimated earnings date: tomorrow</string>
-    <string name="widget_sample_meta_earnings">Earnings · estimated date</string>
-    <string name="widget_sample_item_news_2">ZYNT announces a deal with a supplier</string>
-    <string name="widget_sample_meta_news">News · 3 h ago</string>
-    <string name="widget_sample_item_insight">Trip to Japan is behind</string>
-    <string name="widget_sample_meta_insight">Porty noticed</string>
-    <string name="widget_sample_q_earnings">What did ACME report last time?</string>
-    <string name="widget_sample_q_goal">How am I doing with Trip to Japan?</string>
+    <string name="widget_sample_age">Today · 5 min ago</string>
+    <string name="widget_sample_lead">Your portfolio is slightly up today.</string>
+    <string name="widget_sample_phrase">Your portfolio is slightly up today. Acme is up the most.</string>
+    <string name="widget_sample_mover_value">+1.8%</string>
+    <string name="widget_sample_mover_note">Biggest move</string>
+    <string name="widget_sample_news_age">3 h ago</string>
+    <string name="widget_sample_news_note">Announced a deal with a supplier</string>
+    <string name="widget_sample_q_mover">Why is Acme up today?</string>
 </resources>

@@ -2,6 +2,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:portfolio_assistant/features/assistant/services/porty_haptics_service.dart';
+import 'package:portfolio_assistant/features/assistant/view/widgets/porty_avatar.dart';
 import 'package:portfolio_assistant/features/home_widget/data/home_widget_store.dart';
 import 'package:portfolio_assistant/features/home_widget/providers/widget_prompt_provider.dart';
 import 'package:portfolio_assistant/features/home_widget/view/widget_add_steps.dart';
@@ -227,87 +228,230 @@ class _WidgetAddSheetState extends ConsumerState<WidgetAddSheet> {
 class _WidgetPreview extends ConsumerWidget {
   const _WidgetPreview();
 
+  /// Una línea cualquiera, solo para que se vea la forma.
+  static const _sampleChart = [0.2, 0.15, 0.35, 0.3, 0.6, 0.5, 0.8, 0.95];
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = context.customColors;
     final tt = Theme.of(context).textTheme;
     final data = ref.watch(widgetPreviewProvider).valueOrNull;
-    final tabular = const [FontFeature.tabularFigures()];
     final changeColor = switch (data?.direction) {
       'up' => colors.profit,
       'down' => colors.loss,
       _ => colors.textSecondary,
     };
     final changeLine = data?.changePct ?? '';
+    final chart = data == null ? _sampleChart : data.chart;
+    final warm = Color.alphaBlend(
+      colors.accentWarm.withValues(alpha: 0.16),
+      colors.surfaceCard,
+    );
+    const pad = AppDimens.sp16;
 
     return Semantics(
       label: 'home_widget_add_preview_a11y'.tr(),
       container: true,
       child: ExcludeSemantics(
         child: Container(
-          padding: const EdgeInsets.all(AppDimens.cardPadding),
+          padding: const EdgeInsets.symmetric(vertical: pad),
           decoration: BoxDecoration(
-            color: colors.inset,
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [warm, colors.surfaceCard],
+            ),
             borderRadius: BorderRadius.circular(AppDimens.radiusXl),
             border: Border.all(color: colors.border),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      'home_widget_add_preview_name'.tr(),
-                      style: tt.labelLarge?.copyWith(
-                        color: colors.textSecondary,
-                        fontWeight: FontWeight.w600,
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: pad),
+                child: Row(
+                  children: [
+                    const PortyAvatar(size: 40),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        data?.phrase ?? 'home_widget_add_preview_sample'.tr(),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: tt.titleSmall?.copyWith(
+                          color: colors.textPrimary,
+                          fontWeight: FontWeight.w600,
+                          height: 1.3,
+                        ),
                       ),
                     ),
-                  ),
-                  if (data?.period != null)
-                    Text(
-                      data!.period!,
-                      style: tt.labelMedium?.copyWith(
-                        color: colors.textSecondary,
-                      ),
-                    ),
-                ],
-              ),
-              const SizedBox(height: AppDimens.sp8),
-              Text(
-                data?.title ?? 'home_widget_your_portfolio'.tr(),
-                style: tt.headlineSmall?.copyWith(
-                  color: colors.textPrimary,
-                  fontWeight: FontWeight.w700,
-                  fontFeatures: tabular,
+                  ],
                 ),
               ),
-              if (changeLine.isNotEmpty) ...[
-                const SizedBox(height: AppDimens.sp2),
-                Text(
-                  changeLine,
-                  style: tt.bodyMedium?.copyWith(
-                    color: changeColor,
-                    fontWeight: FontWeight.w600,
-                    fontFeatures: tabular,
+              const SizedBox(height: AppDimens.sp12),
+              Row(
+                children: [
+                  const SizedBox(width: pad),
+                  if (changeLine.isNotEmpty) ...[
+                    Text(
+                      changeLine,
+                      style: tt.headlineMedium?.copyWith(
+                        color: changeColor,
+                        fontWeight: FontWeight.w700,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                  ],
+                  // Hasta el borde, como en el widget.
+                  Expanded(
+                    child: SizedBox(
+                      height: 40,
+                      child:
+                          chart.length < 2
+                              ? null
+                              : CustomPaint(
+                                painter: _PreviewChartPainter(
+                                  points: chart,
+                                  color: changeColor,
+                                ),
+                              ),
+                    ),
+                  ),
+                ],
+              ),
+              if (data?.period != null || data?.question != null) ...[
+                const SizedBox(height: AppDimens.sp12),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: pad),
+                  child: Row(
+                    children: [
+                      if (data?.period case final period?)
+                        Text(
+                          period,
+                          style: tt.labelMedium?.copyWith(
+                            color: colors.textSecondary,
+                          ),
+                        ),
+                      const SizedBox(width: AppDimens.sp8),
+                      Expanded(
+                        child: Align(
+                          alignment: Alignment.centerRight,
+                          child: switch (data?.question) {
+                            final question? => _PreviewAsk(question),
+                            null => const SizedBox.shrink(),
+                          },
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],
-              const SizedBox(height: AppDimens.sp8),
-              Text(
-                data?.phrase ?? 'home_widget_add_preview_sample'.tr(),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: tt.bodySmall?.copyWith(
-                  color: colors.textSecondary,
-                  height: 1.4,
-                ),
-              ),
             ],
           ),
         ),
       ),
     );
   }
+}
+
+/// El botón de pregunta del widget (acá no se toca).
+class _PreviewAsk extends StatelessWidget {
+  const _PreviewAsk(this.question);
+
+  final String question;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.customColors;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 5, 6, 5),
+      decoration: BoxDecoration(
+        color: Color.alphaBlend(
+          colors.textPrimary.withValues(alpha: 0.08),
+          Color.alphaBlend(
+            colors.accentWarm.withValues(alpha: 0.16),
+            colors.surfaceCard,
+          ),
+        ),
+        borderRadius: BorderRadius.circular(AppDimens.radiusLg),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Flexible(
+            child: Text(
+              question,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                color: colors.textPrimary,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          const SizedBox(width: AppDimens.sp8),
+          Container(
+            width: 22,
+            height: 22,
+            decoration: BoxDecoration(
+              color: colors.accentWarm,
+              shape: BoxShape.circle,
+            ),
+            child: Icon(
+              Icons.arrow_upward_rounded,
+              size: 14,
+              color: colors.onAccent,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// La línea del día y un relleno que se apaga hacia abajo.
+class _PreviewChartPainter extends CustomPainter {
+  const _PreviewChartPainter({required this.points, required this.color});
+
+  final List<double> points;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const inset = 2.0;
+    final line = Path();
+    for (final (i, v) in points.indexed) {
+      final x = size.width * i / (points.length - 1);
+      final y = inset + (size.height - 2 * inset) * (1 - v);
+      i == 0 ? line.moveTo(x, y) : line.lineTo(x, y);
+    }
+    final area =
+        Path.from(line)
+          ..lineTo(size.width, size.height)
+          ..lineTo(0, size.height)
+          ..close();
+    canvas.drawPath(
+      area,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [color.withValues(alpha: 0.22), color.withValues(alpha: 0)],
+        ).createShader(Offset.zero & size),
+    );
+    canvas.drawPath(
+      line,
+      Paint()
+        ..color = color
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_PreviewChartPainter old) =>
+      old.color != color || old.points != points;
 }

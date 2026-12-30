@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:portfolio_assistant/domain/entities/company_news_item.dart';
+import 'package:portfolio_assistant/features/home_widget/data/widget_brand_cache.dart';
 import 'package:portfolio_assistant/features/home_widget/data/widget_feed_cache.dart';
 import 'package:portfolio_assistant/features/home_widget/domain/widget_items_selector.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -248,6 +249,7 @@ class WidgetItemsCache {
     await _prefs.remove(renderLoggedKey);
     // Lo de v2 se borra en el mismo paso (cierre de sesión).
     await WidgetFeedCache(_prefs).clear();
+    await WidgetBrandCache(_prefs).clear();
   }
 
   /// Solo los datos (v2 apagado): conserva cuándo se logueó lo dibujado,

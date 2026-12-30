@@ -65,6 +65,14 @@ class WidgetTapResolver {
         WidgetQuestionTemplate.profile => [
           for (final r in _risks) {'risk': r},
         ],
+        WidgetQuestionTemplate.moverToday ||
+        WidgetQuestionTemplate.moverLast => [
+          for (final t in _allTickers) ...[
+            {'ticker': t},
+            {'ticker': t, 'dir': 'up'},
+            {'ticker': t, 'dir': 'down'},
+          ],
+        ],
         _ => [
           for (final t in _allTickers) {'ticker': t},
         ],

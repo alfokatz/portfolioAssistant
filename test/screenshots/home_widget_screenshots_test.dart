@@ -116,6 +116,15 @@ Map<String, Object?> _snapshot() => {
   'phrase': 'Tu cartera sube hoy; NVDA sumó más.',
   'period': 'today',
   'labels': {'period_today': 'Hoy', 'hidden_amount': '••••'},
+  'v2': {
+    'lead': 'Tu cartera sube hoy.',
+    'chart': {
+      'points': [0.1, 0.05, 0.3, 0.25, 0.5, 0.45, 0.7, 0.9, 0.85, 1.0],
+    },
+    'questions': {
+      'fallback': {'text': '¿Cómo voy con mis metas?'},
+    },
+  },
 };
 
 ThemeData _theme(Brightness b) {

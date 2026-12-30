@@ -533,3 +533,30 @@ compliance revisa §6.4 + §6.6 en paralelo; Dart no mergea textos sin ese OK
 **Preguntas abiertas** (no bloquean; tienen decisión por defecto)
 1. `minHold` = 3 h: confirmar con data después de una semana de `widget_items_rendered`.
 2. Número del encabezado del grande (widget vs Home): por defecto, el del widget.
+
+---
+
+## Enmienda: rediseño "Porty te cuenta" (2026-12-30)
+
+Reemplaza la tabla de tamaños de §3.5, y en §4 lo que se nombra acá. El resto sigue igual. Todos los campos son opcionales: un nativo viejo los ignora y uno nuevo se arregla sin ellos.
+
+**Campos nuevos en `v2`:**
+- `lead`: primera oración de Porty, sobre la cartera entera ("Tu cartera cerró en baja."). Nunca nombra una posición; sirve también con posiciones ocultas. Tamaños: < 0,3 % casi no se movió, < 1 % "apenas", ≥ 3 % "fuerte". Nunca "hoy" en datos de otro día.
+- Ítem: `name` (nombre corto de la empresa; si no se sabe o es muy largo, el ticker), `logo` (PNG de 72 px en base64, dentro del JSON: ocultar posiciones o cerrar sesión también lo borra), `dir` (`up`/`down`).
+- Segmento: `line` (oración que se suma a `lead`), `note` (qué pasó, en la tarjeta) y `value` (a la derecha del nombre: %, fecha o `{age}`).
+- `labels.stale`.
+
+**Qué dibuja cada tamaño** (igual en Swift y Kotlin; con datos viejos la frase es solo `labels.stale`):
+
+| Tamaño | Qué muestra |
+|---|---|
+| Chico | cara + gráfico hasta el borde, %, período y una frase: la `line` del primer ítem con `prio <= 2`; si no hay, `lead` |
+| Mediano | cara + `lead` + `line` del primer ítem vigente (tocar la frase lo abre); % + gráfico; período y un botón de pregunta (`item.q ?? questions.fallback`) |
+| Grande | lo mismo más grande, período con "hace X", gráfico de borde a borde, **2 tarjetas** (`tiles`: la primera fila y la siguiente de otra clase) y un botón de pregunta |
+
+- **Sin botón "siguiente"**: los nativos pasan el cursor vacío. El cursor, el intent y el broadcast quedan solo para los widgets ya puestos con la versión anterior.
+- **Cara**: contenta desde +1 %, preocupada desde -3 %, tranquila en el medio.
+- **Feed**: salen `biggest` y el aviso `concentration` (cuánto pesa una posición no es novedad del día). Dentro de prio 3: mover, noticias de ayer, resultados lejanos, teaser. El mover necesita ≥ 0,5 % y 2 o más posiciones con dato.
+- **Pregunta del mover**: por dirección ("¿Por qué bajó Netflix?"), con `dir` en los args. `name` no entra en el `ref`.
+- **`note` de una noticia**: el campo `short` de `news-explain`, que ya quedó guardado en el teléfono al leer Noticias (`NewsLocalCache.readShorts`). No pide nada nuevo ni gasta; sin resumen, un texto fijo.
+- **Nombres y logos**: `WidgetBrandCache` (preferencias privadas), los trae la app abierta después de escribir; el refresco de fondo los reusa.

@@ -1,5 +1,6 @@
 import 'package:portfolio_assistant/domain/entities/subscription_tier.dart';
 import 'package:portfolio_assistant/domain/utils/portfolio_day_move.dart';
+import 'package:portfolio_assistant/features/home_widget/domain/widget_brand.dart';
 import 'package:portfolio_assistant/features/home_widget/domain/widget_feed_builder.dart';
 import 'package:portfolio_assistant/features/home_widget/domain/widget_feed_order.dart';
 import 'package:portfolio_assistant/features/home_widget/domain/widget_insight_copy.dart';
@@ -71,6 +72,7 @@ abstract final class WidgetSnapshotBuilder {
     'hidden_count_other': t.get('hidden_count_other'),
     'no_news': t.get('no_news'),
     'redacted': t.get('items_redacted'),
+    'stale': t.get('phrase_stale'),
     'chart_a11y_intraday': t.get('chart_a11y_intraday'),
     'chart_a11y_days': t.get('chart_a11y_days'),
   };
@@ -124,6 +126,8 @@ abstract final class WidgetSnapshotBuilder {
     WidgetQuestionContext? questionContext,
     WidgetChart? chart,
     WidgetFeedState feedState = const WidgetFeedState(),
+    Map<String, WidgetBrand> brands = const {},
+    Map<String, String> newsNotes = const {},
   }) =>
       readyBuild(
         move: move,
@@ -142,6 +146,8 @@ abstract final class WidgetSnapshotBuilder {
         questionContext: questionContext,
         chart: chart,
         feedState: feedState,
+        brands: brands,
+        newsNotes: newsNotes,
       ).snapshot;
 
   /// El estado con datos. [move] es la variación del día de la Home;
@@ -163,6 +169,8 @@ abstract final class WidgetSnapshotBuilder {
     WidgetQuestionContext? questionContext,
     WidgetChart? chart,
     WidgetFeedState feedState = const WidgetFeedState(),
+    Map<String, WidgetBrand> brands = const {},
+    Map<String, String> newsNotes = const {},
   }) {
     final direction = WidgetDirection.fromPercent(move.percent);
     final isToday = move.period == DayMovePeriod.today;
@@ -179,7 +187,8 @@ abstract final class WidgetSnapshotBuilder {
         selection: selection,
         insights: insights,
         mover: mover,
-        biggest: biggest,
+        brands: brands,
+        newsNotes: newsNotes,
       ),
       texts,
     );
@@ -240,7 +249,12 @@ abstract final class WidgetSnapshotBuilder {
       labels: _labels(texts, dataAsOf),
       v2: WidgetV2Block(
         positionsHidden: positionsHidden,
-        mood: WidgetMood.fromDirection(direction),
+        mood: WidgetMood.fromPercent(move.percent),
+        lead: WidgetPhrase.lead(
+          period: move.period,
+          percent: move.percent,
+          texts: texts,
+        ),
         planUntil: planUntil,
         chart: chart,
         feedRev: feedRev,

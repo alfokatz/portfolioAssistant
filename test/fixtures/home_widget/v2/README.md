@@ -38,7 +38,7 @@ ZETA, ORBT). Ninguno lleva montos. Reloj de referencia: `2026-11-06T15:00:00Z`
      "medium": {"mode": "item", "feed_index": i, "question": "<ref>"|null, "next_button": bool}
              | {"mode": "hidden_count", "n": N, "question": "<ref>"|null, "next_button": false}
              | {"mode": "no_news", "question": "<ref>"|null, "next_button": false},
-     "large":  {"mode": "rows", "rows": [feed_index...], "questions": ["<ref>"...]}
+     "large":  {"mode": "rows", "rows": [feed_index...], "tiles": [feed_index...], "questions": ["<ref>"...]}
              | {"mode": "hidden_count", "n": N, "questions": [...]}
              | {"mode": "no_news", "questions": [...]}
    }}
@@ -48,6 +48,8 @@ ZETA, ORBT). Ninguno lleva montos. Reloj de referencia: `2026-11-06T15:00:00Z`
 - Con `positions_hidden`, `hidden_count` (chico, mediano y grande) usa siempre N = vivos con prio <= 2 (igual que `header_n`); si N = 0 el mediano y el grande dan `no_news` y el chico gráfico o `no_news`.
 - `feed_index` = posición del ítem en `snapshot.v2.feed` (así sirve también con
   posiciones ocultas, donde los ítems no traen `id`).
+- `tiles` = las (hasta) dos tarjetas del grande: la primera de `rows` y la
+  siguiente de otro `kind` (si no hay, la segunda).
 - `live` y el resto de reglas: §3.5 de la spec. Orden estable por `prio` del
   segmento vigente en `now`.
 - `question` / `questions` son los `ref` (8 hex) de `item.q ?? questions.fallback`

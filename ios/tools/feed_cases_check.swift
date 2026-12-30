@@ -84,6 +84,18 @@ enum FeedCasesCheck {
             check("medium", m.item.map { [$0.id ?? ""] } ?? [])
             let l = FeedPicker.large(block, nowMs: now)
             check("large", l.rows.map { $0.id ?? "" })
+            // `rows` y `tiles` vienen como posiciones en `v2.feed`.
+            if let large = expected["large"] as? [String: Any] {
+                for (key, items) in [("rows", l.rows), ("tiles", l.tiles)] {
+                    guard let want = large[key] as? [Int] else { continue }
+                    let wantIds = want.map { block.feed[$0].id ?? "" }
+                    let got = items.map { $0.id ?? "" }
+                    if wantIds != got {
+                        print("FALLA \(name) [large.\(key)]: esperado \(wantIds), obtuve \(got)")
+                        failures += 1
+                    }
+                }
+            }
 
             if let want = (expected["header_n"] as? NSNumber)?.intValue, want != l.headerN {
                 print("FALLA \(name) [header_n]: esperado \(want), obtuve \(l.headerN)")
