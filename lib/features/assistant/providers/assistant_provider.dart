@@ -875,6 +875,10 @@ class AssistantProvider extends StateNotifier<AssistantState> {
   /// `search_symbol` resueltos en la conversación (ver `UserNamedTickers`).
   final _symbolSearches = <SymbolSearch>[];
 
+  /// Lo que el usuario ESCRIBIÓ (sin las preguntas que tocó: esas las arma la
+  /// app o el modelo y pueden traer un titular ajeno). Ver `PracticeTools`.
+  final _typedTexts = <String>[];
+
   Future<bool> _flagForConversation(
     FutureProvider<bool> provider,
   ) async {
@@ -1012,6 +1016,7 @@ class AssistantProvider extends StateNotifier<AssistantState> {
     // se prende en el mismo instante para que la UI refleje exactamente la
     // ventana en la que el guard está tomado.
     if (!_sendGuard.tryAcquire()) return;
+    if (!suggested) _typedTexts.add(trimmed);
     // Con el lock ya tomado: la pantalla pendiente es de esta pregunta.
     final screenContext = _screenForTurn();
     // Repreguntar enseguida de una respuesta es la señal de que no alcanzó.
@@ -1122,6 +1127,7 @@ class AssistantProvider extends StateNotifier<AssistantState> {
             if (m.role == PortfolioQaRole.user) m.content,
           trimmed,
         ],
+        typedTexts: List.of(_typedTexts),
         symbolSearches: _symbolSearches,
         loadWhyMovedHeadlines: _whyMovedOn ? _whyMovedForTool : null,
         loadPortyAgenda: _followupsOn ? _agendaForTool : null,

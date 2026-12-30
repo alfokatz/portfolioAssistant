@@ -365,7 +365,9 @@ export async function confirm(ctx: TradeContext, orderId: string): Promise<Pract
     // Vendió parte por otro lado: "toda la compra" ya no es lo que vio.
     (order.side === "sell" && Math.abs(Number(fresh.units_before) - Number(order.units_before)) > unitsEpsilon);
   if (changed) {
-    await store.transition(userId, orderId, "expired");
+    // Si otro pedido ya la tomó, no se ofrece un borrador nuevo: serían dos
+    // órdenes para un solo pedido del usuario.
+    if (!await store.transition(userId, orderId, "expired")) return await alreadyTaken(ctx, orderId);
     const next = await store.insertOrder(fresh);
     throw new TradeError("price_moved", { order: orderJson(next) });
   }
@@ -377,11 +379,8 @@ export async function confirm(ctx: TradeContext, orderId: string): Promise<Pract
       throw new TradeError("order_in_flight");
     case "daily_limit":
       throw new TradeError("daily_limit", { limit: tradeConfig.dailyLimit });
-    case "not_claimable": {
-      const now = await mustGet(ctx, orderId);
-      if (now.status === "previewed" || now.status === "expired") throw new TradeError("order_expired");
-      return now;
-    }
+    case "not_claimable":
+      return await alreadyTaken(ctx, orderId);
   }
 
   // Desde acá la orden puede existir en eToro: nada de lo que sigue lanza
@@ -423,7 +422,16 @@ export async function confirm(ctx: TradeContext, orderId: string): Promise<Pract
   return await mustGet(ctx, orderId);
 }
 
+/// La orden dejó de ser un borrador mientras se confirmaba.
+async function alreadyTaken(ctx: TradeContext, orderId: string): Promise<PracticeOrder> {
+  const now = await mustGet(ctx, orderId);
+  if (now.status === "previewed" || now.status === "expired") throw new TradeError("order_expired");
+  return now;
+}
+
 // ── Estado ─────────────────────────────────────────────────────────────────
+
+const lostConnection = ["practice_not_connected", "practice_reconnect_required"];
 
 export async function status(ctx: TradeContext, orderId: string): Promise<PracticeOrder> {
   const order = await mustGet(ctx, orderId);
@@ -432,7 +440,21 @@ export async function status(ctx: TradeContext, orderId: string): Promise<Practi
     return await mustGet(ctx, orderId);
   }
   if (!inFlight.includes(order.status) && order.status !== "unresolved") return order;
-  return await resolve(ctx, await Session.open(ctx), order);
+  let session: Session;
+  try {
+    session = await Session.open(ctx);
+  } catch (e) {
+    // Sin conexión con la cuenta demo no hay a quién preguntarle: la orden
+    // queda como está y, pasado el plazo, sin confirmar.
+    if (!(e instanceof TradeError) || !lostConnection.includes(e.type)) throw e;
+    const age = ctx.now() - Date.parse(order.submitted_at ?? order.created_at);
+    if (age > tradeConfig.resolveTimeoutMs) {
+      if (order.status === "submitting") await ctx.store.transition(ctx.userId, orderId, "unknown");
+      await ctx.store.transition(ctx.userId, orderId, "unresolved");
+    }
+    return await mustGet(ctx, orderId);
+  }
+  return await resolve(ctx, session, order);
 }
 
 export async function cancel(ctx: TradeContext, orderId: string): Promise<PracticeOrder> {

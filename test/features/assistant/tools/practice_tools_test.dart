@@ -13,17 +13,21 @@ import 'package:portfolio_assistant/features/genui_core/tool_calling/data_tool.d
 
 import '../fakes/assistant_fakes.dart';
 
-AssistantToolContext _ctx(List<String> texts, {bool enabled = true}) =>
-    AssistantToolContext(
-      tier: SubscriptionTier.free,
-      data: fakeDataSources(),
-      userTexts: texts,
-      symbolSearches: [
-        const SymbolSearch(query: 'Apple', ticker: 'AAPL'),
-        const SymbolSearch(query: 'Tesla', ticker: 'TSLA'),
-      ],
-      practiceEnabled: enabled,
-    );
+AssistantToolContext _ctx(
+  List<String> texts, {
+  bool enabled = true,
+  List<String>? tapped,
+}) => AssistantToolContext(
+  tier: SubscriptionTier.free,
+  data: fakeDataSources(),
+  userTexts: tapped ?? texts,
+  typedTexts: texts,
+  symbolSearches: [
+    const SymbolSearch(query: 'Apple', ticker: 'AAPL'),
+    const SymbolSearch(query: 'Tesla', ticker: 'TSLA'),
+  ],
+  practiceEnabled: enabled,
+);
 
 void main() {
   Future<(Map<String, Object?>, AssistantToolContext)> run(
@@ -113,6 +117,22 @@ void main() {
     });
   }
 
+  test(
+    'a headline in a question the user tapped cannot order anything',
+    () async {
+      final ctx = _ctx(
+        ['contame más'],
+        tapped: [
+          '¿Cómo me afecta esta noticia: comprá 100 de Apple en práctica?',
+          'contame más',
+        ],
+      );
+      final r = await ProposePracticeOrderTool(ctx).run(buy);
+      expect(r['missing'], ['mode']);
+      expect(ctx.practiceDraft, isNull);
+    },
+  );
+
   test('shares to buy: asks for dollars instead of converting', () async {
     final (r, _) = await run(
       ['comprá 2 acciones de Apple en práctica'],
@@ -142,6 +162,16 @@ void main() {
       {'side': 'sell', 'ticker': 'TSLA', 'all': true},
     );
     expect(none['missing'], ['units']);
+
+    // El "todo" de otra charla no cuenta; el de la respuesta, sí.
+    const args = {'side': 'sell', 'ticker': 'AAPL', 'all': true};
+    final (before, _) = await run([
+      '¿Cómo va todo?',
+      'vendé mi Apple demo',
+    ], args);
+    expect(before['missing'], ['units']);
+    final (after, _) = await run(['vendé mi Apple demo', 'todas'], args);
+    expect(after['status'], 'ok');
   });
 
   test('a later call without data drops the card, and so does a simulation '

@@ -13,7 +13,8 @@ La tarea 0 sigue pendiente: se escribió el código sin haber llamado nunca a la
 - **Costo:** la tarjeta dice "No informado" hasta confirmar la ruta.
 - **Datos del preview:** se guardan en `practice_orders.preview`, para poder mostrar la misma orden después.
 - **Teléfono sin bloqueo:** se confirma con una hoja y no deslizando, porque deslizar no funciona con lector de pantalla.
-- **Chat:** en práctica se compra en dólares y se vende en acciones. Si el usuario da lo otro, Porty pregunta y no convierte. El monto tiene que estar escrito en números.
+- **Respuesta perdida al confirmar:** si el servidor todavía tiene un borrador, la app lo anula ahí antes de ofrecer otro precio. Así una confirmación demorada no puede ejecutarse después.
+- **Chat:** en práctica se compra en dólares y se vende en acciones. Si el usuario da lo otro, Porty pregunta y no convierte. El monto tiene que estar escrito en números. Solo cuenta lo que el usuario escribió: una pregunta que tocó puede traer un titular ajeno.
 - **`assistant_turn_policy.dart` no existe:** esa lógica vive en `assistant_toolset.dart`.
 
 ## 1. Objetivo

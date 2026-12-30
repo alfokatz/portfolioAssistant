@@ -130,13 +130,52 @@ void main() {
     );
   }
 
-  test('the confirm never reached the server: the draft is confirmable', () {
+  test('lost confirm and the server still has a draft: it is voided there '
+      'before offering a new price', () {
     run((async) {
       repo.onConfirm = () => throw const PracticeException('network');
       repo.onStatus = order;
       notifier().confirm(_yes);
       async.elapse(const Duration(seconds: 2));
-      expect(state().canConfirm, isTrue);
+      expect(repo.count('cancel'), 1);
+      expect(state().order?.status, PracticeOrderStatus.expired);
+      expect(state().canConfirm, isFalse);
+    });
+  });
+
+  test('the lost confirm was still running and took it first: it is followed, '
+      'never offered again', () {
+    run((async) {
+      repo.onConfirm = () => throw const PracticeException('network');
+      repo.onStatus = order;
+      repo.onCancel = () => order(status: PracticeOrderStatus.submitting);
+      notifier().confirm(_yes);
+      async.elapse(const Duration(seconds: 2));
+      expect(state().order?.status, PracticeOrderStatus.submitting);
+      repo.onStatus = () => order(status: PracticeOrderStatus.filled);
+      async.elapse(const Duration(seconds: 2));
+      expect(state().order?.status, PracticeOrderStatus.filled);
+      expect(repo.count('confirm'), 1);
+    });
+  });
+
+  test('cancelling an order the server already took shows the truth', () {
+    run((async) {
+      repo.onCancel = () => order(status: PracticeOrderStatus.accepted);
+      notifier().cancel();
+      async.flushMicrotasks();
+      expect(state().order?.status, PracticeOrderStatus.accepted);
+    });
+  });
+
+  test('the account was disconnected: unresolved, and it stops asking', () {
+    run((async) {
+      repo.onStatus =
+          () => throw const PracticeException('practice_not_connected');
+      notifier().confirm(_yes);
+      async.elapse(const Duration(minutes: 5));
+      expect(state().order?.status, PracticeOrderStatus.unresolved);
+      expect(repo.count('status'), 1);
     });
   });
 

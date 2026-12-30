@@ -3610,5 +3610,6 @@
   "practice_auth_title": "Confirmá la orden",
   "practice_auth_reason": "Confirmá que sos vos para mandar la orden de práctica",
   "practice_chat_pick_purchase": "¿Cuál de estas compras de {ticker} vendés?",
+  "practice_chat_smaller_purchase": "Pediste vender {units}. Si elegís una compra con menos acciones, se vende entera.",
   "practice_chat_none_held": "No tenés {ticker} en tu cuenta de práctica."
 }

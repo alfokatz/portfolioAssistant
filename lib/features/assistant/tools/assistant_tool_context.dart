@@ -178,6 +178,7 @@ class AssistantToolContext {
     this.goalPace = const {},
     this.loadPricePerformance,
     this.userTexts = const [],
+    this.typedTexts = const [],
     List<SymbolSearch>? symbolSearches,
     this.loadWhyMovedHeadlines,
     this.userMemories = const [],
@@ -371,6 +372,10 @@ class AssistantToolContext {
   /// Los mensajes que escribió el usuario en esta conversación (incluido el de
   /// este turno): de acá sale qué tickers nombró él (ver [UserNamedTickers]).
   final List<String> userTexts;
+
+  /// De [userTexts], solo lo que escribió: sin las preguntas que tocó, que
+  /// pueden traer el titular de una noticia.
+  final List<String> typedTexts;
 
   /// `search_symbol` resueltos en la conversación (la lista vive en el
   /// provider y la tool la va llenando). Un ticker que salió de uno cuya

@@ -199,6 +199,8 @@ void main() {
       );
       expect(text('¿Cuál de estas compras de AAPL vendés?'), findsOneWidget);
       expect(repo.previews, isEmpty);
+      // Pidió 3 y una de las compras tiene 2.
+      expect(text('se vende entera'), findsOneWidget);
       await tester.tap(text('5 acciones'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));

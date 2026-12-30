@@ -164,7 +164,11 @@ class PracticeOrderNotifier extends StateNotifier<PracticeOrderState> {
     );
     // Si no llega, el borrador igual vence solo en dos minutos.
     try {
-      await _repository.cancel(order.id);
+      final now = await _repository.cancel(order.id);
+      if (!mounted || now.status == PracticeOrderStatus.cancelled) return;
+      // Ya no era un borrador: vale lo que diga el servidor.
+      state = PracticeOrderState(order: now);
+      _follow(now);
     } on PracticeException {
       return;
     }
@@ -180,15 +184,42 @@ class PracticeOrderNotifier extends StateNotifier<PracticeOrderState> {
     }
     _poll?.cancel();
     try {
-      final now = await _repository.status(order.id);
+      var now = await _repository.status(order.id);
+      if (now.status == PracticeOrderStatus.previewed) {
+        // Se confirmó y para el servidor sigue siendo un borrador: la
+        // confirmación puede no haber llegado o estar en camino. Se anula
+        // allá, que es atómico: o ya la había tomado (y contesta en qué
+        // está), o no se manda nunca.
+        now = await _repository.cancel(order.id);
+        if (now.status == PracticeOrderStatus.cancelled) {
+          now = now.withStatus(PracticeOrderStatus.expired);
+        }
+      }
       if (!mounted) return;
-      // El servidor todavía la tiene como borrador: la confirmación nunca
-      // llegó y no hay ninguna orden. Se puede confirmar de nuevo.
+      final changed = now.status != order.status;
       state = PracticeOrderState(order: now);
-      _follow(now);
-    } on PracticeException {
-      if (mounted) _schedule();
+      if (changed || now.status.isInFlight) _follow(now);
+    } on PracticeException catch (e) {
+      if (!mounted) return;
+      switch (e.type) {
+        case 'practice_not_connected' ||
+            'practice_reconnect_required' ||
+            'practice_disabled' ||
+            'practice_not_configured' ||
+            'order_not_found':
+          // Preguntar otra vez no va a cambiar la respuesta.
+          _settleUnresolved(order);
+        default:
+          if (order.status.isInFlight) _schedule();
+      }
     }
+  }
+
+  void _settleUnresolved(PracticeOrder order) {
+    if (order.status == PracticeOrderStatus.unresolved) return;
+    final unresolved = order.withStatus(PracticeOrderStatus.unresolved);
+    state = PracticeOrderState(order: unresolved);
+    _follow(unresolved);
   }
 
   void _follow(PracticeOrder order) {

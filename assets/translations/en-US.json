@@ -3610,5 +3610,6 @@
   "practice_auth_title": "Confirm the order",
   "practice_auth_reason": "Confirm it's you to send the practice order",
   "practice_chat_pick_purchase": "Which of these {ticker} purchases are you selling?",
+  "practice_chat_smaller_purchase": "You asked to sell {units}. If you pick a purchase with fewer shares, all of it is sold.",
   "practice_chat_none_held": "You don't have {ticker} in your practice account."
 }

@@ -379,6 +379,46 @@ Deno.test("price moved more than 1%: a new draft to confirm, nothing sent", asyn
   assertEquals((await t.call("/orders/confirm", { orderId: c.body.error.order.id })).body.order.status, "accepted");
 });
 
+Deno.test("price moved while another confirm took the order: no second draft", async () => {
+  const t = setup();
+  const { body } = await t.buy();
+  t.etoro.ask = 203;
+  // El otro confirm la toma justo antes de darla por vencida.
+  const transition = t.store.transition.bind(t.store);
+  t.store.transition = async (u, id, to, fields) => {
+    if (to === "expired") await t.store.claim(u, id, 10);
+    return await transition(u, id, to, fields);
+  };
+  const c = await t.call("/orders/confirm", { orderId: body.order.id });
+  assertEquals([c.status, c.body.order.id, c.body.order.status], [200, body.order.id, "submitting"]);
+  assertEquals(t.store.orders.size, 1);
+});
+
+for (const status of ["disconnected", "reconnect_required"] as const) {
+  Deno.test(`account ${status} with an order in doubt: it still closes`, async () => {
+    const t = setup();
+    t.etoro.nextSend = ["timeout"];
+    const { body } = await t.buy();
+    const { id } = body.order;
+    await t.call("/orders/confirm", { orderId: id });
+    t.store.connections.get("u1")!.status = status;
+    assertEquals((await t.call("/orders/status", { orderId: id })).body.order.status, "unknown");
+    t.advance(tradeConfig.resolveTimeoutMs + 1);
+    assertEquals((await t.call("/orders/status", { orderId: id })).body.order.status, "unresolved");
+  });
+}
+
+Deno.test("cancel voids the draft for a confirm that arrives later; once taken, it tells the truth", async () => {
+  const t = setup();
+  const a = (await t.buy()).body.order.id;
+  assertEquals((await t.call("/orders/cancel", { orderId: a })).body.order.status, "cancelled");
+  await t.call("/orders/confirm", { orderId: a });
+  assertEquals(t.etoro.sent.length, 0);
+  const b = (await t.buy()).body.order.id;
+  await t.call("/orders/confirm", { orderId: b });
+  assertEquals((await t.call("/orders/cancel", { orderId: b })).body.order.status, "accepted");
+});
+
 Deno.test("the market closing between preview and confirm stops the order", async () => {
   const t = setup();
   const { body } = await t.buy();

@@ -1,6 +1,7 @@
 import 'package:portfolio_assistant/features/assistant/tools/answer_guide.dart';
 import 'package:portfolio_assistant/features/assistant/tools/assistant_tool_context.dart';
 import 'package:portfolio_assistant/features/assistant/tools/tool_args.dart';
+import 'package:portfolio_assistant/features/assistant/utils/user_named_tickers.dart';
 import 'package:portfolio_assistant/features/genui_core/tool_calling/data_tool.dart';
 import 'package:portfolio_assistant/features/practice_trading/domain/practice_order.dart';
 import 'package:uuid/uuid.dart';
@@ -156,6 +157,15 @@ class ProposePracticeOrderTool implements DataTool {
   Map<String, Object?> _ask(List<String> missing, String guide) =>
       AnswerGuide.attach({'status': 'needs_input', 'missing': missing}, guide);
 
+  /// Desde el último mensaje que nombra [ticker]: un "todo" de antes
+  /// ("¿cómo va todo?") no habla de esta venta.
+  List<String> _sinceNamed(String ticker, List<String> texts) {
+    final i = texts.lastIndexWhere(
+      (t) => UserNamedTickers.isNamed(ticker, [t], ctx.symbolSearches),
+    );
+    return i < 0 ? const [] : texts.sublist(i);
+  }
+
   @override
   Future<Map<String, Object?>> run(Map<String, Object?> args) async {
     ctx.practiceDraft = null;
@@ -163,8 +173,9 @@ class ProposePracticeOrderTool implements DataTool {
     if (side == null) return ToolArgs.invalid();
 
     // Lo garantiza código, no el prompt: qué es práctica, el ticker y el
-    // monto salen de lo que escribió el usuario.
-    final texts = [...ctx.userTexts, if (ctx.userQuestion case final q?) q];
+    // monto salen de lo que escribió el usuario. Un titular o una
+    // sugerencia que tocó no cuentan.
+    final texts = ctx.typedTexts;
     if (!PracticeTools.saysPractice(texts)) return _ask(['mode'], modeGuide);
 
     final ticker =
@@ -175,7 +186,9 @@ class ProposePracticeOrderTool implements DataTool {
           key: 't',
           max: 1,
         ).firstOrNull;
-    final named = ticker != null && ctx.userNamed(ticker);
+    final named =
+        ticker != null &&
+        UserNamedTickers.isNamed(ticker, texts, ctx.symbolSearches);
 
     double? said(String key) {
       final n = ToolArgs.number(args, key);
@@ -191,7 +204,8 @@ class ProposePracticeOrderTool implements DataTool {
         !buy &&
         units == null &&
         args['all'] == true &&
-        PracticeTools.saysAll(texts);
+        named &&
+        PracticeTools.saysAll(_sinceNamed(ticker, texts));
     final hasQuantity = amount != null || units != null || all;
     if (!named || !hasQuantity) {
       // Dio acciones para comprar, o dólares para vender.

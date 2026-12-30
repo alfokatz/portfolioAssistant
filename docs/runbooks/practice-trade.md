@@ -66,3 +66,22 @@ Los logs de la función dicen la operación y el resultado, sin tokens, usuarios
 
 - La app usa `local_auth`. Cambió `MainActivity` a `FlutterFragmentActivity` (lo exige en Android): en el primer build de develop hay que probar en un Android real que abran bien el login, los widgets y los pagos.
 - En Android 8 o anterior el diálogo de huella pide un tema AppCompat; Porty no lo usa, así que ahí puede fallar. Falla cerrado: no se manda la orden.
+
+## 6. Prueba manual antes de dar la fase por buena
+
+En un iPhone y un Android reales, build de develop, con la cuenta demo:
+
+1. Conectar. Repetir cancelando en eToro (vuelve sin error) y con otra cuenta de Porty.
+2. Comprar US$50 desde la pantalla y desde el chat. El precio, las acciones y el estado coinciden con eToro. El total de Inicio no cambia.
+3. Tocar dos veces "Comprar en práctica" bien rápido: una sola orden en eToro.
+4. Cortar la red justo después de Face ID, tres veces: la app dice que no sabe, y al volver la red muestra lo mismo que eToro. Nunca hay dos órdenes.
+5. Cerrar la app con una orden en curso y volver a abrirla: la orden sigue en "Órdenes recientes" con su estado.
+6. Dejar pasar 2 minutos en la tarjeta: el precio vence y pide otro.
+7. Vender una parte y después toda una compra; con dos compras del mismo activo, elegir la segunda.
+8. Con el mercado cerrado: lo dice y no manda nada.
+9. Chat en español e inglés: "comprá Apple" pregunta si es en práctica; "compré 10 de Apple ayer" registra la compra como siempre; "sí, confirmo" no manda la orden.
+10. Sin bloqueo en el teléfono: pide confirmar en una hoja.
+11. Con VoiceOver y TalkBack, y con el texto al máximo: se leen el monto, el activo y "dinero virtual".
+12. Desconectar con una orden en curso: queda "Sin confirmar", no "En curso" para siempre.
+13. Borrar la cuenta: no quedan filas ni secreto.
+14. Build de prod: no aparece nada de práctica.

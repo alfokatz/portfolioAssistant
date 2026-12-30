@@ -10,6 +10,7 @@ import 'package:portfolio_assistant/features/practice_trading/view/widgets/pract
 import 'package:portfolio_assistant/features/practice_trading/view/widgets/practice_position_facts.dart';
 import 'package:portfolio_assistant/presentation/base/theme/app_dimens.dart';
 import 'package:portfolio_assistant/presentation/base/theme/theme_extension.dart';
+import 'package:portfolio_assistant/presentation/shared/formatting/app_number_format.dart';
 import 'package:portfolio_assistant/presentation/shared/widgets/fact_rows.dart';
 import 'package:portfolio_assistant/presentation/shared/widgets/skeleton_text.dart';
 
@@ -135,6 +136,15 @@ class _SaleState extends ConsumerState<_Sale> {
                 ),
             ],
           ),
+          if (widget.units case final units?
+              when held.any((p) => p.units < units)) ...[
+            const SizedBox(height: AppDimens.sp8),
+            FactNote(
+              'practice_chat_smaller_purchase'.tr(
+                namedArgs: {'units': AppNumberFormat.shares(units)},
+              ),
+            ),
+          ],
         ],
       ],
     );

@@ -93,6 +93,9 @@ class FakePracticeRepository implements PracticeRepository {
         filledUnits: 0.4111,
       );
 
+  FutureOr<PracticeOrder> Function() onCancel =
+      () => order(status: PracticeOrderStatus.cancelled);
+
   int count(String call) => calls.where((c) => c == call).length;
 
   @override
@@ -117,7 +120,7 @@ class FakePracticeRepository implements PracticeRepository {
   @override
   Future<PracticeOrder> cancel(String orderId) async {
     calls.add('cancel');
-    return order(status: PracticeOrderStatus.cancelled);
+    return onCancel();
   }
 
   @override
