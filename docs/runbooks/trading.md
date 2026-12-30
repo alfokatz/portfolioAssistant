@@ -151,7 +151,7 @@ En un iPhone y un Android reales, build de develop, primero en demo y después e
 
 1. Conectar desde Ajustes y desde el chat. Repetir cancelando en eToro (vuelve sin error) y con otra cuenta de Porty.
 2. Comprar US$50 desde la pantalla y desde el chat. El precio, las acciones y el estado coinciden con eToro. En real, si tiene sincronizado eToro, Inicio se actualiza solo; en demo no cambia.
-3. Tocar dos veces "Comprar" bien rápido: una sola orden en eToro.
+3. Deslizar hasta la mitad y soltar: vuelve y no pide nada. Deslizar hasta el final: pide Face ID, huella o código. Cancelar ahí: vuelve al inicio y no se manda nada. Deslizar dos veces seguidas: una sola orden en eToro. En el chat, deslizar no cambia de pestaña.
 4. Cortar la red justo después de Face ID, tres veces: la app dice que no sabe, y al volver la red muestra lo mismo que eToro. Nunca hay dos órdenes.
 5. Cerrar la app con una orden en curso y volver a abrirla: la orden sigue en "Órdenes recientes" con su estado.
 6. Dejar pasar 2 minutos en la tarjeta: el precio vence y pide otro.

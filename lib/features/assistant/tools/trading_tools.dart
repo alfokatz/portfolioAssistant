@@ -37,7 +37,7 @@ class TradingOrderDraft {
 
 /// Comprar y vender en eToro desde el chat (solo develop y con el interruptor
 /// `trading`). La tool SOLO prepara: la orden sale
-/// con el botón de la tarjeta, nunca con un "sí" escrito.
+/// deslizando en la tarjeta, nunca con un "sí" escrito.
 abstract final class TradingTools {
   static const proposeOrder = 'propose_trade_order';
 
@@ -153,7 +153,7 @@ class ProposeTradeOrderTool implements DataTool {
   @override
   String get description =>
       'Prepares a buy or sell in the user\'s eToro account, for them to '
-      'confirm with a button. Use it when the user asks you to buy or sell '
+      'confirm in a card. Use it when the user asks you to buy or sell '
       'NOW ("comprá 100 de Apple", "sell my Tesla"): the result tells you '
       'what to ask. NOT for a purchase or sale they ALREADY made ("compré", '
       '"I bought"): that is propose_buy / propose_sell. NOT for advice or '
@@ -183,11 +183,11 @@ class ProposeTradeOrderTool implements DataTool {
 
   static const okGuide =
       'NOTHING was sent. The app shows a card below with the price, which '
-      'account it is and the button that sends the order. One short sentence: '
+      'account it is and a slider that sends the order. One short sentence: '
       'you left the order ready and they confirm it in the card. Never say it '
       'was bought, sold, sent or confirmed, do not state a price or whether '
       'the money is real, and do not add any card. If they later write "yes" '
-      'or "confirm", nothing is sent: tell them to use the button. No opinion '
+      'or "confirm", nothing is sent: tell them to slide in the card. No opinion '
       'about the trade.';
 
   static const askGuide =

@@ -9,6 +9,7 @@ import 'package:portfolio_assistant/features/trading/view/trading_trade_sheet.da
 import 'package:portfolio_assistant/features/trading/view/widgets/trading_connect_button.dart';
 import 'package:portfolio_assistant/features/trading/view/widgets/trading_label.dart';
 import 'package:portfolio_assistant/features/trading/view/widgets/trading_position_facts.dart';
+import 'package:portfolio_assistant/features/trading/view/widgets/trading_order_parts.dart';
 import 'package:portfolio_assistant/presentation/base/theme/app_dimens.dart';
 import 'package:portfolio_assistant/presentation/base/theme/theme_extension.dart';
 import 'package:portfolio_assistant/presentation/flows/position/ui/widgets/position_primary_button.dart';
@@ -229,15 +230,23 @@ class _OrderRow extends StatelessWidget {
             ? order.filledUnits! * order.filledPrice!
             : order.estimatedTotalUsd;
     return MergeSemantics(
-      child: FactRow(
-        label: (buy ? 'trading_order_bought' : 'trading_order_sold').tr(
-          namedArgs: {'ticker': order.ticker},
-        ),
-        caption: [
-          TradingMessages.status(order.status),
-          if (order.createdAt case final at?) tradingDate(context, at),
-        ].join(' · '),
-        value: amount > 0 ? AppNumberFormat.money(amount) : null,
+      child: Row(
+        children: [
+          TradingAssetAvatar(ticker: order.ticker),
+          const SizedBox(width: AppDimens.sp12),
+          Expanded(
+            child: FactRow(
+              label: (buy ? 'trading_order_bought' : 'trading_order_sold').tr(
+                namedArgs: {'ticker': order.ticker},
+              ),
+              caption: [
+                TradingMessages.status(order.status),
+                if (order.createdAt case final at?) tradingDate(context, at),
+              ].join(' · '),
+              value: amount > 0 ? AppNumberFormat.money(amount) : null,
+            ),
+          ),
+        ],
       ),
     );
   }

@@ -158,6 +158,9 @@ class PortyDataCardView extends ConsumerWidget {
       margin: const EdgeInsets.only(bottom: AppDimens.sp12),
       padding: const EdgeInsets.all(AppDimens.cardPadding),
       decoration: BoxDecoration(
+        // Una orden es para actuar: se despega del fondo como las cards que
+        // arma Porty.
+        color: card is TradingOrderCard ? colors.surfaceCard : null,
         borderRadius: BorderRadius.circular(AppDimens.radiusLg),
         border: Border.all(color: colors.border),
       ),

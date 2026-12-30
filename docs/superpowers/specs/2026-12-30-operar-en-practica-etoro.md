@@ -11,6 +11,7 @@
 - **D3 cambia:** la función sigue sin escribir en `positions`. Después de una orden real, la app pide una sincronización de eToro para que Inicio la muestre.
 - **Real y demo no se cruzan:** cada conexión y cada orden guardan de qué cuenta son, y el servidor rechaza las de la otra.
 - **Chat:** alcanza con "comprá 100 de Apple". Si el usuario habla de practicar y la cuenta es la real, no se le ofrece la orden. Se puede conectar eToro desde la misma tarjeta. Un "sí" escrito sigue sin mandar nada.
+- **Confirmar es deslizar:** la tarjeta y la hoja muestran "Deslizá para comprar" (o vender). Al llegar al final, el teléfono pide Face ID, huella o código, y recién ahí sale la orden. Donde dice "botón", vale esto.
 - **Teléfono sin bloqueo:** con plata real no se puede operar.
 - **Costo:** se consulta para las compras; si falta o no se entiende, "No informado".
 - **Sigue apagado en producción** hasta cumplir la sección 2b de `docs/runbooks/trading.md`.
@@ -23,6 +24,7 @@ La tarea 0 sigue pendiente: se escribió el código sin haber llamado nunca a la
 - **Monto mínimo:** US$10 fijos hasta conocer el de eToro.
 - **Costo:** la tarjeta dice "No informado" hasta confirmar la ruta.
 - **Datos del preview:** se guardan en `practice_orders.preview`, para poder mostrar la misma orden después.
+- **Confirmar es deslizar:** la tarjeta y la hoja muestran "Deslizá para comprar" (o vender). Al llegar al final, el teléfono pide Face ID, huella o código, y recién ahí sale la orden. Donde dice "botón", vale esto.
 - **Teléfono sin bloqueo:** se confirma con una hoja y no deslizando, porque deslizar no funciona con lector de pantalla.
 - **Respuesta perdida al confirmar:** si el servidor todavía tiene un borrador, la app lo anula ahí antes de ofrecer otro precio. Así una confirmación demorada no puede ejecutarse después.
 - **Chat:** en práctica se compra en dólares y se vende en acciones. Si el usuario da lo otro, Porty pregunta y no convierte. El monto tiene que estar escrito en números. Solo cuenta lo que el usuario escribió: una pregunta que tocó puede traer un titular ajeno.

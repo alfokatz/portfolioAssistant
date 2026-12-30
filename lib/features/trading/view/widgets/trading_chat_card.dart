@@ -6,7 +6,7 @@ import 'package:portfolio_assistant/features/trading/domain/trading_portfolio.da
 import 'package:portfolio_assistant/features/trading/providers/trading_provider.dart';
 import 'package:portfolio_assistant/features/trading/view/trading_messages.dart';
 import 'package:portfolio_assistant/features/trading/view/widgets/trading_connect_button.dart';
-import 'package:portfolio_assistant/features/trading/view/widgets/trading_label.dart';
+import 'package:portfolio_assistant/features/trading/view/widgets/trading_order_parts.dart';
 import 'package:portfolio_assistant/features/trading/view/widgets/trading_order_view.dart';
 import 'package:portfolio_assistant/features/trading/view/widgets/trading_position_facts.dart';
 import 'package:portfolio_assistant/presentation/base/theme/app_dimens.dart';
@@ -147,12 +147,22 @@ class _SaleState extends ConsumerState<_Sale> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (portfolio != null) ...[
-          TradingLabel(demo: state.demo),
-          const SizedBox(height: AppDimens.sp12),
+          TradingAssetHeader(
+            ticker: widget.ticker,
+            name: held.firstOrNull?.name,
+            demo: state.demo,
+          ),
+          const SizedBox(height: AppDimens.sp16),
         ],
         if (portfolio == null && !state.loaded)
-          SkeletonText(null, placeholder: 'Apple · 0.41', style: tt.bodyMedium)
+          TradingOrderSkeleton(ticker: widget.ticker)
         else if (portfolio == null) ...[
+          if (!state.loadFailed && !state.isConnected) ...[
+            TradingConnectLockup(
+              broken: state.status == TradingConnectionStatus.reconnectRequired,
+            ),
+            const SizedBox(height: AppDimens.sp16),
+          ],
           Text(
             TradingMessages.error(switch (state.status) {
               // No se pudo preguntar: no se sabe si está conectada.
@@ -180,7 +190,7 @@ class _SaleState extends ConsumerState<_Sale> {
                   button: true,
                   child: InkWell(
                     onTap: () => _pick(p),
-                    child: TradingPositionFacts(position: p),
+                    child: TradingPositionFacts(position: p, showAsset: false),
                   ),
                 ),
             ],

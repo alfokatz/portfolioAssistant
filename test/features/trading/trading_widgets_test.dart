@@ -3,6 +3,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:portfolio_assistant/features/etoro/view/widgets/etoro_brand.dart';
 import 'package:portfolio_assistant/features/trading/data/trading_authenticator.dart';
 import 'package:portfolio_assistant/features/trading/data/trading_repository.dart';
 import 'package:portfolio_assistant/features/trading/domain/trading_order.dart';
@@ -74,27 +75,107 @@ void main() {
   Finder text(String s) => find.textContaining(s, findRichText: true);
   final confirm = find.byKey(const Key('trading_confirm'));
 
+  /// Desliza el control: [part] = cuánto del ancho.
+  Future<void> slide(WidgetTester tester, {double part = 1}) => tester.drag(
+    confirm,
+    Offset(tester.getSize(confirm).width * part, 0),
+    touchSlopX: 0,
+  );
+
   group('TradingOrderView', () {
+    testWidgets('tapping, or letting go halfway, asks for nothing; sliding to '
+        'the end asks for Face ID first', (tester) async {
+      final repo = FakeTradingRepository();
+      final auth = FakeAuthenticator(TradingAuthResult.denied);
+      await pump(
+        tester,
+        const TradingOrderView(request: _buy),
+        repo: repo,
+        authenticator: auth,
+      );
+      expect(find.text('Deslizá para comprar'), findsOneWidget);
+      await tester.tap(confirm);
+      await slide(tester, part: 0.5);
+      await tester.pumpAndSettle();
+      expect(auth.asked, 0);
+
+      // Llega al final pero cancela Face ID: vuelve y se puede repetir.
+      await slide(tester);
+      await tester.pumpAndSettle();
+      expect(auth.asked, 1);
+      expect(repo.count('confirm'), 0);
+      expect(find.byIcon(Icons.arrow_forward_rounded), findsOneWidget);
+      await slide(tester);
+      await tester.pumpAndSettle();
+      expect(auth.asked, 2);
+      expect(repo.count('confirm'), 0);
+    });
+
+    testWidgets('sliding does not move the app to another tab', (tester) async {
+      final pages = PageController(initialPage: 1);
+      addTearDown(pages.dispose);
+      final auth = FakeAuthenticator(TradingAuthResult.denied);
+      await pump(
+        tester,
+        PageView(
+          controller: pages,
+          children: const [
+            SizedBox(),
+            Scaffold(
+              body: SingleChildScrollView(
+                child: TradingOrderView(request: _buy),
+              ),
+            ),
+            SizedBox(),
+          ],
+        ),
+        repo: FakeTradingRepository(),
+        authenticator: auth,
+        scaffold: false,
+      );
+      await slide(tester);
+      await tester.pumpAndSettle();
+      expect(auth.asked, 1);
+      expect(pages.page, 1);
+    });
+
+    testWidgets('a screen reader confirms with a normal button', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      final repo = FakeTradingRepository();
+      await pump(tester, const TradingOrderView(request: _buy), repo: repo);
+      tester.semantics.tap(find.semantics.byLabel('Comprar'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 3));
+      expect(repo.count('confirm'), 1);
+      handle.dispose();
+    });
+
     testWidgets('shows what will happen and that the money is real', (
       tester,
     ) async {
       final repo = FakeTradingRepository();
       await pump(tester, const TradingOrderView(request: _buy), repo: repo);
-      expect(text(r'Comprar $100.00 de Apple (AAPL)'), findsOneWidget);
+      expect(text('Vas a comprar'), findsOneWidget);
+      expect(text(r'$100.00'), findsOneWidget);
+      expect(text('AAPL · en eToro'), findsOneWidget);
+      expect(find.byType(EtoroAppIcon), findsOneWidget);
+      expect(text('de tu cuenta de eToro'), findsOneWidget);
       expect(text(r'$243.18'), findsOneWidget);
       expect(text('No informado'), findsOneWidget);
-      expect(text('Cuenta real · tu plata'), findsOneWidget);
+      expect(text('Cuenta real'), findsOneWidget);
       expect(text('podés perder dinero'), findsOneWidget);
       expect(repo.count('confirm'), 0);
 
-      await tester.tap(confirm);
+      await slide(tester);
       await tester.pump();
       expect(text('Orden enviada'), findsOneWidget);
       expect(text('Compraste'), findsNothing);
       await tester.pump(const Duration(seconds: 2));
       await tester.pump(const Duration(milliseconds: 500));
       expect(text(r'Compraste 0.4111 de AAPL a $243.20'), findsOneWidget);
-      expect(text('Cuenta real · tu plata'), findsOneWidget);
+      expect(text('Cuenta real'), findsOneWidget);
     });
 
     testWidgets('demo: says it is virtual, also in the result', (tester) async {
@@ -104,10 +185,10 @@ void main() {
             ..onConfirm =
                 (() => order(demo: true, status: TradingOrderStatus.filled));
       await pump(tester, const TradingOrderView(request: _buy), repo: repo);
-      expect(text('Práctica · dinero virtual'), findsOneWidget);
+      expect(text('Dinero virtual'), findsOneWidget);
       expect(text('No usa tu plata'), findsOneWidget);
       expect(text('Cuenta real'), findsNothing);
-      await tester.tap(confirm);
+      await slide(tester);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
       expect(text('con dinero virtual'), findsOneWidget);
@@ -123,7 +204,7 @@ void main() {
         repo: repo,
         authenticator: FakeAuthenticator(TradingAuthResult.unavailable),
       );
-      await tester.tap(confirm);
+      await slide(tester);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
       expect(text('primero activá un código'), findsOneWidget);
@@ -165,7 +246,7 @@ void main() {
         repo: repo,
         authenticator: FakeAuthenticator(TradingAuthResult.unavailable),
       );
-      await tester.tap(confirm);
+      await slide(tester);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
       expect(repo.count('confirm'), 0);
@@ -174,7 +255,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
       expect(repo.count('confirm'), 0);
 
-      await tester.tap(confirm);
+      await slide(tester);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
       await tester.tap(find.text('Comprar en práctica').last);
@@ -191,7 +272,7 @@ void main() {
             ..onConfirm = (() => throw const TradingException('network'))
             ..onStatus = (() => order(status: TradingOrderStatus.unresolved));
       await pump(tester, const TradingOrderView(request: _buy), repo: repo);
-      await tester.tap(confirm);
+      await slide(tester);
       await tester.pump();
       expect(text('No la mando de nuevo'), findsOneWidget);
       expect(confirm, findsNothing);
@@ -267,7 +348,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
       expect(repo.previews.single['positionId'], 'p2');
       expect(repo.previews.single['units'], 3);
-      expect(find.text('Vender'), findsOneWidget);
+      expect(find.text('Deslizá para vender'), findsOneWidget);
     });
 
     testWidgets('nothing to sell, or no account: says so', (tester) async {
@@ -357,7 +438,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
       expect(repo.previews.single['positionId'], 'p1');
       expect(repo.previews.single.containsKey('units'), isFalse);
-      expect(text('Vender toda esta compra'), findsOneWidget);
+      expect(text('Vas a vender toda esta compra'), findsOneWidget);
     });
 
     testWidgets('eToro down: the account stays reachable, with no numbers', (

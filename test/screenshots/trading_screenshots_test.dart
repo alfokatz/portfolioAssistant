@@ -22,7 +22,9 @@ import 'package:portfolio_assistant/features/trading/view/trading_screen.dart';
 import 'package:portfolio_assistant/features/trading/view/trading_trade_sheet.dart';
 import 'package:portfolio_assistant/features/trading/view/widgets/trading_chat_card.dart';
 import 'package:portfolio_assistant/features/trading/view/widgets/trading_order_view.dart';
+import 'package:portfolio_assistant/presentation/base/theme/app_dimens.dart';
 import 'package:portfolio_assistant/presentation/base/theme/theme_data.dart';
+import 'package:portfolio_assistant/presentation/base/theme/theme_extension.dart';
 
 import '../features/trading/trading_fakes.dart';
 
@@ -99,6 +101,22 @@ Widget _card(Widget child) => Scaffold(
   ),
 );
 
+/// Igual que `PortyDataCardView`, que es donde va en el chat.
+Widget _chat(Widget child) => Builder(
+  builder:
+      (context) => _card(
+        Container(
+          padding: const EdgeInsets.all(AppDimens.cardPadding),
+          decoration: BoxDecoration(
+            color: context.customColors.surfaceCard,
+            borderRadius: BorderRadius.circular(AppDimens.radiusLg),
+            border: Border.all(color: context.customColors.border),
+          ),
+          child: child,
+        ),
+      ),
+);
+
 final _scenes = <String, (FakeTradingRepository, Widget)>{
   'conectar': (
     _repo(connection: TradingConnectionStatus.notConnected),
@@ -110,17 +128,22 @@ final _scenes = <String, (FakeTradingRepository, Widget)>{
   ),
   'cuenta': (_repo(), const TradingScreen()),
   'comprar': (_repo(), _card(const TradingTradeSheet(demo: false))),
+  'orden_deslizando': (_repo(), _chat(const TradingOrderView(request: _buy))),
+  'orden_venta': (
+    _repo(preview: order(side: TradingSide.sell, units: 2)),
+    _chat(const TradingOrderView(request: _buy)),
+  ),
   'orden_demo': (
     _repo(preview: order(demo: true)),
-    _card(const TradingOrderView(request: _buy)),
+    _chat(const TradingOrderView(request: _buy)),
   ),
   'chat_conectar': (
     _repo(connection: TradingConnectionStatus.notConnected)
       ..onPreview =
           (() => throw const TradingException('trading_not_connected')),
-    _card(const TradingOrderView(request: _buy)),
+    _chat(const TradingOrderView(request: _buy)),
   ),
-  'orden': (_repo(), _card(const TradingOrderView(request: _buy))),
+  'orden': (_repo(), _chat(const TradingOrderView(request: _buy))),
   for (final s in [
     TradingOrderStatus.filled,
     TradingOrderStatus.unknown,
@@ -128,11 +151,11 @@ final _scenes = <String, (FakeTradingRepository, Widget)>{
   ])
     'orden_${s.name}': (
       _repo(preview: order(status: s, filledPrice: 243.2, filledUnits: 0.4112)),
-      _card(TradingOrderView(request: _buy, onDone: () {})),
+      _chat(const TradingOrderView(request: _buy)),
     ),
   'chat_venta': (
     _repo(),
-    _card(
+    _chat(
       const TradingChatCard(
         id: 'c1',
         side: TradingSide.sell,
@@ -186,6 +209,16 @@ void main() {
               ),
             ),
           );
+          // A mitad de camino, para ver el control en movimiento.
+          if (name == 'orden_deslizando') {
+            await tester.pump(const Duration(milliseconds: 600));
+            final control = find.byKey(const Key('trading_confirm'));
+            final gesture = await tester.startGesture(
+              tester.getCenter(control),
+            );
+            await gesture.moveBy(const Offset(30, 0));
+            await gesture.moveBy(const Offset(90, 0));
+          }
           for (var i = 0; i < 3; i++) {
             await tester.runAsync(
               () => Future<void>.delayed(const Duration(milliseconds: 60)),

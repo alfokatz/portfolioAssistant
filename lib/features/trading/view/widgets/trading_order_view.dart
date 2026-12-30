@@ -8,17 +8,17 @@ import 'package:portfolio_assistant/features/trading/domain/trading_order.dart';
 import 'package:portfolio_assistant/features/trading/providers/trading_order_provider.dart';
 import 'package:portfolio_assistant/features/trading/view/trading_messages.dart';
 import 'package:portfolio_assistant/features/trading/view/widgets/trading_connect_button.dart';
-import 'package:portfolio_assistant/features/trading/view/widgets/trading_label.dart';
+import 'package:portfolio_assistant/features/trading/view/widgets/trading_order_parts.dart';
 import 'package:portfolio_assistant/presentation/base/theme/app_dimens.dart';
 import 'package:portfolio_assistant/presentation/base/theme/theme_extension.dart';
 import 'package:portfolio_assistant/presentation/flows/position/ui/widgets/position_primary_button.dart';
 import 'package:portfolio_assistant/presentation/shared/formatting/app_number_format.dart';
 import 'package:portfolio_assistant/presentation/shared/widgets/confirm_sheet.dart';
 import 'package:portfolio_assistant/presentation/shared/widgets/fact_rows.dart';
-import 'package:portfolio_assistant/presentation/shared/widgets/skeleton_text.dart';
+import 'package:portfolio_assistant/presentation/shared/widgets/slide_to_confirm.dart';
 
-/// Una orden: qué va a pasar, el botón que la manda y cómo
-/// terminó. La usan la pantalla y el chat. Todos los números los
+/// Una orden: qué va a pasar, el control que se desliza para
+/// mandarla y cómo terminó. La usan la pantalla y el chat. Todos los números los
 /// pone el servidor.
 class TradingOrderView extends ConsumerStatefulWidget {
   const TradingOrderView({super.key, required this.request, this.onDone});
@@ -102,16 +102,33 @@ class _TradingOrderViewState extends ConsumerState<TradingOrderView> {
     final children = <Widget>[
       // Sin orden todavía no se sabe de qué cuenta es.
       if (order != null) ...[
-        TradingLabel(demo: order.demo),
-        const SizedBox(height: AppDimens.sp12),
+        TradingAssetHeader(
+          ticker: order.ticker,
+          name: order.companyName,
+          demo: order.demo,
+        ),
+        const SizedBox(height: AppDimens.sp20),
       ],
     ];
 
     if (order == null) {
       children.addAll(
         state.loading
-            ? _skeleton(tt)
+            ? [
+              TradingOrderSkeleton(
+                ticker: switch (widget.request) {
+                  TradingBuyRequest(:final ticker) => ticker,
+                  _ => null,
+                },
+              ),
+            ]
             : [
+              if (TradingMessages.needsConnection(state.error)) ...[
+                TradingConnectLockup(
+                  broken: state.error == 'trading_reconnect_required',
+                ),
+                const SizedBox(height: AppDimens.sp16),
+              ],
               Semantics(
                 liveRegion: true,
                 child: Text(
@@ -138,19 +155,7 @@ class _TradingOrderViewState extends ConsumerState<TradingOrderView> {
       );
     } else {
       children.addAll([
-        Semantics(
-          header: true,
-          child: Text(
-            _title(order),
-            style: tt.titleMedium?.copyWith(
-              color: colors.textPrimary,
-              fontWeight: FontWeight.w700,
-              height: 1.3,
-              fontFeatures: const [FontFeature.tabularFigures()],
-            ),
-          ),
-        ),
-        const SizedBox(height: AppDimens.sp4),
+        TradingOrderHero(order: order, semanticTitle: _title(order)),
         ...switch (order.status) {
           TradingOrderStatus.previewed => _preview(state, order),
           _ => _outcome(order),
@@ -165,63 +170,12 @@ class _TradingOrderViewState extends ConsumerState<TradingOrderView> {
     );
   }
 
-  List<Widget> _skeleton(TextTheme tt) => [
-    SkeletonText(
-      null,
-      placeholder: 'Comprar \$100 de Apple',
-      style: tt.titleMedium,
-    ),
-    for (var i = 0; i < 3; i++) ...[
-      const SizedBox(height: AppDimens.sp16),
-      SkeletonText(
-        null,
-        placeholder: 'Precio aproximado',
-        style: tt.bodyMedium,
-      ),
-    ],
-  ];
-
   List<Widget> _preview(TradingOrderState state, TradingOrder order) {
     final buy = order.side == TradingSide.buy;
     final colors = context.customColors;
-    final rows = [
-      FactRow(
-        label: 'trading_row_price'.tr(),
-        value: AppNumberFormat.money(order.quotePrice),
-      ),
-      if (order.estimatedUnits case final units?)
-        FactRow(
-          label: 'trading_row_shares'.tr(),
-          value: AppNumberFormat.shares(units),
-        ),
-      if (!buy)
-        FactRow(
-          label: 'trading_row_receive'.tr(),
-          value: AppNumberFormat.money(order.estimatedTotalUsd),
-        ),
-      FactRow(
-        label: 'trading_row_cost'.tr(),
-        value:
-            order.estimatedCostUsd == null
-                ? 'trading_cost_unknown'.tr()
-                : AppNumberFormat.money(order.estimatedCostUsd!),
-      ),
-      if (order.cashAfterUsd case final cash?)
-        FactRow(
-          label: 'trading_row_cash_after'.tr(),
-          value: AppNumberFormat.money(cash),
-        ),
-      if (order.weightAfterPct case final weight?)
-        FactRow(
-          label: 'trading_row_weight_after'.tr(
-            namedArgs: {'ticker': order.ticker},
-          ),
-          value: AppNumberFormat.percent(weight, signed: false),
-        ),
-    ];
     return [
       if (state.priceMoved) ...[
-        const SizedBox(height: AppDimens.sp4),
+        const SizedBox(height: AppDimens.sp12),
         Semantics(
           liveRegion: true,
           child: Text(
@@ -233,8 +187,9 @@ class _TradingOrderViewState extends ConsumerState<TradingOrderView> {
           ),
         ),
       ],
-      FactSection(children: [for (final r in rows) MergeSemantics(child: r)]),
-      const SizedBox(height: AppDimens.sp8),
+      const SizedBox(height: AppDimens.sp20),
+      TradingOrderImpact(order: order),
+      const SizedBox(height: AppDimens.sp16),
       FactNote(TradingMessages.account('trading_disclaimer', demo: order.demo)),
       if (state.error case final error?) ...[
         const SizedBox(height: AppDimens.sp12),
@@ -249,11 +204,16 @@ class _TradingOrderViewState extends ConsumerState<TradingOrderView> {
         ),
       ],
       const SizedBox(height: AppDimens.sp16),
-      PositionPrimaryButton(
+      // Deslizar no alcanza: después el teléfono pide Face ID, huella o código.
+      SlideToConfirm(
         key: const Key('trading_confirm'),
-        label: _confirmLabel(order),
+        label: TradingMessages.account(
+          buy ? 'trading_slide_buy' : 'trading_slide_sell',
+          demo: order.demo,
+        ),
+        semanticLabel: _confirmLabel(order),
         loading: state.confirming,
-        onPressed: () => _notifier.confirm(() => _authenticate(order)),
+        onConfirmed: () => _notifier.confirm(() => _authenticate(order)),
       ),
       _TextAction(
         label: 'cancel'.tr(),
@@ -270,7 +230,10 @@ class _TradingOrderViewState extends ConsumerState<TradingOrderView> {
 
   List<Widget> _outcome(TradingOrder order) {
     final (text, mood) = switch (order.status) {
-      TradingOrderStatus.filled => (_filledText(order), PortyAvatarState.idle),
+      TradingOrderStatus.filled => (
+        _filledText(order),
+        PortyAvatarState.answered,
+      ),
       TradingOrderStatus.rejected => (
         TradingMessages.rejected(order.rejectReason),
         PortyAvatarState.concerned,

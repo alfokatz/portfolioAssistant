@@ -1,6 +1,7 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:portfolio_assistant/features/etoro/view/widgets/etoro_brand.dart';
 import 'package:portfolio_assistant/features/trading/domain/trading_portfolio.dart';
 import 'package:portfolio_assistant/features/trading/providers/trading_provider.dart';
 import 'package:portfolio_assistant/features/trading/view/trading_messages.dart';
@@ -8,6 +9,22 @@ import 'package:portfolio_assistant/presentation/base/theme/app_dimens.dart';
 import 'package:portfolio_assistant/presentation/base/theme/theme_extension.dart';
 import 'package:portfolio_assistant/presentation/flows/position/ui/widgets/position_primary_button.dart';
 import 'package:portfolio_assistant/presentation/shared/widgets/fact_rows.dart';
+
+/// Porty y eToro: encabeza la tarjeta del chat cuando falta conectar.
+class TradingConnectLockup extends StatelessWidget {
+  const TradingConnectLockup({super.key, this.broken = false});
+
+  final bool broken;
+
+  @override
+  Widget build(BuildContext context) => Align(
+    alignment: Alignment.centerLeft,
+    child: EtoroPortyLockup(
+      state: broken ? EtoroLinkState.broken : EtoroLinkState.idle,
+      size: 44,
+    ),
+  );
+}
 
 /// Conecta (o reconecta) eToro, desde la pantalla o desde el chat.
 class TradingConnectButton extends ConsumerStatefulWidget {
