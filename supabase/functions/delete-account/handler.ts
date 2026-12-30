@@ -90,6 +90,24 @@ async function deleteRevenueCatCustomer(fetchFn: typeof fetch, key: string, user
   }
 }
 
+/// Revoca los permisos de la cuenta demo de eToro, si la conectó. Nunca falla:
+/// ni la práctica apagada ni eToro caído pueden frenar un borrado.
+async function revokePracticeTokens(deps: Deps, fetchFn: typeof fetch, userId: string): Promise<void> {
+  try {
+    const { data } = await deps.db.rpc("practice_tokens_read", { p_user_id: userId });
+    const clientId = deps.env("PRACTICE_ETORO_CLIENT_ID");
+    const clientSecret = deps.env("PRACTICE_ETORO_CLIENT_SECRET");
+    if (typeof data !== "string" || !clientId || !clientSecret) return;
+    const tokens = JSON.parse(data) as Partial<EtoroTokens>;
+    const client = new EtoroClient(fetchFn, { clientId, clientSecret, redirectUri: "" }, deps.now, "demo");
+    if (tokens.refreshToken) await client.revoke(tokens.refreshToken, "refresh_token");
+    if (tokens.accessToken) await client.revoke(tokens.accessToken, "access_token");
+    log({ step: "practice", outcome: "revoked" });
+  } catch {
+    log({ step: "practice", outcome: "not_revoked" });
+  }
+}
+
 export async function handle(req: Request, deps: Deps): Promise<Response> {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return fail(405, "method_not_allowed", "POST only", true);
@@ -204,6 +222,10 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   const etoroDisconnect = await deps.db.rpc("etoro_disconnect", { p_user_id: userId, p_keep_as_manual: true });
   if (etoroDisconnect.error) return fail(500, "delete_failed", "Could not disconnect eToro", !mutated, "etoro");
   mutated = true;
+
+  // 3a. Práctica (cuenta demo de eToro): revocar es best effort y nunca
+  //      corta. Las filas y el secreto los borra la base con el usuario.
+  await revokePracticeTokens(deps, fetchFn, userId);
 
   // 3b. Apple: best effort, nunca corta el borrado. Va antes de borrar el
   //     usuario para que, si hay que reintentar, el código siga sirviendo.

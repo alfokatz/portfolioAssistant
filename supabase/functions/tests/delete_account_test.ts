@@ -59,6 +59,7 @@ type DbError = { message: string; code?: string; status?: number };
 type FakeOpts = {
   snaptrade?: string | null;
   etoro?: string | null;
+  practice?: string | null;
   rate?: boolean;
   rpcErrors?: Record<string, DbError>;
   deleteUserError?: DbError | null;
@@ -77,6 +78,7 @@ function fakeDb(opts: FakeOpts = {}) {
       }
       if (fn === "snaptrade_secret_read") return Promise.resolve({ data: opts.snaptrade ?? null, error: null });
       if (fn === "etoro_tokens_read") return Promise.resolve({ data: opts.etoro ?? null, error: null });
+      if (fn === "practice_tokens_read") return Promise.resolve({ data: opts.practice ?? null, error: null });
       if (fn.endsWith("_disconnect")) {
         assertEquals(args.p_keep_as_manual, true);
         return Promise.resolve({ data: { open: 0 }, error: null });
@@ -136,6 +138,7 @@ Deno.test("[sin base] camino feliz: SnapTrade → RevenueCat → eToro → Binan
     "rpc:snaptrade_disconnect",
     "rpc:etoro_tokens_read",
     "rpc:etoro_disconnect",
+    "rpc:practice_tokens_read",
     "rpc:binance_disconnect",
     "auth:deleteUser",
   ]);
@@ -247,6 +250,21 @@ Deno.test("[sin base] eToro: la revocación es best effort; sin credenciales no 
   assertEquals((await handle(request(), fakeDeps(fake, up.fetch, noEtoro))).status, 200);
   assertEquals(up.calls.filter((c) => c.url.includes("etoro")).length, 0);
   assert(fake.ops.includes("rpc:etoro_disconnect"));
+});
+
+Deno.test("[sin base] práctica: revoca sus tokens con su propio cliente, y si falla el borrado sigue", async () => {
+  resetEtoroCaches();
+  const practice = JSON.stringify({ accessToken: "pr-access", refreshToken: "pr-refresh", expiresAt: 0, scope: [] });
+  const withPractice = { ...env, PRACTICE_ETORO_CLIENT_ID: "pr", PRACTICE_ETORO_CLIENT_SECRET: "ps" };
+  let up = upstreams();
+  assertEquals((await handle(request(), fakeDeps(fakeDb({ practice }), up.fetch, withPractice))).status, 200);
+  assertEquals(hosts(up.calls).filter((h) => h.includes("etoro")), ["www.etoro.com/revoke", "www.etoro.com/revoke"]);
+
+  up = upstreams({ etoro: 500 });
+  assertEquals((await handle(request(), fakeDeps(fakeDb({ practice }), up.fetch, withPractice))).status, 200);
+  const broken = fakeDb({ rpcErrors: { practice_tokens_read: { message: "boom" } } });
+  assertEquals((await handle(request(), fakeDeps(broken, upstreams().fetch, withPractice))).status, 200);
+  assert(broken.ops.includes("auth:deleteUser"));
 });
 
 Deno.test("[sin base] errores de base en etoro, binance y auth: delete_failed con su step y nothingDeleted false", async () => {

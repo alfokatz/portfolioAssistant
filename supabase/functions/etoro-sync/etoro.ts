@@ -85,7 +85,7 @@ export function etoroEnvironment(env: (name: string) => string | undefined): Eto
 }
 
 /// `https://<ref>.supabase.co` → `<ref>`. `null` si no es una URL de Supabase.
-function projectRef(url: string | undefined): string | null {
+export function projectRef(url: string | undefined): string | null {
   if (!url) return null;
   try {
     const host = new URL(url).hostname;
@@ -158,13 +158,20 @@ export class EtoroClient {
     return etoroConfig.fallback;
   }
 
-  async authorizeUrl(params: { state: string; nonce: string; codeChallenge: string }): Promise<string> {
+  /// [scopes]: solo lo usa `practice-trade`, que tiene su propio cliente OAuth
+  /// (cuenta demo). Sin él, los de solo lectura de siempre.
+  async authorizeUrl(params: {
+    state: string;
+    nonce: string;
+    codeChallenge: string;
+    scopes?: string[];
+  }): Promise<string> {
     const { authorizationEndpoint } = await this.endpoints();
     const url = new URL(authorizationEndpoint);
     url.searchParams.set("response_type", "code");
     url.searchParams.set("client_id", this.credentials.clientId);
     url.searchParams.set("redirect_uri", this.credentials.redirectUri);
-    url.searchParams.set("scope", requestedScopes(this.environment).join(" "));
+    url.searchParams.set("scope", (params.scopes ?? requestedScopes(this.environment)).join(" "));
     url.searchParams.set("state", params.state);
     url.searchParams.set("nonce", params.nonce);
     url.searchParams.set("code_challenge", params.codeChallenge);
