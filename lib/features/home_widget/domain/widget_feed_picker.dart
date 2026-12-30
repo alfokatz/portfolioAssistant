@@ -109,6 +109,20 @@ abstract final class WidgetFeedPicker {
     return rows;
   }
 
+  /// Las (hasta) dos tarjetas del grande: la primera fila y la siguiente de
+  /// otra clase, así no cuentan dos veces lo mismo; si no hay, la segunda.
+  static List<WidgetLiveItem> tiles(List<WidgetLiveItem> rows) {
+    if (rows.length < 2) return rows;
+    final first = rows.first;
+    final other = rows
+        .skip(1)
+        .firstWhere(
+          (r) => r.item['kind'] != first.item['kind'],
+          orElse: () => rows[1],
+        );
+    return [first, other];
+  }
+
   /// Lo que dibuja cada tamaño, en la forma de `expected` de
   /// `feed_cases.json` (ver `test/fixtures/home_widget/v2/README.md`).
   static Map<String, Object?> pick({
@@ -164,15 +178,12 @@ abstract final class WidgetFeedPicker {
     if (alive.isEmpty || (hidden && top.isEmpty)) {
       largeSize = {'mode': 'no_news', 'questions': large};
     } else if (hidden) {
-      largeSize = {
-        'mode': 'hidden_count',
-        'n': top.length,
-        'questions': large,
-      };
+      largeSize = {'mode': 'hidden_count', 'n': top.length, 'questions': large};
     } else {
       largeSize = {
         'mode': 'rows',
         'rows': [for (final l in largeRows(alive)) l.index],
+        'tiles': [for (final l in tiles(largeRows(alive))) l.index],
         'questions': large,
       };
     }

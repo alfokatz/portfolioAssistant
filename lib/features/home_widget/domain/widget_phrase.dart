@@ -32,8 +32,9 @@ abstract final class WidgetPhrase {
     required String? topTicker,
     required WidgetTexts texts,
   }) {
-    if (period == DayMovePeriod.lastClose)
+    if (period == DayMovePeriod.lastClose) {
       return texts.get('phrase_last_close');
+    }
     switch (direction) {
       case WidgetDirection.flat:
         return texts.get('phrase_barely_moved');
@@ -46,6 +47,29 @@ abstract final class WidgetPhrase {
             ? texts.get('phrase_down')
             : texts.get('phrase_down_with', {'ticker': topTicker});
     }
+  }
+
+  /// Desde este |%| se dice "apenas" para abajo y nada para arriba.
+  static const mildBelow = 1.0;
+
+  /// Desde este |%| la suba o la baja es "fuerte".
+  static const strongFrom = 3.0;
+
+  /// La frase sobre la cartera entera (v2): dice cuánto se movió con
+  /// palabras, sin nombrar posiciones ni dar causas.
+  static String lead({
+    required DayMovePeriod period,
+    required double percent,
+    required WidgetTexts texts,
+  }) {
+    final when = period == DayMovePeriod.today ? 'today' : 'last';
+    final direction = WidgetDirection.fromPercent(percent);
+    if (direction == WidgetDirection.flat) return texts.get('lead_flat_$when');
+    final size =
+        percent.abs() < mildBelow
+            ? 'mild_'
+            : (percent.abs() >= strongFrom ? 'strong_' : '');
+    return texts.get('lead_$size${direction.wire}_$when');
   }
 
   /// Datos de más de 24 h o de otro día.

@@ -1,6 +1,7 @@
 import 'package:portfolio_assistant/domain/entities/company_news_item.dart';
 import 'package:portfolio_assistant/domain/entities/subscription_tier.dart';
 import 'package:portfolio_assistant/domain/utils/portfolio_day_move.dart';
+import 'package:portfolio_assistant/features/home_widget/domain/widget_brand.dart';
 import 'package:portfolio_assistant/features/home_widget/domain/widget_insight_copy.dart';
 import 'package:portfolio_assistant/features/home_widget/domain/widget_items_selector.dart';
 import 'package:portfolio_assistant/features/home_widget/domain/widget_portfolio_facts.dart';
@@ -22,13 +23,14 @@ class WidgetFeedInputs {
     this.selection,
     this.insights = const [],
     this.mover,
-    this.biggest,
+    this.brands = const {},
+    this.newsNotes = const {},
   });
 
   final SubscriptionTier tier;
   final DateTime now;
 
-  /// Cuándo vencen mover, biggest y teaser.
+  /// Cuándo vencen mover y teaser.
   final DateTime staleAt;
   final DayMovePeriod period;
   final WidgetPlatform platform;
@@ -39,7 +41,18 @@ class WidgetFeedInputs {
   /// Los avisos de la Home, ya ordenados por `score` (≤ 3).
   final List<WidgetInsightInput> insights;
   final WidgetMoverFact? mover;
-  final WidgetBiggestFact? biggest;
+
+  /// Nombre y logo por ticker en mayúsculas. Lo que falte usa el ticker.
+  final Map<String, WidgetBrand> brands;
+
+  /// Por url de la nota: qué pasó, en pocas palabras y en el idioma del
+  /// widget (de los resúmenes de Noticias).
+  final Map<String, String> newsNotes;
+
+  WidgetBrand? brandOf(String? ticker) =>
+      ticker == null ? null : brands[ticker.toUpperCase()];
+
+  String nameOf(String ticker) => brandOf(ticker)?.name ?? ticker;
 }
 
 class WidgetFeedBuild {
@@ -90,22 +103,12 @@ abstract final class WidgetFeedBuilder {
       if (teaser != null) candidates.add(_teaser(inputs, t, teaser, seq++));
     }
     for (final insight in inputs.insights) {
+      // Cuánto pesa una posición no es una novedad del día: queda en la Home.
+      if (insight.kind == WidgetInsightKind.concentration) continue;
       candidates.add(_insight(inputs, t, insight, seq++));
     }
     final mover = inputs.mover;
     if (mover != null) candidates.add(_mover(inputs, t, mover, seq++));
-    final biggest = inputs.biggest;
-    final hasConcentration = inputs.insights.any(
-      (i) => i.kind == WidgetInsightKind.concentration,
-    );
-    final sameAsMover =
-        mover != null &&
-        biggest != null &&
-        mover.ticker.toUpperCase() == biggest.ticker.toUpperCase();
-    if (biggest != null && !hasConcentration && !sameAsMover) {
-      candidates.add(_biggest(inputs, t, biggest, seq++));
-    }
-
     candidates.sort((a, b) {
       final byPrio = a.item.prioAt(now).compareTo(b.item.prioAt(now));
       if (byPrio != 0) return byPrio;
@@ -149,8 +152,14 @@ abstract final class WidgetFeedBuilder {
         published.year == local.year &&
         published.month == local.month &&
         published.day == local.day;
+    final name = inputs.nameOf(ticker);
     WidgetFeedSegment segment(DateTime from, int prio, String shortKey) =>
         WidgetFeedSegment(
+          line: t.get(prio == 1 ? 'line_news_today' : 'line_news', {
+            'name': name,
+          }),
+          note: inputs.newsNotes[news.url] ?? t.get('note_news'),
+          value: '{age}',
           from: from,
           prio: prio,
           short: t.get(shortKey, {'ticker': ticker}),
@@ -165,13 +174,19 @@ abstract final class WidgetFeedBuilder {
             ]
             : [segment(now, 3, 'short_news_yesterday')];
     final id = WidgetItemsSelector.newsId(ticker, news.url);
-    final draft = WidgetQuestionsBuilder.forNews(inputs.tier, ticker);
+    final draft = WidgetQuestionsBuilder.forNews(
+      inputs.tier,
+      ticker,
+      name: name,
+    );
     return _Candidate(
       WidgetFeedItem(
         id: id,
         kind: WidgetFeedKind.news,
         icon: 'news',
         tag: ticker,
+        name: name,
+        logo: inputs.brandOf(ticker)?.logo,
         paid: true,
         publishedAt: news.publishedAt,
         expiresAt: news.publishedAt.add(WidgetItemsSelector.newsWindow),
@@ -186,7 +201,7 @@ abstract final class WidgetFeedBuilder {
         q: _ref(draft, t),
       ),
       draft,
-      isToday ? 1 : 0,
+      1,
       seq,
     );
   }
@@ -200,6 +215,7 @@ abstract final class WidgetFeedBuilder {
     required DateTime date,
     required DateTime now,
     required WidgetTexts texts,
+    String? name,
   }) {
     final local = now.toLocal();
     final today = DateTime.utc(local.year, local.month, local.day);
@@ -221,7 +237,13 @@ abstract final class WidgetFeedBuilder {
       final key = '$suffix|$prio';
       if (key == lastKey) continue;
       lastKey = key;
-      final args = {'ticker': ticker, 'date': dateLabel, 'weekday': weekday};
+      final args = {
+        'ticker': ticker,
+        'name': name ?? ticker,
+        'date': dateLabel,
+        'day': '${date.day}',
+        'weekday': weekday,
+      };
       segments.add(
         WidgetFeedSegment(
           from:
@@ -232,6 +254,9 @@ abstract final class WidgetFeedBuilder {
           short: texts.get('short_earnings_$suffix', args),
           title: texts.get('earnings_$suffix', args),
           meta: texts.get('meta_earnings'),
+          line: texts.get('line_earnings_$suffix', args),
+          note: texts.get('note_earnings'),
+          value: texts.get('value_earnings_$suffix', args),
         ),
       );
     }
@@ -245,14 +270,20 @@ abstract final class WidgetFeedBuilder {
     DateTime date,
     int seq,
   ) {
+    final name = inputs.nameOf(ticker);
     final segments = earningsSegments(
       ticker: ticker,
+      name: name,
       date: date,
       now: inputs.now,
       texts: t,
     );
     final id = WidgetItemsSelector.earningsId(ticker, date);
-    final draft = WidgetQuestionsBuilder.forEarnings(inputs.tier, ticker);
+    final draft = WidgetQuestionsBuilder.forEarnings(
+      inputs.tier,
+      ticker,
+      name: name,
+    );
     final first = segments.first.prio;
     return _Candidate(
       WidgetFeedItem(
@@ -260,6 +291,8 @@ abstract final class WidgetFeedBuilder {
         kind: WidgetFeedKind.earnings,
         icon: 'calendar',
         tag: ticker,
+        name: name,
+        logo: inputs.brandOf(ticker)?.logo,
         paid: true,
         expiresAt: DateTime(date.year, date.month, date.day, 23, 59, 59),
         segments: segments,
@@ -275,7 +308,7 @@ abstract final class WidgetFeedBuilder {
         q: _ref(draft, t),
       ),
       draft,
-      first == 1 ? 0 : 1,
+      first == 1 ? 0 : 2,
       seq,
     );
   }
@@ -289,18 +322,35 @@ abstract final class WidgetFeedBuilder {
     int seq,
   ) {
     final title = WidgetInsightCopy.title(insight, t);
+    final ticker = insight.kind.isGoal ? null : insight.ticker;
+    final spoken =
+        ticker == null
+            ? title
+            : WidgetInsightCopy.title(insight, t, name: inputs.nameOf(ticker));
+    // "Tu meta" / "Tu plan" cuando el aviso no es de una posición.
+    final about = switch (insight.kind) {
+      _ when insight.kind.isGoal => t.get('name_goal'),
+      WidgetInsightKind.allocationDrift => t.get('name_plan'),
+      _ => ticker == null ? null : inputs.nameOf(ticker),
+    };
     final draft = WidgetQuestionsBuilder.forInsight(
       inputs.tier,
       insight.kind.question,
       ticker: insight.ticker,
       goal: insight.goalLabel,
+      name: ticker == null ? null : inputs.nameOf(ticker),
     );
     return _Candidate(
       WidgetFeedItem(
         id: _id('insight', insight.id),
         kind: WidgetFeedKind.insight,
         icon: 'pie',
-        tag: insight.kind.isGoal ? null : insight.ticker,
+        tag: ticker,
+        name: about,
+        logo:
+            insight.kind == WidgetInsightKind.allocationDrift
+                ? null
+                : inputs.brandOf(ticker)?.logo,
         expiresAt: inputs.now.add(insightLife),
         segments: [
           WidgetFeedSegment(
@@ -309,6 +359,8 @@ abstract final class WidgetFeedBuilder {
             short: title,
             title: title,
             meta: t.get('meta_insight'),
+            line: '$spoken.',
+            note: spoken,
           ),
         ],
         a11y: t.get('a11y_insight', {'title': title}),
@@ -349,6 +401,7 @@ abstract final class WidgetFeedBuilder {
         id: _id('teaser', 'teaser_${teaser.kind}'),
         kind: WidgetFeedKind.teaser,
         icon: 'news',
+        name: t.get('meta_teaser'),
         expiresAt: inputs.staleAt,
         segments: [
           WidgetFeedSegment(
@@ -357,18 +410,19 @@ abstract final class WidgetFeedBuilder {
             short: text,
             title: text,
             meta: t.get('meta_teaser'),
+            note: text,
           ),
         ],
         a11y: text,
         open: WidgetFeedOpen(target: 'teaser_${teaser.kind}'),
       ),
       null,
-      2,
+      3,
       seq,
     );
   }
 
-  // --- mover y biggest ---
+  // --- mover ---
 
   static _Candidate _mover(
     WidgetFeedInputs inputs,
@@ -381,10 +435,14 @@ abstract final class WidgetFeedBuilder {
       'ticker': mover.ticker,
       'pct': AppNumberFormat.percent(mover.pct),
     });
+    final name = inputs.nameOf(mover.ticker);
+    final dir = mover.pct < 0 ? 'down' : 'up';
     final draft = WidgetQuestionsBuilder.forMover(
       inputs.tier,
       mover.ticker,
       today: today,
+      name: name,
+      pct: mover.pct,
     );
     return _Candidate(
       WidgetFeedItem(
@@ -392,6 +450,9 @@ abstract final class WidgetFeedBuilder {
         kind: WidgetFeedKind.mover,
         icon: 'chart',
         tag: mover.ticker,
+        name: name,
+        logo: inputs.brandOf(mover.ticker)?.logo,
+        dir: dir,
         expiresAt: inputs.staleAt,
         segments: [
           WidgetFeedSegment(
@@ -400,10 +461,17 @@ abstract final class WidgetFeedBuilder {
             short: text,
             title: text,
             meta: t.get(today ? 'meta_mover_today' : 'meta_mover_last'),
+            line: t.get('line_mover_${dir}_${today ? 'today' : 'last'}', {
+              'name': name,
+            }),
+            note: t.get('note_mover'),
+            value: AppNumberFormat.percent(mover.pct),
           ),
         ],
         a11y: t.get('a11y_mover', {
-          'period': t.get(today ? 'a11y_period_today' : 'a11y_period_last_close'),
+          'period': t.get(
+            today ? 'a11y_period_today' : 'a11y_period_last_close',
+          ),
           'ticker': mover.ticker,
           'direction': t.get(mover.pct < 0 ? 'a11y_down' : 'a11y_up'),
           'pct': AppNumberFormat.percent(mover.pct.abs(), signed: false),
@@ -412,48 +480,7 @@ abstract final class WidgetFeedBuilder {
         q: _ref(draft, t),
       ),
       draft,
-      3,
-      seq,
-    );
-  }
-
-  static _Candidate _biggest(
-    WidgetFeedInputs inputs,
-    WidgetTexts t,
-    WidgetBiggestFact biggest,
-    int seq,
-  ) {
-    final text = t.get('biggest', {
-      'ticker': biggest.ticker,
-      'weight': AppNumberFormat.percent(
-        biggest.weightPct,
-        decimals: 0,
-        signed: false,
-      ),
-    });
-    final draft = WidgetQuestionsBuilder.forBiggest(inputs.tier, biggest.ticker);
-    return _Candidate(
-      WidgetFeedItem(
-        id: _id('biggest', biggest.ticker.toUpperCase()),
-        kind: WidgetFeedKind.biggest,
-        icon: 'pie',
-        tag: biggest.ticker,
-        expiresAt: inputs.staleAt,
-        segments: [
-          WidgetFeedSegment(
-            from: inputs.now,
-            prio: 3,
-            short: text,
-            title: text,
-            meta: t.get('meta_biggest'),
-          ),
-        ],
-        a11y: text,
-        open: const WidgetFeedOpen(target: 'home'),
-        q: _ref(draft, t),
-      ),
-      draft,
-      4,
+      0,
       seq,
     );
   }

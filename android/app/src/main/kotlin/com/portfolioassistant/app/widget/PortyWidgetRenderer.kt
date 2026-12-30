@@ -36,7 +36,7 @@ object PortyWidgetRenderer {
     private const val CURSOR_KEY = "porty_widget_cursor"
     private const val REFRESH_MS = 15 * 60 * 1000L
 
-    /** Acción del botón "siguiente novedad" del mediano (§3.5). */
+    /** Acción del botón "siguiente" que tenían los medianos ya puestos (§3.5): hoy no se dibuja. */
     const val ACTION_NEXT_NOVELTY = "com.portfolioassistant.app.widget.ACTION_NEXT_NOVELTY"
 
     fun update(
@@ -49,11 +49,10 @@ object PortyWidgetRenderer {
     ) {
         val snap = load(prefs)
         val now = System.currentTimeMillis()
-        val cursor = PortyFeedPicker.parseCursor(prefs.getString(CURSOR_KEY, null))
         for (id in ids) {
-            manager.updateAppWidget(id, build(context, snap, size, now, cursor, id))
+            manager.updateAppWidget(id, build(context, snap, size, now))
         }
-        writeRenderLog(prefs, snap, size, now, cursor)
+        writeRenderLog(prefs, snap, size, now)
         scheduleNext(context, provider, ids, snap, now)
     }
 
@@ -103,8 +102,6 @@ object PortyWidgetRenderer {
         snap: JSONObject?,
         widgetSize: WidgetSize,
         now: Long,
-        cursor: PortyFeedPicker.Cursor?,
-        appWidgetId: Int,
     ): RemoteViews {
         val views = RemoteViews(context.packageName, layoutOf(widgetSize))
         val size = widgetSize.key
@@ -138,7 +135,6 @@ object PortyWidgetRenderer {
             snap.optString("period") == "last_close" -> labels.optString("period_last_close")
             else -> labels.optString("period_today")
         }
-        views.setTextViewText(R.id.widget_period, period)
         val mood = when {
             stale -> "neutral"
             block != null -> block.mood
@@ -157,8 +153,11 @@ object PortyWidgetRenderer {
         views.setTextColor(R.id.widget_pct, dirColor)
 
         val ageLine = ageLine(context, block, snap, dataAsOf, now)
-        if (widgetSize != WidgetSize.SMALL) views.setTextViewText(R.id.widget_updated, ageLine ?: "")
-
+        // El grande junta el período con "hace X".
+        val age2 = if (widgetSize == WidgetSize.LARGE && block != null && dataAsOf > 0) ageOf(block, dataAsOf, now) else null
+        views.setTextViewText(
+            R.id.widget_period, listOfNotNull(period, age2).filter { it.isNotEmpty() }.joinToString(" · "),
+        )
         // Un solo elemento para TalkBack; nunca lee montos.
         views.setContentDescription(
             R.id.widget_value_block,
@@ -170,57 +169,27 @@ object PortyWidgetRenderer {
         views.setOnClickPendingIntent(R.id.widget_root, launch(context, "target=home&size=$size$age"))
 
         if (block == null) {
-            bindLegacy(context, views, widgetSize)
+            // Modo legado (§3.1): un texto propio que invita a abrir Porty.
+            views.setTextViewText(R.id.widget_phrase, context.getString(R.string.widget_legacy_open_porty))
+            views.setViewVisibility(R.id.widget_chart, View.GONE)
+            if (widgetSize != WidgetSize.SMALL) views.setViewVisibility(R.id.widget_ask, View.GONE)
+            if (widgetSize == WidgetSize.LARGE) views.setViewVisibility(R.id.widget_tiles, View.GONE)
             return views
         }
-        val chart = block.chart?.takeIf { it.isDrawable }
         when (widgetSize) {
-            WidgetSize.SMALL -> bindSmall(context, views, block, now, age, dirColor)
-            WidgetSize.MEDIUM -> bindMedium(context, views, block, now, cursor, age, dirColor, appWidgetId)
-            WidgetSize.LARGE -> bindLarge(context, views, block, now, age, dirColor)
+            WidgetSize.SMALL -> bindSmall(context, views, block, now, age, stale)
+            WidgetSize.MEDIUM -> bindMedium(context, views, block, now, age, stale)
+            WidgetSize.LARGE -> bindLarge(context, views, block, now, age, stale)
         }
-        // Gráfico del día (mediano/grande; el chico lo dibuja en su línea).
-        if (widgetSize != WidgetSize.SMALL) {
-            bindChart(context, views, R.id.widget_chart, chart, widgetSize, dirColor, block)
-        }
+        bindChart(context, views, block.chart, widgetSize, dirColor, block)
         return views
-    }
-
-    // --- Modo legado (§3.1) -----------------------------------------------
-
-    private fun bindLegacy(context: Context, views: RemoteViews, size: WidgetSize) {
-        val note = context.getString(R.string.widget_legacy_open_porty)
-        when (size) {
-            WidgetSize.SMALL -> {
-                views.setViewVisibility(R.id.widget_line, View.VISIBLE)
-                views.setViewVisibility(R.id.widget_line_icon, View.GONE)
-                views.setViewVisibility(R.id.widget_chart, View.GONE)
-                views.setTextViewText(R.id.widget_line_text, note)
-            }
-            WidgetSize.MEDIUM -> {
-                showRight(views, hiddenText = note)
-                views.setViewVisibility(R.id.widget_chart, View.GONE)
-                views.setViewVisibility(R.id.widget_next, View.GONE)
-                views.setViewVisibility(R.id.widget_q1, View.GONE)
-            }
-            WidgetSize.LARGE -> {
-                views.setTextViewText(R.id.widget_header, context.getString(R.string.widget_legacy_your_portfolio))
-                views.setViewVisibility(R.id.widget_chart, View.GONE)
-                views.setViewVisibility(R.id.widget_list_title, View.GONE)
-                for (r in LARGE_ROWS) views.setViewVisibility(r.row, View.GONE)
-                views.setViewVisibility(R.id.widget_hidden_text, View.VISIBLE)
-                views.setTextViewText(R.id.widget_hidden_text, note)
-                views.setViewVisibility(R.id.widget_q1, View.GONE)
-                views.setViewVisibility(R.id.widget_q2, View.GONE)
-            }
-        }
     }
 
     /** "tu cartera · hace X". Legado: textos propios del sistema. */
     private fun ageLine(context: Context, block: Block?, snap: JSONObject, dataAsOf: Long, now: Long): String? {
         if (dataAsOf <= 0) return null
         if (block != null) {
-            val age = PortyFeedPicker.ageText(dataAsOf, now, { block.label(it) }, { s, n -> wasYesterday(s, n) })
+            val age = ageOf(block, dataAsOf, now)
             return listOfNotNull(block.label("your_portfolio"), age).filter { it.isNotEmpty() }
                 .joinToString(" · ").ifEmpty { null }
         }
@@ -234,6 +203,32 @@ object PortyWidgetRenderer {
         return context.getString(R.string.widget_legacy_your_portfolio) + " · " + age
     }
 
+    private fun ageOf(block: Block, since: Long, now: Long): String? =
+        PortyFeedPicker.ageText(since, now, { block.label(it) }, { s, n -> wasYesterday(s, n) })
+
+    /**
+     * Lo que dice Porty: cómo viene la cartera y, si hay, una cosa más. Datos
+     * viejos: solo el aviso. Un snapshot anterior, sin `lead`: el título.
+     */
+    private fun phrase(block: Block, item: Item?, hiddenCount: Int?, now: Long, stale: Boolean): String {
+        if (stale) block.label("stale")?.let { return it }
+        val parts = ArrayList<String>()
+        block.lead?.let { parts.add(it) }
+        if (item != null) {
+            val seg = PortyFeedPicker.seg(item, now)
+            if (seg.line != null) {
+                parts.add(resolveAge(seg.line, item, block, now))
+            } else if (block.lead == null) {
+                parts.add(resolveAge(seg.title, item, block, now))
+            }
+        } else if (hiddenCount != null) {
+            parts.add(hiddenCountText(block, hiddenCount) + ".")
+        } else if (block.lead == null) {
+            parts.add(block.label("no_news") ?: "")
+        }
+        return parts.filter { it.isNotEmpty() }.joinToString(" ")
+    }
+
     private fun wasYesterday(sinceMs: Long, nowMs: Long): Boolean {
         val y = Calendar.getInstance().apply { timeInMillis = nowMs; add(Calendar.DAY_OF_YEAR, -1) }
         val t = Calendar.getInstance().apply { timeInMillis = sinceMs }
@@ -242,159 +237,110 @@ object PortyWidgetRenderer {
 
     // --- Chico ------------------------------------------------------------
 
-    private fun bindSmall(context: Context, views: RemoteViews, block: Block, now: Long, age: String, dirColor: Int) {
-        views.setViewVisibility(R.id.widget_line, View.VISIBLE)
-        views.setViewVisibility(R.id.widget_line_icon, View.VISIBLE)
-        views.setViewVisibility(R.id.widget_chart, View.GONE)
-        views.setViewVisibility(R.id.widget_line_text, View.VISIBLE)
+    /** Con algo cercano, esa novedad; si no, cómo viene la cartera. */
+    private fun bindSmall(context: Context, views: RemoteViews, block: Block, now: Long, age: String, stale: Boolean) {
         val line = PortyFeedPicker.small(block, now)
-        when (line) {
-            is PortyFeedPicker.SmallLine.ItemLine -> {
-                val item = line.item
-                val seg = PortyFeedPicker.seg(item, now)
-                val text = resolveAge(seg.short ?: seg.title ?: "", item, block, now)
-                views.setImageViewResource(R.id.widget_line_icon, iconRes(item.icon, item.kind))
-                views.setTextViewText(R.id.widget_line_text, text)
-                views.setContentDescription(R.id.widget_line, resolveAge(item.a11y ?: text, item, block, now))
-                views.setOnClickPendingIntent(
-                    R.id.widget_root, launch(context, itemQuery(item, now, "small", 1, age)),
-                )
+        val text = when {
+            stale -> phrase(block, null, null, now, true)
+            line is PortyFeedPicker.SmallLine.ItemLine -> {
+                val seg = PortyFeedPicker.seg(line.item, now)
+                resolveAge(seg.line ?: seg.short ?: seg.title, line.item, block, now)
             }
-            is PortyFeedPicker.SmallLine.ChartLine -> {
-                views.setImageViewResource(R.id.widget_line_icon, R.drawable.ic_widget_chart)
-                views.setViewVisibility(R.id.widget_line_text, View.GONE)
-                bindChart(context, views, R.id.widget_chart, block.chart, WidgetSize.SMALL, dirColor, block)
-            }
-            is PortyFeedPicker.SmallLine.HiddenCount -> {
-                views.setImageViewResource(R.id.widget_line_icon, R.drawable.ic_widget_news)
-                views.setTextViewText(R.id.widget_line_text, hiddenCountText(block, line.n))
-            }
-            is PortyFeedPicker.SmallLine.NoNews -> {
-                views.setViewVisibility(R.id.widget_line_icon, View.GONE)
-                views.setTextViewText(R.id.widget_line_text, block.label("no_news") ?: "")
-            }
+            line is PortyFeedPicker.SmallLine.HiddenCount -> hiddenCountText(block, line.n)
+            else -> phrase(block, null, null, now, false)
+        }
+        views.setTextViewText(R.id.widget_phrase, text)
+        if (line is PortyFeedPicker.SmallLine.ItemLine) {
+            views.setOnClickPendingIntent(
+                R.id.widget_root, launch(context, itemQuery(line.item, now, "small", 1, age)),
+            )
         }
     }
 
     // --- Mediano ----------------------------------------------------------
 
-    private fun bindMedium(
-        context: Context,
-        views: RemoteViews,
-        block: Block,
-        now: Long,
-        cursor: PortyFeedPicker.Cursor?,
-        age: String,
-        dirColor: Int,
-        appWidgetId: Int,
-    ) {
-        val pick = PortyFeedPicker.medium(block, now, cursor)
-        val item = pick.item
-        if (item != null) {
-            val seg = PortyFeedPicker.seg(item, now)
-            showRight(views, hiddenText = null)
-            bindItemHead(views, R.id.widget_item_icon, R.id.widget_tag, R.id.widget_item_meta, item, resolveAge(seg.meta, item, block, now))
-            views.setTextViewText(R.id.widget_item_text, resolveAge(seg.title ?: "", item, block, now))
-            val url = launch(context, itemQuery(item, now, "medium", 1, age))
-            views.setOnClickPendingIntent(R.id.widget_item_head, url)
-            views.setOnClickPendingIntent(R.id.widget_item_text, url)
-            views.setContentDescription(R.id.widget_item, resolveAge(item.a11y ?: seg.title ?: "", item, block, now))
-        } else {
-            val text = pick.hiddenCount?.let { hiddenCountText(block, it) } ?: (block.label("no_news") ?: "")
-            showRight(views, hiddenText = text)
-        }
-        // Botón "siguiente": solo con >= 2 novedades y posiciones visibles.
-        if (pick.showNext) {
-            views.setViewVisibility(R.id.widget_next, View.VISIBLE)
-            views.setContentDescription(R.id.widget_next, block.label("next_a11y") ?: block.label("next") ?: "")
-            views.setOnClickPendingIntent(R.id.widget_next, nextIntent(context, appWidgetId))
-        } else {
-            views.setViewVisibility(R.id.widget_next, View.GONE)
-        }
-        bindQuestion(context, views, R.id.widget_q1, pick.question, "medium", age)
-    }
-
-    /** Derecha del mediano: o el ítem (cabecera + título) o un texto suelto. */
-    private fun showRight(views: RemoteViews, hiddenText: String?) {
-        val showItem = hiddenText == null
-        views.setViewVisibility(R.id.widget_item, if (showItem) View.VISIBLE else View.GONE)
-        views.setViewVisibility(R.id.widget_hidden_text, if (showItem) View.GONE else View.VISIBLE)
-        if (hiddenText != null) views.setTextViewText(R.id.widget_hidden_text, hiddenText)
+    private fun bindMedium(context: Context, views: RemoteViews, block: Block, now: Long, age: String, stale: Boolean) {
+        // Sin botón "siguiente": siempre lo más importante (cursor null).
+        val pick = PortyFeedPicker.medium(block, now, null)
+        views.setTextViewText(R.id.widget_phrase, phrase(block, pick.item, pick.hiddenCount, now, stale))
+        // Si la frase cuenta una novedad, un toque la abre.
+        val told = pick.item?.takeIf { !stale && PortyFeedPicker.seg(it, now).line != null }
+        val query = if (told != null) itemQuery(told, now, "medium", 1, age) else "target=home&size=medium$age"
+        views.setOnClickPendingIntent(R.id.widget_header, launch(context, query))
+        bindQuestion(context, views, pick.question, "medium", age)
     }
 
     // --- Grande -----------------------------------------------------------
 
-    private class LargeRow(val row: Int, val icon: Int, val tag: Int, val title: Int, val meta: Int)
+    private class TileIds(val root: Int, val logo: Int, val name: Int, val value: Int, val note: Int)
 
-    private val LARGE_ROWS = listOf(
-        LargeRow(R.id.widget_row_1, R.id.widget_row_1_icon, R.id.widget_row_1_tag, R.id.widget_row_1_title, R.id.widget_row_1_meta),
-        LargeRow(R.id.widget_row_2, R.id.widget_row_2_icon, R.id.widget_row_2_tag, R.id.widget_row_2_title, R.id.widget_row_2_meta),
-        LargeRow(R.id.widget_row_3, R.id.widget_row_3_icon, R.id.widget_row_3_tag, R.id.widget_row_3_title, R.id.widget_row_3_meta),
+    private val TILES = listOf(
+        TileIds(R.id.widget_tile_1, R.id.widget_tile_1_logo, R.id.widget_tile_1_name, R.id.widget_tile_1_value, R.id.widget_tile_1_note),
+        TileIds(R.id.widget_tile_2, R.id.widget_tile_2_logo, R.id.widget_tile_2_name, R.id.widget_tile_2_value, R.id.widget_tile_2_note),
     )
 
-    private fun bindLarge(context: Context, views: RemoteViews, block: Block, now: Long, age: String, dirColor: Int) {
+    private fun bindLarge(context: Context, views: RemoteViews, block: Block, now: Long, age: String, stale: Boolean) {
         val pick = PortyFeedPicker.large(block, now)
-        val n = pick.headerN
-        val header = when (n) {
-            0 -> block.label("header_none")
-            1 -> block.label("header_one")
-            else -> block.label("header_other")?.replace("{n}", n.toString())
-        } ?: ""
-        views.setTextViewText(R.id.widget_header, header)
-
-        val hiddenText = if (block.positionsHidden || pick.rows.isEmpty()) {
-            pick.hiddenCount?.let { hiddenCountText(block, it) } ?: (block.label("no_news") ?: "")
-        } else null
-        views.setViewVisibility(R.id.widget_list_title, if (hiddenText == null) View.VISIBLE else View.GONE)
-        views.setTextViewText(R.id.widget_list_title, block.label("list_title") ?: "")
-        views.setViewVisibility(R.id.widget_hidden_text, if (hiddenText == null) View.GONE else View.VISIBLE)
-        if (hiddenText != null) views.setTextViewText(R.id.widget_hidden_text, hiddenText)
-
-        for ((i, r) in LARGE_ROWS.withIndex()) {
-            val item = if (hiddenText == null) pick.rows.getOrNull(i) else null
+        val first = pick.tiles.firstOrNull()
+        views.setTextViewText(R.id.widget_phrase, phrase(block, first, pick.hiddenCount, now, stale))
+        views.setViewVisibility(R.id.widget_tiles, if (first == null) View.GONE else View.VISIBLE)
+        for ((i, ids) in TILES.withIndex()) {
+            val item = pick.tiles.getOrNull(i)
             if (item == null) {
-                views.setViewVisibility(r.row, View.GONE)
+                views.setViewVisibility(ids.root, View.GONE)
                 continue
             }
             val seg = PortyFeedPicker.seg(item, now)
-            views.setViewVisibility(r.row, View.VISIBLE)
-            bindItemHead(views, r.icon, r.tag, r.meta, item, resolveAge(seg.meta, item, block, now))
-            views.setTextViewText(r.title, resolveAge(seg.title ?: "", item, block, now))
-            views.setContentDescription(r.row, resolveAge(item.a11y ?: seg.title ?: "", item, block, now))
-            views.setOnClickPendingIntent(r.row, launch(context, itemQuery(item, now, "large", i + 1, age)))
+            views.setViewVisibility(ids.root, View.VISIBLE)
+            views.setTextViewText(ids.name, item.name ?: item.tag ?: "")
+            views.setTextViewText(ids.value, resolveAge(seg.value, item, block, now))
+            views.setTextColor(
+                ids.value,
+                context.getColor(
+                    when (item.dir) {
+                        "up" -> R.color.porty_widget_profit
+                        "down" -> R.color.porty_widget_loss
+                        else -> R.color.porty_widget_secondary
+                    },
+                ),
+            )
+            views.setTextViewText(ids.note, resolveAge(seg.note ?: seg.title, item, block, now))
+            bindLogo(context, views, ids.logo, item)
+            views.setContentDescription(ids.root, resolveAge(item.a11y ?: seg.title, item, block, now))
+            views.setOnClickPendingIntent(ids.root, launch(context, itemQuery(item, now, "large", i + 1, age)))
         }
-        bindQuestion(context, views, R.id.widget_q1, pick.questions.getOrNull(0), "large", age)
-        bindQuestion(context, views, R.id.widget_q2, pick.questions.getOrNull(1), "large", age)
+        bindQuestion(context, views, first?.q ?: block.fallback ?: pick.questions.firstOrNull(), "large", age)
     }
 
     // --- Piezas compartidas -----------------------------------------------
 
-    /** Ícono + etiqueta de ticker (fondo inset) + meta. */
-    private fun bindItemHead(views: RemoteViews, iconId: Int, tagId: Int, metaId: Int, item: Item, meta: String?) {
-        views.setImageViewResource(iconId, iconRes(item.icon, item.kind))
-        if (item.tag == null) {
-            views.setViewVisibility(tagId, View.GONE)
+    /** El logo en un círculo; sin logo, la inicial (o el ícono si no es una empresa). */
+    private fun bindLogo(context: Context, views: RemoteViews, viewId: Int, item: Item) {
+        val initial = item.tag?.take(1)
+        val bitmap = PortyLogoBitmap.logo(item.logo)
+            ?: initial?.let {
+                PortyLogoBitmap.initial(
+                    it, context.getColor(R.color.porty_widget_inset), context.getColor(R.color.porty_widget_primary),
+                )
+            }
+        if (bitmap != null) {
+            views.setImageViewBitmap(viewId, bitmap)
         } else {
-            views.setViewVisibility(tagId, View.VISIBLE)
-            views.setTextViewText(tagId, item.tag)
-        }
-        if (meta.isNullOrEmpty()) {
-            views.setViewVisibility(metaId, View.GONE)
-        } else {
-            views.setViewVisibility(metaId, View.VISIBLE)
-            views.setTextViewText(metaId, meta)
+            views.setImageViewResource(viewId, iconRes(item.icon, item.kind))
         }
     }
 
-    private fun bindQuestion(context: Context, views: RemoteViews, slot: Int, q: Question?, size: String, age: String) {
+    /** Botón de pregunta: un toque abre el chat con la pregunta ya enviada. */
+    private fun bindQuestion(context: Context, views: RemoteViews, q: Question?, size: String, age: String) {
         if (q == null) {
-            views.setViewVisibility(slot, View.GONE)
+            views.setViewVisibility(R.id.widget_ask, View.GONE)
             return
         }
-        views.setViewVisibility(slot, View.VISIBLE)
-        views.setTextViewText(slot, q.text)
+        views.setViewVisibility(R.id.widget_ask, View.VISIBLE)
+        views.setTextViewText(R.id.widget_ask_text, q.text)
+        views.setContentDescription(R.id.widget_ask, q.text)
         views.setOnClickPendingIntent(
-            slot,
+            R.id.widget_ask,
             launch(context, "target=question&q=${safe(q.t)}&ref=${safe(q.ref)}&src=${safe(q.src)}&size=$size$age"),
         )
     }
@@ -402,7 +348,6 @@ object PortyWidgetRenderer {
     private fun bindChart(
         context: Context,
         views: RemoteViews,
-        viewId: Int,
         chart: PortyFeedPicker.Chart?,
         size: WidgetSize,
         color: Int,
@@ -410,16 +355,13 @@ object PortyWidgetRenderer {
     ) {
         val drawable = chart?.takeIf { it.isDrawable }
         if (drawable == null) {
-            views.setViewVisibility(viewId, View.GONE)
+            views.setViewVisibility(R.id.widget_chart, View.GONE)
             return
         }
-        val bitmap = PortyChartBitmap.render(
-            drawable, size, color, context.getColor(R.color.porty_widget_secondary),
-        )
-        views.setImageViewBitmap(viewId, bitmap)
-        views.setViewVisibility(viewId, View.VISIBLE)
+        views.setImageViewBitmap(R.id.widget_chart, PortyChartBitmap.render(drawable, size, color))
+        views.setViewVisibility(R.id.widget_chart, View.VISIBLE)
         views.setContentDescription(
-            viewId,
+            R.id.widget_chart,
             block.label(if (drawable.kind == "days") "chart_a11y_days" else "chart_a11y_intraday") ?: "",
         )
     }
@@ -433,8 +375,7 @@ object PortyWidgetRenderer {
         if (text == null) return ""
         if (!text.contains("{age}")) return text
         val published = item.publishedAt
-        val age = if (published == null) "" else
-            PortyFeedPicker.ageText(published, now, { block.label(it) }, { s, n -> wasYesterday(s, n) }) ?: ""
+        val age = if (published == null) "" else ageOf(block, published, now) ?: ""
         return text.replace("{age}", age)
     }
 
@@ -496,17 +437,6 @@ object PortyWidgetRenderer {
             Uri.parse("porty-widget://open?homeWidget&$query"),
         )
 
-    /** Broadcast explícito al receiver del mediano; un request code por widget. */
-    private fun nextIntent(context: Context, appWidgetId: Int): PendingIntent {
-        val intent = Intent(context, PortyMediumWidgetProvider::class.java).apply {
-            action = ACTION_NEXT_NOVELTY
-            putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
-        }
-        var flags = PendingIntent.FLAG_UPDATE_CURRENT
-        if (Build.VERSION.SDK_INT >= 23) flags = flags or PendingIntent.FLAG_IMMUTABLE
-        return PendingIntent.getBroadcast(context, appWidgetId, intent, flags)
-    }
-
     private fun withAlpha(color: Int, alpha: Int) = (color and 0x00FFFFFF) or (alpha shl 24)
 
     // --- Render log (§3.3) ------------------------------------------------
@@ -535,7 +465,6 @@ object PortyWidgetRenderer {
         snap: JSONObject?,
         size: WidgetSize,
         now: Long,
-        cursor: PortyFeedPicker.Cursor?,
     ) {
         if (!isReady(snap)) return
         val block = PortyFeedPicker.parse(snap) ?: return
@@ -555,13 +484,13 @@ object PortyWidgetRenderer {
                     },
                 )
                 WidgetSize.MEDIUM -> {
-                    val item = PortyFeedPicker.medium(block, now, cursor).item
+                    val item = PortyFeedPicker.medium(block, now, null).item
                     if (item != null) {
                         shown = listOf(item)
                         entry.put("shown_kind", item.kind).put("shown_prio", PortyFeedPicker.prio(item, now))
                     }
                 }
-                WidgetSize.LARGE -> shown = PortyFeedPicker.large(block, now).rows
+                WidgetSize.LARGE -> shown = PortyFeedPicker.large(block, now).tiles
             }
             if (size != WidgetSize.SMALL) {
                 val kinds = JSONObject()

@@ -29,6 +29,29 @@ void main() {
     });
   });
 
+  group('WidgetPhrase.lead', () {
+    String lead(String lang, double pct, DayMovePeriod p) =>
+        WidgetPhrase.lead(period: p, percent: pct, texts: realTexts(lang));
+
+    test('says how much it moved, never "today" on another day', () {
+      const today = DayMovePeriod.today;
+      const last = DayMovePeriod.lastClose;
+      expect(lead('es', 0.1, today), 'Tu cartera casi no se movió hoy.');
+      expect(lead('es', 0.5, today), 'Tu cartera va apenas arriba hoy.');
+      expect(lead('es', -1.5, last), 'Tu cartera cerró en baja.');
+      expect(lead('es', -4, last), 'Tu cartera cerró con una baja fuerte.');
+      expect(lead('en', -0.6, last), 'Your portfolio closed slightly down.');
+      expect(lead('en', 3, today), 'Your portfolio is up sharply today.');
+      for (final lang in ['es', 'en']) {
+        for (final pct in [-5.0, -2.0, -0.5, 0.0, 0.5, 2.0, 5.0]) {
+          final text = lead(lang, pct, last);
+          expect(text, isNot(contains('hoy')));
+          expect(text, isNot(contains('today')));
+        }
+      }
+    });
+  });
+
   group('WidgetPhrase approved templates', () {
     test('es', () {
       expect(

@@ -97,6 +97,17 @@ class NewsLocalCache {
     return _alive(entry) ? NewsExplanation.tryParse(entry) : null;
   }
 
+  /// Lo que pasó en cada nota de [urls], en pocas palabras (para el widget).
+  Map<String, String> readShorts(Iterable<String> urls, String lang) {
+    final all = _explanations();
+    return {
+      for (final url in urls)
+        if (all[_noteKey(url, lang)] case final entry? when _alive(entry))
+          if (NewsExplanation.tryParse(entry)?.short case final short?)
+            url: short,
+    };
+  }
+
   void writeExplanation(String url, String lang, NewsExplanation value) {
     if (_off) return;
     try {
@@ -111,6 +122,7 @@ class NewsLocalCache {
         'status': 'ok',
         'summary': value.summary,
         'points': value.points,
+        if (value.short != null) 'short': value.short,
       };
       _prefs!.setString(_explainKey, jsonEncode(all));
     } catch (_) {}

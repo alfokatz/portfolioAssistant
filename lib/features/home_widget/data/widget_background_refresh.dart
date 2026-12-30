@@ -10,7 +10,9 @@ import 'package:portfolio_assistant/domain/utils/portfolio_day_move.dart';
 import 'package:portfolio_assistant/domain/utils/portfolio_series_builder.dart';
 import 'package:portfolio_assistant/features/home_widget/data/home_widget_store.dart';
 import 'package:portfolio_assistant/features/home_widget/data/widget_chart_loader.dart';
+import 'package:portfolio_assistant/features/home_widget/data/widget_brand_cache.dart';
 import 'package:portfolio_assistant/features/home_widget/data/widget_feed_cache.dart';
+import 'package:portfolio_assistant/features/home_widget/data/widget_news_notes.dart';
 import 'package:portfolio_assistant/features/home_widget/data/widget_items_cache.dart';
 import 'package:portfolio_assistant/features/home_widget/domain/widget_items_selector.dart';
 import 'package:portfolio_assistant/features/home_widget/domain/widget_portfolio_facts.dart';
@@ -297,6 +299,14 @@ Future<bool> refreshOnce(WidgetRefreshDeps deps) async {
       profileRisk: fresh?.profileRisk,
     ),
     feedState: feedCache.readState(uid: uid),
+    brands: WidgetBrandCache(deps.prefs).read(),
+    newsNotes: widgetNewsNotes(
+      prefs: deps.prefs,
+      uid: uid,
+      lang: lang,
+      entry: usable,
+      now: deps.now,
+    ),
   );
 
   // Si mientras tanto se cerró sesión (o entró otra cuenta), no se

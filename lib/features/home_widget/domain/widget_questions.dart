@@ -13,12 +13,7 @@ import 'package:portfolio_assistant/features/home_widget/domain/widget_texts.dar
 /// vuelve a pasar por compliance.
 enum WidgetQuestionTemplate {
   newsWhat('news_what', 'question_news_why', null, PlanFeature.heldNews),
-  earningsLast(
-    'earnings_last',
-    'q_earnings_last',
-    null,
-    PlanFeature.earnings,
-  ),
+  earningsLast('earnings_last', 'q_earnings_last', null, PlanFeature.earnings),
   moverToday('mover_today', 'q_mover_today', null, PlanFeature.ownPortfolio),
   moverLast('mover_last', 'q_mover_last', null, PlanFeature.ownPortfolio),
   goalProgress(
@@ -33,26 +28,11 @@ enum WidgetQuestionTemplate {
     'q_plan_far_hidden',
     PlanFeature.allocationPlan,
   ),
-  biggest(
-    'biggest',
-    'q_biggest',
-    'q_biggest_hidden',
-    PlanFeature.ownPortfolio,
-  ),
+  biggest('biggest', 'q_biggest', 'q_biggest_hidden', PlanFeature.ownPortfolio),
   alertWeek('alert_week', 'q_alert_week', null, PlanFeature.ownPortfolio),
-  sinceBought(
-    'since_bought',
-    'q_since_bought',
-    null,
-    PlanFeature.ownPortfolio,
-  ),
+  sinceBought('since_bought', 'q_since_bought', null, PlanFeature.ownPortfolio),
   topicSince('topic_since', 'q_topic_since', null, PlanFeature.marketData),
-  profile(
-    'profile',
-    'q_profile',
-    'q_profile_hidden',
-    PlanFeature.ownPortfolio,
-  );
+  profile('profile', 'q_profile', 'q_profile_hidden', PlanFeature.ownPortfolio);
 
   const WidgetQuestionTemplate(
     this.wire,
@@ -105,7 +85,19 @@ enum WidgetQuestionSource {
 /// El texto de una pregunta en un idioma. Lo usan el builder (al armar el
 /// snapshot) y el listener (al resolver el `ref` tocado).
 abstract final class WidgetQuestionText {
-  /// [args]: `ticker`, `goal` (el nombre de la meta tal cual) y `risk` (el
+  /// La clave de la plantilla: la de lo que más se movió pregunta por la suba
+  /// o por la baja si se sabe cuál fue (`dir`).
+  static String _key(WidgetQuestionTemplate t, Map<String, String> args) {
+    final dir = args['dir'];
+    if (dir != 'up' && dir != 'down') return t.textKey;
+    return switch (t) {
+      WidgetQuestionTemplate.moverToday => 'q_mover_${dir}_today',
+      WidgetQuestionTemplate.moverLast => 'q_mover_${dir}_last',
+      _ => t.textKey,
+    };
+  }
+
+  /// [args]: `ticker`, `name` (el de la empresa, si se sabe), `goal` (el nombre de la meta tal cual) y `risk` (el
   /// `wire` del perfil: `conservative` | `moderate` | `aggressive`).
   static String resolve(
     WidgetQuestionTemplate template,
@@ -116,10 +108,10 @@ abstract final class WidgetQuestionText {
     final key =
         hidden && template.hiddenKey != null
             ? template.hiddenKey!
-            : template.textKey;
+            : _key(template, args);
     final risk = args['risk'];
     return texts.get(key, {
-      if (args['ticker'] != null) 'ticker': args['ticker']!,
+      if (args['name'] ?? args['ticker'] case final who?) 'ticker': who,
       if (args['goal'] != null) 'goal': args['goal']!,
       if (risk != null) 'risk': texts.get('profile_risk_$risk'),
     });
@@ -142,12 +134,16 @@ class WidgetQuestionDraft {
   /// mismo sujeto no se muestran juntas.
   final String subject;
 
-  /// Datos crudos: `ticker`, `goal`, `risk`. Vacío en la variante oculta.
+  /// Datos crudos: `ticker`, `name`, `dir`, `goal`, `risk`. Vacío en la variante oculta.
   final Map<String, String> args;
 
-  /// 8 hex, determinístico: `q|<wire>|<args ordenados>|<hidden>`.
+  /// 8 hex, determinístico: `q|<wire>|<args ordenados>|<hidden>`. Sin
+  /// `name`, que solo cambia cómo se escribe.
   String ref({required bool hidden}) {
-    final keys = args.keys.toList()..sort();
+    final keys = [
+      for (final k in args.keys)
+        if (k != 'name') k,
+    ]..sort();
     final encoded = [for (final k in keys) '$k=${args[k]}'].join(',');
     return WidgetItemsSelector.itemId('q|${template.wire}|$encoded|$hidden');
   }
@@ -233,45 +229,49 @@ abstract final class WidgetQuestionsBuilder {
     );
   }
 
-  static WidgetQuestionDraft? forNews(SubscriptionTier tier, String ticker) =>
-      _novelty(
-        tier,
-        WidgetQuestionTemplate.newsWhat,
-        _tickerSubject(ticker),
-        {'ticker': ticker},
-      );
+  static Map<String, String> _who(String ticker, String? name) => {
+    'ticker': ticker,
+    if (name != null && name.isNotEmpty) 'name': name,
+  };
+
+  static WidgetQuestionDraft? forNews(
+    SubscriptionTier tier,
+    String ticker, {
+    String? name,
+  }) => _novelty(
+    tier,
+    WidgetQuestionTemplate.newsWhat,
+    _tickerSubject(ticker),
+    _who(ticker, name),
+  );
 
   static WidgetQuestionDraft? forEarnings(
     SubscriptionTier tier,
-    String ticker,
-  ) => _novelty(
+    String ticker, {
+    String? name,
+  }) => _novelty(
     tier,
     WidgetQuestionTemplate.earningsLast,
     _tickerSubject(ticker),
-    {'ticker': ticker},
+    _who(ticker, name),
   );
 
   static WidgetQuestionDraft? forMover(
     SubscriptionTier tier,
     String ticker, {
     required bool today,
+    String? name,
+    double? pct,
   }) => _novelty(
     tier,
     today
         ? WidgetQuestionTemplate.moverToday
         : WidgetQuestionTemplate.moverLast,
     _tickerSubject(ticker),
-    {'ticker': ticker},
-  );
-
-  static WidgetQuestionDraft? forBiggest(
-    SubscriptionTier tier,
-    String ticker,
-  ) => _novelty(
-    tier,
-    WidgetQuestionTemplate.biggest,
-    _tickerSubject(ticker),
-    {'ticker': ticker},
+    {
+      ..._who(ticker, name),
+      if (pct != null && pct != 0) 'dir': pct > 0 ? 'up' : 'down',
+    },
   );
 
   /// Pregunta de un aviso de la Home: [template] ya viene elegida por kind.
@@ -280,6 +280,7 @@ abstract final class WidgetQuestionsBuilder {
     WidgetQuestionTemplate template, {
     String? ticker,
     String? goal,
+    String? name,
   }) {
     final isGoal = template == WidgetQuestionTemplate.goalProgress;
     final value = isGoal ? goal : ticker;
@@ -288,7 +289,7 @@ abstract final class WidgetQuestionsBuilder {
       tier,
       template,
       isGoal ? 'goal:$value' : _tickerSubject(value),
-      isGoal ? {'goal': value} : {'ticker': value},
+      isGoal ? {'goal': value} : _who(value, name),
     );
   }
 
@@ -378,7 +379,10 @@ abstract final class WidgetQuestionsBuilder {
       if (large.length >= largeMax) break;
       if (subjects.add(g.subject)) large.add(g);
     }
-    final shown = <WidgetQuestionDraft>[if (fallback != null) fallback, ...large];
+    final shown = <WidgetQuestionDraft>[
+      if (fallback != null) fallback,
+      ...large,
+    ];
     return WidgetQuestionsResult(
       questions: WidgetQuestions(
         fallback: fallback?.toRef(texts, hidden: hidden),

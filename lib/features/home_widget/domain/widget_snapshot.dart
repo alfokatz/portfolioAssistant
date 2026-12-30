@@ -11,18 +11,20 @@ enum WidgetSnapshotState {
   final String wire;
 }
 
-/// La cara de Porty del widget: contenta si sube, preocupada si baja.
+/// La cara de Porty del widget. Un día normal, tranquila: solo se pone
+/// contenta con una suba que se nota y preocupada con una baja fuerte.
 enum WidgetMood {
   happy,
   concerned,
   neutral;
 
-  static WidgetMood fromDirection(WidgetDirection direction) =>
-      switch (direction) {
-        WidgetDirection.up => WidgetMood.happy,
-        WidgetDirection.down => WidgetMood.concerned,
-        WidgetDirection.flat => WidgetMood.neutral,
-      };
+  static const happyFrom = 1.0;
+
+  static WidgetMood fromPercent(double percent) {
+    if (percent <= -WidgetPhrase.strongFrom) return WidgetMood.concerned;
+    if (percent >= happyFrom) return WidgetMood.happy;
+    return WidgetMood.neutral;
+  }
 
   String get wire => name;
 }
@@ -55,6 +57,9 @@ class WidgetFeedSegment {
     this.short,
     this.title,
     this.meta,
+    this.line,
+    this.note,
+    this.value,
   });
 
   final DateTime from;
@@ -64,6 +69,16 @@ class WidgetFeedSegment {
   final String? short;
   final String? title;
   final String? meta;
+
+  /// La oración que Porty suma a la frase de la cartera ("Netflix fue la
+  /// que más bajó."). `null` = no suma nada.
+  final String? line;
+
+  /// Qué pasó, en la tarjeta del grande (hasta 2 líneas, sin el nombre).
+  final String? note;
+
+  /// A la derecha del nombre: "-2,4 %", "mañana" o `{age}`.
+  final String? value;
 
   /// La misma prioridad sin textos (forma oculta).
   WidgetFeedSegment get stripped =>
@@ -75,6 +90,9 @@ class WidgetFeedSegment {
     if (short != null) 'short': short,
     if (title != null) 'title': title,
     if (meta != null) 'meta': meta,
+    if (line != null) 'line': line,
+    if (note != null) 'note': note,
+    if (value != null) 'value': value,
   };
 }
 
@@ -126,6 +144,9 @@ class WidgetFeedItem {
     required this.segments,
     this.id,
     this.tag,
+    this.name,
+    this.logo,
+    this.dir,
     this.paid = false,
     this.publishedAt,
     this.a11y,
@@ -143,6 +164,16 @@ class WidgetFeedItem {
   /// 8 hex, opaco. `null` en la forma oculta.
   final String? id;
   final String? tag;
+
+  /// De quién habla, como lo diría una persona ("Netflix"); sin nombre
+  /// conocido, el ticker.
+  final String? name;
+
+  /// PNG chico en base64. `null` = el nativo dibuja las iniciales.
+  final String? logo;
+
+  /// Color de `value`: 'up' | 'down' (solo lo que se movió).
+  final String? dir;
 
   /// Traído con el plan pago: el nativo lo saca pasado `plan_until`.
   final bool paid;
@@ -177,6 +208,9 @@ class WidgetFeedItem {
     'kind': kind.wire,
     'icon': icon,
     if (tag != null) 'tag': tag,
+    if (name != null) 'name': name,
+    if (logo != null) 'logo': logo,
+    if (dir != null) 'dir': dir,
     if (paid) 'paid': true,
     if (publishedAt != null)
       'published_at': publishedAt!.toUtc().millisecondsSinceEpoch,
@@ -227,6 +261,7 @@ class WidgetV2Block {
     required this.positionsHidden,
     required this.mood,
     required this.labels,
+    this.lead,
     this.planUntil,
     this.chart,
     this.feedRev,
@@ -236,6 +271,10 @@ class WidgetV2Block {
 
   final bool positionsHidden;
   final WidgetMood mood;
+
+  /// La primera oración de Porty, sobre la cartera entera. Nunca nombra una
+  /// posición: vale también con posiciones ocultas.
+  final String? lead;
   final DateTime? planUntil;
   final WidgetChart? chart;
 
@@ -248,6 +287,7 @@ class WidgetV2Block {
   Map<String, Object?> toJson() => {
     'positions_hidden': positionsHidden,
     'mood': mood.wire,
+    if (lead != null) 'lead': lead,
     'plan_until': planUntil?.toUtc().millisecondsSinceEpoch,
     'chart': chart?.toJson(),
     if (feedRev != null) 'feed_rev': feedRev,

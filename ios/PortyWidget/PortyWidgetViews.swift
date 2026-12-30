@@ -6,11 +6,12 @@
 //  Paleta de DESIGN.md (assets con variante oscura), cifras tabulares, sin montos
 //  ni valor total. `.privacySensitive()` en %, ticker, títulos, meta y preguntas; con
 //  el sistema redactando se ve el texto aprobado `labels.redacted`.
+//  Porty cuenta en una frase cómo viene la cartera (`lead` + `line` del ítem);
+//  abajo el %, el gráfico hasta el borde y una pregunta para tocar.
 //  Sin `v2` en el JSON (versión anterior de la app) = modo legado: solo cara,
 //  período y %, más un texto propio que invita a abrir Porty.
 //
 
-import AppIntents
 import WidgetKit
 import SwiftUI
 import UIKit
@@ -30,9 +31,24 @@ private extension Color {
     static let widgetProfit = Color("PortyProfit")
     static let widgetLoss = Color("PortyLoss")
     static let widgetInset = Color("PortyInset")
-    /// Terracota #D98E5D: solo como tinte bajo (chip de pregunta). El texto del
-    /// chip es `portyPrimary` (tinta), que contrasta >= 4.5:1 sobre el tinte.
-    static let widgetTerracotta = Color(red: 217.0 / 255, green: 142.0 / 255, blue: 93.0 / 255)
+    static let widgetWash = Color("PortyWash")
+    static let widgetTile = Color("PortyTile")
+    static let widgetTileLine = Color("PortyTileLine")
+    static let widgetAsk = Color("PortyAsk")
+    static let widgetAskText = Color("PortyAskText")
+    static let widgetAccent = Color("PortyAccent")
+    static let widgetOnAccent = Color("PortyOnAccent")
+}
+
+/// Margen de la vista. El gráfico lo descuenta para llegar al borde.
+private let edge: CGFloat = 16
+
+/// Un velo cálido arriba que se apaga hacia el fondo.
+private struct WidgetBackdrop: View {
+    var body: some View {
+        LinearGradient(
+            colors: [.widgetWash, .portyBackground], startPoint: .top, endPoint: .bottom)
+    }
 }
 
 private extension View {
@@ -41,13 +57,13 @@ private extension View {
     func portyContainer() -> some View {
         if #available(iOSApplicationExtension 17.0, *) {
             self
-                .padding(16)
-                .containerBackground(for: .widget) { Color.portyBackground }
+                .padding(edge)
+                .containerBackground(for: .widget) { WidgetBackdrop() }
         } else {
             self
-                .padding(16)
+                .padding(edge)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(Color.portyBackground)
+                .background(WidgetBackdrop())
         }
     }
 }
@@ -130,6 +146,43 @@ extension PortyEntry {
         return NSLocalizedString("legacy_your_portfolio", comment: "") + " · " + age
     }
 
+    /// Solo "hace 5 min" (el grande lo junta con el período).
+    var ageText: String? {
+        guard let s = snapshot, let asOf = s.dataAsOf, let block = s.v2 else { return nil }
+        return FeedAge.text(sinceMs: asOf, nowMs: nowMs, labels: block.labels)
+    }
+
+    /// Un texto del ítem con su `{age}` resuelto.
+    func resolve(_ text: String?, _ item: FeedItem) -> String {
+        guard let labels = snapshot?.v2?.labels else { return text ?? "" }
+        let age = item.publishedAt.flatMap {
+            FeedAge.text(sinceMs: $0, nowMs: nowMs, labels: labels)
+        }
+        return FeedAge.resolve(text, age: age) ?? ""
+    }
+
+    /// Lo que dice Porty: cómo viene la cartera y, si hay, una cosa más.
+    /// Datos viejos: solo el aviso. Un snapshot anterior, sin `lead`: el título.
+    func phrase(item: FeedItem?, hiddenCount: Int?) -> String {
+        guard let block = snapshot?.v2 else { return legacyNote() }
+        if isStale, let stale = block.labels.stale, !stale.isEmpty { return stale }
+        var parts: [String] = []
+        if let lead = block.lead { parts.append(lead) }
+        if let item {
+            let seg = FeedPicker.seg(item, nowMs: nowMs)
+            if let line = seg.line {
+                parts.append(resolve(line, item))
+            } else if block.lead == nil {
+                parts.append(resolve(seg.title, item))
+            }
+        } else if let n = hiddenCount {
+            parts.append(hiddenCountText(n, block.labels) + ".")
+        } else if block.lead == nil {
+            parts.append(block.labels.noNews ?? "")
+        }
+        return parts.filter { !$0.isEmpty }.joined(separator: " ")
+    }
+
     /// "Hoy" / "Último cierre", o "al 3 nov" si ya son datos viejos.
     var periodText: String? {
         guard let s = snapshot, let labels = s.labels else { return nil }
@@ -208,14 +261,14 @@ extension PortyEntry {
             }
             return f
         case "medium":
-            let pick = FeedPicker.medium(block, nowMs: nowMs, cursor: cursor)
+            let pick = FeedPicker.medium(block, nowMs: nowMs, cursor: nil)
             if let item = pick.item {
                 shown = [item]
                 f["shown_kind"] = item.kind
                 f["shown_prio"] = FeedPicker.prio(item, nowMs: nowMs)
             }
         default:
-            shown = FeedPicker.large(block, nowMs: nowMs).rows
+            shown = FeedPicker.large(block, nowMs: nowMs).tiles
         }
         f["kinds"] = kindCounts(shown)
         // Campos de la ampliación, que la app sigue leyendo.
@@ -323,110 +376,120 @@ private struct ItemIcon: View {
     }
 }
 
-private struct TickerTag: View {
-    let text: String
-    var body: some View {
-        Text(text)
-            .font(Fonts.semibold(10.5))
-            .foregroundColor(.portyPrimary)
-            .lineLimit(1)
-            .padding(.horizontal, 5)
-            .padding(.vertical, 1.5)
-            .background(Color.widgetInset)
-            .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
-            .privacySensitive()
+/// Logo de la empresa en un círculo; sin logo, su inicial (o el ícono, si la
+/// tarjeta no habla de una empresa).
+private struct LogoView: View {
+    let item: FeedItem
+    let side: CGFloat
+
+    private var image: UIImage? {
+        guard let raw = item.logo, let data = Data(base64Encoded: raw) else { return nil }
+        return UIImage(data: data)
     }
-}
-
-/// Pregunta en chip terracota de baja opacidad; un toque abre el chat con la
-/// pregunta ya enviada (resuelta en la app por `ref`).
-private struct QuestionChip: View {
-    let q: FeedQuestion
-    let size: String
-    let age: Int?
-    let minHeight: CGFloat
 
     var body: some View {
-        Link(destination: questionURL(q, size: size, age: age)) {
-            Text(q.text)
-                .font(Fonts.medium(11.5))
-                .foregroundColor(.portyPrimary)
-                .lineLimit(2)
-                .minimumScaleFactor(0.85)
-                .multilineTextAlignment(.leading)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 4)
-                .frame(maxWidth: .infinity, minHeight: minHeight, alignment: .leading)
-                .background(Color.widgetTerracotta.opacity(0.18))
-                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                .privacySensitive()
-        }
-    }
-}
-
-/// Gráfico del día normalizado [0,1]: línea del color de la dirección y, si
-/// hay, el cierre anterior punteado.
-private struct ChartLine: View {
-    let chart: FeedChart
-    let color: Color
-
-    var body: some View {
-        GeometryReader { geo in
-            let w = geo.size.width
-            let h = geo.size.height
-            let inset: CGFloat = 2
-            let pts = chart.points
-            ZStack {
-                if let b = chart.baseline {
-                    Path { p in
-                        let y = inset + (h - 2 * inset) * (1 - CGFloat(min(1, max(0, b))))
-                        p.move(to: CGPoint(x: 0, y: y))
-                        p.addLine(to: CGPoint(x: w, y: y))
-                    }
-                    .stroke(
-                        Color.portySecondary.opacity(0.5),
-                        style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
-                }
-                Path { p in
-                    for (i, v) in pts.enumerated() {
-                        let x = pts.count > 1 ? w * CGFloat(i) / CGFloat(pts.count - 1) : 0
-                        let y = inset + (h - 2 * inset) * (1 - CGFloat(min(1, max(0, v))))
-                        if i == 0 { p.move(to: CGPoint(x: x, y: y)) }
-                        else { p.addLine(to: CGPoint(x: x, y: y)) }
+        Group {
+            if let image {
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFill()
+            } else {
+                ZStack {
+                    Color.widgetInset
+                    if let initial = item.tag?.first {
+                        Text(String(initial))
+                            .font(Fonts.semibold(side * 0.46))
+                            .foregroundColor(.portyPrimary)
+                    } else {
+                        ItemIcon(icon: item.icon, kind: item.kind)
                     }
                 }
-                .stroke(color, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
             }
         }
+        .frame(width: side, height: side)
+        .clipShape(Circle())
+        .privacySensitive()
         .accessibilityHidden(true)
     }
 }
 
-/// Botón "siguiente novedad": solo iOS 17+ (AppIntent interactivo). En 15/16 no se dibuja.
-private struct NextButton: View {
-    let label: String
+/// Botón de pregunta: un toque abre el chat con la pregunta ya enviada
+/// (resuelta en la app por `ref`).
+private struct AskButton: View {
+    let q: FeedQuestion
+    let size: String
+    let age: Int?
+    var fullWidth = false
 
     var body: some View {
-        if #available(iOSApplicationExtension 17.0, *) {
-            Button(intent: NextNoveltyIntent()) {
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundColor(.portyPrimary)
-                    .frame(width: 28, height: 28)
-                    .background(Color.widgetInset)
+        Link(destination: questionURL(q, size: size, age: age)) {
+            HStack(spacing: 8) {
+                Text(q.text)
+                    .font(Fonts.semibold(fullWidth ? 14 : 12.5))
+                    .foregroundColor(.widgetAskText)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.8)
+                    .multilineTextAlignment(.leading)
+                    .privacySensitive()
+                if fullWidth { Spacer(minLength: 0) }
+                Image(systemName: "arrow.up")
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundColor(.widgetOnAccent)
+                    .frame(width: 22, height: 22)
+                    .background(Color.widgetAccent)
                     .clipShape(Circle())
+                    .accessibilityHidden(true)
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel(label)
+            .padding(.leading, fullWidth ? 14 : 12)
+            .padding(.trailing, fullWidth ? 9 : 6)
+            .padding(.vertical, fullWidth ? 9 : 5)
+            .background(Color.widgetAsk)
+            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         }
+        .accessibilityLabel(q.text)
     }
 }
 
-private struct HairlineDivider: View {
+/// Gráfico del día normalizado [0,1]: la línea y un relleno que se apaga hacia
+/// abajo. Sin ejes ni números: es una forma, no un valor.
+private struct ChartArea: View {
+    let chart: FeedChart
+    let color: Color
+
+    private func line(_ size: CGSize) -> Path {
+        let inset: CGFloat = 2
+        let last = CGFloat(max(1, chart.points.count - 1))
+        return Path { p in
+            for (i, v) in chart.points.enumerated() {
+                let x = size.width * CGFloat(i) / last
+                let y = inset + (size.height - 2 * inset) * (1 - CGFloat(min(1, max(0, v))))
+                if i == 0 { p.move(to: CGPoint(x: x, y: y)) }
+                else { p.addLine(to: CGPoint(x: x, y: y)) }
+            }
+        }
+    }
+
+    private func area(_ size: CGSize) -> Path {
+        var p = line(size)
+        p.addLine(to: CGPoint(x: size.width, y: size.height))
+        p.addLine(to: CGPoint(x: 0, y: size.height))
+        p.closeSubpath()
+        return p
+    }
+
     var body: some View {
-        Rectangle()
-            .fill(Color.portySecondary.opacity(0.25))
-            .frame(height: 0.5)
+        GeometryReader { geo in
+            ZStack {
+                area(geo.size)
+                    .fill(LinearGradient(
+                        colors: [color.opacity(0.22), color.opacity(0)],
+                        startPoint: .top, endPoint: .bottom))
+                line(geo.size)
+                    .stroke(color, style: StrokeStyle(
+                        lineWidth: 2, lineCap: .round, lineJoin: .round))
+            }
+        }
+        .accessibilityHidden(true)
     }
 }
 
@@ -437,24 +500,6 @@ private func hiddenCountText(_ n: Int, _ labels: FeedLabels) -> String {
 
 private func legacyNote() -> String {
     NSLocalizedString("legacy_open_porty", comment: "")
-}
-
-/// Cara + período (arriba del %).
-private struct FaceAndPeriod: View {
-    let entry: PortyEntry
-    let side: CGFloat
-
-    var body: some View {
-        HStack(spacing: 6) {
-            FaceView(mood: entry.mood, side: side)
-            if let period = entry.periodText {
-                Text(period)
-                    .font(Fonts.medium(12))
-                    .foregroundColor(.portySecondary)
-                    .lineLimit(1)
-            }
-        }
-    }
 }
 
 private struct PctText: View {
@@ -474,78 +519,104 @@ private struct PctText: View {
     }
 }
 
+private struct PeriodText: View {
+    let text: String?
+
+    var body: some View {
+        if let text, !text.isEmpty {
+            Text(text)
+                .font(Fonts.medium(11.5))
+                .foregroundColor(.portySecondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+        }
+    }
+}
+
+/// La frase de Porty. Con el teléfono bloqueado, el texto aprobado.
+private struct PhraseText: View {
+    let text: String
+    let redactedText: String?
+    let size: CGFloat
+    let lines: Int
+    @Environment(\.redactionReasons) private var redaction
+
+    var body: some View {
+        if redaction.contains(.privacy), let redactedText {
+            label(redactedText)
+        } else {
+            label(text).privacySensitive()
+        }
+    }
+
+    private func label(_ value: String) -> some View {
+        Text(value)
+            .font(Fonts.semibold(size))
+            .foregroundColor(.portyPrimary)
+            .lineLimit(lines)
+            .minimumScaleFactor(0.8)
+            .multilineTextAlignment(.leading)
+    }
+}
+
+private extension PortyEntry {
+    /// El gráfico, si hay uno que dibujar.
+    var chart: FeedChart? {
+        guard let chart = snapshot?.v2?.chart, chart.isDrawable else { return nil }
+        return chart
+    }
+
+    func a11y(phrase: String) -> String {
+        [phrase, a11yLabel].filter { !$0.isEmpty }.joined(separator: ". ")
+    }
+}
+
 // MARK: - Chico
 
 private struct SmallReadyView: View {
     let entry: PortyEntry
     let snapshot: WidgetSnapshot
 
+    /// Con algo cercano, esa novedad; si no, cómo viene la cartera.
+    private var phrase: String {
+        guard let block = snapshot.v2 else { return legacyNote() }
+        if entry.isStale { return entry.phrase(item: nil, hiddenCount: nil) }
+        switch FeedPicker.small(block, nowMs: entry.nowMs) {
+        case .item(let item):
+            let seg = FeedPicker.seg(item, nowMs: entry.nowMs)
+            return entry.resolve(seg.line ?? seg.short ?? seg.title, item)
+        case .hiddenCount(let n):
+            return hiddenCountText(n, block.labels)
+        case .chart, .noNews:
+            return entry.phrase(item: nil, hiddenCount: nil)
+        }
+    }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            FaceAndPeriod(entry: entry, side: 24)
-            PctText(entry: entry, snapshot: snapshot, size: 30)
+        let text = phrase
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .center, spacing: 10) {
+                FaceView(mood: entry.mood, side: 34)
+                if let chart = entry.chart {
+                    ChartArea(chart: chart, color: entry.directionColor)
+                        .frame(height: 28)
+                        .opacity(entry.isStale ? 0.5 : 1)
+                        .padding(.trailing, -edge)
+                } else {
+                    Spacer(minLength: 0)
+                }
+            }
             Spacer(minLength: 2)
-            line
+            PctText(entry: entry, snapshot: snapshot, size: 28)
+            PeriodText(text: entry.periodText)
+            Spacer(minLength: 2)
+            PhraseText(
+                text: text, redactedText: snapshot.v2?.labels.redacted, size: 12.5, lines: 2)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(entry.a11y(phrase: text))
     }
-
-    @ViewBuilder
-    private var line: some View {
-        if let block = snapshot.v2 {
-            switch FeedPicker.small(block, nowMs: entry.nowMs) {
-            case .item(let item):
-                let seg = FeedPicker.seg(item, nowMs: entry.nowMs)
-                let age = item.publishedAt.flatMap {
-                    FeedAge.text(sinceMs: $0, nowMs: entry.nowMs, labels: block.labels)
-                }
-                HStack(alignment: .top, spacing: 6) {
-                    ItemIcon(icon: item.icon, kind: item.kind)
-                    Text(FeedAge.resolve(seg.short, age: age) ?? "")
-                        .font(Fonts.medium(11.5))
-                        .foregroundColor(.portyPrimary)
-                        .lineLimit(2)
-                        .minimumScaleFactor(0.85)
-                        .privacySensitive()
-                }
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(FeedAge.resolve(item.a11y ?? seg.short, age: age) ?? "")
-            case .chart:
-                if let chart = block.chart {
-                    HStack(spacing: 6) {
-                        ItemIcon(icon: "chart", kind: "mover")
-                        ChartLine(chart: chart, color: entry.directionColor)
-                            .frame(height: 22)
-                            .opacity(entry.isStale ? 0.5 : 1)
-                    }
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(chartLabel(chart, block.labels))
-                }
-            case .hiddenCount(let n):
-                HStack(alignment: .top, spacing: 6) {
-                    ItemIcon(icon: "news", kind: "news")
-                    Text(hiddenCountText(n, block.labels))
-                        .font(Fonts.medium(11.5))
-                        .foregroundColor(.portyPrimary)
-                        .lineLimit(2)
-                }
-            case .noNews:
-                Text(block.labels.noNews ?? "")
-                    .font(Fonts.regular(11.5))
-                    .foregroundColor(.portySecondary)
-                    .lineLimit(2)
-            }
-        } else {
-            Text(legacyNote())
-                .font(Fonts.regular(11.5))
-                .foregroundColor(.portySecondary)
-                .lineLimit(3)
-        }
-    }
-}
-
-private func chartLabel(_ chart: FeedChart, _ labels: FeedLabels) -> String {
-    (chart.kind == "days" ? labels.chartA11yDays : labels.chartA11yIntraday) ?? ""
 }
 
 // MARK: - Mediano
@@ -555,117 +626,54 @@ private struct MediumReadyView: View {
     let snapshot: WidgetSnapshot
 
     var body: some View {
-        HStack(alignment: .top, spacing: 14) {
-            left.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            right.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        }
-    }
-
-    private var left: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            FaceAndPeriod(entry: entry, side: 24)
-            PctText(entry: entry, snapshot: snapshot, size: 28)
-            if let chart = snapshot.v2?.chart, chart.isDrawable {
-                ChartLine(chart: chart, color: entry.directionColor)
-                    .frame(minHeight: 28, maxHeight: 44)
-                    .opacity(entry.isStale ? 0.5 : 1)
-            }
-            Spacer(minLength: 0)
-            if let line = entry.ageLine {
-                Text(line)
-                    .font(Fonts.regular(11))
-                    .foregroundColor(.portySecondary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-            }
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(entry.a11yLabel)
-    }
-
-    @ViewBuilder
-    private var right: some View {
-        if let block = snapshot.v2 {
-            let pick = FeedPicker.medium(block, nowMs: entry.nowMs, cursor: entry.cursor)
-            VStack(alignment: .leading, spacing: 6) {
-                if let item = pick.item {
-                    MediumItem(entry: entry, block: block, item: item, showNext: pick.showNext)
+        // Sin botón "siguiente": siempre lo más importante (cursor nil).
+        let pick = snapshot.v2.map { FeedPicker.medium($0, nowMs: entry.nowMs, cursor: nil) }
+        let text = entry.phrase(item: pick?.item, hiddenCount: pick?.hiddenCount)
+        VStack(alignment: .leading, spacing: 6) {
+            header(text: text, item: pick?.item)
+            HStack(alignment: .center, spacing: 14) {
+                PctText(entry: entry, snapshot: snapshot, size: 32)
+                    .layoutPriority(1)
+                if let chart = entry.chart {
+                    ChartArea(chart: chart, color: entry.directionColor)
+                        .frame(minHeight: 18, maxHeight: 44)
+                        .opacity(entry.isStale ? 0.5 : 1)
+                        .padding(.trailing, -edge)
                 } else {
-                    HStack(alignment: .top, spacing: 6) {
-                        ItemIcon(icon: "news", kind: "news")
-                        Text(pick.hiddenCount.map { hiddenCountText($0, block.labels) }
-                             ?? block.labels.noNews ?? "")
-                            .font(Fonts.medium(12))
-                            .foregroundColor(.portyPrimary)
-                            .lineLimit(3)
-                    }
-                }
-                Spacer(minLength: 0)
-                if let q = pick.question {
-                    QuestionChip(q: q, size: "medium", age: entry.ageMinutes, minHeight: 30)
+                    Spacer(minLength: 0)
                 }
             }
-        } else {
-            Text(legacyNote())
-                .font(Fonts.regular(12))
-                .foregroundColor(.portySecondary)
-                .lineLimit(4)
+            .frame(maxHeight: .infinity)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(entry.a11yLabel)
+            HStack(alignment: .center, spacing: 10) {
+                PeriodText(text: entry.periodText)
+                    .layoutPriority(1)
+                Spacer(minLength: 0)
+                if let q = pick?.question {
+                    AskButton(q: q, size: "medium", age: entry.ageMinutes)
+                }
+            }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
-}
 
-/// Ítem actual del mediano: ícono + ticker + (botón siguiente), meta y título a 2 líneas.
-private struct MediumItem: View {
-    let entry: PortyEntry
-    let block: V2Block
-    let item: FeedItem
-    let showNext: Bool
-    @Environment(\.redactionReasons) private var redaction
-
-    var body: some View {
-        let seg = FeedPicker.seg(item, nowMs: entry.nowMs)
-        let age = item.publishedAt.flatMap {
-            FeedAge.text(sinceMs: $0, nowMs: entry.nowMs, labels: block.labels)
+    /// Cara y frase. Si la frase cuenta una novedad, un toque la abre.
+    @ViewBuilder
+    private func header(text: String, item: FeedItem?) -> some View {
+        let content = HStack(alignment: .center, spacing: 10) {
+            FaceView(mood: entry.mood, side: 40)
+            PhraseText(
+                text: text, redactedText: snapshot.v2?.labels.redacted, size: 14.5, lines: 2)
+            Spacer(minLength: 0)
         }
-        let redacted = redaction.contains(.privacy)
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 6) {
-                ItemIcon(icon: item.icon, kind: item.kind)
-                if let tag = item.tag, !tag.isEmpty { TickerTag(text: tag) }
-                Spacer(minLength: 0)
-                if showNext { NextButton(label: block.labels.nextA11y ?? block.labels.next ?? "") }
-            }
+        if let item, !entry.isStale, FeedPicker.seg(item, nowMs: entry.nowMs).line != nil {
             Link(destination: itemURL(
                 item, nowMs: entry.nowMs, size: "medium", rank: 1, age: entry.ageMinutes)) {
-                VStack(alignment: .leading, spacing: 2) {
-                    if redacted {
-                        Text(block.labels.redacted ?? "")
-                            .font(Fonts.regular(12))
-                            .foregroundColor(.portySecondary)
-                            .lineLimit(2)
-                    } else {
-                        Group {
-                            Text(FeedAge.resolve(seg.meta, age: age) ?? "")
-                                .font(Fonts.regular(11))
-                                .foregroundColor(.portySecondary)
-                                .lineLimit(1)
-                            Text(FeedAge.resolve(seg.title, age: age) ?? "")
-                                .font(Fonts.medium(12))
-                                .foregroundColor(.portyPrimary)
-                                .lineLimit(2)
-                                .minimumScaleFactor(0.9)
-                        }
-                        .privacySensitive()
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .contentShape(Rectangle())
+                content.contentShape(Rectangle())
             }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(
-                redacted
-                    ? (block.labels.redacted ?? "")
-                    : (FeedAge.resolve(item.a11y ?? seg.title, age: age) ?? ""))
+        } else {
+            content
         }
     }
 }
@@ -676,174 +684,111 @@ private struct LargeReadyView: View {
     let entry: PortyEntry
     let snapshot: WidgetSnapshot
 
+    private var periodAndAge: String {
+        [entry.periodText, entry.ageText]
+            .compactMap { $0 }
+            .filter { !$0.isEmpty }
+            .joined(separator: " · ")
+    }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            header
-            if let block = snapshot.v2 {
-                let pick = FeedPicker.large(block, nowMs: entry.nowMs)
-                list(block: block, pick: pick)
-                if !pick.questions.isEmpty {
-                    VStack(spacing: 6) {
-                        ForEach(Array(pick.questions.enumerated()), id: \.offset) { _, q in
-                            QuestionChip(q: q, size: "large", age: entry.ageMinutes, minHeight: 28)
-                        }
+        let block = snapshot.v2
+        let pick = block.map { FeedPicker.large($0, nowMs: entry.nowMs) }
+        let tiles = pick?.tiles ?? []
+        let question = tiles.first?.q ?? block?.questions.fallback ?? pick?.questions.first
+        let text = entry.phrase(item: tiles.first, hiddenCount: pick?.hiddenCount)
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .center, spacing: 12) {
+                FaceView(mood: entry.mood, side: 46)
+                PhraseText(
+                    text: text, redactedText: block?.labels.redacted, size: 16, lines: 3)
+                Spacer(minLength: 0)
+            }
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                PctText(entry: entry, snapshot: snapshot, size: 34)
+                    .layoutPriority(1)
+                PeriodText(text: periodAndAge)
+                Spacer(minLength: 0)
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(entry.a11yLabel)
+            if let chart = entry.chart {
+                ChartArea(chart: chart, color: entry.directionColor)
+                    .frame(minHeight: 40, maxHeight: 130)
+                    .opacity(entry.isStale ? 0.5 : 1)
+                    .padding(.horizontal, -edge)
+            }
+            if entry.chart == nil { Spacer(minLength: 0) }
+            if !tiles.isEmpty {
+                HStack(alignment: .top, spacing: 10) {
+                    ForEach(Array(tiles.enumerated()), id: \.offset) { index, item in
+                        Tile(entry: entry, item: item, rank: index + 1)
                     }
                 }
-            } else {
-                Text(legacyNote())
-                    .font(Fonts.regular(12))
-                    .foregroundColor(.portySecondary)
-                    .lineLimit(3)
-                Spacer(minLength: 0)
+                .fixedSize(horizontal: false, vertical: true)
+            }
+            if let question {
+                AskButton(q: question, size: "large", age: entry.ageMinutes, fullWidth: true)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
+}
 
-    /// Cara + encabezado con la cantidad de novedades + "hace X"; abajo, % y gráfico.
-    private var header: some View {
-        let block = snapshot.v2
-        let headerText: String? = block.map { (b: V2Block) -> String in
-            let n = FeedPicker.large(b, nowMs: entry.nowMs).headerN
-            switch n {
-            case 0: return b.labels.headerNone ?? ""
-            case 1: return b.labels.headerOne ?? ""
-            default:
-                return (b.labels.headerOther ?? "")
-                    .replacingOccurrences(of: "{n}", with: String(n))
-            }
+/// Tarjeta del grande: de quién habla, cuánto o cuándo, y qué pasó. Un toque
+/// la abre.
+private struct Tile: View {
+    let entry: PortyEntry
+    let item: FeedItem
+    let rank: Int
+
+    private var valueColor: Color {
+        switch item.dir {
+        case "up": return .widgetProfit
+        case "down": return .widgetLoss
+        default: return .portySecondary
         }
-        return VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 6) {
-                FaceView(mood: entry.mood, side: 24)
-                if let text = headerText {
-                    Text(text)
+    }
+
+    var body: some View {
+        let seg = FeedPicker.seg(item, nowMs: entry.nowMs)
+        let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
+        Link(destination: itemURL(
+            item, nowMs: entry.nowMs, size: "large", rank: rank, age: entry.ageMinutes)) {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 7) {
+                    LogoView(item: item, side: 24)
+                    Text(item.name ?? item.tag ?? "")
                         .font(Fonts.semibold(13))
                         .foregroundColor(.portyPrimary)
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
-                } else if let period = entry.periodText {
-                    Text(period)
-                        .font(Fonts.medium(12))
-                        .foregroundColor(.portySecondary)
-                        .lineLimit(1)
-                }
-                Spacer(minLength: 4)
-                if let line = entry.ageLine {
-                    Text(line)
-                        .font(Fonts.regular(11))
-                        .foregroundColor(.portySecondary)
+                        .privacySensitive()
+                    Spacer(minLength: 0)
+                    Text(entry.resolve(seg.value, item))
+                        .font(Fonts.semibold(11.5))
+                        .monospacedDigit()
+                        .foregroundColor(valueColor)
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
+                        .layoutPriority(1)
+                        .privacySensitive()
                 }
-            }
-            HStack(alignment: .center, spacing: 12) {
-                VStack(alignment: .leading, spacing: 0) {
-                    PctText(entry: entry, snapshot: snapshot, size: 30)
-                    if block != nil, let period = entry.periodText {
-                        Text(period)
-                            .font(Fonts.medium(11))
-                            .foregroundColor(.portySecondary)
-                            .lineLimit(1)
-                    }
-                }
-                if let chart = block?.chart, chart.isDrawable {
-                    ChartLine(chart: chart, color: entry.directionColor)
-                        .frame(height: 44)
-                        .opacity(entry.isStale ? 0.5 : 1)
-                }
-            }
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(entry.a11yLabel)
-    }
-
-    @ViewBuilder
-    private func list(block: V2Block, pick: LargePick) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            if let title = block.labels.listTitle {
-                Text(title)
+                Text(entry.resolve(seg.note ?? seg.title, item))
                     .font(Fonts.medium(12))
                     .foregroundColor(.portySecondary)
-                    .lineLimit(1)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.9)
+                    .multilineTextAlignment(.leading)
+                    .privacySensitive()
             }
-            VStack(alignment: .leading, spacing: 0) {
-                if block.positionsHidden || pick.rows.isEmpty {
-                    HStack(alignment: .top, spacing: 8) {
-                        ItemIcon(icon: "news", kind: "news")
-                        Text(pick.hiddenCount.map { hiddenCountText($0, block.labels) }
-                             ?? block.labels.noNews ?? "")
-                            .font(Fonts.medium(12))
-                            .foregroundColor(
-                                pick.hiddenCount == nil ? .portySecondary : .portyPrimary)
-                            .lineLimit(2)
-                    }
-                    .padding(.vertical, 6)
-                    Spacer(minLength: 0)
-                } else {
-                    ForEach(Array(pick.rows.enumerated()), id: \.offset) { index, item in
-                        if index > 0 { HairlineDivider() }
-                        LargeRow(entry: entry, block: block, item: item, rank: index + 1)
-                            .frame(maxHeight: .infinity)
-                    }
-                }
-            }
+            .padding(11)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .background(Color.widgetTile)
+            .clipShape(shape)
+            .overlay(shape.stroke(Color.widgetTileLine, lineWidth: 1))
         }
-        .frame(maxHeight: .infinity, alignment: .top)
-    }
-}
-
-/// Fila del grande: ícono, ticker, título (1 línea) y meta. Un toque abre el ítem.
-private struct LargeRow: View {
-    let entry: PortyEntry
-    let block: V2Block
-    let item: FeedItem
-    let rank: Int
-    @Environment(\.redactionReasons) private var redaction
-
-    var body: some View {
-        let seg = FeedPicker.seg(item, nowMs: entry.nowMs)
-        let age = item.publishedAt.flatMap {
-            FeedAge.text(sinceMs: $0, nowMs: entry.nowMs, labels: block.labels)
-        }
-        let redacted = redaction.contains(.privacy)
-        Link(destination: itemURL(
-            item, nowMs: entry.nowMs, size: "large", rank: rank, age: entry.ageMinutes)) {
-            HStack(alignment: .center, spacing: 8) {
-                ItemIcon(icon: item.icon, kind: item.kind)
-                if redacted {
-                    Text(block.labels.redacted ?? "")
-                        .font(Fonts.regular(12))
-                        .foregroundColor(.portySecondary)
-                        .lineLimit(2)
-                } else {
-                    VStack(alignment: .leading, spacing: 1) {
-                        HStack(spacing: 6) {
-                            if let tag = item.tag, !tag.isEmpty { TickerTag(text: tag) }
-                            Text(FeedAge.resolve(seg.title, age: age) ?? "")
-                                .font(Fonts.medium(12))
-                                .foregroundColor(.portyPrimary)
-                                .lineLimit(1)
-                                .privacySensitive()
-                        }
-                        Text(FeedAge.resolve(seg.meta, age: age) ?? "")
-                            .font(Fonts.regular(11))
-                            .foregroundColor(.portySecondary)
-                            .lineLimit(1)
-                            .privacySensitive()
-                    }
-                }
-                Spacer(minLength: 0)
-            }
-            .padding(.vertical, 4)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .contentShape(Rectangle())
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(
-            redacted
-                ? (block.labels.redacted ?? "")
-                : (FeedAge.resolve(item.a11y ?? seg.title, age: age) ?? ""))
+        .accessibilityLabel(entry.resolve(item.a11y ?? seg.title, item))
     }
 }
 

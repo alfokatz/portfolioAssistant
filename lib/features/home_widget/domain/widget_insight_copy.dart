@@ -98,10 +98,11 @@ abstract final class WidgetInsightCopy {
   static String _pct(double? v, {int decimals = 0}) =>
       AppNumberFormat.percent(v ?? 0, decimals: decimals, signed: false);
 
-  static String title(WidgetInsightInput i, WidgetTexts t) {
+  /// [name]: cómo se nombra la posición (por defecto, el ticker).
+  static String title(WidgetInsightInput i, WidgetTexts t, {String? name}) {
     final n = i.numbers;
     final args = {
-      'ticker': i.ticker ?? '',
+      'ticker': name ?? i.ticker ?? '',
       'goal': i.goalLabel ?? '',
       'weight': _pct(n['weight']),
       'pnl': AppNumberFormat.percent(n['pnl'] ?? 0, decimals: 0),

@@ -113,14 +113,21 @@ void main() {
         'period': 'today',
         'labels': {'period_today': 'Hoy'},
         'v2': {
-          'labels': {'your_portfolio': 'tu cartera'},
+          'lead': 'Tu cartera cerró en alza.',
+          'chart': {
+            'points': [0.1, 1, 'x'],
+          },
+          'questions': {
+            'fallback': {'text': '¿Cómo voy con mis metas?'},
+          },
         },
       });
-      expect(data!.title, 'tu cartera');
-      expect(data.changePct, '+1,0%');
+      expect(data!.changePct, '+1,0%');
       expect(data.period, 'Hoy');
       expect(data.direction, 'up');
-      expect(data.phrase, 'Tu cartera sube hoy.');
+      expect(data.phrase, 'Tu cartera cerró en alza.');
+      expect(data.question, '¿Cómo voy con mis metas?');
+      expect(data.chart, [0.1, 1.0]);
     });
 
     test('a snapshot from the previous version never leaks amounts', () {
@@ -131,8 +138,9 @@ void main() {
         'change_pct_text': '+1,0%',
         'labels': {'hidden_amount': '••••'},
       });
-      expect(data!.title, isNull);
-      expect(data.changePct, '+1,0%');
+      expect(data!.changePct, '+1,0%');
+      expect(data.question, isNull);
+      expect(data.chart, isEmpty);
     });
 
     test('no data or not ready: null (illustrative view)', () {

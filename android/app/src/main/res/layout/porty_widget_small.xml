@@ -1,23 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Chico 2x2: cara + período, % grande (sin montos) y una línea con ícono.
+<!-- Chico 2x2: cara de Porty + gráfico hasta el borde, % grande (sin montos) y una frase.
      Las vistas previas (_preview) llevan datos ficticios, nunca la cartera real. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/porty_widget_bg"
-    android:padding="14dp">
+    android:background="@drawable/porty_widget_bg">
 
     <LinearLayout
         android:id="@+id/widget_content"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
+        android:paddingTop="14dp"
+        android:paddingBottom="14dp"
         android:orientation="vertical">
 
         <LinearLayout
             android:id="@+id/widget_value_block"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
+            android:layout_height="0dp"
+            android:layout_weight="1"
             android:importantForAccessibility="yes"
             android:orientation="vertical">
 
@@ -25,89 +27,84 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:gravity="center_vertical"
+                android:paddingStart="14dp"
                 android:orientation="horizontal">
 
                 <ImageView
                     android:id="@+id/widget_face"
-                    android:layout_width="24dp"
-                    android:layout_height="24dp"
+                    android:layout_width="34dp"
+                    android:layout_height="34dp"
                     android:importantForAccessibility="no"
                     android:scaleType="fitCenter"
                     android:src="@drawable/porty_widget_avatar" />
 
-                <TextView
-                    android:id="@+id/widget_period"
-                    style="@style/PortyWidget.Period"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="6dp"
-                    android:importantForAccessibility="no"
-                    android:maxLines="1" />
+                <ImageView
+                    android:id="@+id/widget_chart"
+                    android:layout_width="0dp"
+                    android:layout_height="30dp"
+                    android:scaleType="fitXY"
+                    android:layout_weight="1"
+                    android:layout_marginStart="10dp"
+                    android:importantForAccessibility="no" />
             </LinearLayout>
+
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1" />
 
             <TextView
                 android:id="@+id/widget_pct"
                 style="@style/PortyWidget.Total"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
-                android:importantForAccessibility="no"
+                android:textSize="28sp"
                 android:maxLines="1"
-                android:textSize="30sp" />
-        </LinearLayout>
-
-        <View
-            android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="1" />
-
-        <LinearLayout
-            android:id="@+id/widget_line"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
-
-            <ImageView
-                android:id="@+id/widget_line_icon"
-                android:layout_width="16dp"
-                android:layout_height="16dp"
-                android:importantForAccessibility="no"
-                android:scaleType="fitCenter"
-                android:src="@drawable/ic_widget_news" />
+                android:layout_marginStart="14dp"
+                android:layout_marginEnd="14dp"
+                android:importantForAccessibility="no" />
 
             <TextView
-                android:id="@+id/widget_line_text"
-                style="@style/PortyWidget.Item"
-                android:layout_width="0dp"
+                android:id="@+id/widget_period"
+                style="@style/PortyWidget.Period"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="6dp"
-                android:layout_weight="1"
+                android:maxLines="1"
                 android:ellipsize="end"
-                android:importantForAccessibility="no"
-                android:maxLines="2" />
+                android:layout_marginStart="14dp"
+                android:layout_marginEnd="14dp"
+                android:layout_marginTop="2dp"
+                android:importantForAccessibility="no" />
 
-            <ImageView
-                android:id="@+id/widget_chart"
-                android:layout_width="0dp"
-                android:layout_height="28dp"
-                android:layout_marginStart="6dp"
-                android:layout_weight="1"
-                android:scaleType="fitXY"
-                android:visibility="gone" />
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1" />
         </LinearLayout>
+
+        <TextView
+            android:id="@+id/widget_phrase"
+            style="@style/PortyWidget.Phrase"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textSize="12sp"
+            android:maxLines="2"
+            android:ellipsize="end"
+            android:layout_marginStart="14dp"
+            android:layout_marginEnd="14dp" />
     </LinearLayout>
 
     <LinearLayout
         android:id="@+id/widget_empty"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:orientation="vertical"
-        android:visibility="gone">
+        android:padding="14dp"
+        android:visibility="gone"
+        android:orientation="vertical">
 
         <ImageView
-            android:layout_width="30dp"
-            android:layout_height="30dp"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
             android:importantForAccessibility="no"
             android:scaleType="fitCenter"
             android:src="@drawable/porty_widget_avatar" />
@@ -118,7 +115,8 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
-            android:importantForAccessibility="no"
-            android:maxLines="4" />
+            android:maxLines="4"
+            android:textSize="13sp"
+            android:importantForAccessibility="no" />
     </LinearLayout>
 </FrameLayout>
