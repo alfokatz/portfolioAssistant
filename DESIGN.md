@@ -295,6 +295,17 @@ La pestaña Metas tiene la forma de las pantallas donde Porty acompaña (Posicio
 ### Confirmaciones (`ConfirmSheet`)
 Nunca un `AlertDialog` de Material. Una hoja desde abajo, como "Desconectar eToro": Porty arriba (preocupado si la acción destruye algo), título y explicación centrados, botón lleno de 52 px / radius 14 que dice exactamente lo que pasa ("Borrar meta", "Eliminar AAPL", nunca "Aceptar") en Deep Loss Red si destruye y en Charcoal Ink si no, y "Cancelar" debajo en texto secundario. Código: `ConfirmSheet.show` (`presentation/shared/widgets/confirm_sheet.dart`).
 
+### Tarjeta de una orden (`TradingOrderView`)
+Va en el chat y en la hoja de comprar y vender. De arriba hacia abajo, una idea por bloque:
+- **Qué y dónde:** logo de la acción con el de eToro encima, nombre, "AAPL · en eToro" y, a la derecha, "Cuenta real" o "Dinero virtual".
+- **Cuánto:** "Vas a comprar" y el monto en grande (la única cifra protagonista), con una línea que lo traduce a acciones y precio.
+- **Qué cambia:** un bloque `inset` con dos datos con ícono (lo que queda en efectivo y el costo) y Porty contando cuánto va a pesar la acción, con su barra. La frase la arma la app con los números de la orden; nunca opina si conviene.
+- **Confirmar:** aviso, `SlideToConfirm` y Cancelar.
+Al mandarla, los bloques del medio se van y Porty cuenta cómo salió. Sin conectar, encabeza `EtoroPortyLockup`. Nunca una lista de filas iguales de rótulo y número.
+
+### Deslizar para confirmar (`SlideToConfirm`)
+Solo para mandar una orden de compra o venta, donde un toque sin querer cuesta plata. Pista de 56 px en Deep Loam con radius 14 y texto centrado ("Deslizá para comprar"); el control es un cuadrado claro con una flecha. Si se suelta antes del final, vuelve al inicio (200 ms) y no pasa nada. Al llegar, vibra, muestra el spinner y el teléfono pide Face ID, huella o código. Con lector de pantalla es un botón común ("Comprar"). Nunca para borrar ni desconectar: ahí va `ConfirmSheet`.
+
 ### Navigation
 - **App bar:** transparente (revela `AppBackgroundGradient` detrás), título titleMedium w600 charcoal, iconos 20px, elevation 0
 - **Bottom nav bar:** pill flotante translúcida sobre el fondo, ítem activo en Charcoal Ink; FAB en Warm Accent

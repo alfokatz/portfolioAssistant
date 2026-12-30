@@ -17,6 +17,7 @@ import 'package:portfolio_assistant/features/binance/nav/binance_router.dart';
 import 'package:portfolio_assistant/features/snaptrade/nav/snaptrade_router.dart';
 import 'package:portfolio_assistant/features/broker_connect/nav/connect_broker_router.dart';
 import 'package:portfolio_assistant/features/etoro/nav/etoro_router.dart';
+import 'package:portfolio_assistant/features/trading/nav/trading_router.dart';
 import 'package:portfolio_assistant/features/porty_activity/nav/porty_activity_router.dart';
 import 'package:portfolio_assistant/features/porty_agent/nav/porty_agent_router.dart';
 import 'package:portfolio_assistant/features/porty_inbox/nav/porty_message_router.dart';
@@ -177,6 +178,7 @@ class AppRouter {
         PerformanceRouter.getRoute(),
         PortyOutfitRouter.getRoute(),
         ...EtoroRouter.getRoutes(),
+        ...TradingRouter.getRoutes(),
         StatementImportRouter.getRoute(),
         PortfolioDiagnosisRouter.getRoute(),
         PortfolioSetupRouter.getRoute(),

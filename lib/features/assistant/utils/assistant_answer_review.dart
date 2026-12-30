@@ -17,6 +17,7 @@ import 'package:portfolio_assistant/features/assistant/data/plan/goal_projection
 import 'package:portfolio_assistant/features/assistant/tools/action_tools.dart';
 import 'package:portfolio_assistant/features/assistant/tools/advice_tools.dart';
 import 'package:portfolio_assistant/features/assistant/tools/insight_tools.dart';
+import 'package:portfolio_assistant/features/assistant/tools/trading_tools.dart';
 import 'package:portfolio_assistant/features/assistant/utils/analysis_prose_check.dart';
 import 'package:portfolio_assistant/features/assistant/utils/assistant_grounding_check.dart';
 import 'package:portfolio_assistant/features/assistant/utils/assistant_layout_guard.dart';
@@ -153,7 +154,9 @@ abstract final class AssistantAnswerReview {
     );
     if (!claims) return null;
     final proposed = evidence.turnCalls.any(
-      (call) => ActionTools.proposalTools.contains(call.name),
+      (call) =>
+          ActionTools.proposalTools.contains(call.name) ||
+          call.name == TradingTools.proposeOrder,
     );
     if (proposed) return null;
     return 'You said you prepared an operation, but you did not call '

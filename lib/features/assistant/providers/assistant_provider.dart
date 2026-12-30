@@ -55,6 +55,7 @@ import 'package:portfolio_assistant/features/porty_activity/providers/porty_acti
 import 'package:portfolio_assistant/features/assistant/models/manage_action.dart';
 import 'package:portfolio_assistant/features/assistant/models/portfolio_qa_message.dart';
 import 'package:portfolio_assistant/features/assistant/models/porty_screen_context.dart';
+import 'package:portfolio_assistant/features/trading/providers/trading_provider.dart';
 import 'package:portfolio_assistant/features/product_events/data/product_events.dart';
 import 'package:portfolio_assistant/features/assistant/services/assistant_deps.dart';
 import 'package:portfolio_assistant/features/assistant/areas/area_specs.dart';
@@ -363,6 +364,9 @@ class AssistantProvider extends StateNotifier<AssistantState> {
           // vista al mostrarse (sin ticker ni monto).
           break;
         case ImportOfferCard():
+          break;
+        case TradingOrderCard():
+          // Los eventos de la orden los manda la tarjeta.
           break;
       }
     }
@@ -692,6 +696,7 @@ class AssistantProvider extends StateNotifier<AssistantState> {
     final xrayF = _flagForConversation(portyXrayEnabledProvider);
     final dividendsF = _flagForConversation(portyDividendsEnabledProvider);
     final simulateF = _flagForConversation(portySimulateEnabledProvider);
+    final tradingF = _flagForConversation(tradingEnabledProvider);
     final chatImportF = _flagForConversation(portyChatImportEnabledProvider);
     final pricePerformanceF = _flagForConversation(
       portyPricePerformanceEnabledProvider,
@@ -708,6 +713,7 @@ class AssistantProvider extends StateNotifier<AssistantState> {
     _dividendsOn = await dividendsF;
     _simulateOn = await simulateF;
     _chatImportOn = await chatImportF;
+    _tradingOn = await tradingF;
     _pricePerformanceOn = await pricePerformanceF;
     _goalContributionsOn = await contributionsF;
     _whyMovedOn = await whyMovedF;
@@ -858,6 +864,9 @@ class AssistantProvider extends StateNotifier<AssistantState> {
   bool _simulateOn = false;
   bool _chatImportOn = false;
 
+  /// Comprar y vender (`trading`, solo develop): mismo criterio.
+  bool _tradingOn = false;
+
   /// Flag de la tanda 3b (`porty_price_performance`): mismo criterio.
   bool _pricePerformanceOn = false;
   bool _goalContributionsOn = false;
@@ -865,6 +874,10 @@ class AssistantProvider extends StateNotifier<AssistantState> {
 
   /// `search_symbol` resueltos en la conversación (ver `UserNamedTickers`).
   final _symbolSearches = <SymbolSearch>[];
+
+  /// Lo que el usuario ESCRIBIÓ (sin las preguntas que tocó: esas las arma la
+  /// app o el modelo y pueden traer un titular ajeno). Ver `TradingTools`.
+  final _typedTexts = <String>[];
 
   Future<bool> _flagForConversation(
     FutureProvider<bool> provider,
@@ -1003,6 +1016,7 @@ class AssistantProvider extends StateNotifier<AssistantState> {
     // se prende en el mismo instante para que la UI refleje exactamente la
     // ventana en la que el guard está tomado.
     if (!_sendGuard.tryAcquire()) return;
+    if (!suggested) _typedTexts.add(trimmed);
     // Con el lock ya tomado: la pantalla pendiente es de esta pregunta.
     final screenContext = _screenForTurn();
     // Repreguntar enseguida de una respuesta es la señal de que no alcanzó.
@@ -1102,6 +1116,7 @@ class AssistantProvider extends StateNotifier<AssistantState> {
         dividendsEnabled: _dividendsOn,
         simulateEnabled: _simulateOn,
         chatImportEnabled: _chatImportOn,
+        tradingEnabled: _tradingOn,
         pricePerformanceEnabled: _pricePerformanceOn,
         goalContributionsEnabled: _goalContributionsOn,
         goalPace: await paceF,
@@ -1112,6 +1127,7 @@ class AssistantProvider extends StateNotifier<AssistantState> {
             if (m.role == PortfolioQaRole.user) m.content,
           trimmed,
         ],
+        typedTexts: List.of(_typedTexts),
         symbolSearches: _symbolSearches,
         loadWhyMovedHeadlines: _whyMovedOn ? _whyMovedForTool : null,
         loadPortyAgenda: _followupsOn ? _agendaForTool : null,

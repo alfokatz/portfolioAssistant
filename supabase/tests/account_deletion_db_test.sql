@@ -31,7 +31,8 @@ insert into inventory values
   ('notification_log', 'cascade'), ('notification_outbox', 'cascade'), ('notification_preferences', 'cascade'),
   ('porty_actions', 'cascade'), ('porty_agent_settings', 'cascade'), ('porty_episodes', 'cascade'),
   ('porty_eval_samples', 'cascade'),
-  ('porty_messages', 'cascade'), ('porty_runs', 'cascade'), ('porty_schedules', 'cascade'), ('porty_topics', 'cascade'), ('porty_watch_items', 'cascade'), ('positions', 'cascade'), ('price_alerts', 'cascade'),
+  ('porty_messages', 'cascade'), ('porty_runs', 'cascade'), ('porty_schedules', 'cascade'), ('porty_topics', 'cascade'), ('porty_watch_items', 'cascade'), ('positions', 'cascade'), ('trading_connections', 'cascade'), ('trading_oauth_states', 'cascade'),
+  ('trading_orders', 'cascade'), ('trading_tokens', 'cascade'), ('price_alerts', 'cascade'),
   ('product_events', 'cascade'), ('push_devices', 'cascade'), ('snaptrade_connections', 'cascade'),
   ('snaptrade_users', 'cascade'), ('subscription_events', 'cascade'), ('user_goals', 'cascade'),
   ('user_memories', 'cascade'), ('user_news_sources', 'cascade'), ('user_news_topics', 'cascade'),
@@ -116,6 +117,11 @@ begin
   insert into public.etoro_connections (user_id) values (u);
   insert into public.etoro_oauth_states (state, user_id, code_verifier, nonce) values ('state-' || tag, u, 'v', 'n');
   perform public.etoro_tokens_save(u, '{"accessToken":"a-' || tag || '","refreshToken":"r","expiresAt":0,"scope":[]}');
+  insert into public.trading_connections (user_id, environment) values (u, 'real');
+  insert into public.trading_oauth_states (state, user_id, code_verifier, nonce) values ('trading-' || tag, u, 'v', 'n');
+  perform public.trading_tokens_save(u, '{"accessToken":"p-' || tag || '","refreshToken":"r","expiresAt":0,"scope":[]}');
+  insert into public.trading_orders (user_id, environment, client_request_id, origin, side, ticker, instrument_id, amount_usd, quote_price, quote_at, expires_at)
+    values (u, 'real', gen_random_uuid(), 'screen', 'buy', 'AAPL', 1001, 100, 200, now(), now() + interval '2 minutes');
   insert into public.snaptrade_connections (user_id) values (u);
   perform public.snaptrade_secret_save(u, '{"user_id":"st-' || tag || '","user_secret":"s"}');
   insert into public.investor_profiles (user_id, risk_tolerance, horizon, objective) values (u, 'moderate', 'long', 'growth');
@@ -202,6 +208,7 @@ create temp table secret_ids on commit drop as
   select s.id from vault.secrets s
   where s.id in (select vault_secret_id from public.binance_keys where user_id = '00000000-0000-0000-0000-0000000de1a1'
                  union all select vault_secret_id from public.etoro_tokens where user_id = '00000000-0000-0000-0000-0000000de1a1'
+                 union all select vault_secret_id from public.trading_tokens where user_id = '00000000-0000-0000-0000-0000000de1a1'
                  union all select vault_secret_id from public.snaptrade_users where user_id = '00000000-0000-0000-0000-0000000de1a1')
      or s.name like '%00000000-0000-0000-0000-0000000de1a1';
 create temp table counts_before (table_name text, who text, n int) on commit drop;
@@ -214,8 +221,8 @@ declare
   v_table text;
   v_n int;
 begin
-  if (select count(*) from secret_ids) <> 4 then
-    raise exception 'esperaba 4 secretos de A (3 + huérfano), hay %', (select count(*) from secret_ids);
+  if (select count(*) from secret_ids) <> 5 then
+    raise exception 'esperaba 5 secretos de A (4 + huérfano), hay %', (select count(*) from secret_ids);
   end if;
   for v_table in select table_name from inventory loop
     execute format('select count(*) from public.%I where user_id::text = $1', v_table)
@@ -299,6 +306,7 @@ begin
   end loop;
   if public.binance_keys_read('00000000-0000-0000-0000-0000000de1b2') is null
      or public.etoro_tokens_read('00000000-0000-0000-0000-0000000de1b2') is null
+     or public.trading_tokens_read('00000000-0000-0000-0000-0000000de1b2') is null
      or public.snaptrade_secret_read('00000000-0000-0000-0000-0000000de1b2') is null then
     raise exception 'B perdió secretos de Vault';
   end if;

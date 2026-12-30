@@ -76,6 +76,10 @@ const brokerSyncedPattern = PortyHapticPattern.light;
 /// No se pudo conectar o sincronizar eToro: el "no" suave del login.
 const brokerFailedPattern = PortyHapticPattern.doubleLight;
 
+/// Se deslizó hasta el final para confirmar una orden: el "clic" de que llegó,
+/// justo antes de que el teléfono pida Face ID, huella o código.
+const slideConfirmedPattern = PortyHapticPattern.medium;
+
 /// Único punto que dispara haptics de Porty: chequea el setting del usuario
 /// antes de cada llamada, así ningún widget tiene que conocer el flag. Si el
 /// usuario apagó las vibraciones a nivel sistema, `HapticFeedback` ya es un
@@ -132,6 +136,12 @@ class PortyHapticsService {
     if (last != null && now.difference(last) < scrubTickCooldown) return;
     _lastScrubTick = now;
     _performer(PortyHapticPattern.selection);
+  }
+
+  /// Se deslizó hasta el final un `SlideToConfirm`.
+  void slideConfirmed() {
+    if (!enabled) return;
+    _performer(slideConfirmedPattern);
   }
 
   /// Un widget de una respuesta arrancó su entrada. Vibran todos: las

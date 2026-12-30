@@ -262,7 +262,19 @@ enum ProductEvent {
 
   /// Terminó la presentación de Noticias. Props: `exit` (`topics` | `skip`),
   /// `changed` (cuántos temas tocó).
-  newsIntroDone('news_intro_done');
+  newsIntroDone('news_intro_done'),
+
+  /// Comprar y vender en eToro (solo develop). Sin ticker ni montos.
+  /// Vio la tarjeta con el precio. Props: `side` (`buy` | `sell`), `origin`
+  /// (`screen` | `chat`).
+  tradingOrderPreviewed('trading_order_previewed'),
+
+  /// La confirmó. Props: las de arriba y `seconds_to_confirm`.
+  tradingOrderConfirmed('trading_order_confirmed'),
+
+  /// Terminó. Props: `side`, `status` (`filled` | `rejected` |
+  /// `unresolved`), `reject_reason`.
+  tradingOrderResolved('trading_order_resolved');
 
   const ProductEvent(this.wire, {this.once = false});
 

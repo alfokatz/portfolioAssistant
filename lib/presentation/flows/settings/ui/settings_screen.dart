@@ -17,6 +17,8 @@ import 'package:portfolio_assistant/features/snaptrade/providers/snaptrade_provi
 import 'package:portfolio_assistant/features/display_currency/domain/display_currency.dart';
 import 'package:portfolio_assistant/features/display_currency/providers/display_currency_provider.dart';
 import 'package:portfolio_assistant/features/etoro/providers/etoro_connection_provider.dart';
+import 'package:portfolio_assistant/features/trading/nav/trading_router.dart';
+import 'package:portfolio_assistant/features/trading/providers/trading_provider.dart';
 import 'package:portfolio_assistant/features/porty_activity/nav/porty_activity_router.dart';
 import 'package:portfolio_assistant/features/porty_agent/nav/porty_agent_router.dart';
 import 'package:portfolio_assistant/features/porty_memory/nav/porty_memory_router.dart';
@@ -299,6 +301,22 @@ class _SettingsScreenState extends BaseStatefulWidget<SettingsScreen> {
             // Conectar el bróker, destacado: es lo que hace que la cartera
             // se actualice sola.
             const ConnectBrokerCard(),
+            // Solo en develop y para quien lo tenga prendido.
+            if (ref.watch(tradingEnabledProvider).valueOrNull ??
+                false) ...[
+              const SizedBox(height: AppDimens.sp16),
+              SettingsSectionCard(
+                title: 'trading_settings_section'.tr(),
+                children: [
+                  SettingsNavRow(
+                    icon: Icons.swap_vert_rounded,
+                    label: 'trading_title'.tr(),
+                    subtitle: 'trading_settings_subtitle'.tr(),
+                    onTap: () => context.pushNamed(TradingRouter.routeName),
+                  ),
+                ],
+              ),
+            ],
             const SizedBox(height: AppDimens.sectionGap),
             SettingsSectionCard(
               title: 'settings_section_profile'.tr(),

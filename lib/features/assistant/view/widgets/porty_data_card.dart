@@ -9,6 +9,7 @@ import 'package:portfolio_assistant/features/performance/view/price_performance_
 import 'package:portfolio_assistant/features/portfolio_diagnosis/view/widgets/portfolio_xray_view.dart';
 import 'package:portfolio_assistant/features/portfolio_simulation/view/widgets/simulation_result_view.dart';
 import 'package:portfolio_assistant/features/porty_opening/domain/next_step.dart';
+import 'package:portfolio_assistant/features/trading/view/widgets/trading_chat_card.dart';
 import 'package:portfolio_assistant/features/statement_import/nav/statement_import_router.dart';
 import 'package:portfolio_assistant/presentation/base/theme/app_dimens.dart';
 import 'package:portfolio_assistant/presentation/base/theme/theme_extension.dart';
@@ -138,6 +139,14 @@ class PortyDataCardView extends ConsumerWidget {
             NextSteps.openUndated(),
         ]),
       ),
+      TradingOrderCard(:final draft) => TradingChatCard(
+        id: draft.id,
+        side: draft.side,
+        ticker: draft.ticker,
+        amountUsd: draft.amountUsd,
+        units: draft.units,
+        practice: draft.practice,
+      ),
       ImportOfferCard() => _ImportOffer(
         launcher: ref.read(chatImportLauncherProvider),
         onStarted: onImportStarted,
@@ -149,6 +158,9 @@ class PortyDataCardView extends ConsumerWidget {
       margin: const EdgeInsets.only(bottom: AppDimens.sp12),
       padding: const EdgeInsets.all(AppDimens.cardPadding),
       decoration: BoxDecoration(
+        // Una orden es para actuar: se despega del fondo como las cards que
+        // arma Porty.
+        color: card is TradingOrderCard ? colors.surfaceCard : null,
         borderRadius: BorderRadius.circular(AppDimens.radiusLg),
         border: Border.all(color: colors.border),
       ),

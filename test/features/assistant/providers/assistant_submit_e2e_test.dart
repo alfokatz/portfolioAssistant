@@ -18,6 +18,8 @@ import 'package:portfolio_assistant/domain/use_cases/get_benchmark_comparison_us
 import 'package:portfolio_assistant/domain/use_cases/get_closed_positions_use_case.dart';
 import 'package:portfolio_assistant/domain/use_cases/get_portfolio_history_use_case.dart';
 import 'package:portfolio_assistant/domain/use_cases/get_portfolio_summary_use_case.dart';
+import 'package:portfolio_assistant/features/trading/data/trading_repository.dart';
+import 'package:portfolio_assistant/features/trading/providers/trading_provider.dart';
 import 'package:portfolio_assistant/features/assistant/areas/area_specs.dart';
 import 'package:portfolio_assistant/features/assistant/data/market_taste/market_taste_repository.dart';
 import 'package:portfolio_assistant/features/assistant/models/action_batch.dart';
@@ -47,6 +49,7 @@ import 'package:portfolio_assistant/features/assistant/services/quota_nudge_memo
 import 'package:portfolio_assistant/features/subscription/config/conversion_flags.dart';
 import 'package:portfolio_assistant/infraestructure/managers/preferences_manager_impl.dart';
 
+import '../../trading/trading_fakes.dart' show FakeTradingRepository;
 import '../fakes/assistant_fakes.dart';
 import 'package:portfolio_assistant/features/genui_core/tool_calling/ai_proxy_client.dart';
 import 'package:portfolio_assistant/features/porty_memory/domain/porty_topic.dart';
@@ -2059,6 +2062,52 @@ void main() {
       await pumpEventQueue();
 
       expect(h.lastAnswer.quotaNudgeRemaining, isNull);
+    });
+  });
+
+  group('comprar y vender desde el chat', () {
+    ({_Harness h, FakeTradingRepository repo}) trading(
+      List<Map<String, Object?> Function(Map<String, dynamic>)> replies,
+    ) {
+      final repo = FakeTradingRepository();
+      return (
+        h: harness(
+          SubscriptionTier.free,
+          replies,
+          extraOverrides: [
+            tradingEnabledProvider.overrideWith((_) async => true),
+            tradingRepositoryProvider.overrideWithValue(repo),
+          ],
+        ),
+        repo: repo,
+      );
+    }
+
+    final buy = _call('propose_trade_order', {
+      'side': 'buy',
+      'ticker': 'AAPL',
+      'amount_usd': 100,
+    });
+    const order = 'comprá 100 de AAPL';
+
+    test('typed: the card appears, and a written "yes" sends nothing', () async {
+      final (:h, :repo) = trading([buy, _answer('Lista'), _answer('Usá el botón')]);
+      await h.notifier.bootstrap();
+      await h.notifier.submitMessage(order);
+      expect(h.lastAnswer.dataCards.single, isA<TradingOrderCard>());
+      await h.notifier.submitMessage('Sí, confirmo');
+      expect(h.lastAnswer.dataCards, isEmpty);
+      expect(repo.calls, isEmpty);
+    });
+
+    test('the same words in a question the user tapped prepare nothing', () async {
+      final (:h, repo: _) = trading([buy, _answer('¿Qué querés comprar?')]);
+      await h.notifier.bootstrap();
+      await h.notifier.submitMessage(
+        '¿Cómo me afecta esta noticia: $order?',
+        suggested: true,
+      );
+      expect(h.lastAnswer.dataCards, isEmpty);
     });
   });
 

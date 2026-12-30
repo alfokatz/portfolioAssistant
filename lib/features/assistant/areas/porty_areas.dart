@@ -274,11 +274,17 @@ abstract final class PortyAreas {
         'propose_settings_change',
         'propose_broker_action',
         'offer_statement_import',
+        'propose_trade_order',
       },
       widgets: {'QaActionProposal'},
       // Tanda 3a: 1400 → 1470 por offer_statement_import (solo con
       // `porty_chat_import`; medido 1452 con todo prendido).
-      budgetTokens: 1470,
+      // Comprar y vender (2026-12-30): 1470 → 1710 por
+      // propose_trade_order. Solo existe en develop y con
+      // `trading` prendido: sin él el área sigue en 1470. Es el
+      // esquema de la tool, no puede diferirse; sus reglas de respuesta
+      // viajan en el `answer_guide`.
+      budgetTokens: 1710,
     ),
     PortyAreaSpec(
       area: PortyArea.alerts,
