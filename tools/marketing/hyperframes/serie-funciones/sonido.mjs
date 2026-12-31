@@ -1,9 +1,10 @@
 // Banda de sonido de cada video: un tema de fondo distinto por video + efectos con causa en pantalla, en una sola mezcla.
-// Uso: node sonido.mjs [nombre…]            → vuelve a mezclar y cambia SOLO el audio de los mp4 ya renderizados (no toca la imagen).
+// Uso: [IDIOMA=en] node sonido.mjs [nombre…]            → vuelve a mezclar y cambia SOLO el audio de los mp4 ya renderizados (no toca la imagen).
 //      node sonido.mjs --eventos [nombre…]  → lista los efectos (los usa alinear.py).
 // build.mjs también la usa: deja la mezcla en assets/mezcla.wav.
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, existsSync } from 'node:fs';
+import { BUILD, PIEZAS } from './kit.mjs';
 const SR = 48000;
 // tema, tonalidad (semitonos sobre do, para que las notas suenen dentro del tema) y desde qué segundo entra (alinear.py).
 export const MUSICA = {
@@ -59,7 +60,7 @@ const lufs = (wav) => +execFileSync('sh', ['-c', `ffmpeg -hide_banner -i '${wav}
 const guardar = (f, x) => execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'f32le', '-ar', SR, '-ac', 2, '-i', '-', '-c:a', 'pcm_f32le', f], { input: Buffer.from(x.buffer) });
 export const slug = (t) => t.toLowerCase().replaceAll(' ', '-');
 export async function mezclar(n, salida) {
-  const { dur, sfx } = await escena(n), { tema, tono } = MUSICA[n], L = Math.round(dur * SR), tmp = `.build/${n}-`; mkdirSync('.build', { recursive: true });
+  const { dur, sfx } = await escena(n), { tema, tono } = MUSICA[n], L = Math.round(dur * SR), tmp = `${BUILD}/${n}-`; mkdirSync(BUILD, { recursive: true });
   // Música: menos graves (en el parlante del teléfono solo ensucian), un poco más de aire, pareja y a −20 LUFS.
   const pre = `${tmp}m.wav`; execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', `assets/musica/${slug(tema)}.mp3`, '-t', dur, '-ar', SR, '-ac', 2, '-af', 'highpass=f=45,bass=g=-5:f=140,treble=g=2:f=5000,loudnorm=I=-20:TP=-3:LRA=7', '-c:a', 'pcm_f32le', pre]);
   const mus = pcm(['-i', pre]), km = 10 ** ((-20 - lufs(pre)) / 20), out = new Float32Array(2 * L), turno = {};
@@ -78,6 +79,6 @@ export async function mezclar(n, salida) {
 if (process.argv[1]?.endsWith('sonido.mjs')) {
   const a = process.argv.slice(2), ns = a.filter(x => !x.startsWith('--')), names = ns.length ? ns : Object.keys(MUSICA);
   if (a.includes('--eventos')) console.log(JSON.stringify(Object.fromEntries(await Promise.all(names.map(async n => [n, { ...MUSICA[n], ...await escena(n) }])))));
-  else for (const n of names) { const mp4 = `../../../../docs/marketing/ads/piezas/2026-12-27/porty_${n}.mp4`, wav = `.build/${n}-mezcla.wav`, tmp = `.build/${n}-nuevo.mp4`;
+  else for (const n of names) { const mp4 = `../../../../docs/marketing/ads/piezas/${PIEZAS}/porty_${n}.mp4`, wav = `${BUILD}/${n}-mezcla.wav`, tmp = `${BUILD}/${n}-nuevo.mp4`;
     await mezclar(n, wav); execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', mp4, '-i', wav, '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '256k', '-movflags', '+faststart', tmp]); execFileSync('mv', [tmp, mp4]); console.log(n, 'ok'); }
 }

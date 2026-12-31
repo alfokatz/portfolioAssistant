@@ -1,4 +1,4 @@
-import { H, porty, notif, phone, chatTake, chatSfx, sube } from '../kit.mjs';
+import { H, LG, porty, notif, phone, chatTake, chatSfx, sube } from '../kit.mjs';
 const BG = '#F6DDC6', C = chatTake('brief', 5.35), rec = C.rec;
 export default {
   title: 'Brief diario', dur: 13.9, bg: BG, rec, data: { ASK: C.t('ask') },
@@ -9,11 +9,11 @@ export default {
 .wv{position:absolute;height:14px;border-radius:7px;background:#F6DDC6;opacity:.8}
 #nb .ic{background:#F6E4D7}
 `,
-  html: `${H('k1', 'Buen día.', '¿Qué pasó con lo tuyo?')}${H('k2', 'Cada mañana,', 'tu brief está listo.')}${H('k3', 'Qué se movió', 'y por qué.')}${H('k4', '¿Y a vos te cambia algo?', 'Preguntale.')}
+  html: `${H('k1', LG('Buen día.', 'Good morning.'), LG('¿Qué pasó con lo tuyo?', `How’s your portfolio?`))}${H('k2', LG('Cada mañana,', 'Every morning,'), LG('tu brief está listo.', 'your brief is ready.'))}${H('k3', LG('Qué se movió', 'What moved'), LG('y por qué.', 'and why.'))}${H('k4', LG('¿Y a vos te cambia algo?', 'Does it affect you?'), LG('Preguntale.', 'Just ask.'))}
 <div id="rays" class="a">${Array.from({ length: 16 }, (_, i) => `<i id="y${i}"></i>`).join('')}</div>
 ${porty('sol', '')}
 <div id="sea" class="a"><i></i>${[[180, 60, 300], [560, 60, 200], [330, 130, 420], [90, 210, 260], [640, 200, 300], [360, 290, 300], [120, 370, 380], [650, 360, 240], [300, 450, 420]].map(([x, y, w], i) => `<div id="w${i}" class="wv" style="left:${x}px;top:${y}px;width:${w}px"></div>`).join('')}</div>
-${notif('nb', 1130, 'Tu brief de hoy está listo', 'Hay 3 noticias de tu cartera.')}
+${notif('nb', 1130, LG('Tu brief de hoy está listo', 'Your brief is ready'), LG('Hay 3 noticias de tu cartera.', '3 stories about your portfolio.'))}
 ${phone(rec, BG, '8:05')}`,
   js: (tl) => {
     T('k1', 0, 2.55); T('k2', 2.85, 5.2); T('k3', 5.55, ASK + .1); T('k4', ASK + .35, OUT.at);
@@ -29,5 +29,5 @@ ${phone(rec, BG, '8:05')}`,
   },
   sfx: [['aire', .2, -3], ['nota', .1, -3, 0], ['nota', .4, -3, 2], ['nota', .7, -2, 4], ['brillo', .9], ['pop', 1.5, -5], ['aviso', 3.25], ['tarjeta', 3.35, -3], ['toque', 4.8], ['aire', 5.05, -2], ['hoja', 5.5, 3],
     ['desliza', 5.95], ['toque', 6.5], ['hoja', 6.7], ['desliza', 6.95], ['tick', 7.3], ['tick', 7.45], ['tick', 7.6], ...chatSfx(C), ['tarjeta', C.t('answered', -.15)], ...sube(C.t('answered', .15), 5)],
-  outro: { at: C.out, a: 'Lo tuyo,', b: 'cada mañana.', prop: 'taza' },
+  outro: { at: C.out, a: LG('Lo tuyo,', 'Your portfolio,'), b: LG('cada mañana.', 'every morning.'), prop: 'taza' },
 };

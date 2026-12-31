@@ -26,6 +26,16 @@ El de diagnóstico ("6 inversiones distintas. ¿Estás diversificado?") está en
 
 Salida: `docs/marketing/ads/piezas/2026-12-27/`. Licencias de música y efectos: `assets/CREDITOS.md`.
 
+## Versión en inglés
+
+Las mismas escenas, con textos pensados para un público angloparlante (no son traducciones literales): cada texto va como `LG('español', 'inglés')` en la escena.
+
+- `IDIOMA=en ./grabar.sh [toma…]` graba la app en inglés en `grabaciones/en/`. Los textos de ejemplo están en `test/screenshots/marketing_english.dart`; si falta uno, la toma falla en vez de salir en español.
+- `IDIOMA=en node build.mjs [nombre…]` arma en `.build/en/`; `IDIOMA=en node imagenes/build.mjs <carpeta>` e `IDIOMA=en node sonido.mjs [nombre…]` hacen lo suyo.
+- El de diagnóstico: en `../cien-puntos/`, `node ingles.mjs` arma `.build/en/` con la grabación en inglés; después de renderizarlo ahí, `IDIOMA=en node sonido.mjs diagnostico`.
+- Salida: `docs/marketing/ads/piezas/2026-12-27/en/`.
+- Si cambiás un título, mirá un cuadro: tiene que entrar en dos líneas.
+
 ## Sonido
 
 `sonido.mjs` arma una sola mezcla por video: un tema de fondo distinto para cada uno (tabla `MUSICA`) y los efectos de cada escena (`sfx: [nombre, segundo, dB, grado]`, nombres en la tabla `FX`). Los efectos rotan de archivo para no repetirse y las `nota` suenan en la tonalidad del tema.

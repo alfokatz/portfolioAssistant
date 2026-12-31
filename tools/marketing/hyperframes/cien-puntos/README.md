@@ -15,3 +15,4 @@ Video 9:16 de 17,3 s a 60 fps. Cien puntos son la cartera; los de tecnología se
 - El sonido no va en el render: después corré `node sonido.mjs diagnostico` en `../serie-funciones/`.
 - Salida: `docs/marketing/ads/piezas/2026-12-27/porty_diagnostico.mp4`.
 - Pendiente: revisión de `porty-compliance` y el cierre cuando la app esté publicada.
+- Versión en inglés: `node ingles.mjs` arma `.build/en/`; salida en `docs/marketing/ads/piezas/2026-12-27/en/porty_diagnostico.mp4`. Ver el README de `../serie-funciones/`.

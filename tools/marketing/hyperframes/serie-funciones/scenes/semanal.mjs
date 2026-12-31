@@ -1,5 +1,5 @@
-import { H, porty, phone, chatTake, chatSfx, sube } from '../kit.mjs';
-const BG = '#E9B592', C = chatTake('semanal', 3.95, .4), rec = C.rec, D = ['LUN', 'MAR', 'MIÉ', 'JUE', 'VIE', 'SÁB'];
+import { H, LG, porty, phone, chatTake, chatSfx, sube } from '../kit.mjs';
+const BG = '#E9B592', C = chatTake('semanal', 3.95, .4), rec = C.rec, D = [LG('LUN', 'MON'), LG('MAR', 'TUE'), LG('MIÉ', 'WED'), LG('JUE', 'THU'), LG('VIE', 'FRI'), LG('SÁB', 'SAT')];
 const pts = [[0, 210], [80, 150], [160, 190], [240, 110], [330, 70]];
 export default {
   title: 'Informe semanal', dur: 14.5, bg: BG, rec, data: { ASK: C.t('ask'), DONE: C.t('answered') },
@@ -10,7 +10,7 @@ export default {
 .pg i{position:absolute;left:0;right:0;top:0;height:150px;background:#2F3437} .pg b{position:absolute;left:0;right:0;top:32px;text-align:center;color:#FBFBFA;font-size:66px;letter-spacing:2px;line-height:86px} .pg u{position:absolute;left:0;right:0;top:190px;text-align:center;text-decoration:none;font-size:300px;font-weight:700;letter-spacing:-16px;line-height:1.1}
 .rg{position:absolute;top:-34px;width:26px;height:84px;border-radius:13px;background:#8A5230;z-index:20}
 `,
-  html: `${H('k1', '¿Cómo te fue', 'esta semana?', 'ink')}${H('k2', 'Los sábados, Porty', 'te la resume.', 'ink')}${H('k3', 'Y si preferís,', 'te la cuenta en el chat.', 'ink')}
+  html: `${H('k1', LG('¿Cómo te fue', 'How did your'), LG('esta semana?', 'week go?'), 'ink')}${H('k2', LG('Los sábados, Porty', 'On Saturdays, Porty'), LG('te la resume.', 'sums it up.'), 'ink')}${H('k3', LG('Y si preferís,', 'Or get it'), LG('te la cuenta en el chat.', 'in the chat.'), 'ink')}
 <div id="cal" class="a" data-layout-ignore><div id="bk" class="a"></div>${D.map((d, i) => `<div id="g${i}" class="pg" style="z-index:${10 - i}"><i></i><b>${d}</b><u>${14 + i}</u></div>`).join('')}<div class="rg" style="left:140px"></div><div class="rg" style="left:434px"></div></div>
 ${porty('peek', 'left:300px;top:1330px;width:480px;height:480px;z-index:9')}
 ${phone(rec, BG)}`,
@@ -28,5 +28,5 @@ ${phone(rec, BG)}`,
   },
   sfx: [['libro', .1], ...[.72, 1.2, 1.56, 1.88, 2.2].map((x, i) => ['papel', x, i * .5]), ...[.72, 1.2, 1.56, 1.88, 2.2].map((x, i) => ['nota', x + .08, -5, i]), ['golpe', 2.42, -2], ['nota', 2.42, 1, 5], ['nota', 2.5, 0, 7], ['aire', 3.65, -1], ['hoja', 4.1, 3], ...sube(4.4, 5), ['desliza', 5.2], ['desliza', 5.95], ['pop', 6.2, -3], ['desliza', C.t('ask', -.4)],
     ...chatSfx(C), ['tarjeta', C.t('answered', -.15)], ['nota', C.t('answered', .15), 0, 4], ['nota', C.t('answered', .3), -1, 1]],
-  outro: { at: +(C.out + .55).toFixed(2), a: 'Tu semana,', b: 'en un informe.', prop: 'taza' },
+  outro: { at: +(C.out + .55).toFixed(2), a: LG('Tu semana,', 'Your week,'), b: LG('en un informe.', 'in one report.'), prop: 'taza' },
 };

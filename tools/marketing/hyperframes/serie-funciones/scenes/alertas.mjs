@@ -1,4 +1,4 @@
-import { H, porty, notif, phone, marks, chatSfx, teclas } from '../kit.mjs';
+import { H, LG, porty, notif, phone, marks, chatSfx, teclas } from '../kit.mjs';
 const A = 2.35, M = marks('alertas'), t = (k, d = 0) => +(A + M[k] + d).toFixed(3), rec = { clip: 'alertas', at: A, dur: M.end };
 const D = +(A + M.end - .75 - 6.95).toFixed(3), d = (x) => +(x + D).toFixed(3); // D: cuánto dura de más el teléfono; lo que sigue se corre eso
 export default {
@@ -12,12 +12,12 @@ export default {
 #tgp{left:60px;top:-44px;height:84px;border-radius:42px;background:#E9C46A;color:#211711;font-size:38px;font-weight:700;letter-spacing:-1px;line-height:82px;padding:0 34px;white-space:nowrap}
 .gr{left:0;width:1080px;height:2px;background:#2B2826}
 `,
-  html: `${H('k1', '¿Otra vez', 'mirando el precio?', 'dk')}${H('k2', 'Decíselo a Porty', 'en el chat.', 'dk')}${H('k5', 'Vos confirmás', 'y listo.', 'dk')}${H('k3', 'Y seguí', 'con tu día.', 'dk')}${H('k4', 'Porty te avisa', 'cuando llega.', 'dk')}
+  html: `${H('k1', LG('¿Otra vez', 'Checking the'), LG('mirando el precio?', 'price again?'), 'dk')}${H('k2', LG('Decíselo a Porty', 'Just tell Porty'), LG('en el chat.', 'in the chat.'), 'dk')}${H('k5', LG('Vos confirmás', 'You confirm,'), LG('y listo.', `and you're set.`), 'dk')}${H('k3', LG('Y seguí', 'Then get on'), LG('con tu día.', 'with your day.'), 'dk')}${H('k4', LG('Porty te avisa', 'Porty tells you'), LG('cuando llega.', 'when it gets there.'), 'dk')}
 ${[560, 720, 880, 1040, 1200].map(y => `<div class="a gr" style="top:${y}px"></div>`).join('')}
 <div id="mv" class="a" style="inset:0"><div id="ch" class="a"><svg><defs><clipPath id="cp"><rect id="cr" x="-60" y="0" width="1" height="1920"/></clipPath></defs><g id="sc"><g clip-path="url(#cp)"><path id="ar" fill="#D98E5D" opacity=".12"/><path id="ln" fill="none" stroke="#D98E5D" stroke-width="11" stroke-linejoin="round" stroke-linecap="round"/></g></g></svg></div>
-<div id="tg" class="a"><div id="tgp" class="a">Avisame si pasa $200.00</div></div>
+<div id="tg" class="a"><div id="tgp" class="a">${LG('Avisame si pasa $200.00', 'Tell me if it tops $200.00')}</div></div>
 <div id="r1" class="a rg"></div><div id="r2" class="a rg"></div><div id="dot" class="a"></div><div id="px" class="a">$<span id="pv">187.33</span></div></div>
-${notif('nt', 500, 'NVDA pasó $200.00', 'Ahora está en $200.58.')}
+${notif('nt', 500, LG('NVDA pasó $200.00', 'NVDA went above $200.00'), LG('Ahora está en $200.58.', `It's at $200.58 now.`))}
 ${porty('peek', 'left:270px;top:1400px;width:540px;height:540px;z-index:9')}
 ${phone(rec, '#171614')}`,
   js: (tl) => {
@@ -60,5 +60,5 @@ ${phone(rec, '#171614')}`,
   sfx: [['pop', .12], ...[.35, .8, 1.25, 1.7].map((x, i) => ['nota', x, -5, [0, 2, 1, 3][i]]), ['desliza', 2.1], ['hoja', 2.5, 3], ['aire', 2.55, -2],
     ...teclas(t('question', .1), 9, .16), ['toque', t('answer', -.75)], ['enviar', t('answer', -.68)], ...chatSfx({ M: { ...M, ask: null, question: null }, t }), ['tarjeta', t('answered', -.2)], ['toque', t('confirm', .18), 1], ['nota', t('confirm', .5), 1, 2], ['nota', t('confirm', .6), 1, 5],
     ['aire', d(7.1)], ['desliza', d(7.35)], ['pop', d(7.65)], ...[8.15, 8.5, 8.8, 9.05, 9.25].map((x, i) => ['nota', d(x), -5 + i, i]), ['golpe', d(9.42)], ['aviso', d(9.95)], ['tarjeta', d(10.05), -2]],
-  outro: { at: d(12.3), a: 'Elegí un precio.', b: 'Porty te avisa.', prop: 'campana' },
+  outro: { at: d(12.3), a: LG('Elegí un precio.', 'Pick a price.'), b: LG('Porty te avisa.', 'Porty watches it.'), prop: 'campana' },
 };

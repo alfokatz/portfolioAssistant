@@ -1,8 +1,8 @@
-import { H, porty, phone, marks, teclas } from '../kit.mjs';
+import { H, LG, porty, phone, marks, teclas } from '../kit.mjs';
 const A = 5.7, F = marks('noticias'), Q = marks('noticias_chat'), m0 = .35, m1 = .25;
 const f = (k, d = 0) => +(A + F[k] - m0 + d).toFixed(3), B = f('fin', 1.15), g = (k, d = 0) => +(B + Q[k] - m1 + d).toFixed(3); // f: segundo del feed; g: del chat
 const V = [{ clip: 'noticias', at: A, m: m0, dur: +(B + .45 - A).toFixed(2) }, { clip: 'noticias_chat', at: B - .05, m: m1, dur: +(Q.end - m1).toFixed(2) }];
-const heads = ['La bolsa cerró mixta', 'Qué mira el mercado hoy', 'Suben las tasas largas', 'El petróleo, otra vez', 'Semana de balances', 'Nuevo dato de inflación', 'Habló el banco central', 'Récord de ventas online', 'Autos: cambia la demanda', 'El dólar, en foco', 'Chips: la nueva carrera', 'Turismo en alza', 'Se viene un feriado', 'Qué dijo el informe', 'Energía: año clave', 'Movida en los bancos', 'Qué pasó en Asia', 'Alimentos: suben costos'];
+const heads = [LG('La bolsa cerró mixta', 'Stocks close mixed'), LG('Qué mira el mercado hoy', 'What to watch today'), LG('Suben las tasas largas', 'Long-term yields rise'), LG('El petróleo, otra vez', 'Oil, once again'), LG('Semana de balances', 'A big earnings week'), LG('Nuevo dato de inflación', 'New inflation data'), LG('Habló el banco central', 'The central bank speaks'), LG('Récord de ventas online', 'Record online sales'), LG('Autos: cambia la demanda', 'Car demand shifts'), LG('El dólar, en foco', 'Dollar in focus'), LG('Chips: la nueva carrera', 'The new chip race'), LG('Turismo en alza', 'Travel picks up'), LG('Se viene un feriado', 'Holiday week ahead'), LG('Qué dijo el informe', 'What the report said'), LG('Energía: año clave', 'Key year for energy'), LG('Movida en los bancos', 'Banks on the move'), LG('Qué pasó en Asia', 'What moved in Asia'), LG('Alimentos: suben costos', 'Food costs climb')];
 const cols = ['#C9D3D8', '#D9CFD7', '#D8D2C4', '#CFDACF', '#E3D3C6', '#D5D3CF'];
 const mini = (i) => `<div class="mn"><i style="background:${cols[i % 6]}"></i><b>${heads[i % heads.length]}</b><u></u><u style="width:60%"></u></div>`;
 const col = (k) => `<div id="c${k}" class="col" style="left:${k * 372}px">${Array.from({ length: 16 }, (_, i) => mini(i * 5 + k * 7)).join('')}</div>`;
@@ -24,11 +24,11 @@ export default {
 .pk b{position:absolute;left:228px;top:28px;width:630px;font-size:39px;line-height:1.18;letter-spacing:-1.1px} .pk span{position:absolute;left:228px;bottom:26px;font-size:30px;font-weight:600;color:#A95F33;background:#FBEFE6;border-radius:16px;padding:7px 18px}
 #p0{top:510px}#p1{top:768px}#p2{top:1026px}
 `,
-  html: `${H('k1', 'Demasiadas noticias.', '¿Cuáles te importan?')}${H('k2', 'Porty trae las noticias', 'que te interesan.')}${H('k3', 'Lee cada nota', 'y te la resume.')}${H('k4', 'El mercado, tus temas', 'y videos.')}${H('k5', '¿Cómo te afecta?', 'Preguntale.')}
+  html: `${H('k1', LG('Demasiadas noticias.', 'So much market news.'), LG('¿Cuáles te importan?', 'What matters to you?'))}${H('k2', LG('Porty trae las noticias', 'Porty brings you the news'), LG('que te interesan.', 'you care about.'))}${H('k3', LG('Lee cada nota', 'It reads each story'), LG('y te la resume.', 'and sums it up.'))}${H('k4', LG('El mercado, tus temas', 'The market, your topics'), LG('y videos.', 'and videos.'))}${H('k5', LG('¿Cómo te afecta?', 'Does it affect you?'), LG('Preguntale.', 'Just ask.'))}
 <div id="wall" class="a" data-layout-ignore><div id="wi" class="a">${col(0)}${col(1)}${col(2)}</div></div>
-${pick(0, '#6F8F74', globe, 'Qué cambió en el S&P 500, el índice que sigue VOO', 'Es el 30% de tu cartera')}
-${pick(1, '#8B6F86', code, 'Microsoft suma más funciones de IA a sus programas', 'Es el 18% de tu cartera')}
-${pick(2, '#5E7F8C', chip, 'NVIDIA presentó un chip nuevo para inteligencia artificial', 'Es el 12% de tu cartera')}
+${pick(0, '#6F8F74', globe, LG('Qué cambió en el S&P 500, el índice que sigue VOO', 'What changed in the S&P 500, the index VOO tracks'), LG('Es el 30% de tu cartera', `It's 30% of your portfolio`))}
+${pick(1, '#8B6F86', code, LG('Microsoft suma más funciones de IA a sus programas', 'Microsoft adds more AI features to its software'), LG('Es el 18% de tu cartera', `It's 18% of your portfolio`))}
+${pick(2, '#5E7F8C', chip, LG('NVIDIA presentó un chip nuevo para inteligencia artificial', 'NVIDIA unveils a new chip for artificial intelligence'), LG('Es el 12% de tu cartera', `It's 12% of your portfolio`))}
 ${porty('peek', 'left:300px;top:1400px;width:480px;height:480px;z-index:16')}
 ${phone(V[0], '#F1EFEC').replace(/<video[\s\S]*?<\/video>/, V.map((r, i) => `<div class="sc" id="v${i}"><video id="rec${i}" class="clip" src="assets/rec/${r.clip}.mp4" muted playsinline data-start="${r.at}" data-duration="${r.dur}" data-media-start="${r.m}" data-track-index="${2 + i}"></video></div>`).join(''))}`,
   js: (tl) => {
@@ -55,5 +55,5 @@ ${phone(V[0], '#F1EFEC').replace(/<video[\s\S]*?<\/video>/, V.map((r, i) => `<di
   sfx: [['diarios', .35], ['diarios', 1.3, 2], ['aire', 1.6], ['pop', 1.8], ...[3.0, 3.14, 3.28].map(x => ['papel', x]), ['aire', 3.6, -2], ...[3.82, 3.98, 4.14].map((x, i) => ['nota', x, -1, [0, 2, 4][i]]), ['libro', 4.0, -4], ['desliza', A - .25, 2], ['hoja', A + .15, 3], ['aire', A + .1, -2],
     ...['h3', 'h2', 'h1', 'video', 'mercado', 'tema', 'video2', 'fin'].map(k => ['desliza', f(k, -.3)]), ...['h3', 'h2', 'h1'].flatMap(k => [['responde', f(k + '_resumen', .05), -1], ...teclas(f(k + '_resumen', .15), 6, .14, 'letra')]), ['tick', f('video')], ['pop', f('mercado', .1), -3], ['pop', f('tema', .1), -3], ['tick', f('video2')], ['nota', f('fin', .1), 0, 2], ['nota', f('fin', .2), 0, 4],
     ['aire', +(B + .2).toFixed(3)], ['toque', g('ask', .18)], ['enviar', g('ask', .3)], ['responde', g('answer', .05)], ...teclas(g('answer', .2), 16, .21, 'letra'), ['tarjeta', g('answered', -.1)], ...[0, 1, 2, 3, 4].map(i => ['tick', g('answered', .15 + i * .11), 1])],
-  outro: { at: g('end', -.85), a: 'Listo.', b: 'Ya estás al día.', prop: 'diario' },
+  outro: { at: g('end', -.85), a: LG('Listo.', 'Done.'), b: LG('Ya estás al día.', `You're all caught up.`), prop: 'diario' },
 };
