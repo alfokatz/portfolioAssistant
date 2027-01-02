@@ -117,11 +117,16 @@ class DailyBriefController extends StateNotifier<DailyBriefState> {
   Timer? _retry;
   int _inProgressRetries = 0;
   String? _settledDay;
-  String? _disabledDay;
 
-  /// Hasta cuándo no se vuelve a preguntar después de una falla de red.
-  DateTime? _unreachableUntil;
-  static const _unreachableBackoff = Duration(minutes: 1);
+  /// Día cerrado sin brief (apagado, o sin mercado): no se vuelve a preguntar.
+  String? _closedDay;
+
+  /// Hasta cuándo no se vuelve a preguntar después de una carga que no dejó
+  /// nada para mostrar (sin red, sin respuesta, sin cartera todavía en el
+  /// servidor, sin precios). Sin esta pausa la tarjeta parpadea: al aparecer
+  /// y desaparecer redibuja la Home, que vuelve a llamar a [ensureFor].
+  DateTime? _pausedUntil;
+  static const _pause = Duration(minutes: 1);
   String? _loadedFor;
   int _epoch = 0;
   List<PortfolioHistoryPoint> _history = const [];
@@ -150,22 +155,26 @@ class DailyBriefController extends StateNotifier<DailyBriefState> {
     if (sameDay && (_settledDay == day || _retry != null)) {
       return Future.value();
     }
-    if (_disabledDay == day) return Future.value();
-    final waitUntil = _unreachableUntil;
+    if (_closedDay == day) return Future.value();
+    final waitUntil = _pausedUntil;
     if (waitUntil != null && _clock().isBefore(waitUntil)) {
       return Future.value();
     }
-    return _inFlight ??= _load(
-      day,
-      _epoch,
-    ).whenComplete(() => _inFlight = null);
+    return _inFlight ??= _run(day, _epoch);
   }
+
+  Future<void> _run(String day, int epoch) =>
+      _load(day, epoch).whenComplete(() {
+        _inFlight = null;
+        if (_stale(epoch) || state.phase != DailyBriefPhase.hidden) return;
+        _pausedUntil ??= _clock().add(_pause);
+      });
 
   /// Vuelve a intentar después de un error (botón de la pantalla).
   Future<void> retry() {
     _settledDay = null;
-    _disabledDay = null;
-    _unreachableUntil = null;
+    _closedDay = null;
+    _pausedUntil = null;
     _inProgressRetries = 0;
     return ensureFor(_history, _lots);
   }
@@ -179,6 +188,7 @@ class DailyBriefController extends StateNotifier<DailyBriefState> {
     await _inFlight;
     if (_stale(epoch)) return;
     _settledDay = null;
+    _pausedUntil = null;
     await ensureFor(_history, _lots);
   }
 
@@ -227,8 +237,8 @@ class DailyBriefController extends StateNotifier<DailyBriefState> {
     _inFlight = null;
     _inProgressRetries = 0;
     _settledDay = null;
-    _disabledDay = null;
-    _unreachableUntil = null;
+    _closedDay = null;
+    _pausedUntil = null;
     state = const DailyBriefState();
     _hydrate();
   }
@@ -245,7 +255,7 @@ class DailyBriefController extends StateNotifier<DailyBriefState> {
     if (_stale(epoch)) return;
     if (status.reachable) _saveNewsTab(status.showsNewsTab);
     if (hadFull && status.reachable && status.enabled) {
-      _unreachableUntil = null;
+      _pausedUntil = null;
       _settledDay = day;
       state = DailyBriefState(
         phase: state.phase,
@@ -257,17 +267,24 @@ class DailyBriefController extends StateNotifier<DailyBriefState> {
     if (!status.reachable) {
       // Falla transitoria (red, servidor): se deja lo que había, sin cerrar
       // el día ni borrar la caché; se vuelve a preguntar en un rato.
-      _unreachableUntil = _clock().add(_unreachableBackoff);
+      _pausedUntil = _clock().add(_pause);
       return;
     }
-    _unreachableUntil = null;
+    _pausedUntil = null;
     if (!status.enabled) {
       // Apagado: nada nuevo en la Home. No se vuelve a preguntar hoy.
-      _disabledDay = day;
+      _closedDay = day;
       _clearCache();
       _retry?.cancel();
       _retry = null;
       state = const DailyBriefState();
+      return;
+    }
+    if (_isWeekend(day)) {
+      // Sin mercado no hay brief (la misma regla que el servidor): ni se
+      // pregunta ni aparece el "estoy preparando tu brief".
+      _closedDay = day;
+      state = DailyBriefState(status: status);
       return;
     }
     if (_noNewClose(day)) {
@@ -327,11 +344,15 @@ class DailyBriefController extends StateNotifier<DailyBriefState> {
       case BriefClaimFailed():
         await _numbersOnly(day, epoch, status: status, save: false);
       case BriefClaimDisabled():
-        _disabledDay = day;
+        _closedDay = day;
         _saveNewsTab(false);
         _clearCache();
         state = const DailyBriefState();
-      case BriefClaimNoPortfolio() || BriefClaimNotBusinessDay():
+      case BriefClaimNotBusinessDay():
+        _closedDay = day;
+        _clearCache();
+        state = DailyBriefState(status: status);
+      case BriefClaimNoPortfolio():
         _clearCache();
         state = DailyBriefState(status: status);
       case BriefClaimUnavailable():
@@ -340,6 +361,9 @@ class DailyBriefController extends StateNotifier<DailyBriefState> {
         if (!hadBrief) state = DailyBriefState(status: status, failed: true);
     }
   }
+
+  static bool _isWeekend(String day) =>
+      DateTime.parse(day).weekday > DateTime.friday;
 
   /// Feriado de todos los mercados de la cartera: el último punto del
   /// historial es el mismo cierre que ya contó un brief de un día anterior.
@@ -568,7 +592,7 @@ class DailyBriefController extends StateNotifier<DailyBriefState> {
     _retry = Timer(retryDelay, () {
       _retry = null;
       if (_stale(epoch)) return;
-      _inFlight ??= _load(day, epoch).whenComplete(() => _inFlight = null);
+      _inFlight ??= _run(day, epoch);
     });
   }
 

@@ -38,6 +38,11 @@ Respuesta 200:
   la nota si está en la allowlist de `_shared/news_citations.ts`; si no,
   `unavailable`. El resumen sale de lo que el modelo leyó, atribuido al medio.
   Costo ≈ US$0,01.
+- **respaldo con el título** (press, 2027-01-02): si la nota no se pudo leer
+  (`unavailable`, sin cita o con un resumen que no pasó los controles), una
+  llamada sin búsqueda cuenta el título en el idioma del usuario y agrega "Solo
+  pude leer el título…". Clave `explain:title:<sha256(url+título)>|<lang>`, para
+  que un título inventado no llegue a otra persona. Costo < US$0,001.
 - Modelo: `citationConfig.defaultModel` (gpt-6-luna), override
   `NEWS_EXPLAIN_MODEL`.
 - Caché compartida en `data_source_cache`, clave `explain:<sha256(url)>|<lang>`:
