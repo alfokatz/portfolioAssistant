@@ -125,6 +125,56 @@ void main() {
       });
     }
 
+    test(
+      'weekend: no loader and no claim, and it is asked again on Monday',
+      () async {
+        var now = DateTime(2027, 1, 2, 3); // sábado
+        final store = FakeDailyBriefStore();
+        final c = _controller(store, FakeDailyBriefWriter(), clock: () => now);
+        final phases = <DailyBriefPhase>[];
+        c.addListener((s) => phases.add(s.phase));
+        await c.ensureFor(history(), lots);
+        await c.ensureFor(history(), lots);
+        expect(phases.toSet(), {DailyBriefPhase.hidden});
+        expect(store.statusCalls, 1);
+        expect(store.claimCalls, 0);
+        // El estado (pestaña Noticias) llega igual.
+        expect(c.state.status.enabled, isTrue);
+
+        now = DateTime(2027, 1, 4, 8); // lunes
+        await c.ensureFor(history(), lots);
+        expect(store.claimCalls, 1);
+        expect(c.state.phase, DailyBriefPhase.ready);
+      },
+    );
+
+    test(
+      'no answer or no portfolio yet: waits a minute and asks again',
+      () async {
+        for (final claim in <DailyBriefClaim>[
+          const BriefClaimNoPortfolio(),
+          const BriefClaimUnavailable(),
+        ]) {
+          var now = briefNow();
+          final store = FakeDailyBriefStore(
+            claims: [claim, const BriefClaimNumbersOnly()],
+          );
+          final c = _controller(
+            store,
+            FakeDailyBriefWriter(),
+            clock: () => now,
+          );
+          await c.ensureFor(history(), lots);
+          await c.ensureFor(history(), lots);
+          expect(store.claimCalls, 1);
+          now = now.add(const Duration(minutes: 2));
+          await c.ensureFor(history(), lots);
+          expect(store.claimCalls, 2);
+          expect(c.state.phase, DailyBriefPhase.ready);
+        }
+      },
+    );
+
     test('no positions or no history: hidden without asking', () async {
       final store = FakeDailyBriefStore();
       final c = _controller(store, FakeDailyBriefWriter());
