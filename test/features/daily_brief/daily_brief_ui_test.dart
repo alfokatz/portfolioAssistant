@@ -77,8 +77,7 @@ void main() {
         GoRoute(
           name: NewsFeedRouter.routeName,
           path: NewsFeedRouter.path,
-          builder:
-              (_, state) => Text('news:${(state.extra as Map)['source']}'),
+          builder: (_, state) => Text('news:${(state.extra as Map)['source']}'),
         ),
         GoRoute(
           name: AssistantRouter.routeName,
@@ -139,7 +138,10 @@ void main() {
       expect(find.byType(PortyAvatar), findsOneWidget);
       expect(find.text('today_card_eyebrow'), findsOneWidget);
       expect(
-        find.textContaining(RegExp('today_card_(up|down|flat)'), findRichText: true),
+        find.textContaining(
+          RegExp('today_card_(up|down|flat)'),
+          findRichText: true,
+        ),
         findsOneWidget,
       );
       expect(find.text('today_card_cta'), findsNothing);
@@ -252,4 +254,56 @@ void main() {
     expect(nvda.line, isNotNull);
     expect(nvda.source, isNotNull);
   });
+
+  // Bug 2027-01-02 (video): un sábado la tarjeta aparecía y desaparecía sin
+  // parar. Al cambiar la fase, la Home se redibuja con una lista de compras
+  // nueva y eso volvía a preguntar: 321 pedidos en dos minutos.
+  for (final (name, claim) in <(String, DailyBriefClaim)>[
+    ('a day without market', const BriefClaimNotBusinessDay()),
+    ('no portfolio on the server', const BriefClaimNoPortfolio()),
+    ('no answer', const BriefClaimUnavailable()),
+  ]) {
+    testWidgets('$name: the card does not blink when the Home rebuilds', (
+      tester,
+    ) async {
+      final store = FakeDailyBriefStore(claims: [claim]);
+      final controller = _controller(store);
+      var changes = 0;
+      var last = controller.state.phase;
+      controller.addListener((s) {
+        if (s.phase != last) changes++;
+        last = s.phase;
+      });
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            dailyBriefControllerProvider.overrideWith((ref) => controller),
+          ],
+          child: MaterialApp(
+            theme: _theme(Brightness.light),
+            home: Consumer(
+              builder: (context, ref, _) {
+                // Lo mismo que `HomeScreen`.
+                ref.watch(
+                  dailyBriefControllerProvider.select(
+                    (s) => s.phase != DailyBriefPhase.hidden,
+                  ),
+                );
+                return DailyBriefTodayCard(
+                  history: history(),
+                  lots: [for (final l in lots) l],
+                );
+              },
+            ),
+          ),
+        ),
+      );
+      for (var i = 0; i < 30; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(store.claimCalls, 1);
+      expect(changes, lessThanOrEqualTo(2));
+      expect(last, DailyBriefPhase.hidden);
+    });
+  }
 }

@@ -461,6 +461,15 @@ Deno.test("daily-brief: Premium recibe `searching`, la app vuelve a pedir y ve l
   await db.from("data_source_cache").delete().eq("cache_key", gdeltBreakerKey);
 });
 
+/// El día hábil más cercano que acepta el servidor (ayer, hoy o mañana): el
+/// regalo solo vale en días con mercado, así que con `today()` estos tests
+/// fallaban los sábados y domingos.
+function giftDay(): string {
+  const d = new Date();
+  const shift = ({ 6: -1, 0: 1 } as Record<number, number>)[d.getUTCDay()] ?? 0;
+  return new Date(d.getTime() + shift * 86400_000).toISOString().slice(0, 10);
+}
+
 // `later`: se suscribió el mismo día del regalo.
 for (const { name, down, later } of [
   { name: "cortesía con GDELT caído busca, y ve las notas aunque GDELT vuelva", down: true, later: false },
@@ -473,11 +482,11 @@ for (const { name, down, later } of [
     await db.from("sec_ticker_cik").upsert({ ticker: sym, cik: "0009999005", title: `${sym} CORP`, refreshed_at: new Date().toISOString() });
     await db.from("upstream_rate_gate").upsert({ source: "gdelt", next_allowed_at: new Date(Date.now() - 1000).toISOString() });
     await db.from("data_source_cache").delete().eq("cache_key", gdeltBreakerKey);
-    await writeCache(deps(noNet().fetch), moveKey(sym, today()), { pct: 6.2 });
+    await writeCache(deps(noNet().fetch), moveKey(sym, giftDay()), { pct: 6.2 });
     const user = await createUser(later ? "premium" : "free");
     await addPosition(user.id, sym);
     const { error } = await db.from("daily_briefs").insert({
-      user_id: user.id, brief_day: today(), status: "generating", variant: "full", courtesy: true,
+      user_id: user.id, brief_day: giftDay(), status: "generating", variant: "full", courtesy: true,
     });
     assertEquals(error, null);
     const f = fakeFetch((url, init) =>
@@ -491,7 +500,7 @@ for (const { name, down, later } of [
     const load = async () => {
       const d = deps(f.fetch, envKey);
       const body = await (await handle(
-        new Request(`http://local/functions/v1/daily-brief?scope=feed&lang=es&day=${today()}`, { headers: { Authorization: `Bearer ${user.jwt}` } }),
+        new Request(`http://local/functions/v1/daily-brief?scope=feed&lang=es&day=${giftDay()}`, { headers: { Authorization: `Bearer ${user.jwt}` } }),
         d,
       )).json();
       await d.settle();
@@ -506,7 +515,7 @@ for (const { name, down, later } of [
       }
       assertEquals([first.mine_status, calls()], ["searching", 1]);
       // GDELT vuelve sin notas: lo ya buscado se sigue viendo, sin gastar más.
-      if (down) await writeCache(deps(f.fetch), tickerKey(sym, today()), { name: `${sym} Corp`, items: [], as_of: new Date().toISOString(), status: "ok" });
+      if (down) await writeCache(deps(f.fetch), tickerKey(sym, giftDay()), { name: `${sym} Corp`, items: [], as_of: new Date().toISOString(), status: "ok" });
       const second = await load();
       assertEquals([second.mine_status, second.mine[0]?.ticker, calls()], ["ok", sym, 1]);
     });
